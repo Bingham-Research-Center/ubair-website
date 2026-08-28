@@ -1,0 +1,253 @@
+:root {
+    --study-blue: #1e3a8a;
+    --study-accent: #3b82f6;
+    --study-surface: #f8fafc;
+    --study-border: #cbd5e1;
+    --study-text: #172033;
+}
+
+.study-shell {
+    max-width: 1050px;
+    margin: 0 auto;
+    padding-bottom: 4rem;
+}
+
+.study-header {
+    margin: 1.5rem 0;
+}
+
+.study-header h1 {
+    margin: 0.25rem 0;
+}
+
+.eyebrow {
+    color: var(--study-blue);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.study-card {
+    background: var(--study-surface);
+    border: 1px solid var(--study-border);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgb(15 23 42 / 10%);
+    color: var(--study-text);
+    padding: clamp(1rem, 3vw, 2rem);
+}
+
+.rubric-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    margin: 1.5rem 0;
+}
+
+.rubric-item {
+    background: white;
+    border: 1px solid var(--study-border);
+    border-radius: 10px;
+    padding: 0.85rem;
+}
+
+.rubric-item h3 {
+    font-size: 1rem;
+    margin: 0 0 0.35rem;
+}
+
+.rubric-item p {
+    font-size: 0.9rem;
+    margin: 0;
+}
+
+.field,
+.consent {
+    display: flex;
+    gap: 0.65rem;
+    margin: 1.25rem 0;
+}
+
+.field {
+    align-items: flex-start;
+    flex-direction: column;
+    font-weight: 600;
+}
+
+.field select,
+.unable-row select {
+    background: white;
+    border: 1px solid #94a3b8;
+    border-radius: 7px;
+    color: var(--study-text);
+    font: inherit;
+    padding: 0.65rem;
+}
+
+.consent {
+    align-items: flex-start;
+}
+
+.consent input {
+    height: 1.25rem;
+    margin-top: 0.15rem;
+    width: 1.25rem;
+}
+
+.primary-action,
+.secondary-action {
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-block;
+    font: inherit;
+    font-weight: 700;
+    padding: 0.8rem 1.1rem;
+}
+
+.primary-action {
+    background: var(--study-blue);
+    color: white;
+}
+
+.primary-action:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.secondary-action {
+    background: #e2e8f0;
+    color: var(--study-text);
+}
+
+.secondary-action:disabled,
+.unable-row select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.primary-action:focus-visible,
+.secondary-action:focus-visible,
+.class-choice:focus-visible,
+select:focus-visible,
+input:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 3px;
+}
+
+.privacy-note,
+.selection-summary {
+    color: #475569;
+    font-size: 0.9rem;
+}
+
+.progress-row {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+}
+
+.progress-row progress {
+    height: 1rem;
+    max-width: 420px;
+    width: 60%;
+}
+
+.camera-frame {
+    background: #111827;
+    border-radius: 10px;
+    display: grid;
+    margin: 1rem 0;
+    min-height: 280px;
+    overflow: hidden;
+    place-items: center;
+}
+
+.camera-frame img {
+    display: block;
+    max-height: 62vh;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+fieldset legend {
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+}
+
+.class-buttons {
+    display: grid;
+    gap: 0.6rem;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+
+.class-choice {
+    background: white;
+    border: 2px solid var(--study-border);
+    border-radius: 9px;
+    color: var(--study-text);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    min-height: 54px;
+    padding: 0.7rem;
+}
+
+.class-choice[aria-pressed="true"] {
+    background: #dbeafe;
+    border-color: var(--study-accent);
+    box-shadow: 0 0 0 2px rgb(59 130 246 / 20%);
+}
+
+.class-choice:disabled {
+    cursor: wait;
+    opacity: 0.55;
+}
+
+.unable-row {
+    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.unable-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.link-action {
+    text-decoration: none;
+}
+
+.error-card {
+    border-color: #dc2626;
+}
+
+@media (max-width: 640px) {
+    .study-shell {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .camera-frame {
+        min-height: 210px;
+    }
+
+    .camera-frame img {
+        max-height: 48vh;
+    }
+
+    .primary-action {
+        width: 100%;
+    }
+}

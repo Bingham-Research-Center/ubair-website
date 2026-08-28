@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Help classify road surface conditions in UDOT camera images">
+    <title>Road Surface Study | BasinWx</title>
+    <link rel="icon" type="image/x-icon" href="/public/images/favicons/gemini-wx.ico">
+    <link rel="stylesheet" href="/public/css/main.css">
+    <link rel="stylesheet" href="/public/css/road-snow-study.css">
+    <script src="/public/js/loadSidebar.js" defer></script>
+    <script src="/public/js/loadFooter.js" defer></script>
+    <script src="/public/js/road-snow-study.js" defer></script>
+</head>
+<body data-page-type="roads">
+    <div class="colored-bar"></div>
+    <div class="sidebar_container"></div>
+    <main class="content study-shell">
+        <header class="study-header">
+            <p class="eyebrow">BasinWx community research</p>
+            <h1>What does this road look like?</h1>
+            <p>Help us understand how drivers and road-weather professionals interpret camera images.</p>
+        </header>
+
+        <section id="study-loading" class="study-card" aria-live="polite">
+            <p>Loading the study…</p>
+        </section>
+
+        <section id="study-intro" class="study-card" hidden>
+            <h2 id="intro-title">Road surface classification study</h2>
+            <p>
+                You will review 20 archived road-camera images. Choose the condition that best
+                describes the visible driving surface. This is research input, not current travel advice.
+            </p>
+            <div id="rubric" class="rubric-grid"></div>
+            <details>
+                <summary>When the road cannot be judged</summary>
+                <p>
+                    You may report an obstructed camera, poor visibility, a road that is not visible,
+                    or a corrupt image instead of guessing.
+                </p>
+            </details>
+            <label class="field">
+                Your road or driving experience
+                <select id="experience">
+                    <option value="regular_driver">Regular driver</option>
+                    <option value="occasional_driver">Occasional driver</option>
+                    <option value="transportation">Transportation professional</option>
+                    <option value="road_weather">Road-weather professional</option>
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+            </label>
+            <label class="consent">
+                <input type="checkbox" id="consent">
+                <span id="consent-text">Loading the approved participant notice…</span>
+            </label>
+            <button id="start-study" class="primary-action" disabled>Start the 20-image study</button>
+            <p class="privacy-note">
+                No name or email is requested. <span id="retention-text"></span>
+            </p>
+            <p id="attribution-text" class="privacy-note"></p>
+        </section>
+
+        <section id="study-review" class="study-card" hidden>
+            <div class="progress-row">
+                <strong id="progress-label">Image 1 of 20</strong>
+                <progress id="study-progress" value="0" max="20"></progress>
+            </div>
+            <div class="camera-frame">
+                <img id="study-image" alt="Archived road camera image to classify">
+            </div>
+            <fieldset>
+                <legend>Choose the visible road-surface condition</legend>
+                <div id="class-buttons" class="class-buttons"></div>
+            </fieldset>
+            <div class="unable-row">
+                <label>
+                    Cannot judge because
+                    <select id="unable-reason">
+                        <option value="obstructed">Camera is obstructed</option>
+                        <option value="poor_visibility">Visibility is too poor</option>
+                        <option value="road_not_visible">Road is not visible</option>
+                        <option value="corrupt">Image is corrupt</option>
+                    </select>
+                </label>
+                <button id="choose-unable" class="secondary-action">Use this reason</button>
+            </div>
+            <p id="selection-summary" class="selection-summary" aria-live="polite">
+                Select one answer to continue.
+            </p>
+            <button id="submit-vote" class="primary-action" disabled>Submit and show next image</button>
+        </section>
+
+        <section id="study-complete" class="study-card completion" hidden>
+            <h2>Thank you</h2>
+            <p>Your anonymous set of ratings has been recorded.</p>
+            <button id="continue-study" class="secondary-action" hidden>
+                Professional: classify 20 additional images
+            </button>
+            <a class="primary-action link-action" href="/roads">Return to Road Weather</a>
+        </section>
+
+        <section id="study-error" class="study-card error-card" hidden role="alert">
+            <h2>Study unavailable</h2>
+            <p id="error-message">The study could not be loaded.</p>
+            <button id="retry-study" class="secondary-action">Try again</button>
+        </section>
+    </main>
+    <footer class="main-footer">
+        <div class="footer-content">
+            <p>
+                &copy; <span id="current-year">2026</span> Bingham Research Center.
+                Archived-image ratings are for research only.
+            </p>
+        </div>
+    </footer>
+</body>
+</html>

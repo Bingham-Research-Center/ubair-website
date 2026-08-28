@@ -14,6 +14,8 @@ const PAGE_DISCLAIMERS = {
 
     '/roads': `This site uses real-time transportation data provided by the Utah Department of Transportation (UDOT). While we strive to display accurate information, UDOT does not guarantee the completeness or timeliness of this data. The data is provided 'as is' and may be subject to change without notice. Users should independently verify any critical information. ©2025, Utah State University.`,
 
+    '/road-snow-study': `This voluntary research activity uses archived UDOT camera images. It is not a source of current road conditions or travel advice. ©2026, Utah State University.`,
+
     '/aviation': `DISCLAIMER: Aviation weather products are for planning purposes only. Always obtain official
         weather briefings from Flight Service or approved sources before flight operations.
         ©2024, Utah State University.`,

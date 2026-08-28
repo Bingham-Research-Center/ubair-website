@@ -138,6 +138,17 @@ app.get('/roads', (req, res) => {
     res.sendFile(path.join(__dirname, '../views/roads.html'));
 });
 
+app.get('/road-snow-study', (req, res) => {
+    res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        + "script-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+    );
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.sendFile(path.join(__dirname, '../views/road-snow-study.html'));
+});
+
 app.get('/aviation', (req, res) => {
     res.sendFile(path.join(__dirname, '../views/aviation.html'));
 });
