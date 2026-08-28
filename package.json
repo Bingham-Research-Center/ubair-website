@@ -4,6 +4,9 @@
   "description": "Uintah Basin Air Quality Website",
   "main": "server/server.js",
   "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server/server.js",
     "dev": "nodemon server/server.js --ignore public/data/outlooks/outlooks_list.json --ignore public/api/static/",

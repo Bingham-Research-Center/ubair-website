@@ -13,17 +13,35 @@ import synopticAPIRoutes from './routes/synopticAPI.js';
 import fireWeatherRoutes from './routes/fireWeather.js';
 import fireRestrictionsRoutes from './routes/fireRestrictions.js';
 import monitoringRoutes from './routes/monitoring.js';
+import { createRoadStudyRouter } from './routes/roadStudy.js';
 import BackgroundRefreshService from './backgroundRefresh.js';
 import analyticsMiddleware, { getAnalyticsStats, handleEngagementBeacon } from './middleware/analytics.js';
 import { getPipelineStats } from './middleware/pipelineAnalytics.js';
 import { getMonitor } from './monitoring/dataMonitor.js';
 import ReportEmailService from './reportEmailService.js';
+import { resolveRoadStudyConfig } from './roadStudyConfig.js';
+import { RoadStudyStore } from './roadStudyStore.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+let roadStudyStore = null;
+const roadStudyConfig = resolveRoadStudyConfig({
+    defaultDataDir: path.join(__dirname, '../data/road-study')
+});
+if (roadStudyConfig.enabled) {
+    roadStudyStore = new RoadStudyStore({
+        dataDir: roadStudyConfig.dataDir,
+        sessionSecret: roadStudyConfig.sessionSecret
+    });
+} else {
+    console.warn(
+        `[RoadStudy] Disabled: ${roadStudyConfig.missingRequirements.join(', ')}`
+    );
+}
 
 // Initialize background refresh service (includes camera analysis scheduler)
 const backgroundRefresh = new BackgroundRefreshService();
@@ -59,6 +77,14 @@ app.use('/api', fireWeatherRoutes);
 app.use('/api', fireRestrictionsRoutes);
 // Pipeline freshness/health for CHPC operators verifying their cron jobs.
 app.use('/api', monitoringRoutes);
+app.use('/api/road-study', createRoadStudyRouter({
+    store: roadStudyStore,
+    professionalCode: roadStudyConfig.professionalCode,
+    consentVersion: roadStudyConfig.consentVersion,
+    consentText: roadStudyConfig.consentText,
+    retentionText: roadStudyConfig.retentionText,
+    attributionText: roadStudyConfig.attributionText
+}));
 app.use('/api/static', express.static(path.join(__dirname, '../public/api/static')));
 
 // Analytics endpoints
@@ -267,6 +293,11 @@ const shutdown = async (signal, options = {}) => {
     backgroundRefresh.stop();
 
     server.close(() => {
+        if (roadStudyStore) {
+            roadStudyStore.checkpoint();
+            roadStudyStore.close();
+            roadStudyStore = null;
+        }
         console.log('Server shutdown complete');
         process.exit(options.exitCode ?? 0);
     });
