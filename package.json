@@ -14,6 +14,7 @@
     "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
     "test:snow": "NODE_OPTIONS='--experimental-vm-modules' jest snowDetection.test.js",
     "test:confidence": "NODE_OPTIONS='--experimental-vm-modules' jest confidenceThresholds.test.js",
+    "study:admin": "node scripts/road-study-admin.js",
     "ml:setup": "cd ml && chmod +x setup.sh && ./setup.sh",
     "ml:collect": "node ml/collectCameraImages.js",
     "ml:collect:continuous": "node ml/collectCameraImages.js --count=1000 --continuous=true --interval=600",
