@@ -137,6 +137,30 @@ router.get('/road-weather/stations', async (req, res) => {
     }
 });
 
+// Cameras mounted on an RWIS mast, the only camera/station pairings tight
+// enough to serve as road-surface ground truth. Consumed by the ML pipeline.
+router.get('/road-weather/rwis-camera-pairs', async (req, res) => {
+    try {
+        const pairs = await roadWeatherService.fetchRwisCameraPairs();
+        const filtered = filterByRegion(pairs, req.query.region);
+        if (!filtered) return invalidRegion(res);
+
+        res.json({
+            success: true,
+            timestamp: new Date().toISOString(),
+            totalPairs: filtered.length,
+            pairs: filtered
+        });
+    } catch (error) {
+        console.error('Error fetching RWIS camera pairs:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Failed to fetch RWIS camera pairs',
+            message: error.message
+        });
+    }
+});
+
 // Removed unused /road-weather/camera-detections endpoint
 
 router.get('/road-weather/snow-plows', async (req, res) => {

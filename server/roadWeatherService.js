@@ -5,6 +5,7 @@ import NodeCache from 'node-cache';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { ROAD_SERVICE_AREA, inBox, regionFor } from './geo/basinRegions.js';
+import { resolveMastPairs } from './geo/rwisCameraPairs.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
 
@@ -877,6 +878,23 @@ class RoadWeatherService {
             console.error('Error fetching UDOT weather stations:', error);
             return [];
         }
+    }
+
+    // Cameras physically mounted on an RWIS mast. Reads the already-cached
+    // camera and station payloads, so it costs no additional UDOT quota.
+    async fetchRwisCameraPairs() {
+        const cacheKey = 'udot_rwis_camera_pairs';
+        const cached = cache.get(cacheKey);
+        if (cached) return cached;
+
+        const [cameras, stations] = await Promise.all([
+            this.fetchUDOTCameras(),
+            this.fetchUDOTWeatherStations()
+        ]);
+
+        const pairs = resolveMastPairs(cameras, stations);
+        cache.set(cacheKey, pairs);
+        return pairs;
     }
 
     async fetchUDOTRestAreas() {
