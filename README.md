@@ -39,6 +39,7 @@ feature-branch previews need no DNS work — `scripts/manage-previews.sh` spins 
 | **Operators** | `docs/DEPLOYMENT.md` (bring-up, certs, firewall, gotchas) |
 | **Data pipeline** | `docs/DATA-PIPELINE-OVERVIEW.md` + `DATA_MANIFEST.json` |
 | **Per-feature SOPs** | `docs/SOP-*.md`, `docs/howto/*.md` |
+| **Road-surface study** | `docs/ROAD-SURFACE-STUDY.md` |
 
 A current docs triage with consolidation TODOs is in `REVIEW-DOCS-apr27.md` (root).
 
