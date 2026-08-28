@@ -4,6 +4,7 @@ import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
+import { ROAD_SERVICE_AREA, inBox, regionFor } from './geo/basinRegions.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
 
@@ -43,12 +44,6 @@ class RoadWeatherService {
         this.nwsUserAgent = 'BasinWX/1.0 (basinwx.com)';
         this.snowDetectionService = new SnowDetectionService();
         this.cameraAnalysisScheduler = cameraAnalysisScheduler;
-        this.uintahBasinBounds = {
-            north: 41.0,    // Expanded north to include more mountain areas
-            south: 39.5,    // Expanded south for broader coverage
-            east: -108.5,   // Expanded east
-            west: -111.5    // Expanded west to include Daniels Summit area and mountain passes
-        };
     }
 
     async fetchUDOTRoadConditions() {
@@ -77,17 +72,8 @@ class RoadWeatherService {
                 try {
                     const coordinates = decodePolyline(road.EncodedPolyline);
 
-                    // Check if any part of the road passes through Uintah Basin bounds
-                    const hasBasinSegment = coordinates.some(coord => {
-                        const lat = coord[0];
-                        const lng = coord[1];
-                        return lat >= this.uintahBasinBounds.south &&
-                               lat <= this.uintahBasinBounds.north &&
-                               lng >= this.uintahBasinBounds.west &&
-                               lng <= this.uintahBasinBounds.east;
-                    });
-
-                    return hasBasinSegment;
+                    // Check if any part of the road passes through the service area
+                    return coordinates.some(coord => inBox(coord[0], coord[1], ROAD_SERVICE_AREA));
                 } catch (error) {
                     console.warn(`Failed to decode polyline for ${road.RoadwayName}:`, error);
                     // Fallback to name-based filtering for roads we can't decode
@@ -815,16 +801,9 @@ class RoadWeatherService {
 
             const data = await response.json();
 
-            // Filter cameras for Uintah Basin area
-            const basinCameras = data.filter(camera => {
-                const lat = parseFloat(camera.Latitude);
-                const lng = parseFloat(camera.Longitude);
-
-                return lat >= this.uintahBasinBounds.south &&
-                       lat <= this.uintahBasinBounds.north &&
-                       lng >= this.uintahBasinBounds.west &&
-                       lng <= this.uintahBasinBounds.east;
-            });
+            const basinCameras = data.filter(
+                camera => inBox(camera.Latitude, camera.Longitude, ROAD_SERVICE_AREA)
+            );
 
             const processedCameras = basinCameras.map(camera => ({
                 id: camera.Id,
@@ -832,6 +811,7 @@ class RoadWeatherService {
                 roadway: camera.Roadway,
                 lat: parseFloat(camera.Latitude),
                 lng: parseFloat(camera.Longitude),
+                region: regionFor(camera.Latitude, camera.Longitude),
                 views: camera.Views.map(view => ({
                     url: view.Url,
                     status: view.Status,
@@ -866,25 +846,16 @@ class RoadWeatherService {
 
             const data = await response.json();
 
-            // Filter weather stations for Uintah Basin area
-            const basinStations = data.filter(station => {
-                const lat = parseFloat(station.Latitude);
-                const lng = parseFloat(station.Longitude);
-
-                // Only include stations with valid coordinates
-                if (!lat || !lng || isNaN(lat) || isNaN(lng)) return false;
-
-                return lat >= this.uintahBasinBounds.south &&
-                       lat <= this.uintahBasinBounds.north &&
-                       lng >= this.uintahBasinBounds.west &&
-                       lng <= this.uintahBasinBounds.east;
-            });
+            const basinStations = data.filter(
+                station => inBox(station.Latitude, station.Longitude, ROAD_SERVICE_AREA)
+            );
 
             const processedStations = basinStations.map(station => ({
                 id: station.Id,
                 name: station.StationName,
                 lat: parseFloat(station.Latitude),
                 lng: parseFloat(station.Longitude),
+                region: regionFor(station.Latitude, station.Longitude),
                 airTemperature: station.AirTemperature,
                 surfaceTemp: station.SurfaceTemp,
                 subSurfaceTemp: station.SubSurfaceTemp,
@@ -927,25 +898,16 @@ class RoadWeatherService {
 
             const data = await response.json();
 
-            // Filter rest areas for Uintah Basin area
-            const basinRestAreas = data.filter(restArea => {
-                const lat = parseFloat(restArea.Latitude);
-                const lng = parseFloat(restArea.Longitude);
-
-                // Only include rest areas with valid coordinates
-                if (!lat || !lng || isNaN(lat) || isNaN(lng)) return false;
-
-                return lat >= this.uintahBasinBounds.south &&
-                       lat <= this.uintahBasinBounds.north &&
-                       lng >= this.uintahBasinBounds.west &&
-                       lng <= this.uintahBasinBounds.east;
-            });
+            const basinRestAreas = data.filter(
+                restArea => inBox(restArea.Latitude, restArea.Longitude, ROAD_SERVICE_AREA)
+            );
 
             const processedRestAreas = basinRestAreas.map(restArea => ({
                 id: restArea.Id,
                 name: restArea.Name,
                 lat: parseFloat(restArea.Latitude),
                 lng: parseFloat(restArea.Longitude),
+                region: regionFor(restArea.Latitude, restArea.Longitude),
                 location: restArea.Location,
                 yearBuilt: restArea.YearBuilt,
                 carStalls: parseInt(restArea.CarStalls) || 0,
@@ -1073,15 +1035,9 @@ class RoadWeatherService {
 
             const plows = await response.json();
 
-            // Filter for Uintah Basin area
-            const basinPlows = plows.filter(plow => {
-                const lat = plow.Latitude;
-                const lng = plow.Longitude;
-                return lat >= this.uintahBasinBounds.south &&
-                       lat <= this.uintahBasinBounds.north &&
-                       lng >= this.uintahBasinBounds.west &&
-                       lng <= this.uintahBasinBounds.east;
-            });
+            const basinPlows = plows.filter(
+                plow => inBox(plow.Latitude, plow.Longitude, ROAD_SERVICE_AREA)
+            );
 
             // Process plow data
             const processedPlows = basinPlows.map(plow => {
@@ -1095,6 +1051,7 @@ class RoadWeatherService {
                     bearingAngle: this.bearingToAngle(plow.Bearing),
                     latitude: plow.Latitude,
                     longitude: plow.Longitude,
+                    region: regionFor(plow.Latitude, plow.Longitude),
                     lastUpdated: new Date(plow.LastUpdated * 1000).toISOString(),
                     lastUpdateMinutesAgo: Math.floor((Date.now() - plow.LastUpdated * 1000) / 60000),
                     isActive: this.isPlowActive(plow.LastUpdated),
@@ -1164,25 +1121,10 @@ class RoadWeatherService {
 
             const passes = await response.json();
 
-            // Filter for passes near or relevant to Uintah Basin
-            // Include passes that affect access to the region
-            const relevantPasses = passes.filter(pass => {
-                const lat = pass.Latitude;
-                const lng = pass.Longitude;
-
-                // Extended bounds to include mountain passes that affect basin access
-                const extendedBounds = {
-                    north: 41.0,
-                    south: 39.5,
-                    east: -108.5,
-                    west: -111.5
-                };
-
-                return lat >= extendedBounds.south &&
-                       lat <= extendedBounds.north &&
-                       lng >= extendedBounds.west &&
-                       lng <= extendedBounds.east;
-            });
+            // Passes that affect access to the basin, not just passes inside it
+            const relevantPasses = passes.filter(
+                pass => inBox(pass.Latitude, pass.Longitude, ROAD_SERVICE_AREA)
+            );
 
             // Process pass data
             const processedPasses = relevantPasses.map(pass => ({
@@ -1191,6 +1133,7 @@ class RoadWeatherService {
                 roadway: pass.Roadway,
                 latitude: pass.Latitude,
                 longitude: pass.Longitude,
+                region: regionFor(pass.Latitude, pass.Longitude),
                 elevation: pass.MaxElevation ? `${pass.MaxElevation} ft` : 'Unknown',
                 elevationFeet: parseInt(pass.MaxElevation) || 0,
 

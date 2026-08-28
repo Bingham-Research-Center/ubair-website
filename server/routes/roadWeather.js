@@ -98,10 +98,36 @@ router.get('/road-weather/openmeteo/:lat/:lon', async (req, res) => {
     }
 });
 
+// Which region tags each ?region= value accepts. Omitting the param returns the
+// full service area, which is what every existing client expects.
+const REGION_FILTERS = {
+    floor: ['floor'],
+    basin: ['floor', 'basin'],
+    approach: ['approach']
+};
+
+// Returns the filtered list, or null when the caller passed an unknown region.
+function filterByRegion(items, region) {
+    if (!region) return items;
+    const allowed = REGION_FILTERS[region];
+    if (!allowed) return null;
+    return items.filter(item => allowed.includes(item.region));
+}
+
+function invalidRegion(res) {
+    return res.status(400).json({
+        error: 'Invalid region',
+        message: `region must be one of: ${Object.keys(REGION_FILTERS).join(', ')}`
+    });
+}
+
 router.get('/road-weather/stations', async (req, res) => {
     try {
         const stations = await roadWeatherService.fetchUDOTWeatherStations();
-        res.json(stations);
+        const filtered = filterByRegion(stations, req.query.region);
+        if (!filtered) return invalidRegion(res);
+
+        res.json(filtered);
     } catch (error) {
         console.error('Error fetching weather stations:', error);
         res.status(500).json({

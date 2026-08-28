@@ -5,14 +5,17 @@ import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
 import { fetchNWSGridpointForecast, nwsFetch, NWS_USER_AGENT } from './nwsHelpers.js';
 import { clusterDetections, categorizeAndConfirm } from './fireClustering.js';
+import { ROAD_SERVICE_AREA, BASIN_CENTROID } from './geo/basinRegions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const cache = new NodeCache({ stdTTL: 300 });
 
-export const UINTA_BASIN_BBOX = { west: -111.5, south: 39.5, east: -108.5, north: 41.0 };
-export const UINTA_BASIN_CENTROID = { lat: 40.3033, lon: -109.7 };
+// Kept as re-exports so existing fire consumers keep the extent they were built
+// against; geo/basinRegions.js is the definition.
+export const UINTA_BASIN_BBOX = ROAD_SERVICE_AREA;
+export const UINTA_BASIN_CENTROID = BASIN_CENTROID;
 
 // HDW thresholds derived from Srock, Charney, Potter, Goodrick (2018),
 // "The Hot-Dry-Windy Index: A New Fire Weather Index", Atmosphere 9(7), 279.

@@ -2,6 +2,7 @@ import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
 import fs from 'fs/promises';
 import path from 'path';
+import { ROAD_SERVICE_AREA, inBox } from './geo/basinRegions.js';
 
 // Aggressive caching: 2 hours for API data
 const cache = new NodeCache({ stdTTL: 7200 }); // 2 hours instead of 5 minutes
@@ -19,12 +20,6 @@ const ensureCacheDir = async () => {
 class TrafficEventsService {
     constructor() {
         this.udotApiKey = process.env.UDOT_API_KEY || '';
-        this.uintahBasinBounds = {
-            north: 40.8,    // Northern boundary (above Vernal)
-            south: 40.0,    // Southern boundary (below Duchesne) - more restrictive
-            east: -108.8,   // Eastern boundary (Colorado border)
-            west: -110.5    // Western boundary (tighter to exclude Carbon County)
-        };
         this.uintahBasinCounties = ['duchesne', 'uintah'];
 
         // Rate limiting - track last API call times
@@ -191,7 +186,7 @@ class TrafficEventsService {
             const data = await response.json();
             
             // Filter events for Uintah Basin region
-            const basinEvents = data.filter(event => this.isInUintahBasin(event));
+            const basinEvents = data.filter(event => this.isInServiceArea(event));
 
             const processedEvents = basinEvents.map(event => ({
                 id: event.ID,
@@ -248,15 +243,10 @@ class TrafficEventsService {
         }
     }
 
-    isInUintahBasin(event) {
-        const lat = parseFloat(event.Latitude);
-        const lng = parseFloat(event.Longitude);
-        
-        // Primary check: Geographic bounds
-        const inGeographicBounds = lat >= this.uintahBasinBounds.south && 
-                                 lat <= this.uintahBasinBounds.north &&
-                                 lng >= this.uintahBasinBounds.west && 
-                                 lng <= this.uintahBasinBounds.east;
+    // Matches the same extent /roads renders, so an incident closing an approach
+    // pass (Soldier Summit, Daniels Summit) counts as basin-relevant.
+    isInServiceArea(event) {
+        const inGeographicBounds = inBox(event.Latitude, event.Longitude, ROAD_SERVICE_AREA);
 
         // Secondary check: County name (if provided)
         const county = (event.County || '').toLowerCase();
