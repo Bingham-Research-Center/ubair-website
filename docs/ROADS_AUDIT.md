@@ -8,7 +8,7 @@
 
 ## TL;DR
 
-The monolith split (3100-line `roads.js` → eight modules under `public/js/roads/`) landed without cleanup. Dead backups remain, the backend has four copies of the US-40/US-191 route-filter lookup, basin bounds disagreed across services (fixed 2026-08-11, see finding 2), the scheduler test has been stale since the last refactor, and one of the new frontend modules (`RoadWeatherMap.js`) is itself a 1790-line god-class with 14 prototype extensions re-opening it.
+The monolith split (3100-line `roads.js` → eight modules under `public/js/roads/`) landed without cleanup. Dead backups remain, the backend has four copies of the US-40/US-191 route-filter lookup, the scheduler test and divergent Basin bounds are now repaired, and one of the new frontend modules (`RoadWeatherMap.js`) is itself a 1790-line god-class with 14 prototype extensions re-opening it.
 
 Ship correctness (stale test, divergent bounds, silent failures) before readability (helper extraction, god-class split).
 
@@ -20,7 +20,7 @@ Findings are tagged **[H]** high (bug or behavior risk), **[M]** medium (mainten
 
 ### Backend
 
-1. **[H] Stale scheduler test.** `server/cameraAnalysisScheduler.test.js` references `jitterSeconds` and `cachePaddingFactor` — neither field exists on the scheduler. Default interval is asserted at 25; code default is 30 (`cameraAnalysisScheduler.js:52`). The suite has been silently wrong since the last refactor.
+1. ~~**[H] Stale scheduler test.**~~ **Resolved 2026-08-25 in PR #218.** The assertions now cover only configuration the scheduler reads and use its actual 30-second default interval.
 
 2. ~~**[H] Divergent Uintah Basin bounds.**~~ **Resolved 2026-08-11.** All five copies now come from `server/geo/basinRegions.js`, which defines three nested extents (`BASIN_FLOOR`, `BASIN_PROPER`, `ROAD_SERVICE_AREA`) plus `inBox`/`regionFor`. The wide box was kept and renamed `ROAD_SERVICE_AREA`, since it exists to hold the approach passes; the fix was to stop calling its contents "the Uinta Basin". UDOT records are now tagged `region: 'floor' | 'basin' | 'approach'`, and `/road-weather/stations` takes an optional `?region=`. `trafficEventsService` moved onto the same extent, which recovered 6 events including a pilot-car operation on US-191 at Indian Canyon Summit. Covered by `server/__tests__/basinRegions.test.js`.
 
@@ -78,7 +78,7 @@ One PR per line. Severity tag in brackets. Order is a suggestion (correctness fi
 
 ```
 [x] PR1: remove dead code (roads.legacy.js, roads.js shim, _DEPRECATED method)
-[ ] [H] server: fix stale cameraAnalysisScheduler.test.js (jitterSeconds/cachePaddingFactor/interval=25 all wrong)
+[x] [H] server: fix stale cameraAnalysisScheduler.test.js (PR #218)
 [x] [H] server: unify Uintah Basin bounds (roadWeatherService + trafficEventsService + fetchMountainPasses)
 [ ] [H] server: remove getCompleteRoadData scheduler fallback at roadWeatherService.js:377-382
 [ ] [H] frontend: use utils.calculateDistance (Haversine) at RoadWeatherMap.js:627
