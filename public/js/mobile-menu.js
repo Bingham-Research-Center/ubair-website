@@ -10,7 +10,7 @@ function initializeMobileMenu() {
     // Create mobile menu toggle button with arrow
     const menuToggle = document.createElement('button');
     menuToggle.className = 'mobile-menu-toggle';
-    menuToggle.innerHTML = '<i class="fas fa-arrow-right"></i>';
+    menuToggle.textContent = '→';
     
     // Check if we're on the roads page - handle trailing slashes and query params
     const currentPath = window.location.pathname;
@@ -32,13 +32,13 @@ function initializeMobileMenu() {
         if (isActive) {
             // Close menu
             sidebarContainer.classList.remove('active');
-            menuToggle.innerHTML = '<i class="fas fa-arrow-right"></i>';
+            menuToggle.textContent = '→';
             menuToggle.setAttribute('aria-label', openLabel);
             menuToggle.classList.remove('clear');
         } else {
             // Open menu
             sidebarContainer.classList.add('active');
-            menuToggle.innerHTML = '<i class="fas fa-arrow-left"></i>';
+            menuToggle.textContent = '←';
             menuToggle.setAttribute('aria-label', closeLabel);
             menuToggle.classList.add('clear');
         }
@@ -82,7 +82,7 @@ function initializeMobileMenu() {
         link.addEventListener('click', function() {
             if (window.innerWidth <= 768) {
                 sidebarContainer.classList.remove('active');
-                menuToggle.innerHTML = '<i class="fas fa-arrow-right"></i>';
+                menuToggle.textContent = '→';
                 menuToggle.setAttribute('aria-label', openLabel);
             }
         });
@@ -96,7 +96,7 @@ function initializeMobileMenu() {
             if (window.innerWidth > 768) {
                 // Reset menu state on larger screens
                 sidebarContainer.classList.remove('active');
-                menuToggle.innerHTML = '<i class="fas fa-arrow-right"></i>';
+                menuToggle.textContent = '→';
                 menuToggle.setAttribute('aria-label', openLabel);
             }
         }, 250);
