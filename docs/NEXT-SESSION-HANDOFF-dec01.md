@@ -17,13 +17,17 @@ Where this section and a later one disagree, this one is newer.
   Industry and Expert each showed that file's text, at 1366 px and 390 px, with no failed
   request, console error or overflow. **Lifting the hold is John's word**; #406 and #408 close
   on it.
-- **#448 has two more commits.** `be9cb72` is for Copilot's four findings, each reproduced
+- **#448 has three more commits.** `be9cb72` is for Copilot's four findings, each reproduced
   first: raw HTML that hid behind a quoted bracket (and both outlook renderers ran it: they now
   have raw HTML off); the list rebuilt out of order and in place; short prose refused as a
   label; `--validate` passing a file the route refuses. `da82cf1` is for its review of that
   fix: the new label check stalled on a long line (4 s at 40 KB), as an older pattern on the
   `Issued:` line did; a code fence is now refused; the script quotes the paths it prints.
-  Threads resolved, CI green, 1,283 tests in 85 suites. Waits on John's OK, then #449, then
+  `e53923a`: `###Day` with no space is no longer a heading (repeated, it took seconds to
+  refuse). Copilot's fourth pass, on `e53923a` at 04:08Z, has no open issue; all five threads
+  are resolved, CI is green, and the suite is 1,283 tests in 85 suites. Two rules in that PR
+  are still John's to confirm: a name stamped more than a day ahead is refused, and the
+  `Issued:` line must say the same minute as the filename. Waits on his OK, then #449, then
   this PR. Copilot reviews again after every push: read the newest review before merging.
 - **The email PR is up as draft #451**; the roads fixes are #452 and #453, CI green on each.
   Every pair of the six open branches merges cleanly.
