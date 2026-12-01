@@ -11,7 +11,7 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
 | Where the session runs | What it can do | Read first |
 |---|---|---|
 | **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews; no sudo, no route to prod | the newest `docs/NEXT-SESSION-HANDOFF-*.md` |
-| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/CHPC-INGEST-HANDOFF-nov21.md` (asks P25–P28), then `docs/NWP-PRODUCER-HANDOFF-nov20.md` (P1–P24) |
+| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md`: §0 is every ask (P1–P29) and its state |
 | Prod box (root) | JRL only: prod deploys | "Deploying" below |
 | Any laptop or VM copy | read and draft; never the source of truth | this file |
 
@@ -115,14 +115,15 @@ primary, the rest best-effort mirrors); files are served at `/api/static/*`.
   than 3 h is not shown, except co-op snow depth (30 h), as `mapShared.js` sets.
 - **The maps read only the newest `map_obs_*` file.** A second observations producer must merge
   into CHPC's file or agree its own prefix first, or the two take turns on the map (ask P24).
-- **Neither Synoptic token sees outside Utah**, and no page uses the site's own: everything
-  shown comes from CHPC's files. CHPC already requests Rangely `K4V0` and the Colorado Dinosaur
-  stations `DNOC2` and `SURC2`; `config.js` names them and they appear by themselves once the
-  feed carries them. Wyoming is not requested. Keyless sources for the edges are in the
-  handoff; none is wired, by JRL's choice.
+- **No page uses the site's own Synoptic token**: everything shown comes from CHPC's files.
+  CHPC's feed has carried Rangely `K4V0` and the Colorado Dinosaur stations `DNOC2` and `SURC2`
+  since 26 Nov 2026 (`config.js` names them; before that Synoptic refused Colorado). Wyoming
+  is not requested. Keyless sources for the edges are in the producer handoff (§9); none is
+  wired, by JRL's choice.
 - **Check the payload, not the manifest, before relying on a variable.** The manifest declares
   `relative_humidity`, yet no observation file has it: derive it with `met.js`. Checked against
-  the files after brc-tools #76–#78 (21 Nov 2026; `docs/CHPC-INGEST-HANDOFF-nov21.md` §1):
+  the files after brc-tools #76–#78 (21 Nov 2026) and again on 1 Dec
+  (`docs/NWP-PRODUCER-HANDOFF-nov20.md` §0):
   - `visibility` is **in statute miles**, the one variable not in SI. A `wind_gust` row can be
     hours older than the station's other rows (sent only while gusting): read its `date_time`.
   - HRRR `wind_u/v` and the waypoint directions are relative to true north. Older runs are
@@ -130,9 +131,13 @@ primary, the rest best-effort mirrors); files are served at `/api/static/*`.
   - Surface layers: `snowfall_1h_mm` is a running total of snow depth since the run began
     (`runningTotalForHour` in `public/js/hrrrFields.js` guards older runs); `rainfall_1h_mm`
     is hourly.
-  - **Unconfirmed:** `road-forecast` `precip_1hr` should now be hourly, but no wet run has
-    shown it. Until one does, use `precip_type` for "is it snowing" and show no amount. The
-    KVEL crosswind rotation is unconfirmed too.
+  - `road-forecast` `precip_1hr` is the hourly amount in runs since 21 Nov 2026 (seen in the
+    wet runs of 28 Nov to 1 Dec: the series fall as well as rise) and a running total in every
+    older file, so never sum or threshold it across that date. `/roads` reads it as an hourly
+    amount. The homepage precip tile and the weather page's elevation table still show
+    `precip_type` only; an amount there is new work with thresholds from JRL, not a fix.
+  - **Unconfirmed in the delivered files:** the KVEL crosswind rotation (CHPC confirmed it
+    from an archive run on 21 Nov; no windy run has shown it here).
 - **Derive in the browser only by a standard formula, from fields whose units the file
   states**, and say so on the page (`public/js/mapLayers.js`: wind chill, totals, extremes).
   Anything that needs a field we are not sent belongs at CHPC. JRL asks what a feature costs
