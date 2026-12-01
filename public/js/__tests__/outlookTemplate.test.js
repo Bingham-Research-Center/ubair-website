@@ -188,6 +188,10 @@ describe('validateOutlook', () => {
             filled().replace('Nothing more to add.', '< '.repeat(n / 2)),
             filled().replace('Nothing more to add.', '[A'.repeat(n / 2)),
             filled().replace('Nothing more to add.', '`'.repeat(n)),
+            // Headings by the thousand, real ones and ones with no space after the marks.
+            filled() + '###Day 1-5\n'.repeat(n / 11),
+            filled() + '### Day 1-5\n'.repeat(n / 12),
+            filled() + '#\n'.repeat(n / 2),
         ];
         const started = Date.now();
         for (const markdown of cases) validateOutlook(markdown, { filename: FILE, now: NOW });
@@ -241,6 +245,8 @@ describe('validateOutlook', () => {
         expect(errorsOf(twice)).toContain('Day 1–5: 2 headings; an outlook has one');
         // A hyphen in place of the en dash is read the same way, as the ozone tile reads it.
         expect(errorsOf(filled().replace(/Day (\d+)–(\d+)/g, 'Day $1-$2'))).toEqual([]);
+        // "###Day" with no space is not a heading in Markdown: the page would show it as text.
+        expect(errorsOf(filled().replace('### Day 6–10', '###Day 6–10'))).toContain('Day 6–10: no "### Day 6–10 (...)" heading');
     });
 
     test('each window needs exactly one risk line and one confidence line, as written', () => {

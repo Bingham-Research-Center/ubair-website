@@ -196,7 +196,10 @@ const blockName = ([from, to]) => `Day ${from}–${to}`;
 
 /** The lines under the "### Day a–b" heading, up to the next heading of any level. */
 function blockSections(lines, [from, to]) {
-    const heading = new RegExp(`^###\\s*Day\\s*${from}\\s*[–-]\\s*${to}\\b`);
+    // "### " with its space, as Markdown, HEADING_RE below and the ozone tile all require.
+    // "###Day 1–5" is a line of text to all three; counted as a heading here, it started a
+    // section that nothing ended, and thousands of them took seconds to refuse.
+    const heading = new RegExp(`^###\\s+Day\\s*${from}\\s*[–-]\\s*${to}\\b`);
     const sections = [];
     lines.forEach((line, index) => {
         if (!heading.test(line)) return;
