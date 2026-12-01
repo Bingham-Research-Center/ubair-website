@@ -6,7 +6,7 @@ agent starting cold. Written about 02:15Z, while the work was still going on: **
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
 
-## 0. Since 06:40Z (checked at 16:55Z): v2.0.1 is on basinwx.com
+## 0. Since 06:40Z (checked at 17:10Z): v2.0.1 is on basinwx.com
 
 Where this section and a later one disagree, this one is newer. It was written from the prod
 box, in a session John opened there as root.
@@ -15,17 +15,17 @@ box, in a session John opened there as root.
 |---|---|---|
 | `ops` | 2.0.1, tag `v2.0.1`, release published | `404297c` |
 | www.basinwx.com | **2.0.1** (`probe.py`: `release matches newest tag v2.0.1`) | `404297c`, started 1 Dec 16:42Z |
-| `dev` | 2.0.1 until #466 merges, then 2.1.0-dev | `211a950` |
+| `dev` | 2.1.0-dev | `3871599`, plus this PR |
 | www.basinwx.dev | 2.1.0-dev, **without the sash** | `847bb3f`, started 1 Dec 06:33Z |
-| `main` | v2.0.0 (`d70e852`) until #465 merges | |
+| `main` | v2.0.1 | `2745391` |
 
 - **Done, each on John's OK:** v2.0.0 deployed to prod at 06:41Z (steps 1 and 2 of §0a are
   finished: #461 is merged). Then the launch sash #462 (`86467c1`), the strip #463
   (`211a950`), the promotion #464 (`ops` `404297c`, its tree the same as `dev`'s), the tag and
-  release `v2.0.1`, and the prod deploy at 16:42Z with a clean pm2 restart and no `pm2 save`.
-- **Open when this was written:** #465 (`ops` into `main`, v2.0.1) and #466 (`dev` back to
-  `2.1.0-dev`), both waiting on John's OK by number. Check `gh pr list`.
-- **`.dev` needs a deploy on the dev box** (the prod box has no route to it), after #466:
+  release `v2.0.1`, the prod deploy at 16:42Z with a clean pm2 restart and no `pm2 save`,
+  #465 (`ops` into `main`, `2745391`), the reopen #466 (`3871599`), and this PR. **The v2.0.1 train is
+  finished.**
+- **`.dev` needs a deploy on the dev box** (the prod box has no route to it):
   `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`, then the clean pm2
   restart in `CLAUDE.md`. Until then `.dev` is behind prod by the sash.
 - **The launch sash.** "Version 2! Newly launched Dec 2026" across the top-right corner of
