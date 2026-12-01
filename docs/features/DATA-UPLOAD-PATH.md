@@ -130,7 +130,8 @@ they will tell you what else to update.
 - **Three words that are not "late":** `unscheduled` (nobody promised a time, such as a
   written outlook), `dormant` (a winter-only product out of season) and `no_data` (this
   server has never been sent one).
-- The server does not check most files against the manifest. Only `llm_forecasts` is checked.
+- The server does not check most files against the manifest. Two kinds are checked, and refused
+  with the reasons: `llm_forecasts`, and an ozone outlook (a `.md` sent to `outlooks`).
 
 ## Related issues
 

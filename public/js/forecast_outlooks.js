@@ -6,8 +6,11 @@ document.addEventListener("DOMContentLoaded", function() {
         return;
     }
 
+    // Raw HTML stays off: the result goes into innerHTML, so a tag in an outlook would run in
+    // every visitor's browser. The upload check refuses HTML too, but files already on disk
+    // never passed it; with this off a tag is shown as its own text.
     const md = markdownit({
-        html: true,
+        html: false,
         linkify: true,
         typographer: true
     });
@@ -91,61 +94,6 @@ document.addEventListener("DOMContentLoaded", function() {
                     }
                 });
             }
-        });
-
-        // Handle Extended Discussion section
-        handleExtendedDiscussion();
-    }
-
-    function handleExtendedDiscussion() {
-        // Find the Extended Discussion header (h1 with "Extended discussion")
-        const headers = document.querySelectorAll('.markdown-content h1, .markdown-content h2');
-        headers.forEach(header => {
-            if (header.textContent.toLowerCase().includes('extended discussion')) {
-                createCollapsibleSection(header);
-            }
-        });
-    }
-
-    function createCollapsibleSection(header) {
-        // Create wrapper
-        const wrapper = document.createElement('div');
-        wrapper.className = 'extended-discussion collapsed'; // Start collapsed
-
-        // Create header
-        const collapsibleHeader = document.createElement('div');
-        collapsibleHeader.className = 'extended-discussion-header';
-
-        const toggle = document.createElement('div');
-        toggle.className = 'extended-discussion-toggle';
-
-        const title = document.createElement('h2');
-        title.className = 'extended-discussion-title';
-        title.textContent = header.textContent;
-
-        collapsibleHeader.appendChild(toggle);
-        collapsibleHeader.appendChild(title);
-
-        // Create content container
-        const content = document.createElement('div');
-        content.className = 'extended-discussion-content';
-
-        // Move all content after the header until next major section or end
-        let nextEl = header.nextElementSibling;
-        while (nextEl && !nextEl.matches('h1, hr[style*="2.5rem"]')) {
-            const elementToMove = nextEl;
-            nextEl = nextEl.nextElementSibling;
-            content.appendChild(elementToMove);
-        }
-
-        // Replace original header with collapsible version
-        wrapper.appendChild(collapsibleHeader);
-        wrapper.appendChild(content);
-        header.parentNode.replaceChild(wrapper, header);
-
-        // Add click handler
-        collapsibleHeader.addEventListener('click', function() {
-            wrapper.classList.toggle('collapsed');
         });
     }
 
