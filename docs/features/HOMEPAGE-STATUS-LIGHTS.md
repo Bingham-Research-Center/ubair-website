@@ -76,9 +76,10 @@ as a whole day needs the 48-hour point forecast (producer ask P13).
 
 - **Gusts and cold are read below 7,500 ft, new snow below 5,900 ft.** Higher ground is the
   roads light's job.
-- **New snow is the rise in the model's snow depth**, not its precipitation amount, which is a
-  running total with an hourly name (producer ask P9). Snow already on the ground does not
-  count, and neither does melting.
+- **New snow is the rise in the model's snow depth**, not its precipitation amount. That
+  amount was a total since the run began until 21 Nov 2026 and has been hourly since (producer
+  ask P9); the rule was written before then and still reads the depth. Snow already on the
+  ground does not count, and neither does melting.
 - **Cold is the wind chill** (the National Weather Service formula), or the air temperature
   itself when the wind is under 3 mph: a still night in a cold pool is cold with no wind
   chill at all, and the tile then says "Temperature", not "Wind chill".
@@ -145,8 +146,9 @@ on the homepage, because here the symbol is the data.
 
 - It is a **forecast**, from the HRRR model's precipitation type at 17 points along the
   highways, and "Why" says so. It is not a measurement.
-- It shows the **kind** of precipitation, not how much. The amount field in that file is a
-  running total since the model run began, so it is not used.
+- It shows the **kind** of precipitation, not how much. The amount in that file was a total
+  since the model run began until 21 Nov 2026 and has been hourly since. Showing an amount is
+  new work that needs thresholds from John, not a fix.
 - If the newest forecast is too old to cover the next six hours, the tile says the forecast is
   unavailable.
 
