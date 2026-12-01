@@ -9,8 +9,7 @@ const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
 // `return null` paths for an expired entry and for a missing file).
 const coldDiskCache = async () => null;
 
-// Stub that mimics a miss on the 2h lookup but a hit on the 24h rate-limit fallback, so the
-// test actually exercises the rate-limit branch rather than returning early.
+// Stub that answers only the 24h last-good lookup, the one the rate-limit branch makes.
 const warmOnlyAtTwentyFourHours = (rows) => async (_key, maxAge) =>
     maxAge === TWENTY_FOUR_HOURS ? rows : null;
 

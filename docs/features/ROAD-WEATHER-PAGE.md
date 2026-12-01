@@ -58,6 +58,14 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
 - **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
   read and is no longer labelled. The map says "Showing cached road conditions" only when a
   request has failed and it is drawing the last roads it was sent.
+- **Closures and advisories are asked for every five minutes (#419).** They were kept for two
+  hours: the five-minute job read its own stored copy, so UDOT was asked 12 times a day (the
+  app's log, 30 Nov) and a closure could take two hours to reach this page and the homepage's
+  "Roads now" tile. A list is now kept four minutes (`FEED_FRESH_SECONDS` in
+  `server/trafficEventsService.js`), so every run of the job asks. The cost is two more
+  requests to UDOT every five minutes, 24 an hour against its limit of 600; a run that makes
+  both took 226 ms on the dev box. The advisories panel says "feed unavailable" and marks a
+  report "cached" only when UDOT has not answered and it is showing the last list it was sent.
 
 ## Known problems (not yet fixed)
 
@@ -68,8 +76,6 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
   changed; a run from before 28 Nov, if one is ever replayed, is still a total.
 - **A station that reports less often than every 45 minutes drops off the page between
   reports.** On 1 Dec that was I-80 at Tollgate Canyon (last report 189 minutes old).
-- **Travel advisories still say "showing cached reports" for a read inside their cache.**
-  `server/trafficEventsService.js` has the same habit the road data had.
 - **It is a long page on a phone** (#238), and the legend is awkward there (#71).
 
 ## What is parked

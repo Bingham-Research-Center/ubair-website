@@ -131,17 +131,16 @@ describe('Basin filtering on every alert cache path', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
-    it.each(['fresh', 'memory', 'disk', 'rate limit', 'outage'])('preserves covered closures and excludes junction-only routes on %s feeds', async mode => {
+    it.each(['fresh', 'memory', 'rate limit', 'outage'])('preserves covered closures and excludes junction-only routes on %s feeds', async mode => {
         const records = [
             { id: 71, regions: ['Uintah County'], message: 'US-40 closed from Jensen to the Colorado state line.' },
             { id: 72, roadwayName: 'US-40', county: 'Wasatch', message: 'Closed at MP 30.', notes: 'Detour through Provo.' },
             { id: 73, message: 'I-80 at the US-40 junction is closed.', regions: ['Northeastern Utah'] }
         ];
         if (mode === 'memory') memoryCache.set('udot_alerts', records);
-        else if (mode === 'disk') service.loadFromDiskCache.mockResolvedValue(records);
         else if (mode === 'rate limit' || mode === 'outage') {
             if (mode === 'rate limit') service.lastApiCalls.set('alerts', now);
-            service.loadFromDiskCache.mockResolvedValueOnce(null).mockResolvedValueOnce(records);
+            service.loadFromDiskCache.mockResolvedValue(records);
             fetchMock.mockResolvedValue({ ok: false, status: 503 });
         } else fetchMock.mockResolvedValue({ ok: true, json: async () => records.map(record => ({
             Id: record.id, Message: record.message, Notes: record.notes, Regions: record.regions,
@@ -152,20 +151,22 @@ describe('Basin filtering on every alert cache path', () => {
 
     it('filters memory cache hits', async () => {
         memoryCache.set('udot_alerts', cached);
-        // Memory hits also carry cache provenance (roads fallback fix, batch A).
-        expect(await service.fetchUDOTAlerts()).toEqual([{ ...basin, cached: true }]);
+        // A read from memory is a read of a healthy feed: nothing is marked cached (#419).
+        expect(await service.fetchUDOTAlerts()).toEqual([basin]);
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('filters disk cache hits', async () => {
+    it('filters the last list on disk when UDOT does not answer, and marks it cached', async () => {
+        fetchMock.mockResolvedValue({ ok: false, status: 503 });
+        jest.spyOn(console, 'error').mockImplementation(() => {});
         service.loadFromDiskCache.mockResolvedValue(cached);
         expect(await service.fetchUDOTAlerts()).toEqual([{ ...basin, cached: true }]);
-        expect(fetchMock).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('filters the stale cache used during rate limiting', async () => {
         service.lastApiCalls.set('alerts', now);
-        service.loadFromDiskCache.mockResolvedValueOnce(null).mockResolvedValueOnce(cached);
+        service.loadFromDiskCache.mockResolvedValue(cached);
         expect(await service.fetchUDOTAlerts()).toEqual([{ ...basin, cached: true }]);
         expect(fetchMock).not.toHaveBeenCalled();
     });

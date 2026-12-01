@@ -25,9 +25,7 @@ describe('TrafficEventsService rate-limit fallbacks', () => {
         const service = new TrafficEventsService();
         const staleEvents = [{ id: 'cached-event' }];
         service.lastApiCalls.set('events', Date.now());
-        jest.spyOn(service, 'loadFromDiskCache')
-            .mockResolvedValueOnce(null)
-            .mockResolvedValueOnce(staleEvents);
+        jest.spyOn(service, 'loadFromDiskCache').mockResolvedValue(staleEvents);
 
         await expect(service.fetchUDOTTrafficEvents()).resolves.toEqual(staleEvents.map(row => ({ ...row, cached: true })));
     });
@@ -44,9 +42,7 @@ describe('TrafficEventsService rate-limit fallbacks', () => {
         const service = new TrafficEventsService();
         const staleAlerts = [{ id: 'cached-alert', regions: ['Uintah County'] }];
         service.lastApiCalls.set('alerts', Date.now());
-        jest.spyOn(service, 'loadFromDiskCache')
-            .mockResolvedValueOnce(null)
-            .mockResolvedValueOnce(staleAlerts);
+        jest.spyOn(service, 'loadFromDiskCache').mockResolvedValue(staleAlerts);
 
         await expect(service.fetchUDOTAlerts()).resolves.toEqual(staleAlerts.map(row => ({ ...row, cached: true })));
     });
