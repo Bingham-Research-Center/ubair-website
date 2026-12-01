@@ -4,7 +4,8 @@
 
 ### Type: Minor - The wind frame and a producer stamp may be sent; the surface layers are hourly; Clyfar's three undeclared families are declared
 
-**Summary:** Answers the three asks in `docs/CHPC-INGEST-REPLY-nov21.md` (website #430): P26,
+**Summary:** Answers the three asks in CHPC's reply of 21 Nov (website #430; since folded into
+`docs/NWP-PRODUCER-HANDOFF-nov20.md` §10): P26,
 P11 and P28. Every key added is optional, and no file the producers send today is refused or
 read differently.
 

@@ -2,7 +2,8 @@
 
 **Status: PERMANENT.** This file does not expire and carries no date suffix. It describes the
 interface between the `brc-tools` producers on CHPC and the two basinwx receivers. Open work
-lives in `WEBSITE-BRCTOOLS-OPEN-ASKS.md` (repo root) — keep the two separate, and do not fold
+lives in `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0 (the root ledger
+`WEBSITE-BRCTOOLS-OPEN-ASKS.md` was folded into it on 2026-12-01) — keep the two separate, and do not fold
 transient state back into this file.
 
 **Supersedes** `WEBSITE-BRCTOOLS-HANDOFF-aug13.md` and `WEBSITE-BRCTOOLS-HANDOFF-aug25.md`

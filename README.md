@@ -12,10 +12,9 @@ researchers, and policymakers.
 ## Picking the work up
 - **State of play** (versions, open PRs, what is parked, what comes next): the newest
   `docs/NEXT-SESSION-HANDOFF-*.md`. The date is in the name; each one replaces the last.
-- **On CHPC** (producer work in `brc-tools`):
-  [`docs/CHPC-INGEST-HANDOFF-nov21.md`](docs/CHPC-INGEST-HANDOFF-nov21.md), then
-  [`docs/NWP-PRODUCER-HANDOFF-nov20.md`](docs/NWP-PRODUCER-HANDOFF-nov20.md): the asks, in
-  order, and how to check an upload landed.
+- **On CHPC** (producer work in `brc-tools`, `brc-ffion` and the ADS-B hub):
+  [`docs/NWP-PRODUCER-HANDOFF-nov20.md`](docs/NWP-PRODUCER-HANDOFF-nov20.md): every ask and
+  its state in §0, and how to check an upload landed.
 - Rules for AI agents: `CLAUDE.md`.
 
 ## What's here
@@ -35,7 +34,7 @@ how to read it) and ends with where the code and tests are. Words you do not kno
 
 | Feature | In one line | Where it stands (24 Nov 2026) | Read more | Issues |
 |---|---|---|---|---|
-| **Air-quality maps** | Homepage and Live AQ maps show each station's own readings (never a neighbour's), grey when nothing recent, under one short ozone legend. Rangely and Dinosaur, Colorado, appear by themselves once Synoptic opens Colorado | Live | `public/js/config.js` (the station list) | #423 |
+| **Air-quality maps** | Homepage and Live AQ maps show each station's own readings (never a neighbour's), grey when nothing recent, under one short ozone legend. Rangely and Dinosaur, Colorado, have reported since 26 Nov | Live | `public/js/config.js` (the station list) | #423 |
 | **Homepage status lights** | Five tiles: weather alerts, what is forecast for the next part of the day, ozone risk, road trouble, and rain or snow by elevation | Live | [HOMEPAGE-STATUS-LIGHTS](docs/features/HOMEPAGE-STATUS-LIGHTS.md) | #403 |
 | **Weather forecast page** | Alerts; a forecast for your town hour by hour, checked against its weather station; the Basin in profile; where rain turns to snow; then a map in colour bands with a time slider | Live | [WEATHER-FORECAST-PAGE](docs/features/WEATHER-FORECAST-PAGE.md) | #407, #101 |
 | **NWS weather alerts** | One honest source of official alerts for every page: a failed check never reads as "no alerts" | Live | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) | #404 |
@@ -52,7 +51,8 @@ how to read it) and ends with where the code and tests are. Words you do not kno
 - **"Waits on the producers"** means the website side is ready or planned, and the computers
   that make the data have work to do first. Their list:
   [`docs/NWP-PRODUCER-HANDOFF-nov20.md`](docs/NWP-PRODUCER-HANDOFF-nov20.md).
-- The whole plan, with its reasons: [`docs/NWP-DASHBOARD-PLAN-nov20.md`](docs/NWP-DASHBOARD-PLAN-nov20.md).
+- The plan these features came from was folded into the issues and the producer list on
+  1 Dec: `git show ecd857b:docs/NWP-DASHBOARD-PLAN-nov20.md`.
 - This table is a snapshot. Delete it, or fold it into "What's here", once v2.0.0 is out.
 
 ## Architecture (one paragraph)

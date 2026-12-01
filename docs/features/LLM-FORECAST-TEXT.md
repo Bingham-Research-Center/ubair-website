@@ -89,4 +89,4 @@ Every sample begins "SAMPLE TEXT, NOT A FORECAST." and goes stale after 6 to 12 
 ## Related issues
 
 #402 the upload check · #405 the renderer · #406, #408, #410, #411 the placements · the full
-plan: `docs/NWP-DASHBOARD-PLAN-nov20.md`
+plan (retired 1 Dec 2026): `git show ecd857b:docs/NWP-DASHBOARD-PLAN-nov20.md`
