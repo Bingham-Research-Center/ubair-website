@@ -1,6 +1,6 @@
 {
   "name": "ubair-website",
-  "version": "2.0.1",
+  "version": "2.1.0-dev",
   "description": "Uintah Basin Air Quality Website",
   "main": "server/server.js",
   "type": "module",
