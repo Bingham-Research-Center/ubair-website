@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
+import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
@@ -37,6 +38,17 @@ function decodePolyline(encoded) {
         points.push([lat / 1e5, lng / 1e5]);
     }
     return points;
+}
+
+/**
+ * Is this point on the Basin floor, by the box the homepage lights use? The UDOT feeds are
+ * fetched for a much wider area (passes, the Wasatch Back, the north slope), which the map
+ * shows; the page's Basin summary must speak for the Basin only. UDOT gives a position and no
+ * elevation, so the box is the whole test, as it is for the homepage's road-station gusts.
+ */
+export function onBasinFloor(lat, lng) {
+    return Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east;
 }
 
 class RoadWeatherService {
@@ -675,13 +687,17 @@ class RoadWeatherService {
                 sources,
                 segments: allRoadSegments,
                 cameras: cameras,
-                stations: weatherStations,
-                cameraDetections: cameraSnowDetections,
+                // Everything is still sent, for the map. `basinFloor` marks what the Basin
+                // summary may use: a camera on SR-150 at milepost 50 once made it say "Snow".
+                stations: weatherStations.map(station => (
+                    { ...station, basinFloor: onBasinFloor(station.lat, station.lng) })),
+                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(detection => (
+                    { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
                 hrrrAvailable: hrrrForecast !== null,
                 totalRoads: allRoadSegments.length,
                 totalCameras: cameras.length,
                 totalStations: weatherStations.length,
-                cameraAnalyzedLocations: cameraSnowDetections.length,
+                cameraAnalyzedLocations: Array.isArray(cameraSnowDetections) ? cameraSnowDetections.length : 0,
                 monitoredRoads: roadSegments.length,
                 additionalRoads: additionalSegments.length,
                 lastUpdated: sources.roads.lastUpdated

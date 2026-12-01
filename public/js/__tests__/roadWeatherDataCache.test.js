@@ -17,7 +17,7 @@ function browser(fetch) {
     return { context, cache: vm.runInContext('roadWeatherDataCache', context) };
 }
 
-const payload = { segments: [], stations: [{ name: 'Station', lastUpdated: '2026-09-15T05:00:00Z' }], cameras: [], cameraDetections: [] };
+const payload = { segments: [], stations: [{ name: 'Station', basinFloor: true, lastUpdated: '2026-09-15T05:00:00Z' }], cameras: [], cameraDetections: [] };
 const response = () => ({ ok: true, json: async () => payload });
 
 describe('shared road weather data', () => {
