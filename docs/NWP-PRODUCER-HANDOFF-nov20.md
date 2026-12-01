@@ -77,7 +77,8 @@ A-numbers are the old ledger's (§10).
 
    | Dev-only today | Why | Ends when |
    |---|---|---|
-   | The **first** `llm_forecasts` and `aircraft` files | Both boxes accept and check them (`.com` runs v1.8.1, manifest 2.5.0), and production already has the page code, so a file sent to both shows on basinwx.com at once. Send the first to `.dev`, look at it there, then send to both | John has seen the first file on `.dev` |
+   | The **first** `llm_forecasts` file | Both boxes accept it and check it against its contract (`.com` runs v1.8.1, manifest 2.5.0), and production already has the page code, so a file sent to both shows on basinwx.com at once. Send the first to `.dev`, look at it there, then send to both | John has seen the first file on `.dev` |
+   | The **first** `aircraft` file | Both boxes accept the dataType, but nothing checks the file (no schema is pinned, contract §5e) and no page reads it, so a bad file is not refused and a good one shows nowhere. Send the first to `.dev` and read it back from `/api/static/aircraft/` | Its family has a manifest entry and a schema, and John has seen the file on `.dev` |
    | `forecast_rrfs_surface_layers_*` (in `forecasts`) | A hand-run draft, not a product: one RRFS run (init 2026-11-21 00Z) sent on 21 Nov with `--server-url https://www.basinwx.dev`. Same schema as the HRRR surface layers with `"model": "rrfs"`. Nothing reads it, no cron sends it, the manifest does not list it | The manifest gains an RRFS product and a page draws it; until then nobody should schedule it |
 
    Pin with `BASINWX_API_URLS="https://www.basinwx.dev"` in that job's wrapper
@@ -543,7 +544,7 @@ What is still useful from the 21 Nov ingest handoff, CHPC's reply to it and the 
 | A4 | Declared cadence against actual | Answered 21 Nov: the crontab runs in Mountain time with no `CRON_TZ` (§2a); manifest 2.4.0 took the real schedules. Whether the crons move to UTC is O5 |
 | A5 | `llm_outlooks` and `images` to `.dev` | Done: P1 |
 | A6 | Prove failure is loud | **Open** (§0): point the uploader at a host with a low body limit and confirm a non-zero exit, no index, and that a person was told |
-| A7 | Are single missed cycles detected upstream? | The retry covers a blip; re-sending a missed run is P25's second half (O4). From outside, `GET /api/health/ingest` and `/api/monitoring/freshness` judge each product on its own schedule |
+| A7 | Are single missed cycles detected upstream? | The retry covers a blip; re-sending a missed run is P25's second half (O4). From outside, `GET /api/monitoring/freshness` is the one that judges each product on its own schedule. `GET /api/health/ingest` only says whether anything at all was accepted in the last 30 minutes, so the five-minute observations keep it green while Clyfar misses a cycle |
 | A9 | Retention on the boxes | R4, website #168 |
 | A11 | `road-forecast`'s real cadence in the manifest | Done: `20 * * * *` since 2.4.0 |
 

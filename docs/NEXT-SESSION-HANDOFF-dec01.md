@@ -6,6 +6,38 @@ agent starting cold. Written about 02:15Z, while the work was still going on: **
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
 
+## 0. Since 02:15Z (checked at 03:50Z)
+
+Where this section and a later one disagree, this one is newer.
+
+- **The gate's two conditions (§1) are met.** `llm_forecast_ffion_20261201_0247Z.json` came
+  from notchpeak1 at 02:49:53Z, accepted first time, to `.dev` only (the upload log; `.com` has
+  no `llm_forecasts` directory). `probe.py` showed `llm_forecasts` fresh on `.dev`. In a
+  browser, the homepage and `/forecast_weather` each showed the three-tab block, and Public,
+  Industry and Expert each showed that file's text, at 1366 px and 390 px, with no failed
+  request, console error or overflow. **Lifting the hold is John's word**; #406 and #408 close
+  on it.
+- **#448 has a second commit** (`be9cb72`) for Copilot's four findings, each reproduced first:
+  raw HTML that hid behind a quoted bracket (and both outlook renderers ran it: they now have
+  raw HTML off); the list rebuilt out of order and in place; short prose refused as a label;
+  `--validate` passing a file the route refuses. Threads resolved, CI green, 1,280 tests in 85
+  suites. Waits on John's OK, then #449, then this PR.
+- **The email PR is up as draft #451**; the roads fixes are #452 and #453, CI green on each.
+  Every pair of the six open branches merges cleanly.
+- **The corrected 30 Nov 12Z LLM outlook** (Markdown and PDF) reached `.dev` from notchpeak1 at
+  02:45Z.
+- **The 12 Nov test outlook stays on `.dev`** (John, 1 Dec, as the brc-ffion agent's note on
+  #448 records it). Nothing was decided there about the copy on `.com`.
+- **brc-ffion:** #1 has now run on CHPC (Sonnet, effort medium; its number check refused the
+  first attempt for two snow depths it could not support, and passed the second). The prompt
+  bundle is PR #2. From its agent, not checked here: Clyfar exports the local-day maximum of
+  its forecast values and takes no rolling eight-hour average, so the agent recommends the text
+  stop comparing them with the 70 ppb eight-hour standard and that the sensitive-groups trigger
+  be decided as science, not wording; the four AQI bands it quotes agree with EPA's table.
+- **Untracked on the dev box:** `public/api/static/llm_forecasts/` is not in `.gitignore`, so
+  `git status` in the live checkout lists it. Never `git add -A` there; the one-line ignore is
+  not in any PR yet.
+
 ## 1. The gate
 
 **v2.0.0 is held until a real Ffion tabs file renders on basinwx.dev** (John, 1 Dec). "Real"
@@ -94,21 +126,22 @@ comment after it.
   ```bash
   cd <brc-ffion> && git fetch && git checkout feat/tabs-run
   python -m ffion tabs --source https://www.basinwx.com --out ~/ffion-out --dry-run   # digest only
-  python -m ffion tabs --source https://www.basinwx.com --out ~/ffion-out
-  F=$(ls -t ~/ffion-out/llm_forecast_ffion_*.json | head -1)
-  BASINWX_API_URLS=https://www.basinwx.dev python -c "import sys; from brc_tools.download.push_data import load_config_urls, send_json_to_all; k, u = load_config_urls(); send_json_to_all(u, sys.argv[1], 'llm_forecasts', k)" "$F"
+  python -m ffion tabs --source https://www.basinwx.com --out ~/ffion-out \
+    && F=$(ls -t ~/ffion-out/llm_forecast_ffion_*.json | head -1) \
+    && BASINWX_API_URLS=https://www.basinwx.dev python -c "import sys; from brc_tools.download.push_data import load_config_urls, send_json_to_all; k, u = load_config_urls(); send_json_to_all(u, sys.argv[1], 'llm_forecasts', k)" "$F"
   ```
 
+  The last three lines are one command joined by `&&`: if the run fails, nothing is sent.
+  Unjoined, a failed run would send the newest file an earlier run left in `~/ffion-out`.
   **Send the first file to `.dev` only**, as the last line does: production has the page code
   too, so a file sent to both shows on basinwx.com at once.
 - **SMTP values** in `/srv/ubair-website/.env` once the email PR is up (the `OUTLOOK_EMAIL_*`
   names will be in that PR and in `.env.example`).
 - **Each merge by number**, each clean restart of `.dev`, and the prod deploy.
-- **The 12 Nov test outlook, overdue since 30 Nov (#253).** Still on `.dev` (seen on disk
-  1 Dec) and, by the same outlook age in the probe, on `.com`:
-  `rm public/api/static/outlooks/outlook_20261112_0337.md` under `/srv/ubair-website` (an agent
-  may, once John says) and under `/var/www/ubair-website` (root). The ozone tile then reads
-  grey, "not known", until the first real outlook.
+- **The 12 Nov test outlook (#253).** It stays on `.dev` (§0). On `.com` it is still there by
+  the outlook age in the probe, and is his to keep or remove:
+  `rm public/api/static/outlooks/outlook_20261112_0337.md` under `/var/www/ubair-website`
+  (root). The ozone tile already reads grey, "No current outlook", with the file in place.
 - **Three calls in brc-ffion #1:** the sensitive-groups threshold, whether Clyfar's ppb values
   are 8-hour averages, and the AQI ozone bands. Then the model (Sonnet by default).
 - Still his from before: Rangely on the homepage map (`home: true` on `K4V0`); #311 in the
