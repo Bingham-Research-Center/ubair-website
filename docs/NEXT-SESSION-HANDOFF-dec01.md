@@ -6,14 +6,57 @@ agent starting cold. Written about 02:15Z, while the work was still going on: **
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
 
-## 0. Since 02:15Z (checked at 05:40Z)
+## 0. Since 05:40Z (checked at 06:08Z): the train is staged
 
 Where this section and a later one disagree, this one is newer.
 
+- **`dev` is at `f254f25` and `.dev` serves it** (1.8.2-dev; `/api/health` says `a1de493`
+  because the commit is read at the 05:33Z start, and #454 was docs). `ops` and `main` are
+  v1.8.1. `probe.py` ok on both boxes at 05:45Z. The suite on `dev` is 1,301 tests in 86 suites.
+- **Three PRs are open and none is merged. Merge the strip last:**
+
+  | PR | What | State |
+  |---|---|---|
+  | #455 `fix/advisories-refresh` | The five-minute job always asks UDOT for closures and alerts; "cached" means UDOT did not answer | CI green; Copilot's one finding was right and is fixed in the second commit; its review of that commit recommends approval (06:07Z) |
+  | #456 `fix/snow-check-temperature` | The camera snow check no longer guesses a temperature | CI green; Copilot found nothing and leaves one call to John |
+  | #457 `chore/strip-dev-2.0.0` | `package.json` to `2.0.0`, nothing else (squash) | CI green; Copilot recommends approval |
+
+  The three merge cleanly with `dev` and with each other. With #455 and #456 in, #419 can close.
+- **Found: closures and advisories were up to two hours late, on production too.** The
+  five-minute job read its own stored copy, so UDOT was asked 12 times a day (the dev box's
+  log). The homepage's "Roads now" tile reads the same list. #455 is the fix; it is John's
+  call whether 2.0.0 waits for it.
+- **John's one call on #456:** with no temperature, judge the picture alone (as built) or give
+  no verdict for that camera.
+- **The promotion was checked against production's own files.** `ops`..`dev` is 26 commits in
+  52 files: no new package, no new `.env` key, no change to the upload types, and
+  `git merge-tree` exits 0. basinwx.com holds 11 outlooks from 2025–26 that `.dev` does not:
+  none has raw HTML, and all pass the new upload check.
+- **The point to bump, and to change boxes:**
+  1. Dev box: #455 and #456 merged or left for 2.0.1, each by number; `.dev` redeployed with a
+     clean restart (both change server code); the suite; `probe.py`; the pages at 1366 px and
+     390 px. After #455 the app's log should show `Making UDOT events API call` every five
+     minutes and `/api/traffic-events` should answer `status: available`.
+  2. Dev box: #457 squashed, the promotion PR opened and merged, the tag and the release (§6).
+  3. **Prod box, John as root:** the deploy in `CLAUDE.md`, then `probe.py` should say
+     `release matches newest tag v2.0.0`. The 12 Nov test outlook there is still his to keep
+     or remove (§7).
+  4. Dev box: `ops` into `main`, then `dev` reopened at `2.1.0-dev`.
+  5. **CHPC:** the tabs file to both boxes (v1.8.1 already accepts `llm_forecasts`, so this
+     does not wait for step 3; it shows on basinwx.com at once), and the three calls on
+     brc-ffion #1.
+- **Not done, and why:** the email PR #451 still waits on SMTP values. The handoff's "fallback
+  for the markdown script" is one of five libraries on eight pages that load from a CDN
+  (Leaflet, Plotly, markdown-it, PapaParse, lodash); serving them from the box means new
+  packages, so it stays in v2.1.0. The camera check's HRRR fallback takes the nearest forecast
+  point at any distance and of any age: a limit there would be a new rule, and is John's.
+
+## 0a. From 02:15Z to 05:40Z
+
 - **The hold is lifted** (John, 1 Dec, about 05:30Z), and #406 and #408 are closed. The
   release train in §6 can start once this PR is in: step 1 is otherwise done.
-- **`dev` is at `a1de493`: #448, #449, #450, #452 and #453 are merged**, each on John's OK by
-  number. **`.dev` serves it**, deployed on his OK with a clean pm2 restart, started
+- **By 05:40Z `dev` was at `a1de493`: #448, #449, #450, #452 and #453 are merged**, each on
+  John's OK by number. **`.dev` served it**, deployed on his OK with a clean pm2 restart, started
   05:33:06Z. Checked after: `probe.py` ok (manifest 2.6.0); all ten pages at 1366 px and 390 px
   with no failed request, console error or overflow; `/kiosk` redirects to `/`; `/roads` reads
   "Basin summary · 6 floor stations" from 34 current stations and no longer says "Cached road
