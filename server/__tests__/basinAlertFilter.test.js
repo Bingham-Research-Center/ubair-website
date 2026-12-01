@@ -7,6 +7,7 @@ jest.unstable_mockModule('node-fetch', () => ({ default: fetchMock }));
 jest.unstable_mockModule('node-cache', () => ({ default: class {
     get(key) { return memoryCache.get(key); }
     set(key, value) { memoryCache.set(key, value); }
+    del(key) { memoryCache.delete(key); }
 } }));
 const { default: TrafficEventsService } = await import('../trafficEventsService.js');
 

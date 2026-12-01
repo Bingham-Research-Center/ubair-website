@@ -4,10 +4,12 @@ import fs from 'fs/promises';
 import path from 'path';
 import { alertLocation, filterBasinAlerts, isAlertRelevantToBasin } from './basinAlertFilter.js';
 
-// How long a fetched list is served as current. The background job asks every five minutes
-// (server/backgroundRefresh.js); four minutes makes each of its runs a real request to UDOT.
-// This was two hours, so a closure could take two hours to reach the page and the roads light.
-export const FEED_FRESH_SECONDS = 240;
+// How long a list UDOT sent is served as current. The background job asks every five minutes
+// whatever is held here (`refresh: true`, server/backgroundRefresh.js), so a list is at most
+// five minutes old while the job runs; six lets a page request ask only once a run has been
+// missed. This was two hours, and the job read its own stored copy, so a closure could take
+// two hours to reach the page and the roads light.
+export const FEED_FRESH_SECONDS = 360;
 // How long the copy on disk may stand in for a feed that cannot be reached.
 const LAST_GOOD_MS = 24 * 60 * 60 * 1000;
 const cache = new NodeCache({ stdTTL: FEED_FRESH_SECONDS });
@@ -54,28 +56,34 @@ class TrafficEventsService {
     }
 
     async unavailableFeed(feed, cacheKey, cause) {
+        // The newest request failed, so what memory holds is no longer "current": without this
+        // the next read would call the feed available again.
+        cache.del(cacheKey);
         const snapshot = await this.loadFromDiskCache(cacheKey, LAST_GOOD_MS);
         if (snapshot !== null) return this.recordFeedStatus(feed, snapshot, 'cached', true);
         this.recordFeedStatus(feed, [], 'unavailable', true);
         throw Object.assign(new Error(`UDOT ${feed} feed unavailable`, { cause }), { statusCode: 503 });
     }
 
-    fetchUDOTAlerts() {
+    /** `refresh: true` asks UDOT even when a current list is held: the background job's call. */
+    fetchUDOTAlerts({ refresh = false } = {}) {
         // The page requests several views together; they must share the same refresh.
-        return this.pendingFeeds.alerts ??= this.loadUDOTAlerts().finally(() => { delete this.pendingFeeds.alerts; });
+        return this.pendingFeeds.alerts ??= this.loadUDOTAlerts(refresh).finally(() => { delete this.pendingFeeds.alerts; });
     }
 
-    async loadUDOTAlerts() {
+    async loadUDOTAlerts(refresh = false) {
         const cacheKey = 'udot_alerts';
 
         const fresh = cache.get(cacheKey);
-        if (fresh) return this.recordFeedStatus('alerts', filterBasinAlerts(fresh), 'available');
+        if (fresh && !refresh) return this.recordFeedStatus('alerts', filterBasinAlerts(fresh), 'available');
 
         // Rate limiting check
         const apiCallKey = 'alerts';
         const lastCall = this.lastApiCalls.get(apiCallKey);
         if (lastCall && (Date.now() - lastCall) < this.minCallInterval) {
             console.log('Rate limiting: Skipping UDOT alerts API call (too recent)');
+            // Asked under a minute ago: if that was answered, the answer stands.
+            if (fresh) return this.recordFeedStatus('alerts', filterBasinAlerts(fresh), 'available');
             return filterBasinAlerts(await this.unavailableFeed('alerts', cacheKey));
         }
 
@@ -147,21 +155,24 @@ class TrafficEventsService {
         return 'low';
     }
 
-    fetchUDOTTrafficEvents() {
-        return this.pendingFeeds.events ??= this.loadUDOTTrafficEvents().finally(() => { delete this.pendingFeeds.events; });
+    /** `refresh: true` asks UDOT even when a current list is held: the background job's call. */
+    fetchUDOTTrafficEvents({ refresh = false } = {}) {
+        return this.pendingFeeds.events ??= this.loadUDOTTrafficEvents(refresh).finally(() => { delete this.pendingFeeds.events; });
     }
 
-    async loadUDOTTrafficEvents() {
+    async loadUDOTTrafficEvents(refresh = false) {
         const cacheKey = 'udot_traffic_events';
 
         const fresh = cache.get(cacheKey);
-        if (fresh) return this.recordFeedStatus('events', fresh, 'available');
+        if (fresh && !refresh) return this.recordFeedStatus('events', fresh, 'available');
 
         // Rate limiting check
         const apiCallKey = 'events';
         const lastCall = this.lastApiCalls.get(apiCallKey);
         if (lastCall && (Date.now() - lastCall) < this.minCallInterval) {
             console.log('Rate limiting: Skipping UDOT events API call (too recent)');
+            // Asked under a minute ago: if that was answered, the answer stands.
+            if (fresh) return this.recordFeedStatus('events', fresh, 'available');
             return this.unavailableFeed('events', cacheKey);
         }
 

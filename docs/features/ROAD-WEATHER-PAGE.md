@@ -61,11 +61,13 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
 - **Closures and advisories are asked for every five minutes (#419).** They were kept for two
   hours: the five-minute job read its own stored copy, so UDOT was asked 12 times a day (the
   app's log, 30 Nov) and a closure could take two hours to reach this page and the homepage's
-  "Roads now" tile. A list is now kept four minutes (`FEED_FRESH_SECONDS` in
-  `server/trafficEventsService.js`), so every run of the job asks. The cost is two more
-  requests to UDOT every five minutes, 24 an hour against its limit of 600; a run that makes
-  both took 226 ms on the dev box. The advisories panel says "feed unavailable" and marks a
-  report "cached" only when UDOT has not answered and it is showing the last list it was sent.
+  "Roads now" tile. Every run of the job is now a request to UDOT, whatever is stored. A page
+  request reads the stored list and asks UDOT itself only if that list is more than six
+  minutes old, which means a run was missed (`FEED_FRESH_SECONDS` in
+  `server/trafficEventsService.js`). The cost is two requests to UDOT every five minutes, 24
+  an hour against its limit of 600; a run that makes both took 226 ms on the dev box. The
+  advisories panel says "feed unavailable" and marks a report "cached" only when the newest
+  request to UDOT failed and it is showing the last list it was sent.
 
 ## Known problems (not yet fixed)
 
