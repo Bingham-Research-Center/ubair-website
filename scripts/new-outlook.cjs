@@ -34,6 +34,12 @@ function fail(message) {
     return 1;
 }
 
+// A path as it can be pasted into a shell: quoted when it holds a space or anything else a
+// shell would read, so a printed command names the same file.
+function shellQuote(text) {
+    return /^[A-Za-z0-9_@%+=:,./~-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`;
+}
+
 function sameDirectory(a, b) {
     try {
         return fs.realpathSync(a) === fs.realpathSync(b);
@@ -89,7 +95,7 @@ async function draft(args) {
     if (fs.existsSync(outFile)) return fail(`${outFile} already exists`);
     fs.writeFileSync(outFile, body);
     console.log(`✓ Created ${outFile}`);
-    console.log(`  Fill in every [PLACEHOLDER], then: node scripts/new-outlook.cjs --publish ${outFile}`);
+    console.log(`  Fill in every [PLACEHOLDER], then: node scripts/new-outlook.cjs --publish ${shellQuote(outFile)}`);
     return 0;
 }
 
@@ -147,7 +153,7 @@ async function publish(file) {
     console.log(`
 Send it to both sites from CHPC (brc-tools, with DATA_UPLOAD_API_KEY and BASINWX_API_URLS set):
 
-  python -m brc_tools.download.push_outlook ${ready}
+  python -m brc_tools.download.push_outlook ${shellQuote(ready)}
 
 Each site checks it again, refuses it with the reasons if anything is wrong, and lists it at
 once at /forecast_outlooks. To correct it, edit the file and push the same name again.`);

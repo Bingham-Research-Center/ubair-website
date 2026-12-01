@@ -146,30 +146,48 @@ const HAS_PLACEHOLDER_RE = /\[[A-Z/ ]{3,}\](?!\()/;
 // The two Markdown autolinks, "<https://…>" and "<name@example.org>", are the only exceptions.
 // "< 5 ppb" is prose and is never matched: a less-than sign needs the space after it.
 const HTML_OPENER_RE = /<(?:\/?[A-Za-z]|[!?])/g;
-const AUTOLINK_RE = /^<(?:https?:\/\/[^\s<>]+|mailto:[^\s<>]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)>/i;
+// Sticky patterns, tried only at the "<" in hand.
+const AUTOLINK_RE = /<(?:https?:\/\/[^\s<>]+|mailto:[^\s<>]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)>/iy;
+const TAG_SNIPPET_RE = /<[^>\n]*>?/y;
 
 /** The first piece of raw HTML in the text, for the error message, or null. */
 function rawHtmlIn(markdown) {
     for (const { index } of markdown.matchAll(HTML_OPENER_RE)) {
-        const rest = markdown.slice(index);
-        if (!AUTOLINK_RE.test(rest)) return /^<[^>\n]*>?/.exec(rest)[0];
+        AUTOLINK_RE.lastIndex = index;
+        if (AUTOLINK_RE.test(markdown)) continue;
+        TAG_SNIPPET_RE.lastIndex = index;
+        return TAG_SNIPPET_RE.exec(markdown)[0];
     }
     return null;
 }
+
+// A code fence. An outlook is prose: inside a fence the pages show headings and labels as code,
+// while this check and the ozone tile would still read them as an outlook.
+const CODE_FENCE_RE = /^ {0,3}(?:`{3,}|~{3,})/m;
 
 // A line that is meant as the risk or the confidence label but is not written as one. It
 // declares and says nothing else: the phrase alone or with one word before it, in any case
 // and under any Markdown emphasis ("**Low risk of elevated ozone.**"), or any line in capitals
 // that holds it ("VERY HIGH RISK OF ELEVATED OZONE"). A sentence is prose, however short:
 // "There is no risk of elevated ozone." and "We have high confidence." are left alone.
+// The marks are stripped by walking in from each end. A pattern that strips the end
+// ("[marks]+$") is tried at every run of marks in the line, and took seconds on a long one.
+const MARKS_BEFORE = ' \t*_#>`~-';
+const MARKS_AFTER = ' \t*_`~.:!';
 function labelAttempt(line, phrase) {
-    const bare = line.replace(/^[\s*_#>`~-]+|[\s*_`~.:!]+$/g, '');
+    let start = 0;
+    let end = line.length;
+    while (start < end && MARKS_BEFORE.includes(line[start])) start += 1;
+    while (end > start && MARKS_AFTER.includes(line[end - 1])) end -= 1;
+    const bare = line.slice(start, end);
     const capitals = /[A-Z]/.test(bare) && !/[a-z]/.test(bare);
     return new RegExp(capitals ? `\\b${phrase}\\b` : `^(?:\\S+\\s+)?${phrase}$`, 'i').test(bare);
 }
 
 const HEADING_RE = /^#{1,6}\s/;
-const ISSUED_RE = /^Issued:\s*.+Mountain Time/im;
+// "\s*\S", not "\s*.+": two patterns in a row that both take spaces are tried every way a
+// long run of spaces can be shared between them.
+const ISSUED_RE = /^Issued:\s*\S.*Mountain Time/im;
 // The Issued line in the template's own form: "1.00pm Mountain Time, 6 March 2026".
 const ISSUED_PARTS_RE = /^Issued:\s*(\d{1,2})[.:](\d{2})\s*(am|pm)\s+Mountain Time,\s*(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})\b/im;
 
@@ -242,6 +260,10 @@ export function validateOutlook(markdown, { filename, now } = {}) {
 
     for (const placeholder of new Set(markdown.match(PLACEHOLDER_RE) ?? [])) {
         errors.push(`Unfilled placeholder: ${placeholder}`);
+    }
+
+    if (CODE_FENCE_RE.test(markdown)) {
+        errors.push('A code fence (``` or ~~~) is not allowed: the pages would show everything inside it as code');
     }
 
     const rawHtml = rawHtmlIn(markdown);

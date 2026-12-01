@@ -14,8 +14,8 @@ after `llm_forecasts`.
 - **Changed:** `dataTypes.outlooks.description`, `filename` and `validation` state the rules
   the route applies to a `.md` sent to `outlooks`: the name `outlook_YYYYMMDD_HHMM.md` in
   Mountain time, an `Issued:` line that says the same minute, the three `### Day a–b`
-  headings, one risk line and one confidence line under each, no leftover `[PLACEHOLDER]` and
-  no raw HTML. A file that breaks one is answered 400 with every reason listed, and brc-tools
+  headings, one risk line and one confidence line under each, no leftover `[PLACEHOLDER]`, no
+  raw HTML and no code fence. A file that breaks one is answered 400 with every reason listed, and brc-tools
   prints that answer.
 - **Changed:** `dataTypes.outlooks.template` points at the one template
   (`buildOutlookDraft()` in `public/js/outlookTemplate.js`, written out by

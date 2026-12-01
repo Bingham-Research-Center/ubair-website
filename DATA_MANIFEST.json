@@ -170,7 +170,7 @@
           "Three headings: \"### Day 1\u20135 (...)\", \"### Day 6\u201310 (...)\", \"### Day 11\u201315 (...)\" (a hyphen is read as the en dash)",
           "Under each heading, exactly one risk line: NO | LOW | SOME | MODERATE | HIGH, then \" RISK OF ELEVATED OZONE\", in capitals on a line of its own and before any prose that mentions a risk",
           "Under each heading, exactly one confidence line: LOW | MEDIUM | MODERATE | HIGH, then \" CONFIDENCE\", in capitals on a line of its own",
-          "No [PLACEHOLDER] left from the draft, and no raw HTML"
+          "No [PLACEHOLDER] left from the draft, no raw HTML and no code fence"
         ],
         "warnings": "A missing \"Forecasters:\" line, or an Issued line in an unusual form, is reported in the 200 answer and does not refuse the file"
       },

@@ -62,7 +62,7 @@ name fails here, as it would at upload. The rules are `validateOutlook()` in
 - an `Issued: … Mountain Time, …` line that agrees with the filename
 - the three headings `### Day 1–5`, `### Day 6–10`, `### Day 11–15`, once each
 - under each, exactly one risk line and one confidence line, as listed above
-- no `[PLACEHOLDER]` left, no raw HTML, a real date and time not more than a day ahead
+- no `[PLACEHOLDER]` left, no raw HTML, no code fence, a real date and time not more than a day ahead
 
 A missing `Forecasters:` line is a warning only.
 

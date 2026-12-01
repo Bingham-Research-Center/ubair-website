@@ -162,6 +162,38 @@ describe('validateOutlook', () => {
         expect(withText('<b>one</b> and <i>two</i>')).toHaveLength(1);
     });
 
+    test('a code fence is refused: the pages would show the outlook as code', () => {
+        const fenced = `\`\`\`\n${filled()}\n\`\`\``;
+        expect(errorsOf(fenced)).toEqual([
+            'A code fence (``` or ~~~) is not allowed: the pages would show everything inside it as code',
+        ]);
+        expect(errorsOf(filled().replace('Nothing more to add.', '~~~text\nNothing more to add.\n~~~'))[0]).toMatch(/^A code fence/);
+        // Backticks in a sentence are not a fence.
+        expect(errorsOf(filled().replace('Nothing more to add.', 'See the `ozone` layer, or ``` in a sentence.'))).toEqual([]);
+    });
+
+    test('a very long line cannot stall the check', () => {
+        // The upload route runs this check while every other request waits. A pattern that
+        // retried a long run of spaces took 4 s on 40 KB; each of these is 400 KB.
+        const n = 400 * 1024;
+        const cases = [
+            filled().replace('Snow is thin', `Snow${' '.repeat(n)}is thin`),
+            filled().replace('Snow is thin', `Snow ${'*'.repeat(n)} is thin`),
+            filled().replace('Snow is thin', `Snow${'.'.repeat(n)}is thin`),
+            filled().replace('Snow is thin', `no${' '.repeat(n)}risc`),
+            filled().replace('Issued: 1.00pm', `Issued:${' '.repeat(n)}1.00pm`),
+            filled().replace('Issued: 1.00pm Mountain Time', `Issued:${' '.repeat(n)}`),
+            filled().replace('### Day 6', `### Day${' '.repeat(n)}7`),
+            filled().replace('Nothing more to add.', '<https://example.org/a> '.repeat(n / 24)),
+            filled().replace('Nothing more to add.', '< '.repeat(n / 2)),
+            filled().replace('Nothing more to add.', '[A'.repeat(n / 2)),
+            filled().replace('Nothing more to add.', '`'.repeat(n)),
+        ];
+        const started = Date.now();
+        for (const markdown of cases) validateOutlook(markdown, { filename: FILE, now: NOW });
+        expect(Date.now() - started).toBeLessThan(2000);
+    });
+
     test('an empty file, a binary one and an oversized one are refused', () => {
         expect(errorsOf('')).toEqual(['The outlook is empty']);
         expect(errorsOf(undefined)).toEqual(['The outlook is empty']);
@@ -329,6 +361,21 @@ describe('scripts/new-outlook.cjs', () => {
         expect(ready.status).toBe(0);
         expect(fs.readdirSync(dir)).toEqual([outlookFilename(parts)]);
         expect(ready.stdout).toContain(`python -m brc_tools.download.push_outlook ${path.join(dir, outlookFilename(parts))}`);
+    });
+
+    test('a path with a space or a quote is printed so that a shell reads it as one file', () => {
+        const spaced = path.join(dir, "John's outlooks");
+        const made = run('20260306', '1300', '--out', spaced);
+        expect(made.status).toBe(0);
+        const draftPath = path.join(spaced, 'draft_20260306_1300.md');
+        const quoted = (file) => `'${file.replace(/'/g, `'\\''`)}'`;
+        expect(made.stdout).toContain(`--publish ${quoted(draftPath)}`);
+
+        fs.writeFileSync(draftPath, filled());
+        // Stamped 6 March 2026: long past, so the one-day limit on a future stamp cannot bite.
+        const ready = run('--publish', draftPath);
+        expect(ready.status).toBe(0);
+        expect(ready.stdout).toContain(`push_outlook ${quoted(path.join(spaced, FILE))}\n`);
     });
 
     test('will not draft into, or publish from, the directory the site serves', () => {
