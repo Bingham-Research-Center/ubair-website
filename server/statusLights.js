@@ -72,6 +72,16 @@ export function strongestObservedWind(rows, meta, now) {
     return best;
 }
 
+/**
+ * Is this UDOT road weather station's reading current? One rule for the homepage lights, the
+ * roads page and the camera snow check: a reading older than RWIS_MAX_AGE_MS, or one with no
+ * usable time, is not "now". (US-189 at Charleston was still sending a June reading in
+ * December 2026.)
+ */
+export function roadStationIsCurrent(station, now) {
+    return fresh(station?.lastUpdated, now, RWIS_MAX_AGE_MS);
+}
+
 /** Strongest fresh, plausible gust at a UDOT road weather station on the floor. */
 export function strongestRoadStationGust(stations, now) {
     let best = null;
@@ -80,7 +90,7 @@ export function strongestRoadStationGust(stations, now) {
         if (!(lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east)) continue;
         const mph = Number.parseFloat(station.windSpeedGust);
         if (!Number.isFinite(mph) || mph < 0 || mph > MAX_PLAUSIBLE_GUST_MPH) continue;
-        if (!fresh(station.lastUpdated, now, RWIS_MAX_AGE_MS)) continue;
+        if (!roadStationIsCurrent(station, now)) continue;
         if (!best || mph > best.mph) best = { mph, where: station.name, time: station.lastUpdated };
     }
     return best;
@@ -355,8 +365,9 @@ export function bandType({ snow, rain, mixed }) {
  * from the HRRR road forecast's precipitation type at its waypoints. A forecast, not an
  * observation, and labelled as one.
  *
- * Only the type is used. The file's `precip_1hr` runs up through the forecast (it is a total
- * since the model run began, whatever its name says), so no amount is shown from it.
+ * Only the type is used. Until 21 Nov 2026 the file's `precip_1hr` was a total since the model
+ * run began; it has been a true hourly amount since 28 Nov (checked 1 Dec 2026). This tile was
+ * built on the type alone and still shows no amount.
  *
  * @param forecast  the parsed road-forecast latest.json, or null
  */

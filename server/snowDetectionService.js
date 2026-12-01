@@ -3,6 +3,7 @@ import NodeCache from 'node-cache';
 import jpegjs from 'jpeg-js';
 import pngjs from 'pngjs';
 import gifuct from 'gifuct-js';
+import { roadStationIsCurrent } from './statusLights.js';
 import {
     getConfidenceLevel,
     calculateCompositeConfidence,
@@ -874,17 +875,25 @@ class SnowDetectionService {
 
     /**
      * Find nearest weather station to camera
+     *
+     * Only a station whose reading is current counts. The scheduler keeps the last station
+     * list through a feed outage, and UDOT's feed itself carries stations that stopped
+     * reporting months ago: a June reading once told cameras near Charleston it was 79 °F in
+     * November, which switched their snow check off (#419).
+     *
      * @param {Object} camera - Camera with lat/lng
      * @param {Array} weatherStations - Array of weather stations
+     * @param {number} now - The time to judge readings against
      * @returns {Object|null} Nearest weather station data
      */
-    findNearestWeatherStation(camera, weatherStations = []) {
+    findNearestWeatherStation(camera, weatherStations = [], now = Date.now()) {
         if (!weatherStations || weatherStations.length === 0) return null;
         
         let nearest = null;
         let minDistance = Infinity;
         
         weatherStations.forEach(station => {
+            if (!roadStationIsCurrent(station, now)) return;
             const distance = this.calculateDistance(
                 camera.lat, camera.lng,
                 station.lat, station.lng

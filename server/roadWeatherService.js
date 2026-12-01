@@ -5,6 +5,7 @@ import NodeCache from 'node-cache';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
+import { roadStationIsCurrent } from './statusLights.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
 
@@ -55,8 +56,10 @@ class RoadWeatherService {
 
     async fetchUDOTRoadConditions() {
         const cacheKey = 'udot_road_conditions';
+        // A read inside the five-minute cache is a normal read of a healthy feed. `cached` is
+        // for records served from a store after the feed has failed (#419); nothing here does.
         const cached = cache.get(cacheKey);
-        if (cached) return cached.map(road => ({ ...road, cached: true }));
+        if (cached) return cached;
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/roadconditions?key=${this.udotApiKey}&format=json`;
@@ -824,7 +827,7 @@ class RoadWeatherService {
     async fetchUDOTCameras() {
         const cacheKey = 'udot_cameras';
         const cached = cache.get(cacheKey);
-        if (cached) return cached.map(camera => ({ ...camera, cached: true }));
+        if (cached) return cached;
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/cameras?key=${this.udotApiKey}&format=json`;
@@ -877,8 +880,11 @@ class RoadWeatherService {
 
     async fetchUDOTWeatherStations() {
         const cacheKey = 'udot_weather_stations';
+        // Only stations whose reading is current are returned, judged at the time of asking, so
+        // a station that falls silent drops out even while the list is cached (#419).
+        const current = stations => stations.filter(station => roadStationIsCurrent(station, Date.now()));
         const cached = cache.get(cacheKey);
-        if (cached) return cached.map(station => ({ ...station, cached: true }));
+        if (cached) return current(cached);
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/weatherstations?key=${this.udotApiKey}&format=json`;
@@ -930,7 +936,7 @@ class RoadWeatherService {
             }));
 
             cache.set(cacheKey, processedStations);
-            return processedStations;
+            return current(processedStations);
         } catch (error) {
             console.error('Error fetching UDOT weather stations:', error);
             throw error;

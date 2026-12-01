@@ -112,12 +112,34 @@ describe('road map feed fallback', () => {
         expect(map.map.hasLayer(restArea)).toBe(true);
     });
 
-    it('labels shared cache reads with age and never guesses UDOT provenance', async () => {
-        const { map, fetch } = browser();
+    it('says "cached" only after a failed request, never for a read inside the cache (#419)', async () => {
+        const { map, fetch, cache, notice, legend } = browser();
         fetch.mockResolvedValue(reply(good));
         await map.loadRoadWeatherData();
         await map.loadRoadWeatherData();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(map.roadDataCached).toBe(false);
+        expect(notice.textContent).toBe('Road conditions last updated Nov 3, 2026, 11:00 AM MST.');
+        expect(legend.textContent).not.toMatch(/cached/i);
+        expect(map.roadLayers.get(road.id).popup).not.toMatch(/cached/i);
+        // The server no longer reports a cache hit as status "cached" either; if a real store
+        // fallback ever does, the page still says so.
+        cache.lastUpdated -= 300001;
+        fetch.mockResolvedValueOnce(reply({ ...good, status: 'cached' }));
+        await map.loadRoadWeatherData();
+        expect(notice.textContent).toContain('Cached road data.');
+        // A failed request falls back to the last good roads and is labelled.
+        cache.lastUpdated -= 300001;
+        fetch.mockRejectedValueOnce(new Error('offline'));
+        await map.loadRoadWeatherData();
+        expect(notice.textContent).toContain('Showing cached road conditions.');
         expect(map.roadLayers.get(road.id).popup).toContain('Cached UDOT road record');
+    });
+
+    it('labels roads with their age and never guesses UDOT provenance', async () => {
+        const { map, fetch } = browser();
+        fetch.mockResolvedValue(reply(good));
+        await map.loadRoadWeatherData();
         map.roadDataCached = false;
         for (const segment of [
             { ...road, source: undefined, type: undefined },
