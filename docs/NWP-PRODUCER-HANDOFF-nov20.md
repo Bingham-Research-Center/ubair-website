@@ -12,7 +12,9 @@ to-do list, the worked example and the evidence. Delete it when every row in §0
 **The short version.** The website is ready to receive tiered LLM forecast text
 (`llm_forecasts`) and aircraft products (`aircraft`); it never writes text itself. **Website
 v2.0.0 is held until a real Ffion tabs file (`llm_forecasts`, P2) renders on basinwx.dev.** The
-code that writes that file is `brc-ffion` PR #1 (1 Dec); it has not yet run on CHPC.
+code that writes that file is `brc-ffion` PR #1 (1 Dec). **It ran on CHPC on 1 Dec and its first
+file renders on basinwx.dev** (P2 below); lifting the hold is John's word, and the schedule and
+the send to both hosts are still to come.
 
 ---
 
@@ -27,7 +29,7 @@ A-numbers are the old ledger's (§10).
 
 | Ask | What | State | Checked | Tracked in |
 |---|---|---|---|---|
-| **P2** | **Ffion tabs run**: one `llm_forecast/1` file per run, 4×/day (§3) | **The gate for v2.0.0.** `brc-ffion` exists on GitHub (private). Its PR #1 adds `python -m ffion tabs`, which reads the files the website serves and writes `home.summary` and `weather.discussion` at three levels; a file made on the dev box passed the website's validator. No `llm_forecasts` file has ever reached either box. Next: John runs it on CHPC and pushes the first file to `.dev` only, then the schedule | today | brc-ffion #1; O10; website #406, #408 |
+| **P2** | **Ffion tabs run**: one `llm_forecast/1` file per run, 4×/day (§3) | **The gate for v2.0.0.** `brc-ffion` exists on GitHub (private). Its PR #1 adds `python -m ffion tabs`, which reads the files the website serves and writes `home.summary` and `weather.discussion` at three levels; a file made on the dev box passed the website's validator. **First run done, 1 Dec:** `llm_forecast_ffion_20261201_0247Z.json` came from notchpeak1 to `.dev` only at 02:49Z, was accepted first time, and shows in both placements at all three levels. Do not repeat it as a rehearsal. **Still open:** John's word that the hold is lifted; then unpin so the file goes to both hosts (§1); then the 4×/day schedule. `.com` has never had an `llm_forecasts` file | today | brc-ffion #1; O10; website #406, #408 |
 | **P3** | **Rhiannon run**, expert tiers only | No repo and no spec. It will run on the ADS-B Linode (`brc-linode-dev`), because aircraft data never reaches CHPC. That Linode cannot upload yet: see P6 | today | O11; website #410, #411 |
 | **P6** | The hub pushes aircraft products to `aircraft` (§6) | Never sent: no `aircraft` directory on either box. The Linode's hostname prints `localhost` and both boxes accept `.chpc.utah.edu` only, so it needs a real hostname and `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,<name>` in each box's `.env` (prod: John, as root), then a restart | today | website #412 |
 | **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Not started; after 2.0.0 | carried | website #413 |
@@ -170,7 +172,7 @@ its `docs/OPS-BACKLOG.md` lists the open ops asks (rows O1 to O16; §0 names the
 
 | # | Ask | Repo | State |
 |---|---|---|---|
-| **P2** | **Ffion weather run**, 4×/day on the GEFS cycles, one `llm_forecast/1` file per run (§3) | Brain: `brc-ffion` (on GitHub since 1 Dec, private: the ozone-outlook runtime extracted from clyfar v1.0.7, runtime v1.1.5, prompt bundle 1.1.4). Ops repo runs it and uploads | **1 Dec:** brc-ffion PR #1 adds the tabs run (§0). Not yet run on CHPC |
+| **P2** | **Ffion weather run**, 4×/day on the GEFS cycles, one `llm_forecast/1` file per run (§3) | Brain: `brc-ffion` (on GitHub since 1 Dec, private: the ozone-outlook runtime extracted from clyfar v1.0.7, runtime v1.1.5, prompt bundle 1.1.4). Ops repo runs it and uploads | **1 Dec:** brc-ffion PR #1 adds the tabs run (§0). Run once by hand on CHPC, first file on `.dev` (§0); not yet scheduled, and not yet sent to `.com` |
 | **P3** | **Rhiannon run**, 8×/day (every 3 h), expert tiers only | Brain: `brc-rhiannon` (new) | Nothing exists. The name is only a persona in `brc-ffrwd/PERSONAE.md` (folded into the "analyst" bundle there). Needs a spec: inputs (observed trends), voice, the two placements it owns. **1 Dec:** it will run on the ADS-B Linode, where the aircraft data is, with the same layout as brc-ffion (shared guardrails, a digest, a number check, a token log) |
 
 Settled on 1 Dec for P2 (the detail is in brc-ffion PR #1):

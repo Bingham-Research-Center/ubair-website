@@ -17,11 +17,14 @@ Where this section and a later one disagree, this one is newer.
   Industry and Expert each showed that file's text, at 1366 px and 390 px, with no failed
   request, console error or overflow. **Lifting the hold is John's word**; #406 and #408 close
   on it.
-- **#448 has a second commit** (`be9cb72`) for Copilot's four findings, each reproduced first:
-  raw HTML that hid behind a quoted bracket (and both outlook renderers ran it: they now have
-  raw HTML off); the list rebuilt out of order and in place; short prose refused as a label;
-  `--validate` passing a file the route refuses. Threads resolved, CI green, 1,280 tests in 85
-  suites. Waits on John's OK, then #449, then this PR.
+- **#448 has two more commits.** `be9cb72` is for Copilot's four findings, each reproduced
+  first: raw HTML that hid behind a quoted bracket (and both outlook renderers ran it: they now
+  have raw HTML off); the list rebuilt out of order and in place; short prose refused as a
+  label; `--validate` passing a file the route refuses. `da82cf1` is for its review of that
+  fix: the new label check stalled on a long line (4 s at 40 KB), as an older pattern on the
+  `Issued:` line did; a code fence is now refused; the script quotes the paths it prints.
+  Threads resolved, CI green, 1,283 tests in 85 suites. Waits on John's OK, then #449, then
+  this PR. Copilot reviews again after every push: read the newest review before merging.
 - **The email PR is up as draft #451**; the roads fixes are #452 and #453, CI green on each.
   Every pair of the six open branches merges cleanly.
 - **The corrected 30 Nov 12Z LLM outlook** (Markdown and PDF) reached `.dev` from notchpeak1 at
