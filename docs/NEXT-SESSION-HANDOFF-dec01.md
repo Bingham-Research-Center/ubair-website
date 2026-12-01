@@ -6,9 +6,49 @@ agent starting cold. Written about 02:15Z, while the work was still going on: **
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
 
-## 0. Since 05:40Z (checked at 06:40Z): v2.0.0 is on `ops`, and waits for the prod deploy
+## 0. Since 06:40Z (checked at 17:10Z): v2.0.1 is on basinwx.com
 
-Where this section and a later one disagree, this one is newer.
+Where this section and a later one disagree, this one is newer. It was written from the prod
+box, in a session John opened there as root.
+
+| | Version | Commit |
+|---|---|---|
+| `ops` | 2.0.1, tag `v2.0.1`, release published | `404297c` |
+| www.basinwx.com | **2.0.1** (`probe.py`: `release matches newest tag v2.0.1`) | `404297c`, started 1 Dec 16:42Z |
+| `dev` | 2.1.0-dev | `3871599`, plus this PR |
+| www.basinwx.dev | 2.1.0-dev, **without the sash** | `847bb3f`, started 1 Dec 06:33Z |
+| `main` | v2.0.1 | `2745391` |
+
+- **Done, each on John's OK:** v2.0.0 deployed to prod at 06:41Z (steps 1 and 2 of §0a are
+  finished: #461 is merged). Then the launch sash #462 (`86467c1`), the strip #463
+  (`211a950`), the promotion #464 (`ops` `404297c`, its tree the same as `dev`'s), the tag and
+  release `v2.0.1`, the prod deploy at 16:42Z with a clean pm2 restart and no `pm2 save`,
+  #465 (`ops` into `main`, `2745391`), the reopen #466 (`3871599`), and this PR. **The v2.0.1 train is
+  finished.**
+- **`.dev` needs a deploy on the dev box** (the prod box has no route to it):
+  `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`, then the clean pm2
+  restart in `CLAUDE.md`. Until then `.dev` is behind prod by the sash.
+- **The launch sash.** "Version 2! Newly launched Dec 2026" across the top-right corner of
+  every page with the sidebar (`public/js/launchBanner.js`, `public/css/launch-banner.css`,
+  loaded from `loadSidebar.js`). Hidden at 1024 px and below and in print. Left off `/live_aq`
+  and `/roads`, where a control sits in that corner ("Show Study Area", the units switch).
+  **When it comes down is John's call**; `launchBanner.js` lists the five things to delete.
+- **Why John chose 2.0.1:** the sash goes out by itself as a patch, and 2.1.0 stays for the
+  milestone of that name.
+- **`loadSidebar.js` is a classic script on `/live_aq`** and a module everywhere else. An
+  `import` statement in it would break the sidebar on that page only; `launchBanner.test.js`
+  now fails if one is added.
+- **Checking a page in a browser from the prod box** needs no install on the system:
+  `playwright-core` and its `chromium-headless-shell` in a scratch directory, with the nine
+  libraries it lacks fetched by `apt-get download` and unpacked with `dpkg -x` beside it
+  (`LD_LIBRARY_PATH`). It was removed afterwards.
+- The suite on `dev` is 1,319 tests in 87 suites.
+- **Found, not fixed:** `views/forecast_data.html` has no route (`/forecast_data` is a 404) and
+  no link; it is a leftover to delete or route.
+- Unchanged from §0a: step 3 (the CHPC tabs file to both boxes, and the three calls on
+  brc-ffion #1), #451, #401 and the #419 note.
+
+## 0a. From 05:40Z to 06:40Z: v2.0.0 on `ops`, waiting for the prod deploy
 
 | | Version | Commit |
 |---|---|---|
@@ -60,7 +100,7 @@ Where this section and a later one disagree, this one is newer.
   new packages, so it stays in v2.1.0. The browser still has a "showing cached reports" branch
   the server no longer triggers. The merged branches are not deleted: that is asked by name.
 
-## 0a. From 02:15Z to 05:40Z
+## 0b. From 02:15Z to 05:40Z
 
 - **The hold is lifted** (John, 1 Dec, about 05:30Z), and #406 and #408 are closed. The
   release train in §6 can start once this PR is in: step 1 is otherwise done.
@@ -211,7 +251,7 @@ comment after it.
 - **SMTP values** in `/srv/ubair-website/.env` once the email PR is up (the `OUTLOOK_EMAIL_*`
   names will be in that PR and in `.env.example`).
 - **Each merge by number**, each clean restart of `.dev`, and the prod deploy.
-- **The 12 Nov test outlook (#253).** It stays on `.dev` (§0). On `.com` it is still there by
+- **The 12 Nov test outlook (#253).** It stays on `.dev` (§0a). On `.com` it is still there by
   the outlook age in the probe, and is his to keep or remove:
   `rm public/api/static/outlooks/outlook_20261112_0337.md` under `/var/www/ubair-website`
   (root). The ozone tile already reads grey, "No current outlook", with the file in place.
