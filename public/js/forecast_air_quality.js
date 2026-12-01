@@ -187,10 +187,6 @@ async function initializeClyfar() {
             showNoDataMessage();
         }
 
-        // Find meteogram
-        const meteogramFile = findLatestImage(imageFiles, 'meteogram');
-        renderStaticImage('scenario-chart', meteogramFile, 'Ozone Forecast Scenarios');
-
     } catch (error) {
         console.error('Error initializing Clyfar:', error);
         showNoDataMessage();
@@ -485,17 +481,6 @@ function findDailymaxHeatmaps(files) {
     return matches;
 }
 
-function findLatestImage(files, pattern) {
-    // Filter for PNGs matching pattern (e.g., 'heatmap', 'meteogram')
-    const matches = files.filter(f =>
-        f.toLowerCase().includes(pattern) && f.endsWith('.png')
-    );
-    if (matches.length === 0) return null;
-    // Sort by filename (assumes timestamp in name like YYYYMMDD)
-    matches.sort().reverse();
-    return matches[0];
-}
-
 function renderStaticImage(containerId, filename, altText) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -524,7 +509,6 @@ function renderStaticImage(containerId, filename, altText) {
 
 function showNoDataMessage() {
     const heatmap = document.getElementById('exceedance-heatmap');
-    const scenario = document.getElementById('scenario-chart');
 
     const msg = `
         <div class="chart-no-data">
@@ -535,21 +519,4 @@ function showNoDataMessage() {
     `;
 
     if (heatmap) heatmap.innerHTML = msg;
-    if (scenario) scenario.innerHTML = msg;
-}
-
-function showErrorMessage() {
-    const heatmap = document.getElementById('exceedance-heatmap');
-    const scenario = document.getElementById('scenario-chart');
-
-    const msg = `
-        <div class="chart-error">
-            <i class="fas fa-exclamation-circle fa-3x"></i>
-            <p>Error loading forecast data</p>
-            <small>Please try refreshing the page</small>
-        </div>
-    `;
-
-    if (heatmap) heatmap.innerHTML = msg;
-    if (scenario) scenario.innerHTML = msg;
 }
