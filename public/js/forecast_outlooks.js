@@ -1,5 +1,6 @@
 // /forecast_outlooks: one outlook in full, and every issued outlook listed by season.
 import { describeOutlook, groupBySeason } from './outlookSeasons.js';
+import { highlightRiskWords } from './outlook-highlight.js';
 
 document.addEventListener("DOMContentLoaded", function() {
     if (typeof markdownit === 'undefined') {
