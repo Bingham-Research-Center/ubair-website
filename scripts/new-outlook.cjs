@@ -3,7 +3,7 @@
  * Outlook authoring helper: draft, check, and name an ozone outlook ready to send.
  *
  *   node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR]   Write a draft (now, by default)
- *   node scripts/new-outlook.cjs --validate <file>               Check a draft or an outlook
+ *   node scripts/new-outlook.cjs --validate <file>               Check a draft_… or outlook_YYYYMMDD_HHMM.md file
  *   node scripts/new-outlook.cjs --publish  <draft>              Check it, name it, print the push command
  *
  * The template and the checks are public/js/outlookTemplate.js, the same module the upload
@@ -23,7 +23,7 @@ const LIVE_OUTLOOKS_DIR = path.join(__dirname, '..', 'public', 'api', 'static', 
 const USAGE = `Outlook helper: draft, check, and name an ozone outlook ready to send.
 
   node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR]   Write a draft (now, Mountain time, by default)
-  node scripts/new-outlook.cjs --validate <file>               Check a draft or an outlook
+  node scripts/new-outlook.cjs --validate <file>               Check a draft_… or outlook_YYYYMMDD_HHMM.md file
   node scripts/new-outlook.cjs --publish  <draft>              Check it, name it, print the push command
 `;
 
@@ -96,11 +96,11 @@ async function draft(args) {
 // ── validate ─────────────────────────────────────────────────────────
 
 // A draft is checked under the name it will be issued with, so a filename and an "Issued:"
-// line that disagree are caught before the outlook is sent.
+// line that disagree are caught before the outlook is sent. Any other file is checked under
+// its own name, as the upload route would check it: "notes.md" fails here because it would
+// be refused there.
 function issuedName(file) {
-    const base = path.basename(file);
-    if (/^draft_/.test(base)) return base.replace(/^draft_/, 'outlook_');
-    return /^outlook_/.test(base) ? base : undefined;
+    return path.basename(file).replace(/^draft_/, 'outlook_');
 }
 
 async function check(file) {

@@ -139,9 +139,34 @@ export function outlookRisk(markdown, from, to) {
 const PLACEHOLDER_RE = /\[[A-Z/ ]{3,}\](?!\()/g;
 const HAS_PLACEHOLDER_RE = /\[[A-Z/ ]{3,}\](?!\()/;
 
-// An HTML tag or comment. "<https://…>" and "<name@example.org>" are Markdown autolinks, and
-// "< 5 ppb" is prose; none of them is matched.
-const RAW_HTML_RE = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*)?\/?>|<!--/;
+// Raw HTML: anything that could open a tag, a comment or a declaration, which is "<" or "</"
+// then a letter, "<!" or "<?". It is refused whether or not it is ever closed. Looking for the
+// closing bracket is what a pattern gets wrong: alt="<" inside a tag hid the whole tag from
+// the first version of this check, and a browser finishes an unclosed tag by itself.
+// The two Markdown autolinks, "<https://…>" and "<name@example.org>", are the only exceptions.
+// "< 5 ppb" is prose and is never matched: a less-than sign needs the space after it.
+const HTML_OPENER_RE = /<(?:\/?[A-Za-z]|[!?])/g;
+const AUTOLINK_RE = /^<(?:https?:\/\/[^\s<>]+|mailto:[^\s<>]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)>/i;
+
+/** The first piece of raw HTML in the text, for the error message, or null. */
+function rawHtmlIn(markdown) {
+    for (const { index } of markdown.matchAll(HTML_OPENER_RE)) {
+        const rest = markdown.slice(index);
+        if (!AUTOLINK_RE.test(rest)) return /^<[^>\n]*>?/.exec(rest)[0];
+    }
+    return null;
+}
+
+// A line that is meant as the risk or the confidence label but is not written as one. It
+// declares and says nothing else: the phrase alone or with one word before it, in any case
+// and under any Markdown emphasis ("**Low risk of elevated ozone.**"), or any line in capitals
+// that holds it ("VERY HIGH RISK OF ELEVATED OZONE"). A sentence is prose, however short:
+// "There is no risk of elevated ozone." and "We have high confidence." are left alone.
+function labelAttempt(line, phrase) {
+    const bare = line.replace(/^[\s*_#>`~-]+|[\s*_`~.:!]+$/g, '');
+    const capitals = /[A-Z]/.test(bare) && !/[a-z]/.test(bare);
+    return new RegExp(capitals ? `\\b${phrase}\\b` : `^(?:\\S+\\s+)?${phrase}$`, 'i').test(bare);
+}
 
 const HEADING_RE = /^#{1,6}\s/;
 const ISSUED_RE = /^Issued:\s*.+Mountain Time/im;
@@ -219,8 +244,9 @@ export function validateOutlook(markdown, { filename, now } = {}) {
         errors.push(`Unfilled placeholder: ${placeholder}`);
     }
 
-    if (RAW_HTML_RE.test(markdown)) {
-        errors.push(`Raw HTML is not allowed (found ${quote(RAW_HTML_RE.exec(markdown)[0])}): write Markdown`);
+    const rawHtml = rawHtmlIn(markdown);
+    if (rawHtml !== null) {
+        errors.push(`Raw HTML is not allowed (found ${quote(rawHtml)}): write Markdown, and put a space after a "<" that means "less than"`);
     }
 
     if (!ISSUED_RE.test(markdown)) {
@@ -248,13 +274,13 @@ export function validateOutlook(markdown, { filename, now } = {}) {
         }
         const section = sections[0];
 
-        // A short line that mentions the phrase is meant as the risk line; a sentence that
-        // happens to say "risk of elevated ozone" is prose and is left alone.
+        // A line that only declares a risk is meant as the risk line (labelAttempt); a sentence
+        // that happens to say "risk of elevated ozone" is prose and is left alone.
         // A line still holding its placeholder is reported once, as a placeholder.
         const unfilled = (line) => HAS_PLACEHOLDER_RE.test(line);
         const riskLines = section.filter((line) => VALID_RISK.includes(line));
-        const riskTries = section.filter((line) => /RISK OF ELEVATED OZONE/i.test(line)
-            && line.length <= 45 && !VALID_RISK.includes(line) && !unfilled(line));
+        const riskTries = section.filter((line) => labelAttempt(line, RISK_PHRASE)
+            && !VALID_RISK.includes(line) && !unfilled(line));
         const riskUnfilled = section.some((line) => /RISK OF ELEVATED OZONE/i.test(line) && unfilled(line));
         for (const line of riskTries) {
             errors.push(`${name}: ${quote(line)} is not a risk line. Write one of: ${VALID_RISK.join(' | ')}`);
@@ -276,8 +302,8 @@ export function validateOutlook(markdown, { filename, now } = {}) {
         }
 
         const confidenceLines = section.filter((line) => VALID_CONFIDENCE.includes(line));
-        const confidenceTries = section.filter((line) => /CONFIDENCE\W*$/i.test(line)
-            && line.length <= 30 && !VALID_CONFIDENCE.includes(line) && !unfilled(line));
+        const confidenceTries = section.filter((line) => labelAttempt(line, 'CONFIDENCE')
+            && !VALID_CONFIDENCE.includes(line) && !unfilled(line));
         const confidenceUnfilled = section.some((line) => /CONFIDENCE\W*$/i.test(line) && unfilled(line));
         for (const line of confidenceTries) {
             errors.push(`${name}: ${quote(line)} is not a confidence line. Write one of: ${VALID_CONFIDENCE.join(' | ')}`);

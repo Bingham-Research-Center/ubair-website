@@ -6,8 +6,11 @@ document.addEventListener("DOMContentLoaded", function() {
         return;
     }
 
+    // Raw HTML stays off: the result goes into innerHTML, so a tag in an outlook would run in
+    // every visitor's browser. The upload check refuses HTML too, but files already on disk
+    // never passed it; with this off a tag is shown as its own text.
     const md = markdownit({
-        html: true,
+        html: false,
         linkify: true,
         typographer: true
     });

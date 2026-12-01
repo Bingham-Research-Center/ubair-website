@@ -142,7 +142,24 @@ describe('validateOutlook', () => {
         expect(errorsOf(filled().replace('Nothing more to add.', '<script src="x.js"></script>'))[0]).toMatch(/^Raw HTML/);
         expect(errorsOf(filled().replace('Nothing more to add.', 'hidden <!-- note -->'))[0]).toMatch(/^Raw HTML/);
         expect(errorsOf(filled().replace('Nothing more to add.',
-            'Ozone stays < 50 ppb and > 30 ppb; see <https://www.basinwx.com> or <someone@example.org>.'))).toEqual([]);
+            'Ozone stays < 50 ppb and > 30 ppb; see <https://www.basinwx.com>, <mailto:someone@example.org> or <someone@example.org>.'))).toEqual([]);
+    });
+
+    test('raw HTML cannot hide behind a quoted bracket, an unclosed tag or a made-up link', () => {
+        const withText = (text) => errorsOf(filled().replace('Nothing more to add.', text));
+        // A "<" inside an attribute hid the whole tag from a pattern that looked for the closing ">".
+        expect(withText('<img src=x onerror=alert(1) alt="<">')).toEqual([
+            'Raw HTML is not allowed (found "<img src=x onerror=alert(1) alt="<">"): write Markdown, and put a space after a "<" that means "less than"',
+        ]);
+        expect(withText('<img src=x alt=">" onerror=alert(1)>')[0]).toMatch(/^Raw HTML/);
+        // Never closed: a browser closes it with whatever follows.
+        expect(withText('x\n\n<div\nonmouseover=alert(1)\n')[0]).toMatch(/^Raw HTML is not allowed \(found "<div"\)/);
+        for (const html of ['</div>', '<!DOCTYPE html>', '<?php x ?>', '<![CDATA[x]]>', '<svg/onload=alert(1)>',
+            '<a href="https://example.org">x</a>', '<https://example.org onmouseover=alert(1)>', '<javascript:alert(1)>']) {
+            expect(withText(html)[0]).toMatch(/^Raw HTML/);
+        }
+        // One message, however many tags.
+        expect(withText('<b>one</b> and <i>two</i>')).toHaveLength(1);
     });
 
     test('an empty file, a binary one and an oversized one are refused', () => {
@@ -206,8 +223,10 @@ describe('validateOutlook', () => {
         const two = filled().replace('LOW RISK OF ELEVATED OZONE', 'LOW RISK OF ELEVATED OZONE\nHIGH RISK OF ELEVATED OZONE');
         expect(errorsOf(two)).toEqual(['Day 6–10: 2 risk lines; a window has one']);
 
-        const vague = filled().replace('MEDIUM CONFIDENCE', 'Fairly high confidence');
-        expect(errorsOf(vague)[0]).toMatch(/^Day 6–10: "Fairly high confidence" is not a confidence line/);
+        const lowerConfidence = filled().replace('MEDIUM CONFIDENCE', '**Medium confidence.**');
+        expect(errorsOf(lowerConfidence)[0]).toMatch(/^Day 6–10: "\*\*Medium confidence\.\*\*" is not a confidence line/);
+        const vague = filled().replace('MEDIUM CONFIDENCE', 'FAIRLY HIGH CONFIDENCE');
+        expect(errorsOf(vague)[0]).toMatch(/^Day 6–10: "FAIRLY HIGH CONFIDENCE" is not a confidence line/);
         const noConfidence = filled().replace('HIGH CONFIDENCE\n', '');
         expect(errorsOf(noConfidence)[0]).toMatch(/^Day 1–5: no confidence line\./);
         const twoConfidence = filled().replace('HIGH CONFIDENCE', 'HIGH CONFIDENCE\n\nLOW CONFIDENCE');
@@ -218,6 +237,34 @@ describe('validateOutlook', () => {
         const prose = filled().replace('Snow is thin and the air is mixing well.',
             'Snow is thin, so we see little risk of elevated ozone before the weekend, with confidence growing as the models converge.');
         expect(errorsOf(prose)).toEqual([]);
+    });
+
+    test('a short sentence about the risk or the confidence is prose too', () => {
+        // Both were once refused as broken labels, for being short.
+        for (const sentence of ['There is no risk of elevated ozone.', 'We have high confidence.',
+            'We see little risk of elevated ozone.', 'That gives us fairly high confidence.']) {
+            expect(errorsOf(filled().replace(/Snow is thin and the air is mixing well\./g, sentence))).toEqual([]);
+        }
+        // Prose does not stand in for the label: with no label, the window still has none.
+        const onlyProse = filled()
+            .replace('NO RISK OF ELEVATED OZONE', 'There is no risk of elevated ozone.')
+            .replace('HIGH CONFIDENCE', 'We have high confidence.');
+        expect(errorsOf(onlyProse)).toEqual([
+            expect.stringMatching(/^Day 1–5: no risk line\./),
+            expect.stringMatching(/^Day 1–5: no confidence line\./),
+        ]);
+    });
+
+    test('a line that only declares a risk or a confidence is a label, and must be written as one', () => {
+        const riskAs = (line) => errorsOf(filled().replace('NO RISK OF ELEVATED OZONE', line));
+        for (const line of ['**NO RISK OF ELEVATED OZONE**', 'NO RISK OF ELEVATED OZONE.', 'Risk of elevated ozone',
+            'VERY HIGH RISK OF ELEVATED OZONE', 'RISK OF ELEVATED OZONE: LOW', '- Low risk of elevated ozone']) {
+            expect(riskAs(line)).toEqual([expect.stringContaining('is not a risk line')]);
+        }
+        const confidenceAs = (line) => errorsOf(filled().replace('HIGH CONFIDENCE', line));
+        for (const line of ['*HIGH CONFIDENCE*', 'High confidence', 'Confidence:', 'VERY HIGH CONFIDENCE']) {
+            expect(confidenceAs(line)).toEqual([expect.stringContaining('is not a confidence line')]);
+        }
     });
 
     test('the risk line must be the one the ozone tile reads', () => {
@@ -292,6 +339,21 @@ describe('scripts/new-outlook.cjs', () => {
         expect(fs.readdirSync(live).sort()).toEqual(before);
     });
 
+    test('--validate refuses a name the upload route would refuse', () => {
+        // A filled outlook under any other name once printed "valid" and exited 0.
+        for (const name of ['notes.md', 'outlook.md', 'draft.md', 'draft_20260306.md', 'outlook_20260306_1300.txt']) {
+            fs.writeFileSync(path.join(dir, name), filled());
+            const checked = run('--validate', path.join(dir, name));
+            expect(checked.status).toBe(1);
+            expect(checked.stdout).toContain('The filename must be outlook_YYYYMMDD_HHMM.md');
+        }
+        // The same text under its own name, as a draft or as an outlook, passes.
+        for (const name of ['draft_20260306_1300.md', 'outlook_20260306_1300.md']) {
+            fs.writeFileSync(path.join(dir, name), filled());
+            expect(run('--validate', path.join(dir, name)).status).toBe(0);
+        }
+    });
+
     test('a missing file, a wrong name and a bad date are failures', () => {
         expect(run('--validate', path.join(dir, 'nothing.md')).status).toBe(1);
         expect(run('--validate').status).toBe(1);
@@ -299,5 +361,36 @@ describe('scripts/new-outlook.cjs', () => {
         expect(run('20260230', '1300', '--out', dir).status).toBe(1);
         expect(run('6 March', '--out', dir).status).toBe(1);
         expect(fs.readdirSync(dir)).toEqual([]);
+    });
+});
+
+describe('the pages that show an outlook', () => {
+    // An outlook's rendered Markdown goes into innerHTML on the homepage and on
+    // /forecast_outlooks. With raw HTML on, a tag in an outlook runs in every visitor's browser.
+    const sources = [];
+    const walk = (dirPath) => {
+        for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+            const full = path.join(dirPath, entry.name);
+            if (entry.isDirectory()) {
+                if (entry.name !== '__tests__') walk(full);
+            } else if (/\.(js|html)$/.test(entry.name)) {
+                sources.push(full);
+            }
+        }
+    };
+    walk(path.join(repoRoot, 'views'));
+    walk(path.join(repoRoot, 'public', 'js'));
+
+    test('every Markdown renderer has raw HTML switched off', () => {
+        const renderers = [];
+        for (const file of sources) {
+            const text = fs.readFileSync(file, 'utf8');
+            for (const [call] of text.matchAll(/markdownit\s*\([^)]*\)/g)) {
+                renderers.push(path.relative(repoRoot, file));
+                expect({ file: path.relative(repoRoot, file), htmlOff: /\bhtml:\s*false\b/.test(call) })
+                    .toEqual({ file: path.relative(repoRoot, file), htmlOff: true });
+            }
+        }
+        expect(renderers.sort()).toEqual(['public/js/forecast_outlooks.js', 'views/index.html']);
     });
 });

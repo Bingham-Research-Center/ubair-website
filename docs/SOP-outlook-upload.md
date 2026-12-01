@@ -46,15 +46,18 @@ Replace every `[PLACEHOLDER]`. Under each `### Day a–b` heading, directly bene
 - `LOW CONFIDENCE`
 
 The pages colour these lines, and the homepage's ozone tile reads the risk lines for days 1–5
-and 6–10: green for NO or LOW, amber for SOME or MODERATE, red for HIGH. Write Markdown only;
-raw HTML is refused. Leave the `Issued:` line as the script wrote it: it must say the same
-minute as the filename.
+and 6–10: green for NO or LOW, amber for SOME or MODERATE, red for HIGH. A sentence in the
+discussion may mention the risk or the confidence freely; only a line that says nothing else
+is read as a label. Write Markdown only: raw HTML is refused, and the pages would show a tag
+as its own text. A `<` that means "less than" needs a space after it (`< 50 ppb`). Leave the
+`Issued:` line as the script wrote it: it must say the same minute as the filename.
 
 ### 3. Check
 
 `node scripts/new-outlook.cjs --validate <file>` lists every problem and exits 1 if there is
-one. The rules are `validateOutlook()` in `public/js/outlookTemplate.js`, the same function
-the upload route runs:
+one. The file must be named `draft_YYYYMMDD_HHMM.md` or `outlook_YYYYMMDD_HHMM.md`: any other
+name fails here, as it would at upload. The rules are `validateOutlook()` in
+`public/js/outlookTemplate.js`, the same function the upload route runs:
 
 - an `Issued: … Mountain Time, …` line that agrees with the filename
 - the three headings `### Day 1–5`, `### Day 6–10`, `### Day 11–15`, once each
