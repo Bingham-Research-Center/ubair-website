@@ -15,6 +15,7 @@
  */
 
 import { currentSeason, describeOutlook } from '../public/js/outlookSeasons.js';
+import { outlookRisk } from '../public/js/outlookTemplate.js';
 import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph, windChillF } from '../public/js/met.js';
 import { mountainHour, mountainTime } from '../public/js/mountainTime.js';
 import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute } from './roadConditionRules.js';
@@ -72,6 +73,16 @@ export function strongestObservedWind(rows, meta, now) {
     return best;
 }
 
+/**
+ * Is this UDOT road weather station's reading current? One rule for the homepage lights, the
+ * roads page and the camera snow check: a reading older than RWIS_MAX_AGE_MS, or one with no
+ * usable time, is not "now". (US-189 at Charleston was still sending a June reading in
+ * December 2026.)
+ */
+export function roadStationIsCurrent(station, now) {
+    return fresh(station?.lastUpdated, now, RWIS_MAX_AGE_MS);
+}
+
 /** Strongest fresh, plausible gust at a UDOT road weather station on the floor. */
 export function strongestRoadStationGust(stations, now) {
     let best = null;
@@ -80,7 +91,7 @@ export function strongestRoadStationGust(stations, now) {
         if (!(lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east)) continue;
         const mph = Number.parseFloat(station.windSpeedGust);
         if (!Number.isFinite(mph) || mph < 0 || mph > MAX_PLAUSIBLE_GUST_MPH) continue;
-        if (!fresh(station.lastUpdated, now, RWIS_MAX_AGE_MS)) continue;
+        if (!roadStationIsCurrent(station, now)) continue;
         if (!best || mph > best.mph) best = { mph, where: station.name, time: station.lastUpdated };
     }
     return best;
@@ -162,20 +173,10 @@ export const OUTLOOK_CURRENT_DAYS = 5;
 const RISK_ORDER = ['NO', 'LOW', 'SOME', 'MODERATE', 'HIGH'];
 const RISK_LEVEL = { NO: 'green', LOW: 'green', SOME: 'amber', MODERATE: 'amber', HIGH: 'red' };
 
-/**
- * The risk word under an outlook's "Day 1–5" or "Day 6–10" heading, or null.
- *
- * The outlook template puts a line "NO|LOW|SOME|MODERATE|HIGH RISK OF ELEVATED OZONE" under
- * each "### Day a–b (...)" heading. Nothing else in the file is read.
- */
-export function outlookRisk(markdown, from, to) {
-    const heading = new RegExp(`^[^\\n]*Day\\s*${from}\\s*[–-]\\s*${to}\\b`, 'i');
-    const section = String(markdown ?? '').split(/^###\s/m).find((part) => heading.test(part));
-    const match = section?.match(/\b(NO|LOW|SOME|MODERATE|MEDIUM|HIGH)\s+RISK\b/i);
-    if (!match) return null;
-    const word = match[1].toUpperCase();
-    return word === 'MEDIUM' ? 'MODERATE' : word;
-}
+// The risk word under an outlook's "Day 1–5" or "Day 6–10" heading. It lives with the outlook
+// template and its validator (public/js/outlookTemplate.js), so the check an outlook passes at
+// upload and what this tile reads cannot drift apart.
+export { outlookRisk };
 
 const sentenceCase = (word) => word.charAt(0) + word.slice(1).toLowerCase();
 
@@ -355,8 +356,9 @@ export function bandType({ snow, rain, mixed }) {
  * from the HRRR road forecast's precipitation type at its waypoints. A forecast, not an
  * observation, and labelled as one.
  *
- * Only the type is used. The file's `precip_1hr` runs up through the forecast (it is a total
- * since the model run began, whatever its name says), so no amount is shown from it.
+ * Only the type is used. Until 21 Nov 2026 the file's `precip_1hr` was a total since the model
+ * run began; it has been a true hourly amount since 28 Nov (checked 1 Dec 2026). This tile was
+ * built on the type alone and still shows no amount.
  *
  * @param forecast  the parsed road-forecast latest.json, or null
  */
@@ -540,8 +542,9 @@ export const FORECAST_HREF = '/forecast_weather';
 // Service's high wind warning level.
 export const FORECAST_GUST_AMBER_MPH = GUST_MPH;
 export const FORECAST_GUST_RED_MPH = 58;
-// New snow on the Basin floor (below 5,900 ft), from the rise in the model's snow depth. The
-// file's precipitation amount is a running total with an hourly name, so it is not used.
+// New snow on the Basin floor (below 5,900 ft), from the rise in the model's snow depth. When
+// this rule was written the file's precipitation amount was a total since the run began; it
+// has been hourly since 21 Nov 2026 (ask P9), and the rule still reads the depth.
 export const NEW_SNOW_AMBER_IN = 1;
 export const NEW_SNOW_RED_IN = 4;
 // Cold below 7,500 ft: the wind chill, or the air temperature when the wind is too light for

@@ -113,7 +113,7 @@ describe('road weather availability', () => {
         expect(data.sources.stations.status).toBe('unavailable');
     });
 
-    it('labels a real UDOT cache read and preserves its timestamp', async () => {
+    it('does not call a read inside the five-minute cache "cached" (#419)', async () => {
         fetch.mockResolvedValue({ ok: true, json: async () => [{
             Id: 'udot-test', RoadwayName: 'US-40', EncodedPolyline: '_||tF~vkbT_pR~oR',
             LastUpdated: Date.parse(updated) / 1000, RoadCondition: 'Dry', WeatherCondition: 'Fair', Restriction: ''
@@ -121,8 +121,23 @@ describe('road weather availability', () => {
         const fresh = await service.fetchUDOTRoadConditions();
         expect(fresh).toHaveLength(1);
         expect(fresh[0]).toMatchObject({ source: 'UDOT', cached: false, lastUpdated: updated });
-        const cached = await service.fetchUDOTRoadConditions();
-        expect(cached[0]).toMatchObject({ source: 'UDOT', cached: true, lastUpdated: updated });
+        const again = await service.fetchUDOTRoadConditions();
+        expect(again[0]).toMatchObject({ source: 'UDOT', cached: false, lastUpdated: updated });
+        expect(fetch).toHaveBeenCalledTimes(1);
+        // So a healthy feed read twice in five minutes is 'available', not 'cached'.
+        jest.spyOn(service, 'fetchUDOTCameras').mockResolvedValue([]);
+        jest.spyOn(service, 'fetchUDOTWeatherStations').mockResolvedValue([]);
+        expect((await service.getCompleteRoadData()).status).toBe('available');
+    });
+
+    it.each(['fetchUDOTCameras', 'fetchUDOTWeatherStations'])('%s does not flag a cache hit either', async method => {
+        const seconds = Math.floor(Date.now() / 1000) - 600;
+        fetch.mockResolvedValue({ ok: true, json: async () => [{
+            Id: 7, Location: 'US-40 @ Vernal', StationName: 'US-40 @ Vernal', Roadway: 'US-40',
+            Latitude: '40.45', Longitude: '-109.53', LastUpdated: seconds, Views: []
+        }] });
+        expect(await service[method]()).toMatchObject([{ cached: false }]);
+        expect(await service[method]()).toMatchObject([{ cached: false }]);
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
@@ -134,6 +149,80 @@ describe('road weather availability', () => {
         await router.stack.find(layer => layer.route?.path === '/road-weather').route.stack[0].handle({}, response);
         expect(response.status).toHaveBeenCalledWith(503);
         expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'unavailable', lastUpdated: updated, segments: [] }));
+    });
+});
+
+describe('road weather stations must be current (#419)', () => {
+    const MINUTE = 60 * 1000;
+    const DAY = 24 * 60 * MINUTE;
+    const station = (name, ageMs, extra = {}) => ({
+        Id: name, StationName: name, Latitude: '40.45', Longitude: '-109.53', AirTemperature: '31.0',
+        SurfaceStatus: 'Dry', LastUpdated: ageMs === null ? null : Math.floor((Date.now() - ageMs) / 1000), ...extra
+    });
+    const feed = rows => fetch.mockResolvedValue({ ok: true, json: async () => rows });
+
+    it('keeps a 20-minute-old station and drops one 35 days old, one from June and one with no time', async () => {
+        feed([
+            station('US-40 @ Vernal', 20 * MINUTE),
+            station('US-6 @ Bear BS Tripod', 35 * DAY),
+            station('US-189 @ Charleston', 159 * DAY, { AirTemperature: '82.80' }),
+            station('No time', null)
+        ]);
+        const stations = await service.fetchUDOTWeatherStations();
+        expect(stations.map(row => row.name)).toEqual(['US-40 @ Vernal']);
+        expect(stations[0]).toMatchObject({ airTemperature: '31.0', cached: false });
+    });
+
+    it('uses the limit the homepage light uses, with nothing invented for the gap', async () => {
+        const { RWIS_MAX_AGE_MS, roadStationIsCurrent } = await import('../statusLights.js');
+        const now = Date.now();
+        const at = age => ({ lastUpdated: new Date(now - age).toISOString() });
+        expect(roadStationIsCurrent(at(RWIS_MAX_AGE_MS - MINUTE), now)).toBe(true);
+        expect(roadStationIsCurrent(at(RWIS_MAX_AGE_MS + MINUTE), now)).toBe(false);
+        expect(roadStationIsCurrent({ lastUpdated: null }, now)).toBe(false);
+        expect(roadStationIsCurrent({}, now)).toBe(false);
+        expect(roadStationIsCurrent(undefined, now)).toBe(false);
+        feed([station('Tollgate Canyon', RWIS_MAX_AGE_MS + MINUTE)]);
+        expect(await service.fetchUDOTWeatherStations()).toEqual([]);
+    });
+
+    it('drops a station that falls silent while the list is still cached', async () => {
+        const start = Date.now();
+        feed([station('US-40 @ Vernal', 43 * MINUTE)]);
+        expect(await service.fetchUDOTWeatherStations()).toHaveLength(1);
+        jest.spyOn(Date, 'now').mockReturnValue(start + 4 * MINUTE); // still inside the five-minute cache
+        expect(await service.fetchUDOTWeatherStations()).toEqual([]);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives a road no station evidence, and no default, when none is current', async () => {
+        feed([station('US-189 @ Charleston', 159 * DAY, { SurfaceStatus: 'Ice' })]);
+        jest.spyOn(service, 'fetchUDOTRoadConditions').mockResolvedValue([road]);
+        jest.spyOn(service, 'fetchUDOTCameras').mockResolvedValue([]);
+        const data = await service.getCompleteRoadData();
+        expect(data.stations).toEqual([]);
+        expect(data.sources.stations.status).toBe('unavailable');
+        expect(data.segments[0].overallCondition.sources || []).toEqual([]);
+        expect(data.segments[0].overallCondition.condition).toBe('gray');
+    });
+});
+
+describe('the camera snow check ignores stale stations (#419)', () => {
+    it('takes the nearest current station, not a nearer one that stopped reporting', async () => {
+        const { default: SnowDetectionService } = await import('../snowDetectionService.js');
+        const snow = new SnowDetectionService();
+        const now = Date.parse('2026-12-01T02:00:00Z');
+        const camera = { lat: 40.47, lng: -111.47 };
+        const charleston = { name: 'US-189 @ Charleston', lat: 40.47, lng: -111.47, airTemperature: '82.80',
+            lastUpdated: '2026-06-24T18:00:00.000Z' };
+        const daniels = { name: 'US-40 @ Daniels Summit', lat: 40.30, lng: -111.26, airTemperature: '30.1',
+            lastUpdated: '2026-12-01T01:45:00.000Z' };
+        expect(snow.findNearestWeatherStation(camera, [charleston, daniels], now)).toBe(daniels);
+        expect(snow.findNearestWeatherStation(camera, [charleston], now)).toBeNull();
+        expect(snow.findNearestWeatherStation(camera, [{ ...charleston, lastUpdated: null }], now)).toBeNull();
+        // With the June reading the check said "too warm for snow" and never looked at the image.
+        expect(snow.checkTemperatureConditions(charleston).skipAnalysis).toBe(true);
+        expect(snow.checkTemperatureConditions(daniels).skipAnalysis).toBe(false);
     });
 });
 

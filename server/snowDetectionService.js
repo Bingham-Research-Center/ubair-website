@@ -3,6 +3,7 @@ import NodeCache from 'node-cache';
 import jpegjs from 'jpeg-js';
 import pngjs from 'pngjs';
 import gifuct from 'gifuct-js';
+import { roadStationIsCurrent } from './statusLights.js';
 import {
     getConfidenceLevel,
     calculateCompositeConfidence,
@@ -148,23 +149,10 @@ class SnowDetectionService {
             temperature = parseFloat(weatherData.airTemperature);
         }
 
-        // If no weather data, estimate based on time of year
-        if (temperature === null) {
-            const month = new Date().getMonth() + 1;
-            const hour = new Date().getHours();
-
-            // Rough seasonal temperature estimation for Uintah Basin
-            if (month >= 6 && month <= 8) { // Summer months
-                temperature = hour < 6 || hour > 20 ? 65 : 85; // Cooler at night/early morning
-            } else if (month >= 4 && month <= 5) { // Spring
-                temperature = hour < 6 || hour > 20 ? 45 : 65;
-            } else if (month >= 9 && month <= 10) { // Fall
-                temperature = hour < 6 || hour > 20 ? 40 : 60;
-            } else { // Winter months
-                temperature = hour < 6 || hour > 20 ? 20 : 35;
-            }
-            reason += 'Estimated temperature. ';
-        }
+        // With no reading and no forecast the temperature is not known, and it stays unknown.
+        // It was once guessed from the month and the hour of the server's clock (20 °F on any
+        // winter night), and that guess set how readily a picture was called snow (#419).
+        const temperatureKnown = temperature !== null;
 
         // Check RWIS surfaceStatus for direct road condition signals
         if (weatherData && weatherData.surfaceStatus) {
@@ -181,6 +169,9 @@ class SnowDetectionService {
                 confidence = 0.9;
                 surfaceStatusConfidence = 0.9;
                 reason += `RWIS reports snow on surface. `;
+            } else if (status.includes('wet') && !temperatureKnown) {
+                // Wet means little without a temperature: left to the picture, below.
+                reason += `RWIS reports wet surface. `;
             } else if (status.includes('wet') && temperature <= 32) {
                 skipAnalysis = false;
                 confidence = 0.7;
@@ -208,7 +199,12 @@ class SnowDetectionService {
         }
 
         // Fall back to temperature-only decisions if surfaceStatus didn't set them
-        if (surfaceStatusConfidence === null) {
+        if (surfaceStatusConfidence === null && !temperatureKnown) {
+            // Nothing here speaks for or against snow: the picture is judged alone.
+            skipAnalysis = false;
+            confidence = null;
+            reason += 'No current temperature for this camera; judged from the picture alone.';
+        } else if (surfaceStatusConfidence === null) {
             if (temperature > this.temperatureThresholds.noSnowTemp) {
                 skipAnalysis = true;
                 confidence = 0.95;
@@ -229,7 +225,7 @@ class SnowDetectionService {
         }
 
         return {
-            temperature: Math.round(temperature),
+            temperature: temperatureKnown ? Math.round(temperature) : null,
             skipAnalysis,
             confidence,
             reason,
@@ -247,11 +243,13 @@ class SnowDetectionService {
 
     /**
      * Get temperature adjustment factor for detection sensitivity
-     * @param {number} temperature - Air temperature in Fahrenheit
+     * @param {number|null} temperature - Temperature in Fahrenheit, or null when not known
      * @returns {number} Multiplier for detection thresholds
      */
     getTemperatureFactor(temperature) {
-        if (temperature > this.temperatureThresholds.noSnowTemp) {
+        if (temperature === null || temperature === undefined) {
+            return 1.0; // Not known: the picture's own figure, neither raised nor lowered
+        } else if (temperature > this.temperatureThresholds.noSnowTemp) {
             return 0; // No snow possible
         } else if (temperature > this.temperatureThresholds.lowSnowTemp) {
             return 0.3; // Very low sensitivity
@@ -661,25 +659,6 @@ class SnowDetectionService {
     }
 
     /**
-     * Get seasonal factor for snow likelihood
-     * @returns {number} Seasonal multiplier
-     */
-    getSeasonalFactor() {
-        const month = new Date().getMonth() + 1; // 1-12
-        
-        // Higher multiplier in winter months
-        if (month >= 11 || month <= 3) {
-            return 1.5; // November through March
-        } else if (month >= 4 && month <= 5) {
-            return 1.2; // April and May
-        } else if (month >= 9 && month <= 10) {
-            return 1.1; // September and October
-        } else {
-            return 0.5; // Summer months
-        }
-    }
-
-    /**
      * Determine snow level based on white pixel percentage
      * @param {number} whitePixelPercentage - Percentage of white pixels
      * @returns {string} Snow level classification
@@ -720,7 +699,8 @@ class SnowDetectionService {
         sources.push({ confidence: visualConfidence, weight: 1.2, source: 'Camera visual analysis' });
 
         // Source 2: Temperature-based confidence
-        if (temperatureInfo && temperatureInfo.confidence !== undefined) {
+        // A check that knew no temperature carries `confidence: null` and adds nothing here.
+        if (temperatureInfo && temperatureInfo.confidence != null) {
             sources.push({
                 confidence: temperatureInfo.confidence,
                 weight: 1.5, // Temperature is highly reliable
@@ -874,17 +854,25 @@ class SnowDetectionService {
 
     /**
      * Find nearest weather station to camera
+     *
+     * Only a station whose reading is current counts. The scheduler keeps the last station
+     * list through a feed outage, and UDOT's feed itself carries stations that stopped
+     * reporting months ago: a June reading once told cameras near Charleston it was 79 °F in
+     * November, which switched their snow check off (#419).
+     *
      * @param {Object} camera - Camera with lat/lng
      * @param {Array} weatherStations - Array of weather stations
+     * @param {number} now - The time to judge readings against
      * @returns {Object|null} Nearest weather station data
      */
-    findNearestWeatherStation(camera, weatherStations = []) {
+    findNearestWeatherStation(camera, weatherStations = [], now = Date.now()) {
         if (!weatherStations || weatherStations.length === 0) return null;
         
         let nearest = null;
         let minDistance = Infinity;
         
         weatherStations.forEach(station => {
+            if (!roadStationIsCurrent(station, now)) return;
             const distance = this.calculateDistance(
                 camera.lat, camera.lng,
                 station.lat, station.lng
@@ -1294,7 +1282,7 @@ class SnowDetectionService {
             if (detection.temperatureOverride) {
                 roadCondition = 'clear_temp';
                 conditionColor = 'green';
-                status = `Clear (${detection.temperature}°F)`;
+                status = detection.temperature == null ? 'Clear' : `Clear (${detection.temperature}°F)`;
             } else {
                 switch (detection.snowLevel) {
                     case 'light':

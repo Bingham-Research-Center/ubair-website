@@ -83,10 +83,10 @@ meet; one fails if the manifest and the code disagree), the `llm_forecasts uploa
 block is drawn, when it is not, what it says).
 
 **To see it before real text exists,** run a branch preview and fill its own `llm_forecasts`
-folder with `node scripts/preview-llm-samples.mjs <that folder>` (README "Branch previews").
+folder with `node scripts/preview-llm-samples.mjs <that folder>` (`docs/howto/preview-a-branch.md`).
 Every sample begins "SAMPLE TEXT, NOT A FORECAST." and goes stale after 6 to 12 hours.
 
 ## Related issues
 
 #402 the upload check · #405 the renderer · #406, #408, #410, #411 the placements · the full
-plan: `docs/NWP-DASHBOARD-PLAN-nov20.md`
+plan (retired 1 Dec 2026): `git show ecd857b:docs/NWP-DASHBOARD-PLAN-nov20.md`

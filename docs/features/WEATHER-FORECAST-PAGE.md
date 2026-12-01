@@ -181,8 +181,10 @@ npm test -- --runInBand weatherPage townForecast weatherHazards hrrrFields weath
 - **Check the file, not its field names.** Two precipitation fields are not what they are
   called. In the map file, `snowfall_1h_mm` is a running total since the run began that drops
   to zero in some hours; `runningTotalForHour` repairs that and the page shows it as a total.
-  In the road forecast, `precip_1hr` is also a running total, so the elevation table uses the
-  precipitation **type** only. Both are with the producers as P9 and P10
+  In the road forecast, `precip_1hr` was also a running total until 21 Nov 2026 and has been a
+  true hourly amount since 28 Nov (checked 1 Dec: 77 of 87 wet series fall back, against 3 of
+  1,677 before). The elevation table was built on the precipitation **type** only and still
+  shows no amount. The snow field is with the producers as P10
   (`docs/NWP-PRODUCER-HANDOFF-nov20.md`). `rainfall_1h_mm` in both the map file and the town
   file is a true hourly amount.
 - **The town file ends 18 hours after its run starts**, and arrives about three hours in, so

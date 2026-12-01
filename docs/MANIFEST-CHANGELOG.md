@@ -1,10 +1,54 @@
 # Data Manifest Change Log
 
+## Version 2.6.0 (2026-12-01)
+
+### Type: Minor - An ozone outlook is checked against its template at upload; no outlook issued last season is refused
+
+**Summary:** `outlooks` now describes the template the forecasters have written to since
+December 2025, in place of a two-line template nobody used, and the upload route enforces it
+(website 2.0.0, `public/js/outlookTemplate.js`). It is the second dataType checked at upload,
+after `llm_forecasts`.
+
+### Changes Made
+
+- **Changed:** `dataTypes.outlooks.description`, `filename` and `validation` state the rules
+  the route applies to a `.md` sent to `outlooks`: the name `outlook_YYYYMMDD_HHMM.md` in
+  Mountain time, an `Issued:` line that says the same minute, the three `### Day a–b`
+  headings, one risk line and one confidence line under each, no leftover `[PLACEHOLDER]`, no
+  raw HTML and no code fence. A file that breaks one is answered 400 with every reason listed, and brc-tools
+  prints that answer.
+- **Changed:** `dataTypes.outlooks.template` points at the one template
+  (`buildOutlookDraft()` in `public/js/outlookTemplate.js`, written out by
+  `scripts/new-outlook.cjs`). The old value, `# Uintah Basin Air Quality Outlook\n## Valid:
+  {date}`, matched no outlook ever issued.
+- **Changed:** `schedule.timezone` to `America/Denver`: the filename's stamp is Mountain time
+  (website 1.6.x, `public/js/outlookSeasons.js`).
+- **Removed from the repo:** `public/api/static/outlooks/template-2024-2025.md` and
+  `template-2025-2026.md`, two older copies of the template that disagreed with the script.
+
+### Why MINOR
+
+Nothing a forecaster sends today is refused: the check was run over the eleven outlooks issued
+since 1 December 2025 (the ten of the 2025–26 season and the 12 November 2026 test), as
+published on basinwx.com, and all pass. What is refused now was never meant to go live: a
+draft, a half-filled template, a name that is not an outlook's, or a name whose stamp
+disagrees with the outlook's own `Issued:` line.
+
+### What it costs
+
+- **A push from CHPC that used to succeed quietly can now fail loudly**, with the reasons in
+  the answer. `--skip-validation` in brc-tools' `push_outlook.py` skips only brc-tools' own
+  warnings; the site's check cannot be skipped.
+- **Until `ops` carries website 2.0.0, only `.dev` checks.** `.com` is the primary in
+  `BASINWX_API_URLS`, so a malformed outlook would still land there and be refused by the
+  mirror. Check with `node scripts/new-outlook.cjs --validate` before pushing, as the SOP says.
+
 ## Version 2.5.0 (2026-11-21)
 
 ### Type: Minor - The wind frame and a producer stamp may be sent; the surface layers are hourly; Clyfar's three undeclared families are declared
 
-**Summary:** Answers the three asks in `docs/CHPC-INGEST-REPLY-nov21.md` (website #430): P26,
+**Summary:** Answers the three asks in CHPC's reply of 21 Nov (website #430; since folded into
+`docs/NWP-PRODUCER-HANDOFF-nov20.md` §10): P26,
 P11 and P28. Every key added is optional, and no file the producers send today is refused or
 read differently.
 

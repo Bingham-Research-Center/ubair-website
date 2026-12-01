@@ -9,7 +9,7 @@
  */
 
 import SnowDetectionService from '../snowDetectionService.js';
-import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 
 describe('SnowDetectionService - Synthetic Data Tests', () => {
     let service;
@@ -184,6 +184,58 @@ describe('SnowDetectionService - Synthetic Data Tests', () => {
             expect(tempCheck.skipAnalysis).toBe(false);
             expect(tempCheck.confidence).toBeGreaterThan(0.8);
             expect(tempCheck.reason).toContain('Ideal snow');
+        });
+    });
+
+    describe('A temperature that is not known (#419)', () => {
+        afterEach(() => jest.useRealTimers());
+
+        it.each([
+            ['no station and no forecast', null],
+            ['a station that sent no temperature', { name: 'US-6 @ Bear BS Tripod', airTemperature: null, surfaceTemp: '' }]
+        ])('is not guessed from the calendar: %s', (_label, weatherData) => {
+            const checks = ['2026-07-15T18:00:00Z', '2026-12-01T05:00:00Z', '2026-04-10T12:00:00Z'].map(when => {
+                jest.useFakeTimers().setSystemTime(new Date(when));
+                return service.checkTemperatureConditions(weatherData);
+            });
+            for (const check of checks) {
+                expect(check).toMatchObject({ temperature: null, skipAnalysis: false, confidence: null, temperatureFactor: 1 });
+                expect(check.reason).toContain('judged from the picture alone');
+                expect(check.reason).not.toMatch(/Estimated|°F/);
+            }
+            expect(checks[0]).toEqual(checks[1]);
+            expect(checks[1]).toEqual(checks[2]);
+        });
+
+        it('leaves the picture\'s own figure and confidence as they are', () => {
+            const unknown = service.checkTemperatureConditions(null);
+            expect(service.applyTemperatureFactor(12.5, unknown)).toBe(12.5);
+            expect(service.calculateConfidence(12.5, 'light', 'cam-unknown', unknown))
+                .toBe(service.calculateConfidence(12.5, 'light', 'cam-unknown', null));
+        });
+
+        it('does not read a wet road with no temperature as freezing', () => {
+            const check = service.checkTemperatureConditions({ surfaceStatus: 'Wet', precipitation: 'None' });
+            expect(check).toMatchObject({ temperature: null, skipAnalysis: false, confidence: null, temperatureFactor: 1 });
+            expect(check.reason).not.toMatch(/freezing/);
+        });
+
+        it('still skips the picture for a dry pavement report, and quotes no temperature', () => {
+            const check = service.checkTemperatureConditions({ surfaceStatus: 'Dry' });
+            expect(check).toMatchObject({ temperature: null, skipAnalysis: true });
+            const [road] = service.generateRoadConditionsFromDetections(
+                [{ cameraId: '7', snowDetected: false, snowLevel: 'none', confidence: 0.95, temperatureOverride: true, temperature: null, timestamp: Date.now() }],
+                [{ id: 7, name: 'US-40 @ Somewhere', lat: 40.3, lng: -110.0, roadway: 'US-40' }]);
+            expect(road.overallCondition).toEqual({ condition: 'green', status: 'Clear' });
+        });
+
+        it('keeps a measured temperature exactly as before', () => {
+            expect(service.checkTemperatureConditions({ airTemperature: 20 }))
+                .toMatchObject({ temperature: 20, skipAnalysis: false, confidence: 0.9, temperatureFactor: 1.5 });
+            expect(service.checkTemperatureConditions({ airTemperature: 0 }))
+                .toMatchObject({ temperature: 0, skipAnalysis: false, temperatureFactor: 1.5 });
+            expect(service.checkTemperatureConditions({ airTemperature: 50 }))
+                .toMatchObject({ temperature: 50, skipAnalysis: true, temperatureFactor: 0 });
         });
     });
 
