@@ -478,7 +478,9 @@ class RoadWeatherMap {
             if (detection) {
                 if (detection.temperatureOverride) {
                     ringColor = '#28a745'; // Green for temperature override
-                    conditionText = `Clear (${unitsSystem.formatTemperature(detection.temperature)})`;
+                    // A dry pavement report can skip the picture with no temperature to quote.
+                    conditionText = detection.temperature == null
+                        ? 'Clear' : `Clear (${unitsSystem.formatTemperature(detection.temperature)})`;
                 } else {
                     switch (detection.snowLevel) {
                         case 'none':

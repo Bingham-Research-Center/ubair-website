@@ -208,8 +208,10 @@ class BackgroundRefreshService {
             // Fetch frequent data (3 UDOT API calls)
             await Promise.all([
                 this.roadWeatherService.fetchSnowPlows(),
-                this.trafficEventsService.fetchUDOTAlerts(),
-                this.trafficEventsService.fetchUDOTTrafficEvents()
+                // `refresh`: this run is the request to UDOT. Without it the job read the list
+                // it had stored and asked UDOT only when that expired, every two hours.
+                this.trafficEventsService.fetchUDOTAlerts({ refresh: true }),
+                this.trafficEventsService.fetchUDOTTrafficEvents({ refresh: true })
             ]);
 
             const duration = Date.now() - startTime;

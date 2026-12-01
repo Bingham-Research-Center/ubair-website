@@ -2,9 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
+import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
+import { roadStationIsCurrent } from './statusLights.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
 
@@ -38,6 +40,17 @@ function decodePolyline(encoded) {
     return points;
 }
 
+/**
+ * Is this point on the Basin floor, by the box the homepage lights use? The UDOT feeds are
+ * fetched for a much wider area (passes, the Wasatch Back, the north slope), which the map
+ * shows; the page's Basin summary must speak for the Basin only. UDOT gives a position and no
+ * elevation, so the box is the whole test, as it is for the homepage's road-station gusts.
+ */
+export function onBasinFloor(lat, lng) {
+    return Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east;
+}
+
 class RoadWeatherService {
     constructor(cameraAnalysisScheduler = null) {
         this.udotApiKey = process.env.UDOT_API_KEY || '';
@@ -55,8 +68,10 @@ class RoadWeatherService {
 
     async fetchUDOTRoadConditions() {
         const cacheKey = 'udot_road_conditions';
+        // A read inside the five-minute cache is a normal read of a healthy feed. `cached` is
+        // for records served from a store after the feed has failed (#419); nothing here does.
         const cached = cache.get(cacheKey);
-        if (cached) return cached.map(road => ({ ...road, cached: true }));
+        if (cached) return cached;
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/roadconditions?key=${this.udotApiKey}&format=json`;
@@ -672,13 +687,17 @@ class RoadWeatherService {
                 sources,
                 segments: allRoadSegments,
                 cameras: cameras,
-                stations: weatherStations,
-                cameraDetections: cameraSnowDetections,
+                // Everything is still sent, for the map. `basinFloor` marks what the Basin
+                // summary may use: a camera on SR-150 at milepost 50 once made it say "Snow".
+                stations: weatherStations.map(station => (
+                    { ...station, basinFloor: onBasinFloor(station.lat, station.lng) })),
+                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(detection => (
+                    { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
                 hrrrAvailable: hrrrForecast !== null,
                 totalRoads: allRoadSegments.length,
                 totalCameras: cameras.length,
                 totalStations: weatherStations.length,
-                cameraAnalyzedLocations: cameraSnowDetections.length,
+                cameraAnalyzedLocations: Array.isArray(cameraSnowDetections) ? cameraSnowDetections.length : 0,
                 monitoredRoads: roadSegments.length,
                 additionalRoads: additionalSegments.length,
                 lastUpdated: sources.roads.lastUpdated
@@ -824,7 +843,7 @@ class RoadWeatherService {
     async fetchUDOTCameras() {
         const cacheKey = 'udot_cameras';
         const cached = cache.get(cacheKey);
-        if (cached) return cached.map(camera => ({ ...camera, cached: true }));
+        if (cached) return cached;
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/cameras?key=${this.udotApiKey}&format=json`;
@@ -877,8 +896,11 @@ class RoadWeatherService {
 
     async fetchUDOTWeatherStations() {
         const cacheKey = 'udot_weather_stations';
+        // Only stations whose reading is current are returned, judged at the time of asking, so
+        // a station that falls silent drops out even while the list is cached (#419).
+        const current = stations => stations.filter(station => roadStationIsCurrent(station, Date.now()));
         const cached = cache.get(cacheKey);
-        if (cached) return cached.map(station => ({ ...station, cached: true }));
+        if (cached) return current(cached);
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/weatherstations?key=${this.udotApiKey}&format=json`;
@@ -930,7 +952,7 @@ class RoadWeatherService {
             }));
 
             cache.set(cacheKey, processedStations);
-            return processedStations;
+            return current(processedStations);
         } catch (error) {
             console.error('Error fetching UDOT weather stations:', error);
             throw error;

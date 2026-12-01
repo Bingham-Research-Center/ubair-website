@@ -4,10 +4,17 @@ import fs from 'fs/promises';
 import path from 'path';
 import { alertLocation, filterBasinAlerts, isAlertRelevantToBasin } from './basinAlertFilter.js';
 
-// Aggressive caching: 2 hours for API data
-const cache = new NodeCache({ stdTTL: 7200 }); // 2 hours instead of 5 minutes
+// How long a list UDOT sent is served as current. The background job asks every five minutes
+// whatever is held here (`refresh: true`, server/backgroundRefresh.js), so a list is at most
+// five minutes old while the job runs; six lets a page request ask only once a run has been
+// missed. This was two hours, and the job read its own stored copy, so a closure could take
+// two hours to reach the page and the roads light.
+export const FEED_FRESH_SECONDS = 360;
+// How long the copy on disk may stand in for a feed that cannot be reached.
+const LAST_GOOD_MS = 24 * 60 * 60 * 1000;
+const cache = new NodeCache({ stdTTL: FEED_FRESH_SECONDS });
 
-// File-based persistent cache for backup
+// The last list UDOT sent, kept on disk for an outage
 const CACHE_DIR = path.join(process.cwd(), '.cache');
 const ensureCacheDir = async () => {
     try {
@@ -35,9 +42,11 @@ class TrafficEventsService {
         this.pendingFeeds = {};
     }
 
+    // `available`: UDOT answered within FEED_FRESH_SECONDS, whether this call asked it or read
+    // the answer from memory. `cached`: UDOT could not be reached and these are the last
+    // records it sent, each marked `cached`. A healthy read is never `cached` (#419).
     recordFeedStatus(feed, records, status, feedUnavailable = false) {
         const cacheKey = feed === 'alerts' ? 'udot_alerts' : 'udot_traffic_events';
-        if (status === 'available') cache.set(`${cacheKey}_retrieved_at`, new Date().toISOString());
         const times = records.map(record => record.lastUpdated || record.retrievedAt).filter(value => Number.isFinite(Date.parse(value)));
         this.feedStatus[feed] = {
             status, feedUnavailable,
@@ -47,36 +56,34 @@ class TrafficEventsService {
     }
 
     async unavailableFeed(feed, cacheKey, cause) {
-        const snapshot = await this.loadFromDiskCache(cacheKey, 24 * 60 * 60 * 1000);
+        // The newest request failed, so what memory holds is no longer "current": without this
+        // the next read would call the feed available again.
+        cache.del(cacheKey);
+        const snapshot = await this.loadFromDiskCache(cacheKey, LAST_GOOD_MS);
         if (snapshot !== null) return this.recordFeedStatus(feed, snapshot, 'cached', true);
         this.recordFeedStatus(feed, [], 'unavailable', true);
         throw Object.assign(new Error(`UDOT ${feed} feed unavailable`, { cause }), { statusCode: 503 });
     }
 
-    fetchUDOTAlerts() {
+    /** `refresh: true` asks UDOT even when a current list is held: the background job's call. */
+    fetchUDOTAlerts({ refresh = false } = {}) {
         // The page requests several views together; they must share the same refresh.
-        return this.pendingFeeds.alerts ??= this.loadUDOTAlerts().finally(() => { delete this.pendingFeeds.alerts; });
+        return this.pendingFeeds.alerts ??= this.loadUDOTAlerts(refresh).finally(() => { delete this.pendingFeeds.alerts; });
     }
 
-    async loadUDOTAlerts() {
+    async loadUDOTAlerts(refresh = false) {
         const cacheKey = 'udot_alerts';
 
-        // Check memory cache first
-        const cached = cache.get(cacheKey);
-        if (cached) return this.recordFeedStatus('alerts', filterBasinAlerts(cached), 'cached');
-
-        // Check persistent file cache
-        const diskCached = await this.loadFromDiskCache(cacheKey, 2 * 60 * 60 * 1000); // 2 hours
-        if (diskCached) {
-            cache.set(cacheKey, diskCached); // Restore to memory
-            return this.recordFeedStatus('alerts', filterBasinAlerts(diskCached), 'cached');
-        }
+        const fresh = cache.get(cacheKey);
+        if (fresh && !refresh) return this.recordFeedStatus('alerts', filterBasinAlerts(fresh), 'available');
 
         // Rate limiting check
         const apiCallKey = 'alerts';
         const lastCall = this.lastApiCalls.get(apiCallKey);
         if (lastCall && (Date.now() - lastCall) < this.minCallInterval) {
             console.log('Rate limiting: Skipping UDOT alerts API call (too recent)');
+            // Asked under a minute ago: if that was answered, the answer stands.
+            if (fresh) return this.recordFeedStatus('alerts', filterBasinAlerts(fresh), 'available');
             return filterBasinAlerts(await this.unavailableFeed('alerts', cacheKey));
         }
 
@@ -118,6 +125,7 @@ class TrafficEventsService {
 
             // Save to both memory and disk cache
             cache.set(cacheKey, relevantAlerts);
+            cache.set(`${cacheKey}_retrieved_at`, new Date().toISOString(), 0);
             await this.saveToDiskCache(cacheKey, relevantAlerts);
             return this.recordFeedStatus('alerts', relevantAlerts, 'available');
         } catch (error) {
@@ -147,29 +155,24 @@ class TrafficEventsService {
         return 'low';
     }
 
-    fetchUDOTTrafficEvents() {
-        return this.pendingFeeds.events ??= this.loadUDOTTrafficEvents().finally(() => { delete this.pendingFeeds.events; });
+    /** `refresh: true` asks UDOT even when a current list is held: the background job's call. */
+    fetchUDOTTrafficEvents({ refresh = false } = {}) {
+        return this.pendingFeeds.events ??= this.loadUDOTTrafficEvents(refresh).finally(() => { delete this.pendingFeeds.events; });
     }
 
-    async loadUDOTTrafficEvents() {
+    async loadUDOTTrafficEvents(refresh = false) {
         const cacheKey = 'udot_traffic_events';
 
-        // Check memory cache first
-        const cached = cache.get(cacheKey);
-        if (cached) return this.recordFeedStatus('events', cached, 'cached');
-
-        // Check persistent file cache
-        const diskCached = await this.loadFromDiskCache(cacheKey, 2 * 60 * 60 * 1000); // 2 hours
-        if (diskCached) {
-            cache.set(cacheKey, diskCached); // Restore to memory
-            return this.recordFeedStatus('events', diskCached, 'cached');
-        }
+        const fresh = cache.get(cacheKey);
+        if (fresh && !refresh) return this.recordFeedStatus('events', fresh, 'available');
 
         // Rate limiting check
         const apiCallKey = 'events';
         const lastCall = this.lastApiCalls.get(apiCallKey);
         if (lastCall && (Date.now() - lastCall) < this.minCallInterval) {
             console.log('Rate limiting: Skipping UDOT events API call (too recent)');
+            // Asked under a minute ago: if that was answered, the answer stands.
+            if (fresh) return this.recordFeedStatus('events', fresh, 'available');
             return this.unavailableFeed('events', cacheKey);
         }
 
@@ -242,6 +245,7 @@ class TrafficEventsService {
 
             // Save to both memory and disk cache
             cache.set(cacheKey, sortedEvents);
+            cache.set(`${cacheKey}_retrieved_at`, new Date().toISOString(), 0);
             await this.saveToDiskCache(cacheKey, sortedEvents);
             return this.recordFeedStatus('events', sortedEvents, 'available');
         } catch (error) {
@@ -483,7 +487,7 @@ class TrafficEventsService {
 
             if (age < maxAge) {
                 console.log(`Loading ${key} from disk cache (age: ${Math.round(age / 1000 / 60)} minutes)`);
-                cache.set(`${key}_retrieved_at`, new Date(cacheData.timestamp).toISOString());
+                cache.set(`${key}_retrieved_at`, new Date(cacheData.timestamp).toISOString(), 0);
                 return cacheData.data.map(record => ({
                     ...record, cached: true,
                     retrievedAt: record.retrievedAt || new Date(cacheData.timestamp).toISOString()
@@ -491,7 +495,7 @@ class TrafficEventsService {
             } else {
                 console.log(`Disk cache for ${key} expired (age: ${Math.round(age / 1000 / 60)} minutes)`);
                 // A failed fresh lookup must leave the last-good outage fallback intact.
-                if (age >= 24 * 60 * 60 * 1000) await fs.unlink(filePath).catch(() => {});
+                if (age >= LAST_GOOD_MS) await fs.unlink(filePath).catch(() => {});
                 return null;
             }
         } catch (error) {

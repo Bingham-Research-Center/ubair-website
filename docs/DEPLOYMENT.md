@@ -442,12 +442,17 @@ MAJOR when a field or unit changes (which requires a matching brc-tools release
 *before* promotion).
 
 **A dataType can exist on `dev` and not on `ops`.** `server/uploadPolicy.js`
-lists accepted dataTypes per branch, so a producer pushing something `ops` has
-never heard of gets a 400 from `.com` while `.dev` accepts it happily. That is
-the intended behaviour, not a bug — it stops half-built features reaching
-production. (The 400 dates from 1.7.3. A box on an older version stores an unknown
-dataType unchecked, in a directory named as the request named it, which is one
-more reason to pin.) The corresponding CHPC-side convention lives in
+holds one fixed list of accepted dataTypes (`UPLOAD_DATA_TYPES`); nothing in it
+looks at the branch or the host. The two boxes differ only because each runs
+the version of that file its branch carries. So a producer pushing a dataType
+that was added on `dev` and has not been promoted gets a 400 from `.com` while
+`.dev` accepts it. That is the intended behaviour, not a bug — it stops
+half-built features reaching production — but it ends at the promotion, not at
+a switch: once `ops` has the list entry and the page code, a file sent to both
+boxes shows on production at once. (The 400 dates from 1.7.3. A box on an older
+version stores an unknown dataType unchecked, in a directory named as the
+request named it, which is one more reason to pin.) The corresponding CHPC-side
+convention lives in
 `brc-tools/docs/WEBSITE-INTEGRATION.md`: a cron wrapper pins
 `BASINWX_API_URLS="https://basinwx.dev"` **if and only if** its consumer is on
 `dev` but not yet on `ops`, and is unpinned in the brc-tools PR that follows the

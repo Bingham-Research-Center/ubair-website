@@ -26,6 +26,17 @@ Each stretch of road is coloured from up to four sources, blended:
 | Green | Clear and dry |
 | Grey | No data. Grey is honest: it is never filled in with a guess |
 
+## What the Basin summary speaks for
+
+The four cards above the map (road surface, visibility, precipitation, wind) summarise the
+**Basin floor only**. The map draws stations and cameras from a much wider area (the passes,
+the Wasatch Back, the north slope of the Uintas), and clicking one shows it in the cards. The
+summary uses only those inside the box the homepage lights use (`FLOOR_BOX` in
+`server/statusLights.js`); the server marks them `basinFloor` and the page does no geography
+of its own. With no floor station the summary reads "Not reported": it never borrows a
+reading from outside. Before 1 Dec 2026 it used everything, and one camera on SR-150 at
+milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monument Peak.
+
 ## What changed in November 2026
 
 - **It stopped inventing roads (#336, v1.7.2).** When UDOT's feed failed, the page used to draw
@@ -38,14 +49,41 @@ Each stretch of road is coloured from up to four sources, blended:
   and a clear camera used to average out to yellow. What a crew saw on the road is no longer
   outvoted by estimates.
 
+- **A road weather station must be current (#419).** UDOT's feed still lists stations that
+  stopped reporting months ago (US-189 at Charleston was sending a June reading of 82.8 °F in
+  December). A station whose reading is older than 45 minutes, or has no time, is left off the
+  page and out of the camera snow check, which that June reading had switched off for cameras
+  near Heber. The limit is `RWIS_MAX_AGE_MS`, the one the homepage lights use
+  (`roadStationIsCurrent` in `server/statusLights.js`).
+- **The camera snow check no longer guesses a temperature (#419).** With no current station
+  within 50 miles and no HRRR forecast, it used to take one from the month and the hour of the
+  server's clock (20 °F on any winter night, 85 °F on a summer afternoon) and let that decide
+  how readily a picture was called snow, or whether it was looked at. It now records the
+  temperature as not known and judges the picture alone
+  (`checkTemperatureConditions` in `server/snowDetectionService.js`).
+- **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
+  read and is no longer labelled. The map says "Showing cached road conditions" only when a
+  request has failed and it is drawing the last roads it was sent.
+- **Closures and advisories are asked for every five minutes (#419).** They were kept for two
+  hours: the five-minute job read its own stored copy, so UDOT was asked 12 times a day (the
+  app's log, 30 Nov) and a closure could take two hours to reach this page and the homepage's
+  "Roads now" tile. Every run of the job is now a request to UDOT, whatever is stored. A page
+  request reads the stored list and asks UDOT itself only if that list is more than six
+  minutes old, which means a run was missed (`FEED_FRESH_SECONDS` in
+  `server/trafficEventsService.js`). The cost is two requests to UDOT every five minutes, 24
+  an hour against its limit of 600; a run that makes both took 226 ms on the dev box. The
+  advisories panel says "feed unavailable" and marks a report "cached" only when the newest
+  request to UDOT failed and it is showing the last list it was sent.
+
 ## Known problems (not yet fixed)
 
-- **"Cached road data" shows even when the feed is healthy.** The label was meant for an outage.
-- **Two road weather stations report months-old readings as current** (US-189 at Charleston
-  was still showing a June reading in November). One of them feeds the camera snow check.
-- **The 12-hour forecast reads a running total as an hourly amount.** In the road-forecast
-  file, `precip_1hr` grows through the run; "heavy precipitation" flags late in a run are
-  overstated. This is with the producers (ask P9).
+- **`precip_1hr` in the road forecast is hourly now; it was not before 28 Nov 2026.** Until
+  21 Nov it grew through each run (3 of 1,677 wet series ever fell), so "heavy precipitation"
+  late in a run was overstated. Since 28 Nov it is a true hourly amount (77 of 87 wet series
+  fall; checked 1 Dec), which is what the 12-hour forecast always assumed. Nothing in the code
+  changed; a run from before 28 Nov, if one is ever replayed, is still a total.
+- **A station that reports less often than every 45 minutes drops off the page between
+  reports.** On 1 Dec that was I-80 at Tollgate Canyon (last report 189 minutes old).
 - **It is a long page on a phone** (#238), and the legend is awkward there (#71).
 
 ## What is parked

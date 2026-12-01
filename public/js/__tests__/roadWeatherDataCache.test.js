@@ -17,7 +17,7 @@ function browser(fetch) {
     return { context, cache: vm.runInContext('roadWeatherDataCache', context) };
 }
 
-const payload = { segments: [], stations: [{ name: 'Station', lastUpdated: '2026-09-15T05:00:00Z' }], cameras: [], cameraDetections: [] };
+const payload = { segments: [], stations: [{ name: 'Station', basinFloor: true, lastUpdated: '2026-09-15T05:00:00Z' }], cameras: [], cameraDetections: [] };
 const response = () => ({ ok: true, json: async () => payload });
 
 describe('shared road weather data', () => {
@@ -48,7 +48,8 @@ describe('shared road weather data', () => {
         complete(response());
         expect(await first).toBe(payload);
         expect(await second).toBe(payload);
-        expect(await cache.getData()).toEqual({ ...payload, cached: true });
+        // A reused answer is the same answer: it is not relabelled "cached" (#419).
+        expect(await cache.getData()).toBe(payload);
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 

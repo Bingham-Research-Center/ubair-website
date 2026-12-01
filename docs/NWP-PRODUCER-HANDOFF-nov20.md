@@ -1,20 +1,73 @@
 # NWP Producer Handoff — Nov 20
 
-**Status:** temporary. Written 2026-11-20, then regrouped by repo the same evening after a
-session on notchpeak1 answered four of the asks and fixed six. It is for whoever builds the
-producer side of the NWP dashboard: John, or an AI agent working in one of the repos named in
-§2. Delete this file once every row in §2 is done or has moved to
-`WEBSITE-BRCTOOLS-OPEN-ASKS.md`. The permanent rules are in
+**Status:** temporary, and since 1 Dec 2026 **the one list of what the website asks of the
+producers** (CHPC `brc-tools` and `brc-data-ops`, `clyfar`, `brc-ffion`, the ADS-B hub). Written
+2026-11-20; on 1 Dec the still-open parts of `CHPC-INGEST-HANDOFF-nov21.md`,
+`CHPC-INGEST-REPLY-nov21.md`, the root ledger `WEBSITE-BRCTOOLS-OPEN-ASKS.md` and
+`NWP-DASHBOARD-PLAN-nov20.md` were folded in and those four files deleted (read them with
+`git show ecd857b:<path>`). The permanent rules are in
 [`WEBSITE-BRCTOOLS-CONTRACT.md`](WEBSITE-BRCTOOLS-CONTRACT.md) §2 and §5d–5e; this file is the
-to-do list, the worked example and the evidence.
+to-do list, the worked example and the evidence. Delete it when every row in §0 is done.
 
-**The short version.** The website is ready to receive tiered LLM forecast text (`llm_forecasts`)
-and aircraft products (`aircraft`); it never writes text itself. Its version 1.8.0 is held until
-the Ffion weather run (P2) delivers live text, so **P2 is the critical path**, and it now needs
-new repos (§2c). On 20 Nov: the brc-tools fixes for P8, P9, P10, P15, P16/R1 and P17 went up as
-PRs #76–#78, and the Clyfar winter job was switched back on (which closes the `llm_outlooks` half
-of P1 and delivers P4 for the winter once its first cycle checks out). On 21 Nov an audit of the
-observation feed added P21–P24 for the air-quality stations (§9).
+**The short version.** The website is ready to receive tiered LLM forecast text
+(`llm_forecasts`) and aircraft products (`aircraft`); it never writes text itself. **Website
+v2.0.0 is held until a real Ffion tabs file (`llm_forecasts`, P2) renders on basinwx.dev.** The
+code that writes that file is `brc-ffion` PR #1 (1 Dec). **It ran on CHPC on 1 Dec and its first
+file renders on basinwx.dev** (P2 below); lifting the hold is John's word, and the schedule and
+the send to both hosts are still to come.
+
+---
+
+## 0. Every ask, as of 1 Dec 2026
+
+"Checked" says how the state is known: **today** = read on 1 Dec from the files on `.dev`,
+`scripts/probe.py` against both boxes, or the repo named; **carried** = as the 21 Nov documents
+left it, not re-checked. The O-numbers are rows in `brc-data-ops` `docs/OPS-BACKLOG.md`; the
+A-numbers are the old ledger's (§10).
+
+### Open
+
+| Ask | What | State | Checked | Tracked in |
+|---|---|---|---|---|
+| **P2** | **Ffion tabs run**: one `llm_forecast/1` file per run, 4×/day (§3) | **The gate for v2.0.0.** `brc-ffion` exists on GitHub (private). Its PR #1 adds `python -m ffion tabs`, which reads the files the website serves and writes `home.summary` and `weather.discussion` at three levels; a file made on the dev box passed the website's validator. **First run done, 1 Dec:** `llm_forecast_ffion_20261201_0247Z.json` came from notchpeak1 to `.dev` only at 02:49Z, was accepted first time, and shows in both placements at all three levels. Do not repeat it as a rehearsal. **Still open:** John's word that the hold is lifted; then unpin so the file goes to both hosts (§1); then the 4×/day schedule. `.com` has never had an `llm_forecasts` file | today | brc-ffion #1; O10; website #406, #408 |
+| **P3** | **Rhiannon run**, expert tiers only | No repo and no spec. It will run on the ADS-B Linode (`brc-linode-dev`), because aircraft data never reaches CHPC. That Linode cannot upload yet: see P6 | today | O11; website #410, #411 |
+| **P6** | The hub pushes aircraft products to `aircraft` (§6) | Never sent: no `aircraft` directory on either box. The Linode's hostname prints `localhost` and both boxes accept `.chpc.utah.edu` only, so it needs a real hostname and `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,<name>` in each box's `.env` (prod: John, as root), then a restart | today | website #412 |
+| **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Not started; after 2.0.0 | carried | website #413 |
+| **P4** (year-round) | GEFS percentiles outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March | carried | O12; website #409 |
+| **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | Open. Waypoints still 19 hourly steps, `road-forecast` 12 | today | — |
+| **P11 / R2** | Surface layers every hour, newest run only | **Open on CHPC, one crontab line.** The manifest has declared hourly since 2.5.0, but bundles of three runs still land every six hours (07:47, 13:47, 19:47, 01:47Z on 30 Nov–1 Dec), so the monitor reads this product stale about four hours in six | today | O2 |
+| **P12** | More map fields in the surface layers (names in the manifest) | Open. The file carries five fields: temperature, wind u and v, rainfall, snowfall | today | — |
+| **P18** | Cold-pool fields: 700 hPa temperature, boundary-layer height, a model sounding | Open | carried | — |
+| **P19** | Aviation (§7) | Open. The crosswind file is still 6 h at 15 minutes | today | website #411 |
+| **P20 / R3** | Retire the five meteogram PNGs per cycle | Open. After P4 year-round and website #409; the PNGs still arrive | today | website #409 |
+| **P21** | Fruitland `QFL` in the observation request (§9) | Open. Not in the feed or the metadata | today | — |
+| **P22** | NO and NO2 where reported (§9) | Open. Only `NOx_concentration` arrives | today | — |
+| **P23** | Drop never-reporting stations from the metadata (§9) | Open. All six are still listed | today | — |
+| **P24** | UB-AIR monitors back in the feed, never as a second `map_obs_*` producer (§9) | Open. None of the three is in the feed | today | — |
+| **P25** (second half) | Re-send a missed run on the next cycle | Open | carried | O4 (was A7) |
+| **P26** | The wind frame and a `producer` stamp in each file (§10) | Open on CHPC. The manifest has allowed both since 2.5.0; no file carries either yet | today | brc-tools PR to come |
+| **P29** | The Wyoming edge (§9) | Open. No Wyoming station is requested; `K33U` (Dutch John) is requested and never arrives | today | — |
+| **R4** | Prune old files on both boxes | The pruner from website #428 exists and has never been run; it waits on John's keep-window | carried | website #168 (was A9) |
+| **A6** | Prove that a failed upload is loud: a non-zero exit, no index, and a person told (§10) | Open. The code now raises and prints an alert; nobody has shown that a person receives it | carried | O14 |
+| Missed Clyfar cycles | `llm_outlooks` skipped 7 of 40 cycles from 20 Nov 18Z to 30 Nov 12Z (24 Nov 00, 06, 12Z; 28 Nov 12Z; 29 Nov 06, 12Z; 30 Nov 00Z) | Not explained. The Slurm logs on CHPC say whether the model stage or the checks failed | today | — |
+
+### Done
+
+| Ask | What | How it is known | Checked |
+|---|---|---|---|
+| **P1** | `llm_outlooks` to both hosts (closes A5) | Fresh on both boxes | today |
+| **P4** (winter) | GEFS percentiles to both hosts | Fresh on both boxes | today |
+| **P8** | Gusts and visibility in the observation feed | Both variables in the newest file (visibility in statute miles) | today |
+| **P9, P27** | `road-forecast` `precip_1hr` is the hourly amount | From 1 to 21 Nov, 3 of 1,677 wet point-series ever fell from one hour to the next; from 28 Nov to 1 Dec, 77 of 87 do. brc-tools #77 went live at 04:46Z on 21 Nov; the next wet day in the files was 28 Nov | today |
+| **P10** | Surface-layers snowfall is a clean running total | §4 | carried |
+| **P14** | Fresher point forecasts | Waypoints land 111 minutes after their run and the KVEL crosswind 116 (median of the last 48 runs each); they were 171 and 177 | today |
+| **P15** | Waypoint stations added to the observation feed | §4 | carried |
+| **P16 / R1** | Station metadata on change, or every six hours | 38 metadata files since 22 Nov, about six hours apart | today |
+| **P17, P27** | Winds relative to true north, KVEL crosswind included | §4, §10 | carried |
+| **P25** (first half) | Retry a failed send (closes A3) | brc-tools #90; §10 | carried |
+| **P28** | Manifest entries for Clyfar's three undeclared families | Manifest 2.5.0. Left over, in neither manifest: `.com` holds an undated `clustering_summary.json` and `.dev` a hand-run `forecast_rrfs_surface_layers_20261121_0000Z.json` with its index; nothing reads either | today |
+| Colorado stations | Rangely `K4V0`, Dinosaur `DNOC2` and `SURC2` | In the feed since 26 Nov with current readings, so the Synoptic account now covers Colorado | today |
+| A1, A2, A4, A11 | The August ledger's questions | §10 | carried |
 
 ---
 
@@ -26,8 +79,8 @@ observation feed added P21–P24 for the air-quality stations (§9).
 
    | Dev-only today | Why | Ends when |
    |---|---|---|
-   | `llm_forecasts` | `.com` (1.7.0, manifest 2.1.1) predates the dataType: it would store the file unchecked and never write `latest_<persona>.json` | `.com` reports manifest **2.2.0** or later |
-   | `aircraft` | Same: the dataType is new in 1.7.3 | Same |
+   | The **first** `llm_forecasts` file | Both boxes accept it and check it against its contract (`.com` runs v1.8.1, manifest 2.5.0), and production already has the page code, so a file sent to both shows on basinwx.com at once. Send the first to `.dev`, look at it there, then send to both | John has seen the first file on `.dev` |
+   | The **first** `aircraft` file | Both boxes accept the dataType, but nothing checks the file (no schema is pinned, contract §5e) and no page reads it, so a bad file is not refused and a good one shows nowhere. Send the first to `.dev` and read it back from `/api/static/aircraft/` | Its family has a manifest entry and a schema, and John has seen the file on `.dev` |
    | `forecast_rrfs_surface_layers_*` (in `forecasts`) | A hand-run draft, not a product: one RRFS run (init 2026-11-21 00Z) sent on 21 Nov with `--server-url https://www.basinwx.dev`. Same schema as the HRRR surface layers with `"model": "rrfs"`. Nothing reads it, no cron sends it, the manifest does not list it | The manifest gains an RRFS product and a page draws it; until then nobody should schedule it |
 
    Pin with `BASINWX_API_URLS="https://www.basinwx.dev"` in that job's wrapper
@@ -47,7 +100,7 @@ observation feed added P21–P24 for the air-quality stations (§9).
 
 ## 2. The asks, by repo
 
-Status as of 2026-11-21 06:30Z. "PR" means open and waiting for John's merge. A brc-tools fix
+**The state of each ask is in §0.** The tables below are as written on 2026-11-21 06:30Z and keep the detail of each ask. "PR" means open and waiting for John's merge. A brc-tools fix
 is live only after the merge **and** a `git pull --ff-only` in `~/gits/brc-tools` on notchpeak1,
 which is the tree the crons run from. **"Live" below means both happened**: brc-tools #76–#79,
 #83 and #75 are merged and the cron tree is at `460d5c6`.
@@ -115,19 +168,21 @@ LLM calls, no cron, no uploads). A **third, new ops repo** quarterbacks the oper
 jobs, schedules, pushes to both hosts. `clyfar` is not the home for new LLM work. The ops repo
 is **`brc-data-ops`** (John, 20 Nov). It was created on 21 Nov as a private repo
 (`Bingham-Research-Center/brc-data-ops`); since 10:31Z that day it runs the four HRRR crons, and
-its `docs/OPS-BACKLOG.md` lists the open ops asks ([`CHPC-INGEST-REPLY-nov21.md`](CHPC-INGEST-REPLY-nov21.md) §4).
+its `docs/OPS-BACKLOG.md` lists the open ops asks (rows O1 to O16; §0 names the row for each ask here).
 
 | # | Ask | Repo | State |
 |---|---|---|---|
-| **P2** | **Ffion weather run**, 4×/day on the GEFS cycles, one `llm_forecast/1` file per run (§3) | Brain: `brc-ffion` (exists: Ffion's ozone-outlook tooling extracted from clyfar v1.0.7, `ffion-v1.1.4`). Ops repo runs it and uploads | Nothing yet. A weather bundle is new work |
-| **P3** | **Rhiannon run**, 8×/day (every 3 h), expert tiers only | Brain: `brc-rhiannon` (new) | Nothing exists. The name is only a persona in `brc-ffrwd/PERSONAE.md` (folded into the "analyst" bundle there). Needs a spec: inputs (observed trends), voice, the two placements it owns |
+| **P2** | **Ffion weather run**, 4×/day on the GEFS cycles, one `llm_forecast/1` file per run (§3) | Brain: `brc-ffion` (on GitHub since 1 Dec, private: the ozone-outlook runtime extracted from clyfar v1.0.7, runtime v1.1.5, prompt bundle 1.1.4). Ops repo runs it and uploads | **1 Dec:** brc-ffion PR #1 adds the tabs run (§0). Run once by hand on CHPC, first file on `.dev` (§0); not yet scheduled, and not yet sent to `.com` |
+| **P3** | **Rhiannon run**, 8×/day (every 3 h), expert tiers only | Brain: `brc-rhiannon` (new) | Nothing exists. The name is only a persona in `brc-ffrwd/PERSONAE.md` (folded into the "analyst" bundle there). Needs a spec: inputs (observed trends), voice, the two placements it owns. **1 Dec:** it will run on the ADS-B Linode, where the aircraft data is, with the same layout as brc-ffion (shared guardrails, a digest, a number check, a token log) |
 
-Before building P2, settle two things with John:
+Settled on 1 Dec for P2 (the detail is in brc-ffion PR #1):
 
-- the LLM and its cost at 4 runs a day (the Clyfar LLM stage uses the `claude` CLI from
-  `~/.local/bin`);
-- which inputs the prompt reads. Those that exist are GEFS percentiles (in season, §2b), HRRR
-  waypoints and surface layers, and the obs feed.
+- **The model call.** One call per run through the `claude` CLI with Ffion's own system prompt
+  and no tools. Measured on the dev box: about 6,300 input and 4,200 output tokens per call on
+  Sonnet. Every call is logged.
+- **The inputs.** The files the website itself serves, read over HTTPS: observations, HRRR
+  waypoints and `road-forecast`, GEFS percentiles and the Clyfar ensemble. Python turns them
+  into a digest of about 5 KB, and a text that uses a number not in the digest is refused.
 
 ### 2d. `brc-adsb-buffer` (the hub)
 
@@ -138,8 +193,8 @@ Before building P2, settle two things with John:
 
 ## 3. The `llm_forecast/1` file (P2, P3)
 
-One JSON file per run per persona, uploaded to `/api/upload/llm_forecasts` (dev-only until
-`.com` reports manifest 2.2.0, §1).
+One JSON file per run per persona, uploaded to `/api/upload/llm_forecasts` (both boxes check
+it; the first file goes to `.dev` only, §1).
 
 ```json
 {
@@ -259,8 +314,9 @@ curl -fsS https://www.basinwx.dev/api/static/llm_forecasts/latest_ffion.json | h
 curl -fsS -H "x-api-key: $BASINWX_API_KEY" https://www.basinwx.dev/api/monitoring/uploads
 ```
 
-Nothing on `.dev` shows the text until the page that reads it is merged, so uploading real
-runs to `.dev` early is safe and is the rehearsal.
+**Both sites show a valid file at once** (the homepage and the weather page have read
+`llm_forecasts` since v1.8.0), so the rehearsal is `.dev` alone: set
+`BASINWX_API_URLS=https://www.basinwx.dev` for the first runs.
 
 ## 4. Answers found on 20 Nov
 
@@ -307,9 +363,10 @@ Each was measured on notchpeak1 against live data; the brc-tools PRs carry the f
 
 None is needed for the fixes to work; these use them or tidy up after them.
 
-- **Precip amount (P9):** the homepage precip tile can show an amount, and the roads page's
-  "heavy precipitation" thresholds become right. Update the `precip_1hr` notes in `CLAUDE.md`
-  and `server/statusLights.js`.
+- **Precip amount (P9):** confirmed hourly in the files on 1 Dec (§0), so the roads page's
+  "heavy precipitation" thresholds are now right and the homepage precip tile could show an
+  amount. Still to update: the notes in `server/statusLights.js` and the two feature pages
+  that call it a running total.
 - **Snowfall (P10):** the dropout note in `public/js/hrrrFields.js` becomes history, and the
   max-so-far logic stays harmless. Renaming the field to say "total" is a manifest MAJOR, for
   later.
@@ -320,15 +377,14 @@ None is needed for the fixes to work; these use them or tidy up after them.
   - **Visibility arrives in statute miles**, not SI. Add that unit to `public/js/met.js`
     before a page reads it.
   - The map gains three stations.
-- **Manifest:** declare observations and metadata at their real `*/5`, together with A11
-  (which asks the same for `road-forecast`).
+- **Manifest:** done in 2.4.0 (observations `*/5`, `road-forecast` `20 * * * *`).
 - **`website_urls` on notchpeak1** lists `https://basinwx.com,https://basinwx.dev`, but the
   contract says `www.`. It is a one-line change on CHPC, and John's call.
 
 ## 6. The hub and the `aircraft` dataType (P6)
 
 - **Endpoint** `POST /api/upload/aircraft`, `.json` or `.png`, filenames
-  `aircraft_<product>_YYYYMMDD_HHMMZ.json`. Dev-only until `.com` reports manifest 2.2.0 (§1).
+  `aircraft_<product>_YYYYMMDD_HHMMZ.json`. Both boxes accept it; send the first to `.dev` (§1).
 - **Hostname.** The hub is not on CHPC, so its uploads need its name on each box's allowlist.
   Send a fixed, agreed `x-client-hostname` (not `socket.gethostname()`, which may be
   `localhost` on a Linode), and ask John to add it to `UPLOAD_ALLOWED_HOSTS` in each box's
@@ -418,16 +474,126 @@ website change. All four asks belong to `brc-tools` (the observation cron).
 
 Not asks, but worth knowing:
 
-- **The website's Synoptic token is Utah-only.** Every request for Colorado or Wyoming (Rangely,
-  the Dinosaur CO side, south-west Wyoming) answers "your account does not have access". John
-  is asking Synoptic for the edge states. The CHPC token has the same limit: `obs_map_stids`
-  already names `K4V0`, `DNOC2` and `SURC2`, and the feed carries none of them (checked
-  23 Nov). Still to check: whether a restricted network would hide the UB-AIR sites even once
-  they report. What happens when Synoptic says yes, the Wyoming ask (P29) and the keyless
-  stand-ins are in `NEXT-SESSION-HANDOFF-nov23.md` §3 and §4.
+- **Colorado arrived on 26 Nov.** `obs_map_stids` has long named `K4V0` (Rangely airport),
+  `DNOC2` (the climate station at Dinosaur, Colorado) and `SURC2` (Dinosaur NM, Success);
+  until 25 Nov Synoptic refused them to CHPC's token. All three now report in every file
+  (checked 1 Dec), and the website needed no change: `config.js` already named them. Rangely
+  is still off the homepage map until John says (`home: true` on `K4V0`).
+- **P29, the Wyoming edge.** `obs_map_stids` names no Wyoming station. If John wants that edge,
+  add the stations (Rock Springs `KRKS` is the obvious first). `K33U` (Dutch John) is requested
+  and never arrives: check whether it still reports.
+- **No page uses the website's own Synoptic token**, and since 1.8.1 the app does not read it.
+- Still to ask Synoptic: whether the UB-AIR network will be restricted when it returns. The
+  maps drop "Not reporting since" by themselves the moment a newer report arrives.
+- **Keyless sources for the edges**, each checked live on 21 Nov; none is wired, by John's
+  choice on 23 Nov:
+
+  | Source | What it has near the edge | Notes |
+  |---|---|---|
+  | aviationweather.gov `/api/data/metar` | Rangely `K4V0`, Meeker `KEEO`, Craig `KCAG`, Rock Springs `KRKS` | METAR every 20 min |
+  | api.weather.gov `/stations/{id}/observations/latest` | The same airports, RAWS (`DRAC2`), Douglas Pass RWIS `CO098`, `DNOC2`, `SURC2` | SI with unit codes; needs a User-Agent |
+  | Iowa Environmental Mesonet JSON | Colorado and Wyoming RWIS, RAWS | Its RWIS is Synoptic's data by another road |
+  | RCC-ACIS, CoCoRaHS export | Daily snow depth and precipitation: Rangely, Dinosaur | A day behind |
+
+  No live air-quality monitor remains in the Colorado or Wyoming box. The nearest live ozone
+  outside Utah is Rifle, through AirNow (free API key).
 - **Co-op snow depth is once a day.** The maps show it up to 30 h old (every other reading,
   3 h). The feed drops a co-op row after about a day, which suits that.
 
-<sub>Drafted with Claude Code on 2026-11-20 from `docs/NWP-DASHBOARD-PLAN-nov20.md` and John's
-answers that day; regrouped by repo the same evening from the notchpeak1 session that opened
-brc-tools #76–#78 and resumed Clyfar. §9 added on 21 Nov from the air-quality map audit (#423).</sub>
+## 10. Sending, checking and the old ledger (folded in on 1 Dec)
+
+What is still useful from the 21 Nov ingest handoff, CHPC's reply to it and the August ledger.
+
+### How a send fails, and what brc-tools does about it
+
+- **A file missing from one box** failed a DNS lookup at CHPC. The CHPC resolvers fail a few
+  lookups a day; of 822 failed attempts from 28 Sep to 21 Nov, 421 were DNS, 393 were `.com`'s
+  lost-key outage of 26–27 Oct and 8 were timeouts. Since brc-tools #90 each file gets up to
+  three attempts per host (`BASINWX_UPLOAD_ATTEMPTS`), 5 s then 20 s apart, after a DNS failure,
+  a refused or timed-out connection, or a 502/503/504. Any other status is final, a 413
+  included.
+- **A file missing from both boxes was never made.** The HRRR fetch from S3 hung (Herbie's
+  index requests had no timeout), and notchpeak1 is a login node whose processes share 8 GiB:
+  hung runs filled it and the kernel killed whichever job came next. Each job now has a
+  40-minute limit.
+- **A bundle is all or nothing per host.** `FanoutSession` in `brc_tools/download/push_data.py`
+  skips a host for the rest of a bundle after its first failure, the index included, so a box
+  keeps its previous, honest set. A primary failure raises; a mirror failure prints
+  `ALERT_MIRROR_INCOMPLETE` to stderr.
+- **Every attempt leaves a receipt**: `~/logs/basinwx/push_receipts.jsonl` on notchpeak1, one
+  line per file per host, with `attempt`. A receipt that says `ok` and `verified` for a file the
+  box does not have would put the fault on the website: say so in a website issue.
+- **Nothing compares `manifestVersion`.** brc-tools requests `/api/health` before each upload
+  and skips the host only if the request itself fails.
+
+### P26, the keys agreed (manifest 2.5.0)
+
+- In the surface layers, `variables.wind_u_10m_ms.label` becomes "Eastward wind (10 m,
+  earth-relative)" and `wind_v_10m_ms.label` "Northward wind (10 m, earth-relative)", and each
+  gains `"frame": "earth"`.
+- Every JSON product gains a top-level
+  `"producer": {"repo": "brc-tools", "commit": "<short sha>", "ops": "brc-data-ops@<short sha>"}`,
+  with `ops` null for a hand run. **Not in `observations` or `metadata`**: those files are bare
+  lists, and a top-level key would make them objects, which is a MAJOR change.
+
+### The August ledger (A-numbers)
+
+| ID | The question | Where it stands |
+|---|---|---|
+| A1 | Which uploader runs the forecasts producer, and where does its output go? | `push_data.py`, from wrappers in `brc-data-ops` `cron/`; output to `~/logs/*.log` and the receipts file. Answered by the 21 Nov reply; nobody replied in the ledger |
+| A2 | Gate the index on its run files | Done in code: `FanoutSession` (above) |
+| A3 | Never retry a 413 | Done: brc-tools #90 retries only connection errors and 502/503/504 |
+| A4 | Declared cadence against actual | Answered 21 Nov: the crontab runs in Mountain time with no `CRON_TZ` (§2a); manifest 2.4.0 took the real schedules. Whether the crons move to UTC is O5 |
+| A5 | `llm_outlooks` and `images` to `.dev` | Done: P1 |
+| A6 | Prove failure is loud | **Open** (§0): point the uploader at a host with a low body limit and confirm a non-zero exit, no index, and that a person was told |
+| A7 | Are single missed cycles detected upstream? | The retry covers a blip; re-sending a missed run is P25's second half (O4). From outside, `GET /api/monitoring/freshness` is the one that judges each product on its own schedule. `GET /api/health/ingest` only says whether anything at all was accepted in the last 30 minutes, so the five-minute observations keep it green while Clyfar misses a cycle |
+| A9 | Retention on the boxes | R4, website #168 |
+| A11 | `road-forecast`'s real cadence in the manifest | Done: `20 * * * *` since 2.4.0 |
+
+Also John's call, unchanged: Clyfar sends 165 files a run (O13), and `website_urls` on notchpeak1
+still lists the bare domains, where the contract says `www.` (O7).
+
+### Checking from CHPC
+
+```bash
+# Both boxes: version, readiness, freshness per product, the last uploads and any refusals
+DATA_UPLOAD_API_KEY=... python3 scripts/probe.py
+
+# On notchpeak1: which commit the crons run, and what main has that they do not
+git -C ~/gits/brc-tools log -1 --format='%h %ci %s'
+git -C ~/gits/brc-tools fetch -q && git -C ~/gits/brc-tools log --oneline HEAD..origin/main
+
+# On notchpeak1: failed or unverified sends in the last week, by host, kind and reason
+python3 - <<'EOF'
+import collections, datetime, json, os
+since = (datetime.datetime.utcnow() - datetime.timedelta(days=7)).strftime('%Y-%m-%d')
+fails = collections.Counter()
+for line in open(os.path.expanduser('~/logs/basinwx/push_receipts.jsonl')):
+    try:
+        r = json.loads(line)
+    except ValueError:
+        continue
+    if r.get('ts', '') < since or (r.get('ok') and r.get('verified') is not False):
+        continue
+    host = (r.get('url') or '?').split('//')[-1]
+    why = (r.get('error') or ('not visible afterwards' if r.get('ok') else f"HTTP {r.get('status')}"))[:70]
+    fails[host, r.get('data_type'), r.get('stage'), why] += 1
+for key, n in fails.most_common(20):
+    print(n, *key)
+EOF
+
+# The newest file of a product, as each box sees it
+curl -fsS 'https://www.basinwx.dev/api/latest/forecasts?prefix=forecast_hrrr_surface_layers_'
+
+# P26, once done: the frame and the producer are in the file
+curl -fsS https://www.basinwx.dev/api/static/forecasts/forecast_hrrr_surface_layers_index.json \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["filename"])' \
+  | xargs -I{} curl -fsS https://www.basinwx.dev/api/static/forecasts/{} \
+  | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("producer"), d["variables"]["wind_u_10m_ms"])'
+```
+
+<sub>Drafted with Claude Code on 2026-11-20 from the NWP dashboard plan and John's answers that
+day; regrouped by repo the same evening from the notchpeak1 session that opened brc-tools
+#76–#78 and resumed Clyfar. §9 added on 21 Nov from the air-quality map audit (#423). §0 and
+§10 added on 1 Dec 2026, when the ingest handoff, CHPC's reply, the open-asks ledger and the
+dashboard plan were folded in and deleted.</sub>
