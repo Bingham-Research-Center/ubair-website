@@ -542,8 +542,9 @@ export const FORECAST_HREF = '/forecast_weather';
 // Service's high wind warning level.
 export const FORECAST_GUST_AMBER_MPH = GUST_MPH;
 export const FORECAST_GUST_RED_MPH = 58;
-// New snow on the Basin floor (below 5,900 ft), from the rise in the model's snow depth. The
-// file's precipitation amount is a running total with an hourly name, so it is not used.
+// New snow on the Basin floor (below 5,900 ft), from the rise in the model's snow depth. When
+// this rule was written the file's precipitation amount was a total since the run began; it
+// has been hourly since 21 Nov 2026 (ask P9), and the rule still reads the depth.
 export const NEW_SNOW_AMBER_IN = 1;
 export const NEW_SNOW_RED_IN = 4;
 // Cold below 7,500 ft: the wind chill, or the air temperature when the wind is too light for
