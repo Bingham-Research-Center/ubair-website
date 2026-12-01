@@ -36,6 +36,29 @@ describe('pages parked off dev', () => {
         expect(JSON.stringify(scripts) + read('nodemon.json')).not.toMatch(/public\/data\//);
     });
 
+    // Found before the v2.0.0 release: three scripts no view loaded (two earlier homepage
+    // outlook loaders and a reader of public/data/ test files that no longer exist), and a
+    // meteogram the Clyfar page looked up on every load for a "scenario-chart" element the
+    // page does not have.
+    test('the scripts nothing loads are gone, and the Clyfar page fills no missing element', () => {
+        for (const file of ['public/js/index_outlook.js', 'public/js/outlook_overview.js', 'public/js/data.js']) {
+            expect(fs.existsSync(path.join(repoRoot, file))).toBe(false);
+        }
+        const views = fs.readdirSync(path.join(repoRoot, 'views'))
+            .filter((file) => file.endsWith('.html'))
+            .map((file) => read(path.join('views', file)))
+            .join('\n');
+        expect(views).not.toMatch(/\/(index_outlook|outlook_overview|data)\.js/);
+
+        const clyfarScript = read('public/js/forecast_air_quality.js');
+        const clyfarPage = read('views/forecast_air_quality.html');
+        expect(clyfarScript).not.toMatch(/scenario-chart|findLatestImage|showErrorMessage/);
+        // Every element the script looks up by a fixed id is on the page, or made by the script.
+        for (const [, id] of clyfarScript.matchAll(/getElementById\('([a-z0-9-]+)'\)/g)) {
+            expect(clyfarPage + clyfarScript).toContain(`id="${id}"`);
+        }
+    });
+
     // A proxy to Synoptic that no page had called since the maps moved to CHPC's files. It spent
     // the site's token for any caller who asked.
     test('the unused Synoptic proxy is not served', async () => {
