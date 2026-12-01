@@ -1,92 +1,104 @@
-# SOP: Forecast Outlooks
+# SOP: issuing an ozone outlook
+
+One route: write a draft from the template, check it, and push it through the upload route to
+both sites. Each site checks it again, refuses it with the reasons if anything is wrong, and
+lists it at once.
 
 ## Quick reference
 
 ```bash
-# On the web server (as jrlawson or root):
-cd /var/www/ubair-website
+# Anywhere with this repo and node (a laptop, CHPC):
+node scripts/new-outlook.cjs --out ~/outlooks            # draft stamped now, in Mountain time
+node scripts/new-outlook.cjs 20260306 1300 --out ~/outlooks   # or for a stated Mountain time
+$EDITOR ~/outlooks/draft_20260306_1300.md                # fill in every [PLACEHOLDER]
+node scripts/new-outlook.cjs --validate ~/outlooks/draft_20260306_1300.md
+node scripts/new-outlook.cjs --publish  ~/outlooks/draft_20260306_1300.md
+#   -> ~/outlooks/outlook_20260306_1300.md, and the push command
 
-node scripts/new-outlook.cjs                   # draft for right now
-node scripts/new-outlook.cjs 20260306 1300     # draft for specific time
-nano public/api/static/outlooks/draft_*.md     # edit your draft
-node scripts/new-outlook.cjs --validate draft_20260306_1300.md
-node scripts/new-outlook.cjs --publish  draft_20260306_1300.md
+# On CHPC (brc-tools, with DATA_UPLOAD_API_KEY and BASINWX_API_URLS set):
+python -m brc_tools.download.push_outlook ~/outlooks/outlook_20260306_1300.md
 ```
 
-## Workflow
+## Steps
 
-### 1. Generate a draft
+### 1. Draft
+
+`node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR]` writes `draft_YYYYMMDD_HHMM.md`
+with the three windows dated and the `Issued:` line written. The stamp is the issue time **on
+the Mountain wall clock**, whatever clock the machine keeps; with no date it is now. The draft
+goes to the current directory unless `--out` names another. The script refuses the directory
+the site serves, where a draft would be public.
+
+### 2. Write
+
+Replace every `[PLACEHOLDER]`. Under each `### Day a–b` heading, directly beneath it:
+
+**Risk line**, one of (capitals, on a line of its own):
+- `NO RISK OF ELEVATED OZONE`
+- `LOW RISK OF ELEVATED OZONE`
+- `SOME RISK OF ELEVATED OZONE`
+- `MODERATE RISK OF ELEVATED OZONE`
+- `HIGH RISK OF ELEVATED OZONE`
+
+**Confidence line**, one of (capitals, on a line of its own):
+- `HIGH CONFIDENCE`
+- `MEDIUM CONFIDENCE` or `MODERATE CONFIDENCE`
+- `LOW CONFIDENCE`
+
+The pages colour these lines, and the homepage's ozone tile reads the risk lines for days 1–5
+and 6–10: green for NO or LOW, amber for SOME or MODERATE, red for HIGH. Write Markdown only;
+raw HTML is refused. Leave the `Issued:` line as the script wrote it: it must say the same
+minute as the filename.
+
+### 3. Check
+
+`node scripts/new-outlook.cjs --validate <file>` lists every problem and exits 1 if there is
+one. The rules are `validateOutlook()` in `public/js/outlookTemplate.js`, the same function
+the upload route runs:
+
+- an `Issued: … Mountain Time, …` line that agrees with the filename
+- the three headings `### Day 1–5`, `### Day 6–10`, `### Day 11–15`, once each
+- under each, exactly one risk line and one confidence line, as listed above
+- no `[PLACEHOLDER]` left, no raw HTML, a real date and time not more than a day ahead
+
+A missing `Forecasters:` line is a warning only.
+
+### 4. Name it and push
+
+`node scripts/new-outlook.cjs --publish <draft>` checks the draft again, renames it
+`outlook_YYYYMMDD_HHMM.md` beside itself, and prints the push command. **It does not make
+anything live.** The outlook goes live when brc-tools posts it:
 
 ```bash
-node scripts/new-outlook.cjs [YYYYMMDD] [HHMM]
+python -m brc_tools.download.push_outlook /path/to/outlook_YYYYMMDD_HHMM.md
 ```
 
-Creates `draft_YYYYMMDD_HHMM.md` in the outlooks folder with dates auto-filled.
-The `draft_` prefix keeps it **off the website** — only `outlook_` files appear.
+That posts to every URL in `BASINWX_API_URLS` (`www.basinwx.com` first, `www.basinwx.dev` as
+the mirror). Uploads are accepted from CHPC hosts only (`UPLOAD_ALLOWED_HOSTS` in each site's
+`.env`), so push from CHPC; copy the file there first if it was written elsewhere.
 
-### 2. Edit the draft
+### 5. Confirm
 
-Replace every `[BRACKETED]` placeholder. The validator will catch any you miss.
+The outlook is on `/forecast_outlooks` and the homepage as soon as the push returns. A refused
+push prints the site's answer: a 400 with an `errors` list in the same words as step 3.
 
-**Risk line** — pick one (exact text, all caps, on its own line):
-- `NO RISK OF ELEVATED OZONE` (renders green)
-- `LOW RISK OF ELEVATED OZONE` (renders blue)
-- `SOME RISK OF ELEVATED OZONE` (renders orange)
-- `MODERATE RISK OF ELEVATED OZONE` (renders orange)
-- `HIGH RISK OF ELEVATED OZONE` (renders red)
+## Corrections
 
-**Confidence line** — pick one (exact text, all caps, on its own line):
-- `HIGH CONFIDENCE` (renders green — reassuring)
-- `MEDIUM CONFIDENCE` (renders orange)
-- `MODERATE CONFIDENCE` (renders orange)
-- `LOW CONFIDENCE` (renders red — uncertain)
-
-### 3. Validate
-
-```bash
-node scripts/new-outlook.cjs --validate draft_20260306_1300.md
-```
-
-Checks: required sections, valid risk/confidence phrases, no leftover placeholders.
-
-### 4. Publish
-
-```bash
-node scripts/new-outlook.cjs --publish draft_20260306_1300.md
-```
-
-Runs validation, then renames `draft_` → `outlook_`. The server picks it up within 5 minutes.
-
-### 5. Upload from CHPC (alternative)
-
-If uploading from CHPC instead of editing on the server:
-
-```bash
-python -m brc_tools.download.push_outlook outlook_YYYYMMDD_HHMM.md
-```
-
-Requires `DATA_UPLOAD_API_KEY` env var and `~/.config/ubair-website/website_url`.
-
-## Server access for non-root users
-
-To let `jrlawson` (or other users) run the script without root:
-
-```bash
-# One-time setup (run as root):
-sudo usermod -aG www-data jrlawson
-sudo chmod g+w /var/www/ubair-website/public/api/static/outlooks/
-# jrlawson must log out and back in for group change to take effect.
-```
-
-Then as `jrlawson`:
-```bash
-cd /var/www/ubair-website
-node scripts/new-outlook.cjs 20260306 1300
-```
+- **A mistake in the text:** edit the file and push the same name again. It replaces the
+  outlook whole.
+- **A wrong issue time:** it is part of the name. Write a new draft with the right stamp and
+  push that; ask for the wrong file to be deleted on each box (`public/api/static/outlooks/`),
+  after which the list corrects itself within five minutes.
+- **Never rename or edit a file in the served directory by hand** to publish: it reaches one
+  box only and leaves no upload record.
 
 ## Troubleshooting
 
-- **Colors not showing**: Risk/confidence must be exact phrases, all caps, own line
-- **Not in list**: Filename must be `outlook_YYYYMMDD_HHMM.md` (not `draft_`)
-- **Permission denied**: Ensure you're in the `www-data` group (see above)
-- **Upload fails from CHPC**: Check API key and hostname validation
+- **400 "The file does not match the outlook template":** read the `errors` list; run step 3.
+- **400 with "The filename must be outlook_YYYYMMDD_HHMM.md":** a draft or a mis-typed name was
+  pushed. Use `--publish` to name it.
+- **403:** the push did not come from an allowed host. Push from CHPC.
+- **Accepted by one site and refused by the other:** the two are on different versions. Until
+  `www.basinwx.com` runs website 2.0.0 only `www.basinwx.dev` checks the template, so always
+  run step 3 first.
+- **Colours missing on the page:** the risk or confidence line is not exactly as listed.

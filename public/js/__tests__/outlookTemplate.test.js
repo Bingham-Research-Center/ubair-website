@@ -1,0 +1,303 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
+import {
+    DAY_BLOCKS,
+    MAX_OUTLOOK_BYTES,
+    VALID_CONFIDENCE,
+    VALID_RISK,
+    buildOutlookDraft,
+    draftFilename,
+    issuedLine,
+    mountainNowParts,
+    outlookFilename,
+    outlookRisk,
+    validateOutlook,
+} from '../outlookTemplate.js';
+
+// The ozone outlook's template and its check. The upload route refuses any outlook these
+// checks refuse, and scripts/new-outlook.cjs runs the same ones before an outlook is sent, so
+// each test here is also a rule the forecaster's file has to meet.
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.join(here, '..', '..', '..');
+const sample = (name) => fs.readFileSync(path.join(repoRoot, 'public', 'api', 'static', 'outlooks', name), 'utf8');
+
+const PARTS = { year: 2026, month: 3, day: 6, hour: 13, minute: 0 };
+const FILE = 'outlook_20260306_1300.md';
+const NOW = Date.parse('2026-03-06T20:05:00Z'); // 1.05pm Mountain time that day
+
+/** The draft with every placeholder filled in, as a forecaster would leave it. */
+function filled({ risks = ['NO', 'LOW', 'SOME'], confidences = ['HIGH', 'MEDIUM', 'LOW'], parts = PARTS } = {}) {
+    let riskIndex = 0;
+    let confidenceIndex = 0;
+    return buildOutlookDraft(parts)
+        .replace('[SUMMARY]', 'quiet for now')
+        .replace(/\[NO\/LOW\/SOME\/MODERATE\/HIGH\]/g, () => risks[riskIndex++])
+        .replace(/\[LOW\/MEDIUM\/HIGH\]/g, () => confidences[confidenceIndex++])
+        .replace(/\[DISCUSSION\]/g, 'Snow is thin and the air is mixing well.')
+        .replace('[EXTENDED DISCUSSION]', 'Nothing more to add.')
+        .replace('[NAMES]', 'Lawson (meteo) and Lyman (chem)');
+}
+
+describe('mountainNowParts', () => {
+    test('is the Mountain wall clock, whatever zone the machine keeps', () => {
+        // 01:47 UTC on 1 December is 6.47pm on 30 November in Vernal.
+        expect(mountainNowParts(new Date('2026-12-01T01:47:00Z')))
+            .toEqual({ year: 2026, month: 11, day: 30, hour: 18, minute: 47 });
+        // Daylight saving: 18:30 UTC in July is 12.30pm MDT.
+        expect(mountainNowParts(new Date('2026-07-04T18:30:00Z')))
+            .toEqual({ year: 2026, month: 7, day: 4, hour: 12, minute: 30 });
+        // Midnight is hour 0, not 24.
+        expect(mountainNowParts(new Date('2026-12-01T07:00:00Z')).hour).toBe(0);
+    });
+});
+
+describe('buildOutlookDraft', () => {
+    test('dates the three windows from the issue day and names the files to match', () => {
+        const draft = buildOutlookDraft(PARTS);
+        expect(draft).toContain('Issued: 1.00pm Mountain Time, 6 March 2026\n');
+        expect(draft).toContain('### Day 1–5 (Fri 6 Mar -- Tue 10 Mar):');
+        expect(draft).toContain('### Day 6–10 (Wed 11 Mar -- Sun 15 Mar):');
+        expect(draft).toContain('### Day 11–15 (Mon 16 Mar -- Fri 20 Mar):');
+        expect(draftFilename(PARTS)).toBe('draft_20260306_1300.md');
+        expect(outlookFilename(PARTS)).toBe(FILE);
+    });
+
+    test('rolls over a month and a year', () => {
+        const draft = buildOutlookDraft({ year: 2026, month: 12, day: 28, hour: 9, minute: 5 });
+        expect(draft).toContain('Issued: 9.05am Mountain Time, 28 December 2026');
+        expect(draft).toContain('### Day 1–5 (Mon 28 Dec -- Fri 1 Jan):');
+        expect(draft).toContain('### Day 11–15 (Thu 7 Jan -- Mon 11 Jan):');
+    });
+
+    test('writes midnight and noon as 12', () => {
+        expect(issuedLine({ ...PARTS, hour: 0, minute: 7 })).toBe('12.07am Mountain Time, 6 March 2026');
+        expect(issuedLine({ ...PARTS, hour: 12 })).toBe('12.00pm Mountain Time, 6 March 2026');
+    });
+
+    test('refuses a date that does not exist', () => {
+        expect(() => buildOutlookDraft({ ...PARTS, month: 2, day: 30 })).toThrow();
+        expect(() => buildOutlookDraft({ ...PARTS, hour: 24 })).toThrow();
+    });
+
+    test('a fresh draft fails only for its placeholders, each named once', () => {
+        const { ok, errors } = validateOutlook(buildOutlookDraft(PARTS), { filename: FILE, now: NOW });
+        expect(ok).toBe(false);
+        expect(errors).toEqual([
+            'Unfilled placeholder: [SUMMARY]',
+            'Unfilled placeholder: [NO/LOW/SOME/MODERATE/HIGH]',
+            'Unfilled placeholder: [LOW/MEDIUM/HIGH]',
+            'Unfilled placeholder: [DISCUSSION]',
+            'Unfilled placeholder: [EXTENDED DISCUSSION]',
+            'Unfilled placeholder: [NAMES]',
+        ]);
+    });
+
+    test('once filled in, it passes with nothing to say', () => {
+        expect(validateOutlook(filled(), { filename: FILE, now: NOW })).toEqual({ ok: true, errors: [], warnings: [] });
+    });
+
+    test('every risk and confidence word the template offers is accepted', () => {
+        for (const risk of VALID_RISK) {
+            for (const confidence of VALID_CONFIDENCE) {
+                const markdown = filled({
+                    risks: Array(3).fill(risk.split(' ')[0]),
+                    confidences: Array(3).fill(confidence.split(' ')[0]),
+                });
+                expect(validateOutlook(markdown).errors).toEqual([]);
+            }
+        }
+    });
+});
+
+describe('validateOutlook', () => {
+    const errorsOf = (markdown, options = { filename: FILE, now: NOW }) => validateOutlook(markdown, options).errors;
+
+    test('the tracked samples: the one written to the template passes', () => {
+        expect(validateOutlook(sample('outlook_20241230_1430.md'), { filename: 'outlook_20241230_1430.md', now: NOW }).ok).toBe(true);
+    });
+
+    test('the tracked samples: the two whose text says 2025 under a 2024 name are caught', () => {
+        const feb = errorsOf(sample('outlook_20240205_1115.md'), { filename: 'outlook_20240205_1115.md', now: NOW });
+        expect(feb).toEqual([
+            'The "Issued:" line says 11.15am Mountain Time, 5 February 2025, but the filename says 11.15am Mountain Time, 5 February 2024',
+        ]);
+        const mar = errorsOf(sample('outlook_20240315_0930.md'), { filename: 'outlook_20240315_0930.md', now: NOW });
+        expect(mar).toHaveLength(2);
+        expect(mar[1]).toMatch(/^Day 11–15: no confidence line\./);
+        // Without a name to compare, only the missing confidence line is left.
+        expect(errorsOf(sample('outlook_20240315_0930.md'), {})).toHaveLength(1);
+    });
+
+    test('a link is not a placeholder, and capitals in brackets with no link are', () => {
+        expect(errorsOf(filled().replace('Nothing more to add.', 'See [NWS](https://www.weather.gov/slc/).'))).toEqual([]);
+        expect(errorsOf(filled().replace('Nothing more to add.', 'See [NWS] for more.'))).toEqual(['Unfilled placeholder: [NWS]']);
+    });
+
+    test('raw HTML is refused; autolinks and a less-than sign are not HTML', () => {
+        expect(errorsOf(filled().replace('Nothing more to add.', '<b>Bold</b> claim.'))[0]).toMatch(/^Raw HTML is not allowed \(found "<b>"\)/);
+        expect(errorsOf(filled().replace('Nothing more to add.', '<script src="x.js"></script>'))[0]).toMatch(/^Raw HTML/);
+        expect(errorsOf(filled().replace('Nothing more to add.', 'hidden <!-- note -->'))[0]).toMatch(/^Raw HTML/);
+        expect(errorsOf(filled().replace('Nothing more to add.',
+            'Ozone stays < 50 ppb and > 30 ppb; see <https://www.basinwx.com> or <someone@example.org>.'))).toEqual([]);
+    });
+
+    test('an empty file, a binary one and an oversized one are refused', () => {
+        expect(errorsOf('')).toEqual(['The outlook is empty']);
+        expect(errorsOf(undefined)).toEqual(['The outlook is empty']);
+        expect(errorsOf(`${filled()}�`)[0]).toMatch(/not valid UTF-8/);
+        expect(errorsOf(filled() + 'x'.repeat(MAX_OUTLOOK_BYTES))).toEqual(['The outlook is larger than 500 KB']);
+    });
+
+    test('the Issued line must be there, and agree with the filename', () => {
+        const noIssued = filled().replace(/^Issued:.*\n/m, '');
+        expect(errorsOf(noIssued)[0]).toMatch(/^Missing or malformed "Issued:" line/);
+
+        expect(errorsOf(filled(), { filename: 'outlook_20260306_1400.md', now: NOW })).toEqual([
+            'The "Issued:" line says 1.00pm Mountain Time, 6 March 2026, but the filename says 2.00pm Mountain Time, 6 March 2026',
+        ]);
+        // Last season's outlooks abbreviate the month; that is the same date.
+        const short = filled().replace('6 March 2026', '6 Mar 2026');
+        expect(errorsOf(short)).toEqual([]);
+        // A form the check cannot read is a warning, never a refusal.
+        const loose = filled().replace('Issued: 1.00pm Mountain Time, 6 March 2026', 'Issued: early afternoon Mountain Time, Friday');
+        expect(validateOutlook(loose, { filename: FILE, now: NOW })).toEqual({
+            ok: true, errors: [], warnings: ['The "Issued:" line is not in the usual form, so it was not compared with the filename'],
+        });
+    });
+
+    test('the filename must be an outlook\'s, a real time, and not far in the future', () => {
+        for (const name of ['draft_20260306_1300.md', 'outlook_20260306_1300.txt', 'outlook_2026036_1300.md', 'outlook.md', '']) {
+            expect(errorsOf(filled(), { filename: name, now: NOW })[0]).toMatch(/^The filename must be outlook_YYYYMMDD_HHMM\.md/);
+        }
+        expect(errorsOf(filled(), { filename: 'outlook_20260230_1300.md', now: NOW })[0]).toMatch(/^The filename must be/);
+        expect(errorsOf(filled(), { filename: 'outlook_20260306_2460.md', now: NOW })[0]).toMatch(/^The filename must be/);
+
+        // Stamped for 1pm and sent that morning: fine. Stamped for next year: a typo.
+        expect(errorsOf(filled(), { filename: FILE, now: Date.parse('2026-03-06T15:00:00Z') })).toEqual([]);
+        const nextYear = { ...PARTS, year: 2027 };
+        expect(errorsOf(filled({ parts: nextYear }), { filename: outlookFilename(nextYear), now: NOW }))
+            .toEqual(['The filename is stamped more than a day ahead (1.00pm Mountain Time, 6 March 2027)']);
+        // With no clock given, the future is not judged.
+        expect(errorsOf(filled({ parts: nextYear }), { filename: outlookFilename(nextYear) })).toEqual([]);
+    });
+
+    test('each window needs its heading, once', () => {
+        const noSecond = filled().replace(/^### Day 6–10.*$/m, 'Days six to ten');
+        expect(errorsOf(noSecond)).toContain('Day 6–10: no "### Day 6–10 (...)" heading');
+        const twice = filled().replace('### Extended discussion', '### Day 1–5 (again):');
+        expect(errorsOf(twice)).toContain('Day 1–5: 2 headings; an outlook has one');
+        // A hyphen in place of the en dash is read the same way, as the ozone tile reads it.
+        expect(errorsOf(filled().replace(/Day (\d+)–(\d+)/g, 'Day $1-$2'))).toEqual([]);
+    });
+
+    test('each window needs exactly one risk line and one confidence line, as written', () => {
+        const lower = filled().replace('NO RISK OF ELEVATED OZONE', 'No risk of elevated ozone.');
+        expect(errorsOf(lower)).toEqual([
+            `Day 1–5: "No risk of elevated ozone." is not a risk line. Write one of: ${VALID_RISK.join(' | ')}`,
+        ]);
+        const medium = filled().replace('SOME RISK OF ELEVATED OZONE', 'MEDIUM RISK OF ELEVATED OZONE');
+        expect(errorsOf(medium)[0]).toMatch(/^Day 11–15: "MEDIUM RISK OF ELEVATED OZONE" is not a risk line/);
+        const none = filled().replace('LOW RISK OF ELEVATED OZONE\n', '');
+        expect(errorsOf(none)[0]).toMatch(/^Day 6–10: no risk line\./);
+        const two = filled().replace('LOW RISK OF ELEVATED OZONE', 'LOW RISK OF ELEVATED OZONE\nHIGH RISK OF ELEVATED OZONE');
+        expect(errorsOf(two)).toEqual(['Day 6–10: 2 risk lines; a window has one']);
+
+        const vague = filled().replace('MEDIUM CONFIDENCE', 'Fairly high confidence');
+        expect(errorsOf(vague)[0]).toMatch(/^Day 6–10: "Fairly high confidence" is not a confidence line/);
+        const noConfidence = filled().replace('HIGH CONFIDENCE\n', '');
+        expect(errorsOf(noConfidence)[0]).toMatch(/^Day 1–5: no confidence line\./);
+        const twoConfidence = filled().replace('HIGH CONFIDENCE', 'HIGH CONFIDENCE\n\nLOW CONFIDENCE');
+        expect(errorsOf(twoConfidence)).toEqual(['Day 1–5: 2 confidence lines; a window has one']);
+    });
+
+    test('a sentence that mentions the risk is prose, not a broken risk line', () => {
+        const prose = filled().replace('Snow is thin and the air is mixing well.',
+            'Snow is thin, so we see little risk of elevated ozone before the weekend, with confidence growing as the models converge.');
+        expect(errorsOf(prose)).toEqual([]);
+    });
+
+    test('the risk line must be the one the ozone tile reads', () => {
+        // The tile takes the first "<word> RISK" under the heading; prose above the line would win.
+        const buried = filled().replace('### Day 1–5 (Fri 6 Mar -- Tue 10 Mar):\nNO RISK OF ELEVATED OZONE',
+            '### Day 1–5 (Fri 6 Mar -- Tue 10 Mar):\nSome models show a high risk late on.\n\nNO RISK OF ELEVATED OZONE');
+        expect(errorsOf(buried)).toEqual([
+            'Day 1–5: put the risk line directly under the heading; the text before it already says "HIGH risk"',
+        ]);
+        for (const [from, to] of DAY_BLOCKS) {
+            expect(outlookRisk(filled(), from, to)).toBe({ 1: 'NO', 6: 'LOW', 11: 'SOME' }[from]);
+        }
+    });
+
+    test('a missing Forecasters line is a warning', () => {
+        const anonymous = filled().replace(/^#### Forecasters:.*\n/m, '');
+        expect(validateOutlook(anonymous, { filename: FILE, now: NOW })).toEqual({ ok: true, errors: [], warnings: ['No "Forecasters:" line'] });
+    });
+
+    test('every problem is reported at once', () => {
+        const bad = filled()
+            .replace('Nothing more to add.', '[EXTENDED DISCUSSION] <i>later</i>')
+            .replace('HIGH CONFIDENCE\n', '');
+        expect(errorsOf(bad, { filename: 'outlook_20260307_1300.md', now: NOW })).toHaveLength(4);
+    });
+});
+
+describe('scripts/new-outlook.cjs', () => {
+    const script = path.join(repoRoot, 'scripts', 'new-outlook.cjs');
+    // A UTC machine, as both boxes are: the draft must still be stamped in Mountain time.
+    const run = (...args) => spawnSync(process.execPath, [script, ...args], {
+        encoding: 'utf8', env: { ...process.env, TZ: 'UTC', NODE_OPTIONS: '' },
+    });
+    let dir;
+
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'new-outlook-'));
+    });
+    afterEach(() => {
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    test('drafts in Mountain time, fails a check with exit code 1, and names a good draft ready to send', () => {
+        const before = draftFilename(mountainNowParts());
+        const made = run('--out', dir);
+        expect(made.status).toBe(0);
+        const [draft] = fs.readdirSync(dir);
+        // The minute may turn over while the script runs.
+        expect([before, draftFilename(mountainNowParts())]).toContain(draft);
+
+        // An unfilled draft: --validate and --publish both say no, and nothing is renamed.
+        expect(run('--validate', path.join(dir, draft)).status).toBe(1);
+        const refused = run('--publish', path.join(dir, draft));
+        expect(refused.status).toBe(1);
+        expect(fs.readdirSync(dir)).toEqual([draft]);
+
+        const [, y, mo, d, h, mi] = /^draft_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})\.md$/.exec(draft).map(Number);
+        const parts = { year: y, month: mo, day: d, hour: h, minute: mi };
+        fs.writeFileSync(path.join(dir, draft), filled({ parts }));
+        expect(run('--validate', path.join(dir, draft)).status).toBe(0);
+        const ready = run('--publish', path.join(dir, draft));
+        expect(ready.status).toBe(0);
+        expect(fs.readdirSync(dir)).toEqual([outlookFilename(parts)]);
+        expect(ready.stdout).toContain(`python -m brc_tools.download.push_outlook ${path.join(dir, outlookFilename(parts))}`);
+    });
+
+    test('will not draft into, or publish from, the directory the site serves', () => {
+        const live = path.join(repoRoot, 'public', 'api', 'static', 'outlooks');
+        const before = fs.readdirSync(live).sort();
+        expect(run('20260306', '1300', '--out', live).status).toBe(1);
+        expect(run('--publish', path.join(live, 'draft_20260306_1300.md')).status).toBe(1);
+        expect(fs.readdirSync(live).sort()).toEqual(before);
+    });
+
+    test('a missing file, a wrong name and a bad date are failures', () => {
+        expect(run('--validate', path.join(dir, 'nothing.md')).status).toBe(1);
+        expect(run('--validate').status).toBe(1);
+        expect(run('--publish', path.join(dir, 'outlook_20260306_1300.md')).status).toBe(1);
+        expect(run('20260230', '1300', '--out', dir).status).toBe(1);
+        expect(run('6 March', '--out', dir).status).toBe(1);
+        expect(fs.readdirSync(dir)).toEqual([]);
+    });
+});

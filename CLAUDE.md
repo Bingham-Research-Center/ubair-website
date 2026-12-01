@@ -94,8 +94,9 @@ primary, the rest best-effort mirrors); files are served at `/api/static/*`.
 
 - Accepted dataTypes (`server/uploadPolicy.js`; any other name is a 400): `observations |
   metadata | outlooks | llm_outlooks | images | forecasts | road-forecast | llm_forecasts |
-  aircraft`. Only `llm_forecasts` is checked against a contract at upload
-  (`public/js/llmForecast.js`).
+  aircraft`. Two are checked at upload and refused with every reason listed: `llm_forecasts`
+  (`public/js/llmForecast.js`) and an ozone outlook, any `.md` sent to `outlooks`
+  (`public/js/outlookTemplate.js`, the template `scripts/new-outlook.cjs` drafts from).
 - `DATA_MANIFEST.json` pins the forecast schemas and is the canonical contract, but the server
   does not enforce it, and brc-tools logs only the status of its `/api/health` request, so a
   `manifestVersion` bump never blocks an upload.

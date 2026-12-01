@@ -1,7 +1,7 @@
 {
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-11-21",
+  "lastUpdated": "2026-12-01",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -146,25 +146,39 @@
       }
     },
     "outlooks": {
-      "description": "Weather forecast text in markdown format (human-written)",
+      "description": "The forecasters' ozone outlook: human-written markdown, one file per issue. Shown on the homepage and /forecast_outlooks, and read by the homepage's ozone tile. From 2.6.0 the upload route checks every .md sent here against the template (public/js/outlookTemplate.js) and answers 400 with every reason listed when a file breaks it; an accepted outlook is listed at once.",
       "format": "markdown",
       "endpoint": "/api/upload/outlooks",
       "schedule": {
         "frequency": "ad-hoc",
-        "description": "Manual or triggered workflow - once daily maximum, may be less frequent (maximum 10 days between)",
-        "timezone": "UTC",
+        "description": "Written by a forecaster in ozone season - once daily at most, at least every 10 days",
+        "timezone": "America/Denver",
         "automation": "manual"
       },
       "filename": {
         "pattern": "outlook_YYYYMMDD_HHMM.md",
-        "example": "outlook_20250731_0600.md"
+        "example": "outlook_20260306_1300.md",
+        "rule": "The stamp is the issue time on the Mountain wall clock, and the file's \"Issued:\" line must say the same minute. A name stamped more than a day ahead is refused. Any other .md name sent to this dataType is refused, so a draft cannot go live."
       },
       "validation": {
         "maxFileSize": "500KB",
         "allowedExtensions": [".md", ".txt"],
-        "encoding": "UTF-8"
+        "encoding": "UTF-8",
+        "validator": "public/js/outlookTemplate.js validateOutlook(), the same check scripts/new-outlook.cjs runs before an outlook is sent",
+        "rules": [
+          "An \"Issued: <time> Mountain Time, <date>\" line",
+          "Three headings: \"### Day 1\u20135 (...)\", \"### Day 6\u201310 (...)\", \"### Day 11\u201315 (...)\" (a hyphen is read as the en dash)",
+          "Under each heading, exactly one risk line: NO | LOW | SOME | MODERATE | HIGH, then \" RISK OF ELEVATED OZONE\", in capitals on a line of its own and before any prose that mentions a risk",
+          "Under each heading, exactly one confidence line: LOW | MEDIUM | MODERATE | HIGH, then \" CONFIDENCE\", in capitals on a line of its own",
+          "No [PLACEHOLDER] left from the draft, and no raw HTML"
+        ],
+        "warnings": "A missing \"Forecasters:\" line, or an Issued line in an unusual form, is reported in the 200 answer and does not refuse the file"
       },
-      "template": "# Uintah Basin Air Quality Outlook\n## Valid: {date}\n\n{content}"
+      "template": "scripts/new-outlook.cjs writes a dated draft from public/js/outlookTemplate.js buildOutlookDraft(); see docs/SOP-outlook-upload.md",
+      "notes": [
+        "Only .md files are outlooks and only they are checked. The route still takes its older default list here (.json .txt .png .pdf), which is how the logo the template links (UB_01_UStateLeft_Gray.png) sits in the same directory; none of those is ever listed as an outlook.",
+        "Re-sending the same name replaces the outlook whole; a refused re-send leaves the copy already there untouched."
+      ]
     },
     "llm_outlooks": {
       "description": "LLM-generated air quality outlook PDFs. Accepted by the upload route since launch and live on basinwx.com, but previously undocumented here. Consumed by public/js/forecast_air_quality.js, which lists /api/filelist/llm_outlooks, filters for .pdf, and links the newest as a download.",

@@ -15,6 +15,7 @@
  */
 
 import { currentSeason, describeOutlook } from '../public/js/outlookSeasons.js';
+import { outlookRisk } from '../public/js/outlookTemplate.js';
 import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph, windChillF } from '../public/js/met.js';
 import { mountainHour, mountainTime } from '../public/js/mountainTime.js';
 import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute } from './roadConditionRules.js';
@@ -162,20 +163,10 @@ export const OUTLOOK_CURRENT_DAYS = 5;
 const RISK_ORDER = ['NO', 'LOW', 'SOME', 'MODERATE', 'HIGH'];
 const RISK_LEVEL = { NO: 'green', LOW: 'green', SOME: 'amber', MODERATE: 'amber', HIGH: 'red' };
 
-/**
- * The risk word under an outlook's "Day 1–5" or "Day 6–10" heading, or null.
- *
- * The outlook template puts a line "NO|LOW|SOME|MODERATE|HIGH RISK OF ELEVATED OZONE" under
- * each "### Day a–b (...)" heading. Nothing else in the file is read.
- */
-export function outlookRisk(markdown, from, to) {
-    const heading = new RegExp(`^[^\\n]*Day\\s*${from}\\s*[–-]\\s*${to}\\b`, 'i');
-    const section = String(markdown ?? '').split(/^###\s/m).find((part) => heading.test(part));
-    const match = section?.match(/\b(NO|LOW|SOME|MODERATE|MEDIUM|HIGH)\s+RISK\b/i);
-    if (!match) return null;
-    const word = match[1].toUpperCase();
-    return word === 'MEDIUM' ? 'MODERATE' : word;
-}
+// The risk word under an outlook's "Day 1–5" or "Day 6–10" heading. It lives with the outlook
+// template and its validator (public/js/outlookTemplate.js), so the check an outlook passes at
+// upload and what this tile reads cannot drift apart.
+export { outlookRisk };
 
 const sentenceCase = (word) => word.charAt(0) + word.slice(1).toLowerCase();
 

@@ -10,8 +10,8 @@ const __dirname = path.dirname(__filename);
 
 const DEFAULT_OUTLOOKS_DIR = path.join(__dirname, '../public/api/static/outlooks');
 
-// Only issued outlooks count. Anything else in the folder (template-2025-2026.md,
-// images) must never reach the list: index 0 is shown as "the latest outlook".
+// Only issued outlooks count. Anything else in the folder (a draft, an image) must
+// never reach the list: index 0 is shown as "the latest outlook".
 // The filename's HHMM is Mountain time; public/js/outlookSeasons.js turns it into the true
 // instant, so `date` is right for working out an outlook's age wherever the server runs.
 
