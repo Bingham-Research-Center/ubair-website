@@ -55,6 +55,12 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
   page and out of the camera snow check, which that June reading had switched off for cameras
   near Heber. The limit is `RWIS_MAX_AGE_MS`, the one the homepage lights use
   (`roadStationIsCurrent` in `server/statusLights.js`).
+- **The camera snow check no longer guesses a temperature (#419).** With no current station
+  within 50 miles and no HRRR forecast, it used to take one from the month and the hour of the
+  server's clock (20 °F on any winter night, 85 °F on a summer afternoon) and let that decide
+  how readily a picture was called snow, or whether it was looked at. It now records the
+  temperature as not known and judges the picture alone
+  (`checkTemperatureConditions` in `server/snowDetectionService.js`).
 - **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
   read and is no longer labelled. The map says "Showing cached road conditions" only when a
   request has failed and it is drawing the last roads it was sent.
