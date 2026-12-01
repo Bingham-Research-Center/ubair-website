@@ -83,7 +83,7 @@ meet; one fails if the manifest and the code disagree), the `llm_forecasts uploa
 block is drawn, when it is not, what it says).
 
 **To see it before real text exists,** run a branch preview and fill its own `llm_forecasts`
-folder with `node scripts/preview-llm-samples.mjs <that folder>` (README "Branch previews").
+folder with `node scripts/preview-llm-samples.mjs <that folder>` (`docs/howto/preview-a-branch.md`).
 Every sample begins "SAMPLE TEXT, NOT A FORECAST." and goes stale after 6 to 12 hours.
 
 ## Related issues
