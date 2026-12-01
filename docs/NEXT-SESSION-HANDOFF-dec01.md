@@ -1,7 +1,7 @@
 # Next Session Handoff — Dec 01
 
 Where things stood during the sprint of 1 Dec 2026 (00:30Z to about 07:00Z), for John and for an
-agent starting cold. Written about 02:30Z, while the work was still going on: **anything marked
+agent starting cold. Written about 02:15Z, while the work was still going on: **anything marked
 "in progress" may have moved**, so check every line against `scripts/probe.py`, `gh pr list`
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
@@ -32,7 +32,7 @@ Nothing is promoted to `ops` before that. If it is not met, everything below sta
 
 ## 3. Open on 1 Dec
 
-| Where | PR or branch | What | State at 02:30Z |
+| Where | PR or branch | What | State at 02:15Z |
 |---|---|---|---|
 | ubair-website | #448 `feat/outlook-contract` | One outlook template, one validator, a malformed outlook refused at upload, the list rebuilt at once; manifest 2.6.0 | Open, tests green, waits on John's OK |
 | ubair-website | #449 `chore/remove-noop-leftovers` | `/kiosk*` redirects to `/`; three unloaded scripts and a dead chart call removed | Open, tests green, waits on John's OK |
