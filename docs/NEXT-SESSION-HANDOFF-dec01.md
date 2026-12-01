@@ -6,14 +6,66 @@ agent starting cold. Written about 02:15Z, while the work was still going on: **
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
 
-## 0. Since 02:15Z (checked at 05:40Z)
+## 0. Since 05:40Z (checked at 06:40Z): v2.0.0 is on `ops`, and waits for the prod deploy
 
 Where this section and a later one disagree, this one is newer.
 
+| | Version | Commit |
+|---|---|---|
+| `ops` | 2.0.0, tag `v2.0.0`, release published | `2a0629d` |
+| www.basinwx.com | **1.8.1 still** (`probe.py`: `deploy pending`) | `e181086`, started 25 Nov 05:33Z |
+| `dev` → www.basinwx.dev | 2.1.0-dev | `847bb3f`, started 1 Dec 06:33:05Z |
+| `main` | v1.8.1 | `55730e3` |
+
+- **Merged on 1 Dec after 05:40Z, each on John's OK by number:** #455 (`984d3e0`), #456
+  (`7b1879a`), the strip #457 (`d762307`), the promotion #459 (`ops` `2a0629d`, its tree the
+  same as `dev`'s), the reopen #460 (`847bb3f`), and this PR.
+- **What needs John next, in order:**
+  1. **Prod box, as root:**
+     `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install && pm2 restart ubair-site`,
+     then `python3 scripts/probe.py www.basinwx.com` should say
+     `release matches newest tag v2.0.0`. No new package and no new `.env` key.
+  2. **#461** (`ops` into `main`, merge commit `Merge ops into main: v2.0.0 release`), on his OK
+     by number, after step 1.
+  3. **CHPC:** the tabs file to both boxes (basinwx.com has accepted `llm_forecasts` since
+     1.8.1, so it shows there at once), and the three calls on brc-ffion #1 (§7).
+- **`.dev` was checked after each deploy** (06:13Z at `7b1879a`, 06:33Z at `847bb3f`): `probe.py`
+  ok; ten pages and the `/kiosk` redirect at 1366 px and 390 px with no failed request, console
+  error or overflow; `/api/traffic-events` and `/api/alerts` answer `available`; the log shows
+  UDOT asked at 06:13Z, 06:17Z and 06:22Z. The suite on `dev` is 1,315 tests in 86 suites.
+- **Found and fixed (#455): closures and advisories were up to two hours late.** The
+  five-minute job read its own stored copy, so UDOT was asked 12 times a day. The homepage's
+  "Roads now" tile reads the same list. **Production has this fault until step 1.**
+- **Decided by John on 1 Dec:**
+  - #456 as built: with no temperature, the camera snow check judges the picture on its own.
+  - The two outlook upload rules from #448 stay: a name stamped more than a day ahead is
+    refused, and the `Issued:` line must say the same minute as the filename.
+  - The 12 Nov test outlook stays on basinwx.com as well as on `.dev`.
+- **Left on #419 for v2.1.0: where the snow check gets a temperature.** The scheduler that
+  checks one camera every 30 seconds passes no forecast (`server/cameraAnalysisScheduler.js`),
+  so its only source is the nearest current station within 50 miles. If UDOT's stations go
+  quiet for more than 45 minutes, every camera is judged from the picture alone; in summer a
+  washed-out picture could then read as light snow. On 1 Dec it reached none of 149 cameras.
+  The two ways out are to pass the road forecast to the scheduler, or to give no verdict
+  without a temperature. The forecast is used only when `/api/road-weather` runs the batch
+  itself: there a run more than three hours old is refused (`loadHRRRForecast`), but the
+  nearest point is taken at any distance, and its first hour whatever that hour is.
+- **The promotion was checked against production's own files.** basinwx.com holds 11 outlooks
+  from 2025–26 that `.dev` does not: none has raw HTML, and all pass the new upload check. The
+  two 2024 samples fail it only on the known "text says 2025"; files already on a box are not
+  re-checked.
+- **Not done, and why:** the email PR #451 still waits on SMTP values. #401 is untouched. The
+  "fallback for the markdown script" in §8 is one of five libraries on eight pages that load
+  from a CDN (Leaflet, Plotly, markdown-it, PapaParse, lodash); serving them from the box means
+  new packages, so it stays in v2.1.0. The browser still has a "showing cached reports" branch
+  the server no longer triggers. The merged branches are not deleted: that is asked by name.
+
+## 0a. From 02:15Z to 05:40Z
+
 - **The hold is lifted** (John, 1 Dec, about 05:30Z), and #406 and #408 are closed. The
   release train in §6 can start once this PR is in: step 1 is otherwise done.
-- **`dev` is at `a1de493`: #448, #449, #450, #452 and #453 are merged**, each on John's OK by
-  number. **`.dev` serves it**, deployed on his OK with a clean pm2 restart, started
+- **By 05:40Z `dev` was at `a1de493`: #448, #449, #450, #452 and #453 are merged**, each on
+  John's OK by number. **`.dev` served it**, deployed on his OK with a clean pm2 restart, started
   05:33:06Z. Checked after: `probe.py` ok (manifest 2.6.0); all ten pages at 1366 px and 390 px
   with no failed request, console error or overflow; `/kiosk` redirects to `/`; `/roads` reads
   "Basin summary · 6 floor stations" from 34 current stations and no longer says "Cached road
