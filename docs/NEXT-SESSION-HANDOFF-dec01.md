@@ -6,42 +6,45 @@ agent starting cold. Written about 02:15Z, while the work was still going on: **
 and `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`.
 
-## 0. Since 02:15Z (checked at 05:00Z)
+## 0. Since 02:15Z (checked at 05:40Z)
 
 Where this section and a later one disagree, this one is newer.
 
-- **`dev` is at `7becd8c`: #448, #449 and #450 are merged** (John's OK by number, 04:14Z).
-  **`.dev` still serves `ecd857b`.** The deploy is John's OK of its own and was not given:
-  `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`, then the clean pm2
-  restart in `CLAUDE.md` (routes changed: `/kiosk*`, the outlook check at upload). Until then
-  `.dev` does not check an outlook at upload, and its two outlook pages still render raw HTML.
+- **The hold is lifted** (John, 1 Dec, about 05:30Z), and #406 and #408 are closed. The
+  release train in §6 can start once this PR is in: step 1 is otherwise done.
+- **`dev` is at `a1de493`: #448, #449, #450, #452 and #453 are merged**, each on John's OK by
+  number. **`.dev` serves it**, deployed on his OK with a clean pm2 restart, started
+  05:33:06Z. Checked after: `probe.py` ok (manifest 2.6.0); all ten pages at 1366 px and 390 px
+  with no failed request, console error or overflow; `/kiosk` redirects to `/`; `/roads` reads
+  "Basin summary · 6 floor stations" from 34 current stations and no longer says "Cached road
+  data". This PR is docs and one ignore rule: after it merges, a pull brings `.dev` level and
+  no restart is needed.
 - **The gate's two conditions (§1) are met.** `llm_forecast_ffion_20261201_0247Z.json` came
   from notchpeak1 at 02:49:53Z, accepted first time, to `.dev` only (the upload log; `.com` has
   no `llm_forecasts` directory). `probe.py` showed `llm_forecasts` fresh on `.dev`. In a
   browser, the homepage and `/forecast_weather` each showed the three-tab block, and Public,
   Industry and Expert each showed that file's text, at 1366 px and 390 px, with no failed
-  request, console error or overflow. **Lifting the hold is John's word**; #406 and #408 close
-  on it.
+  request, console error or overflow.
 - **What #448 became.** Copilot reviewed every push, and each finding was reproduced before
   it was fixed: raw HTML that hid behind a quoted bracket (both outlook renderers ran it, and
   now have raw HTML off); the list rebuilt out of order and in place; short prose refused as a
   label; `--validate` passing a file the route refuses; three patterns that took seconds on a
   long line or on repeated headings (one of them new in the first fix); a code fence; unquoted
-  paths in the script's output. The suite on `dev` is now 1,285 tests in 85 suites. Two rules
+  paths in the script's output. Two rules
   in it are still John's to confirm: a name stamped more than a day ahead is refused, and the
   `Issued:` line must say the same minute as the filename.
-- **The roads fixes, #452 and #453, are reviewed and wait on John.** Merged together onto
-  `7becd8c` they pass the suite, and both PRs' tables reproduce on the live payload at 04:16Z.
-  What he needs for the 45-minute question in #452: UDOT's stations update every 10 minutes and
-  arrive about 20 minutes behind, so a healthy reading is 20 to 30 minutes old (sampled every
-  200 s from 04:16Z to 04:53Z: 33 or 34 of 38 stations moved together each time). 45 minutes
-  therefore allows one missed cycle and drops a station on the second. The four it drops today
-  are 5 hours to 159 days old. Not in either PR: with no current station within 50 miles the
-  camera snow check **invents a temperature from the month and the hour**
-  (`checkTemperatureConditions` in `server/snowDetectionService.js`), by the box's UTC clock.
-  That breaks "never invent data" and wants its own fix.
-- **The email PR is draft #451**, waiting on SMTP values. Every pair of the open branches
-  merges cleanly with `dev`.
+- **The roads fixes, #452 and #453, are in.** Both PRs' tables reproduced on the live payload
+  before the merge. On the 45-minute limit: UDOT's stations update every 10 minutes and arrive
+  about 20 minutes behind, so a healthy reading is 20 to 30 minutes old (sampled every 200 s
+  from 04:16Z to 04:53Z: 33 or 34 of 38 stations moved together each time). 45 minutes allows
+  one missed cycle and drops a station on the second. The four it drops today are 5 hours to
+  159 days old. **Still open on #419:** with no current station within 50 miles the camera
+  snow check **invents a temperature from the month and the hour**
+  (`checkTemperatureConditions` in `server/snowDetectionService.js`), by the box's UTC clock,
+  which breaks "never invent data"; and the advisories panel still calls a healthy cache read
+  "cached" (`server/trafficEventsService.js`).
+- **The email PR is draft #451**, waiting on SMTP values; it merges cleanly with `dev`. The
+  suite on `dev` after the roads fixes is 1,301 tests in 86 suites.
 - **The corrected 30 Nov 12Z LLM outlook** (Markdown and PDF) reached `.dev` from notchpeak1 at
   02:45Z.
 - **The 12 Nov test outlook stays on `.dev`** (John, 1 Dec, as the brc-ffion agent's note on
