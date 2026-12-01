@@ -48,7 +48,8 @@ describe('shared road weather data', () => {
         complete(response());
         expect(await first).toBe(payload);
         expect(await second).toBe(payload);
-        expect(await cache.getData()).toEqual({ ...payload, cached: true });
+        // A reused answer is the same answer: it is not relabelled "cached" (#419).
+        expect(await cache.getData()).toBe(payload);
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
