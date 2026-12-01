@@ -26,6 +26,17 @@ Each stretch of road is coloured from up to four sources, blended:
 | Green | Clear and dry |
 | Grey | No data. Grey is honest: it is never filled in with a guess |
 
+## What the Basin summary speaks for
+
+The four cards above the map (road surface, visibility, precipitation, wind) summarise the
+**Basin floor only**. The map draws stations and cameras from a much wider area (the passes,
+the Wasatch Back, the north slope of the Uintas), and clicking one shows it in the cards. The
+summary uses only those inside the box the homepage lights use (`FLOOR_BOX` in
+`server/statusLights.js`); the server marks them `basinFloor` and the page does no geography
+of its own. With no floor station the summary reads "Not reported": it never borrows a
+reading from outside. Before 1 Dec 2026 it used everything, and one camera on SR-150 at
+milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monument Peak.
+
 ## What changed in November 2026
 
 - **It stopped inventing roads (#336, v1.7.2).** When UDOT's feed failed, the page used to draw

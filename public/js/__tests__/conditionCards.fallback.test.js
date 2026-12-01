@@ -15,7 +15,7 @@ function browser() {
     }
     const freshness = element();
     const sourceLabel = element();
-    const data = { stations: [{ name: 'UDOT Test Station', lastUpdated: '2026-09-15T05:00:00Z',
+    const data = { stations: [{ name: 'UDOT Test Station', basinFloor: true, lastUpdated: '2026-09-15T05:00:00Z',
         condition: { condition: 'yellow', status: 'Caution' }, visibility: 5, surfaceStatus: 'wet', windSpeedGust: 20 }], cameraDetections: [] };
     const cache = { getData: jest.fn().mockResolvedValue(data) };
     const fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ current: { windSpeed: 10 } }) });
@@ -45,7 +45,7 @@ describe('condition card fallback', () => {
     });
     it('does not report dry precipitation for an unknown station surface', async () => {
         const { cards, cache, update } = browser();
-        cache.getData.mockResolvedValue({ stations: [{ surfaceStatus: 'Unknown' }], cameraDetections: [] });
+        cache.getData.mockResolvedValue({ stations: [{ basinFloor: true, surfaceStatus: 'Unknown' }], cameraDetections: [] });
         await update();
         expect(cards.precipitation.value.textContent).toBe('Not reported');
         expect(cards['road-conditions'].value.textContent).toBe('Not reported');
@@ -80,7 +80,7 @@ describe('condition card fallback', () => {
     it('removes an old wind tooltip when a later station snapshot has no wind', async () => {
         const { cards, cache, update } = browser();
         await update();
-        cache.getData.mockResolvedValue({ stations: [{ name: 'Station', lastUpdated: '2026-09-15T05:10:00Z' }], cameraDetections: [] });
+        cache.getData.mockResolvedValue({ stations: [{ name: 'Station', basinFloor: true, lastUpdated: '2026-09-15T05:10:00Z' }], cameraDetections: [] });
         await update();
         expect(cards.wind.value.textContent).toBe('Not reported');
         expect(cards.wind.value.title).toBeUndefined();
@@ -117,7 +117,7 @@ describe('condition strip source and surface fields', () => {
         expect(cards['road-conditions'].value.textContent).toBe('Dry');
         expect(cards['road-conditions'].classes.has('level-green')).toBe(true);
         expect(cards.wind.value.textContent).toBe('45 mph');
-        expect(sourceLabel.textContent).toBe('Basin summary · 1 station');
+        expect(sourceLabel.textContent).toBe('Basin summary · 1 floor station');
     });
 
     it('shows the selected station name and keeps surface, precipitation and wind separate', () => {
@@ -146,7 +146,7 @@ describe('condition strip source and surface fields', () => {
         expect(cards['road-conditions'].value.textContent).toBe('Light snow');
         expect(cards.wind.value.textContent).toBe('20 km/h');
         await update({ resetSelection: true });
-        expect(sourceLabel.textContent).toBe('Basin summary · 1 station');
+        expect(sourceLabel.textContent).toBe('Basin summary · 1 floor station');
         expect(cards['road-conditions'].value.textContent).toBe('Wet');
     });
 
@@ -160,5 +160,63 @@ describe('condition strip source and surface fields', () => {
         expect(sourceLabel.textContent).toBe('Station · New station');
         expect(cards.wind.value.textContent).toBe('0 mph');
         expect(cards['road-conditions'].value.textContent).toBe('Dry');
+    });
+});
+
+describe('the Basin summary speaks for the Basin floor only', () => {
+    // 1 Dec 2026: every floor station was dry, and a camera on SR-150 at milepost 50 (the north
+    // slope, outside the Basin) saw light snow. The summary said "Snow" for the Basin.
+    const floor = { name: 'US-40 @ Vernal', basinFloor: true, lastUpdated: '2026-12-01T01:40:00Z',
+        surfaceStatus: 'Dry', precipitation: 'None', windSpeedGust: 9 };
+    const pass = { name: 'US-40 @ Daniels Summit', basinFloor: false, lastUpdated: '2026-12-01T01:45:00Z',
+        surfaceStatus: 'Snow', surfaceTemp: 28, precipitation: 'Snow', windSpeedGust: 41, visibility: 0.5 };
+    const sr150 = { cameraName: 'SR-150 @ Milepost 50, SU', basinFloor: false, snowDetected: true,
+        snowLevel: 'light', confidence: 0.74, cameraLocation: { lat: 40.94457, lng: -110.83905 } };
+
+    it('ignores snow seen by a camera outside the Basin', async () => {
+        const { cards, sourceLabel, cache, update } = browser();
+        cache.getData.mockResolvedValue({ stations: [floor], cameraDetections: [sr150] });
+        await update();
+        expect(cards.precipitation.value.textContent).toBe('Dry');
+        expect(cards['road-conditions'].value.textContent).toBe('Dry');
+        expect(cards['road-conditions'].classes.has('level-green')).toBe(true);
+        expect(sourceLabel.textContent).toBe('Basin summary · 1 floor station');
+    });
+
+    it('still reports snow seen by a camera on the floor', async () => {
+        const { cards, cache, update } = browser();
+        cache.getData.mockResolvedValue({ stations: [floor], cameraDetections: [{ ...sr150, basinFloor: true }] });
+        await update();
+        expect(cards.precipitation.value.textContent).toBe('Snow');
+        expect(cards['road-conditions'].value.textContent).toBe('Snow detected by camera');
+        expect(cards['road-conditions'].classes.has('level-yellow')).toBe(true);
+    });
+
+    it('takes surface, visibility, precipitation, wind and the update time from floor stations only', async () => {
+        const { cards, freshness, cache, update } = browser();
+        cache.getData.mockResolvedValue({ stations: [pass, floor], cameraDetections: [] });
+        await update();
+        expect(cards['road-conditions'].value.textContent).toBe('Dry');
+        expect(cards.precipitation.value.textContent).toBe('Dry');
+        expect(cards.wind.value.textContent).toBe('9 mph');
+        expect(cards.wind.value.title).toContain('US-40 @');
+        expect(cards.visibility.value.textContent).toBe('Not reported');
+        expect(freshness.title).toBe(new Date(floor.lastUpdated).toLocaleString());
+    });
+
+    it.each([
+        ['only stations off the floor', [pass]],
+        ['stations the server did not mark', [{ ...floor, basinFloor: undefined }]],
+        ['no stations', []]
+    ])('is unavailable with %s, and never borrows the wider set', async (_, stations) => {
+        const { cards, sourceLabel, cache, fetch, update } = browser();
+        fetch.mockResolvedValue({ ok: false });
+        cache.getData.mockResolvedValue({ stations, cameraDetections: [{ ...sr150, basinFloor: true }] });
+        await update();
+        for (const card of Object.values(cards)) {
+            expect(card.value.textContent).toBe('Not reported');
+            expect(card.classes.size).toBe(0);
+        }
+        expect(sourceLabel.textContent).toBe('Basin summary · weather data unavailable');
     });
 });
