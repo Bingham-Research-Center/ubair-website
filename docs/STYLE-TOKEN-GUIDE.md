@@ -77,12 +77,22 @@ use the matching "on" token (`--color-on-brand`, `--color-on-brand-muted`, `--co
 `--color-on-warm`); `themeContrast.test.js` checks each pair, so add the pair when you add a
 token.
 
+Data drawn on maps and charts has its own families too: `--scale-*` (one hue in five steps;
+temperature diverges about freezing) and `--precip-*`. A script that must draw in a token's
+colour reads it through `public/js/themeColours.js`; no script holds a hex. The basemap is
+greyed by `--basemap-filter`.
+
 ## Changing the theme
 
 Edit values in `tokens.css`. Changing `--anchor-900` moves the sidebar, headings and every
 `--usu-blue` reference at once; changing `--radius-lg` moves every card that uses it. Run
 `npm test`: `themeContrast.test.js` checks that text tokens still meet WCAG AA (4.5:1) on the
 surfaces they sit on, in light and dark.
+
+To compare candidate looks, run a branch preview with each look's values in an
+`html[data-theme="name"]` block and a switcher. `styleRatchet.test.js` fails if the switcher
+reaches `dev`. There is one icon and one wordmark (`docs/FAVICON-INSTALL-STEPS.md`), and
+`localAssets.test.js` fails if a page links a `/public` file that does not exist.
 
 Two groups are deliberately not themeable:
 
