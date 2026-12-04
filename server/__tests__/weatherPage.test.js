@@ -17,7 +17,7 @@ const viewed = [...main.matchAll(/<(?:section|div)\b[^>]*\bdata-views="([^"]*)"[
 
 describe('weather forecast page', () => {
     test('runs top to bottom: hazards, the view tabs, town forecasts, the Basin in profile, the snow line, the map, then the forecasters\' charts', () => {
-        const order = ['id="weather-hazards"', 'id="weather-view-tabs"', 'id="town-forecast"', 'id="basin-profile"', 'id="snow-hillside"',
+        const order = ['id="weather-hazards"', 'id="weather-view-tabs"', 'id="town-forecast"', 'id="basin-profile"', 'id="snow-level"',
             'id="weather-map-section"', 'id="ensemble-charts"']
             .map((marker) => main.indexOf(marker));
         expect(order.every((index) => index > -1)).toBe(true);
@@ -48,7 +48,7 @@ describe('weather forecast page', () => {
         const viewsOf = (id) => viewed.find(({ tag }) => tag.includes(`id="${id}"`)).views;
         expect(viewsOf('town-forecast')).toEqual(['public', 'industry']);
         expect(viewsOf('basin-profile')).toEqual(['industry', 'forecasters']);
-        expect(viewsOf('snow-hillside')).toEqual(['industry', 'forecasters']);
+        expect(viewsOf('snow-level')).toEqual(['industry', 'forecasters']);
         expect(viewsOf('weather-map-section')).toEqual(['industry', 'forecasters']);
         expect(viewsOf('ensemble-charts')).toEqual(['forecasters']);
         // The hazards pane is above the views and on all of them.
@@ -101,7 +101,7 @@ describe('weather forecast page', () => {
         expect(css).toMatch(/\.town-forecast\s*\{\s*min-height:\s*[3-9]\d+rem;/);
         const charts = read('public/css/weather-charts.css');
         expect(charts).toMatch(/\.basin-profile\s*\{\s*min-height:\s*[2-9]\d+rem;/);
-        expect(charts).toMatch(/\.snow-hillside\s*\{\s*min-height:\s*[2-9]\d+rem;/);
+        expect(charts).toMatch(/\.snow-level\s*\{\s*min-height:\s*[2-9]\d+rem;/);
     });
 
     test('a hidden section stays hidden whatever display its own rule sets', () => {
@@ -209,11 +209,11 @@ describe('weather forecast page', () => {
         const towns = read('public/js/townForecast.js');
         const hazards = read('public/js/weatherHazards.js');
         // The picker, the chart and the side view take the run the town forecast loaded; the
-        // hillside takes the precipitation answer the hazards pane loaded. None fetches again.
+        // snow level takes the precipitation answer the hazards pane loaded. None fetches again.
         expect(towns).toMatch(/showProfile\(latest\)/);
         expect(towns).toMatch(/showTownChart\(/);
         expect(towns).toMatch(/showRouteStrip\(latest, chosenId, choose\)/);
-        expect(hazards).toMatch(/drawHillside\(precip\)/);
+        expect(hazards).toMatch(/showSnowLevel\(precip\)/);
         for (const file of ['basinProfile.js', 'snowLine.js', 'townChart.js', 'routeStrip.js', 'chartStack.js', 'weatherViews.js', 'weatherPlaces.js']) {
             expect(read(`public/js/${file}`)).not.toMatch(/\bfetch\(/);
         }
@@ -251,6 +251,20 @@ describe('weather forecast page', () => {
         expect(town.indexOf('<table')).toBeGreaterThan(town.indexOf('id="town-numbers"'));
     });
 
+    test('the snow level is a chart of height against time; its table is one closed disclosure', () => {
+        expect(main).toMatch(/<h2 id="snow-level-title">Snow level, hour by hour<\/h2>/);
+        expect(main).not.toMatch(/Where rain turns to snow<\/h2>|snow-hillside/);
+        expect(main).toMatch(/<details class="hazard-more chart-table" id="snow-level-numbers" hidden>\s*<summary>Show every forecast point<\/summary>/);
+        expect(main).not.toMatch(/<details[^>]*id="snow-level-numbers"[^>]*\bopen\b/);
+        const numbers = main.slice(main.indexOf('id="snow-level-numbers"'), main.indexOf('</details>', main.indexOf('id="snow-level-numbers"')));
+        expect(numbers).toContain('id="hillside-wrap"');
+        // The legend names the three kinds and the band, in words beside each colour.
+        const legend = main.slice(main.indexOf('id="snow-level-legend"'), main.indexOf('</ul>', main.indexOf('id="snow-level-legend"')));
+        expect([...legend.matchAll(/<\/span>([^<]+)<\/li>/g)].map((m) => m[1])).toEqual(['Snow', 'Rain', 'Mix', 'Where rain turns to snow']);
+        // The grey bars that drew a hillside down the table's left edge are gone.
+        expect(read('public/css/weather-charts.css')).not.toMatch(/hillside-step|--slope/);
+    });
+
     test('the page does not speak of inversions: /about explains them', () => {
         for (const file of ['views/forecast_weather.html', 'public/js/basinProfile.js', 'public/js/townChart.js', 'public/js/townForecast.js',
             'public/js/routeStrip.js', 'public/js/forecast_weather.js', 'public/js/weatherHazards.js', 'public/js/snowLine.js']) {
@@ -273,7 +287,8 @@ describe('weather forecast page', () => {
     test('the drawn views start empty: no chart, no dot and no snow line in the page source', () => {
         expect(main).toMatch(/<div class="town-chart" id="town-chart"><\/div>/);
         expect(main).toMatch(/<div class="profile-chart" id="profile-chart"><\/div>/);
-        expect(main).toMatch(/<div class="precip-hours-wrap hillside-wrap" id="hillside-wrap" hidden><\/div>/);
+        expect(main).toMatch(/<div class="snow-level-chart" id="snow-level-chart"><\/div>/);
+        expect(main).toMatch(/<div class="precip-hours-wrap hillside-wrap" id="hillside-wrap"><\/div>/);
         expect(main).toMatch(/<ul class="chart-legend" id="town-chart-legend" hidden>/);
         expect(main).toMatch(/<div class="chart-table-past" id="town-chart-table" hidden>/);
         expect(main).not.toMatch(/<svg|<circle|<polyline/);

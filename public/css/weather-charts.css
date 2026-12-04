@@ -1,5 +1,5 @@
-/* The drawn views on /forecast_weather: forecast and measured for a town, the Basin in profile
-   along US-40, and where rain turns to snow.
+/* The drawn views on /forecast_weather: a town hour by hour, the Basin in profile along US-40,
+   and the snow level.
 
    They are plain SVG and one table, coloured here from the theme tokens. Ink (text, axes,
    gridlines) is the page's text colours; a mark's colour is a data token: --color-accent for
@@ -9,14 +9,14 @@
    Tokens only: this file's style-ratchet ceiling is zero. */
 
 .basin-profile,
-.snow-hillside {
+.snow-level {
     margin-bottom: 2rem;
     padding: 1.5rem;
     --pane-tab-inset: 1.5rem;
 }
 
 .basin-profile .section-header,
-.snow-hillside .section-header {
+.snow-level .section-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -26,7 +26,7 @@
 }
 
 .basin-profile h2,
-.snow-hillside h2 {
+.snow-level h2 {
     margin: 0;
     color: var(--color-text);
     font-size: 1.35rem;
@@ -40,7 +40,7 @@
     min-height: 32rem;
 }
 
-.snow-hillside {
+.snow-level {
     min-height: 34rem;
 }
 
@@ -344,7 +344,87 @@
     letter-spacing: 0.1rem;
 }
 
-/* ── Where rain turns to snow ────────────────────────────────────────────────────────── */
+/* ── Snow level, hour by hour ────────────────────────────────────────────────────────── */
+
+/* Holds its height while the forecast loads. */
+.snow-level-chart {
+    min-height: 21rem;
+}
+
+.snow-level-chart svg {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+}
+
+/* Between the lowest and highest point of each kind: its --precip-* colour, mostly see-through,
+   so the marks on it and the band across it stay readable. */
+.snow-level-snow {
+    fill: var(--precip-snow);
+    fill-opacity: 0.16;
+}
+
+.snow-level-rain {
+    fill: var(--precip-rain);
+    fill-opacity: 0.16;
+}
+
+/* Where rain turns to snow: ink, not a precipitation colour, because it is neither. */
+.snow-level-band {
+    fill: var(--color-neutral-soft);
+    fill-opacity: 0.45;
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+}
+
+
+.snow-level-mark,
+.snow-level-key {
+    stroke: var(--color-surface);
+    stroke-width: 1;
+}
+
+.snow-level-mark[data-type="snow"] {
+    fill: var(--precip-snow);
+}
+
+.snow-level-mark[data-type="rain"] {
+    fill: var(--precip-rain);
+}
+
+.snow-level-mark[data-type="mix"] {
+    fill: var(--precip-mix);
+}
+
+.snow-level-legend {
+    margin-top: 0.5rem;
+}
+
+.snow-level-key {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+}
+
+.snow-level-key[data-type="snow"] {
+    background: var(--precip-snow);
+}
+
+.snow-level-key[data-type="rain"] {
+    background: var(--precip-rain);
+}
+
+.snow-level-key[data-type="mix"] {
+    background: var(--precip-mix);
+}
+
+.snow-level-key-band {
+    width: 1.1rem;
+    height: 0.7rem;
+    border: 1px dashed var(--color-text-muted);
+    background: var(--color-neutral-faint);
+}
 
 .hillside-wrap {
     margin-top: 0.75rem;
@@ -378,19 +458,6 @@
 
 .hillside .hillside-place {
     font-weight: 500;
-}
-
-/* The step of the hillside: a block that reaches further right the higher the point is, so
-   the left edge of the table is the slope in profile. --slope is 0 at the lowest point and 1
-   at the highest, set by snowLine.js. */
-.hillside-step {
-    display: inline-block;
-    width: calc(0.75rem + var(--slope, 0) * 7rem);
-    height: 1.35rem;
-    margin-right: 0.6rem;
-    border-right: 2px solid var(--color-neutral-soft);
-    background: var(--color-neutral-faint);
-    vertical-align: middle;
 }
 
 .hillside-elevation {
@@ -436,7 +503,7 @@
     margin: 0.75rem 0 0;
 }
 
-.snow-hillside .visually-hidden {
+.snow-level .visually-hidden {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -447,14 +514,9 @@
 
 @media screen and (max-width: 480px) {
     .basin-profile,
-    .snow-hillside {
+    .snow-level {
         padding: 1rem;
         --pane-tab-inset: 1rem;
-    }
-
-    .hillside-step {
-        width: calc(0.4rem + var(--slope, 0) * 3rem);
-        margin-right: 0.4rem;
     }
 
     .hillside th,

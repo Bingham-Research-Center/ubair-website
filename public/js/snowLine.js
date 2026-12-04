@@ -1,17 +1,22 @@
-// "Where rain turns to snow" on /forecast_weather: the forecast points laid out like a
-// hillside, highest at the top, with what falls at each one hour by hour.
+// "Snow level, hour by hour" on /forecast_weather: a chart of height against time. Height
+// runs up the side and the hours ahead run across; in each hour a mark sits at the height of
+// every forecast point where the model has snow, rain or a mix, and a grey band marks the
+// heights between which rain turns to snow. An hour with no precipitation is left blank.
 //
 // The server works out everything (server/statusLights.js `precipByHour` and `snowLineAt`):
 // each point's type in each hour, and the range of heights between which rain turns to snow.
-// This module turns that answer into rows and words, and draws them as a table. A table is the
-// right form: it is a grid of places by hours, and it reads aloud correctly as it stands.
+// This module turns that answer into marks, rows and words. The same answer point by point is
+// a table behind "Show every forecast point", which reads aloud correctly as it stands.
 //
 // The range is always "between this point and that one": fifteen points cannot give a single
-// height, and the page does not pretend to one.
+// height, and the page does not pretend to one. The heights are the road forecast's own; they
+// differ from the town file's for the same towns, and the two are not mixed.
 //
 // The functions above the "drawing" line are pure and tested.
 
+import { NARROW_PX, drawStack, labelEvery, stackLayout } from './chartStack.js';
 import { mountainClock, mountainWeekday, sameMountainDay } from './mountainTime.js';
+import { drawAtWidth, svg, svgText, ticksBetween } from './svgKit.js';
 
 export const TYPE_WORDS = { snow: 'Snow', rain: 'Rain', mix: 'Mix', dry: 'Dry' };
 // Font Awesome names, the same as the homepage tile and the table by elevation band.
@@ -45,9 +50,8 @@ export function inSnowLineRange(line, elevationFt) {
  * `{ columns, rows, sentences }`, or null when there is nothing to draw.
  *
  *   columns    the hours, "11 PM" with the day where it changes
- *   rows       one per forecast point, highest first: `{ name, elevation, slope, cells }`,
- *              where `slope` is 0 at the lowest point and 1 at the highest (how far its step of
- *              the hillside reaches) and each cell is `{ type, words, icons, inRange }`
+ *   rows       one per forecast point, highest first: `{ name, elevation, cells }`, where
+ *              each cell is `{ type, words, icons, inRange }`
  *   sentences  one per hour: where rain turns to snow, in words
  */
 export function hillsideView(body) {
@@ -58,8 +62,6 @@ export function hillsideView(body) {
     const places = body.places.filter((place) => Number.isFinite(place?.elevationFt) && Array.isArray(place.types));
     if (places.length === 0) return null;
     const lines = Array.isArray(body.snowLine) ? body.snowLine : [];
-    const lowest = Math.min(...places.map((place) => place.elevationFt));
-    const highest = Math.max(...places.map((place) => place.elevationFt));
 
     const columns = body.hours.map((hour, i) => {
         const ms = Date.parse(hour);
@@ -69,7 +71,6 @@ export function hillsideView(body) {
     const rows = places.map((place) => ({
         name: String(place.name ?? ''),
         elevation: feet(place.elevationFt),
-        slope: highest > lowest ? (place.elevationFt - lowest) / (highest - lowest) : 0,
         cells: body.hours.map((_, i) => {
             const type = place.types[i];
             const known = Object.hasOwn(TYPE_WORDS, type);
@@ -84,6 +85,71 @@ export function hillsideView(body) {
     return { columns, rows, sentences: body.hours.map((_, i) => snowLineSentence(lines[i])) };
 }
 
+const WET = ['snow', 'rain', 'mix'];
+const extent = (heights) => (heights.length > 0 ? [Math.min(...heights), Math.max(...heights)] : null);
+
+/**
+ * The chart for one answer from /api/weather-forecast/precip, or null when there is nothing to
+ * draw: `{ hours, places, lowFt, highFt }`.
+ *
+ *   hours    one per hour: `{ t, label, sentence, marks, snow, liquid, band }`.
+ *            `marks` is `{ elevationFt, type }` for each point with precipitation in the hour.
+ *            `snow` and `liquid` are the `[lowest, highest]` heights of the points with snow,
+ *            and with rain or a mix: the fills never reach past a point that has it.
+ *            `band` is the `[low, high]` range in which rain turns to snow, as the server
+ *            gave it, or null when the hour is all snow, all rain or dry.
+ *   places   every forecast point, highest first: `{ name, elevationFt }`
+ *   lowFt, highFt   the lowest and highest point
+ */
+export function snowLevelView(body) {
+    const table = hillsideView(body);
+    if (!table) return null;
+    const places = body.places.filter((place) => Number.isFinite(place?.elevationFt) && Array.isArray(place.types));
+    const lines = Array.isArray(body.snowLine) ? body.snowLine : [];
+    const hours = body.hours.map((hour, i) => {
+        const marks = places
+            .map((place) => ({ elevationFt: place.elevationFt, type: place.types[i] }))
+            .filter((mark) => WET.includes(mark.type));
+        const line = lines[i] ?? null;
+        const ranged = line?.kind === 'between' || line?.kind === 'zone';
+        return {
+            t: Date.parse(hour),
+            label: table.columns[i],
+            sentence: table.sentences[i],
+            marks,
+            snow: extent(marks.filter((mark) => mark.type === 'snow').map((mark) => mark.elevationFt)),
+            liquid: extent(marks.filter((mark) => mark.type !== 'snow').map((mark) => mark.elevationFt)),
+            band: ranged && Number.isFinite(line.lowFt) && Number.isFinite(line.highFt) ? [line.lowFt, line.highFt] : null,
+        };
+    }).filter((hour) => Number.isFinite(hour.t));
+    if (hours.length === 0) return null;
+    const heights = places.map((place) => place.elevationFt);
+    return {
+        hours,
+        places: places.map((place) => ({ name: String(place.name ?? ''), elevationFt: place.elevationFt })),
+        lowFt: Math.min(...heights),
+        highFt: Math.max(...heights),
+    };
+}
+
+// The names that get a label first where several points sit at nearly the same height.
+const NAME_ORDER = ['Vernal', 'Roosevelt', 'Duchesne', 'Daniels Summit', 'Indian Canyon Summit', 'Fruitland', 'Dinosaur', 'Strawberry',
+    'Myton', 'Ouray'];
+
+/**
+ * Which points to name beside the chart so that no two names touch: taken in order of how
+ * well known the place is (then highest first), each kept only if it clears every name kept
+ * so far by `gap` pixels. `y` turns a height into a pixel position. Returned highest first.
+ */
+export function chooseHeightLabels(places, y, gap = 13) {
+    const rank = (name) => (NAME_ORDER.includes(name) ? NAME_ORDER.indexOf(name) : NAME_ORDER.length);
+    const kept = [];
+    for (const place of [...places].sort((a, b) => rank(a.name) - rank(b.name) || b.elevationFt - a.elevationFt)) {
+        if (kept.every((other) => Math.abs(y(other.elevationFt) - y(place.elevationFt)) >= gap)) kept.push(place);
+    }
+    return kept.sort((a, b) => b.elevationFt - a.elevationFt);
+}
+
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
 
 function element(tag, className, text) {
@@ -93,22 +159,84 @@ function element(tag, className, text) {
     return el;
 }
 
-/** Draw the hillside from the answer weatherHazards.js already fetched. */
-export function drawHillside(body) {
-    const wrap = document.getElementById('hillside-wrap');
-    const now = document.getElementById('hillside-now');
-    const note = document.getElementById('hillside-note');
-    if (!wrap || !now || !note) return;
+let shown = null;   // the view on the chart now
+let redraw = null;
 
+const IDLE = 'Point at the chart, or tap it, for one hour.';
+
+function draw(width) {
+    const box = document.getElementById('snow-level-chart');
+    const readout = document.getElementById('snow-level-readout');
+    if (!box || !shown) return;
+    const view = shown;
+    const narrow = width < NARROW_PX;
+    // Room on the left for a height in feet; on a wide screen, room on the right for place names.
+    const margins = { left: narrow ? 44 : 52, right: narrow ? 12 : 150 };
+    const frame = stackLayout(width, [], margins);
+    const times = view.hours.map((hour) => hour.t);
+    const step = times.length > 1 ? times[1] - times[0] : 60 * 60 * 1000;
+    const column = ((frame.right - frame.left) / times.length) * 0.84;
+    const lowFt = Math.floor((view.lowFt - 300) / 500) * 500;
+    const highFt = Math.ceil((view.highFt + 300) / 500) * 500;
+    const every = labelEvery(times.length + 1, frame.right - frame.left, 52);
+
+    const panel = {
+        title: 'Height (ft)',
+        height: narrow ? 240 : 290,
+        domain: [lowFt, highFt],
+        ticks: ticksBetween(lowFt, highFt, 1000).filter((ft) => ft >= lowFt && ft <= highFt),
+        tickLabel: (tick) => tick.toLocaleString('en-US'),
+        draw({ group, x, y, right }) {
+            // A fill between the lowest and highest point of its kind; one point alone still shows.
+            const fill = (className, range, cx) => {
+                if (!range) return;
+                const top = y(range[1]);
+                const height = Math.max(6, y(range[0]) - top);
+                group.append(svg('rect', { class: className, x: cx - column / 2, y: top - (height - (y(range[0]) - top)) / 2, width: column, height }));
+            };
+            for (const hour of view.hours) {
+                const cx = x(hour.t);
+                fill('snow-level-rain', hour.liquid, cx);
+                fill('snow-level-snow', hour.snow, cx);
+                fill('snow-level-band', hour.band, cx);
+                for (const mark of hour.marks) {
+                    const dot = svg('circle', { class: 'snow-level-mark', cx, cy: y(mark.elevationFt), r: narrow ? 3 : 3.5 });
+                    dot.dataset.type = mark.type;
+                    group.append(dot);
+                }
+            }
+            if (!narrow) {
+                for (const place of chooseHeightLabels(view.places, y)) {
+                    group.append(
+                        svg('line', { class: 'chart-axis', x1: right, x2: right + 5, y1: y(place.elevationFt), y2: y(place.elevationFt) }),
+                        svgText(place.name, { class: 'chart-tick', x: right + 9, y: y(place.elevationFt) + 4, 'text-anchor': 'start' }),
+                    );
+                }
+            }
+        },
+    };
+
+    drawStack({
+        box,
+        width,
+        times,
+        panels: [panel],
+        ticks: view.hours.filter((_, i) => i % every === 0).map((hour) => ({ t: hour.t, text: hour.label, anchor: 'middle' })),
+        // Half a column of room at each end, so the first and last hours are whole columns.
+        xDomain: [times[0] - step / 2, times.at(-1) + step / 2],
+        margins,
+        className: 'snow-level-svg',
+        ariaLabel: `Snow level over the next ${times.length} hours: the height of each forecast point with snow, rain or a mix, hour by hour`,
+        onPoint: (index) => { if (readout) readout.textContent = index === null ? IDLE : `${view.hours[index].label}: ${view.hours[index].sentence}`; },
+    });
+    if (readout) readout.textContent = IDLE;
+}
+
+/** The same answer point by point, as a table behind "Show every forecast point". */
+function drawTable(body) {
+    const wrap = document.getElementById('hillside-wrap');
     const view = hillsideView(body);
-    if (!view) {
-        wrap.hidden = true;
-        const emptyLegend = document.getElementById('hillside-legend');
-        if (emptyLegend) emptyLegend.hidden = true;
-        now.textContent = typeof body?.detail === 'string' ? body.detail : 'The rain and snow forecast is not available right now.';
-        note.textContent = '';
-        return;
-    }
+    if (!wrap || !view) return;
 
     const table = element('table', 'hillside');
     const caption = element('caption', 'visually-hidden', 'Rain, snow or dry at each forecast point, highest first, hour by hour');
@@ -129,11 +257,7 @@ export function drawHillside(body) {
         const tr = element('tr');
         const th = element('th', 'hillside-place');
         th.scope = 'row';
-        // The step of the hillside: a bar that reaches further the higher the point is.
-        const step = element('span', 'hillside-step');
-        step.style.setProperty('--slope', row.slope.toFixed(3));
-        step.setAttribute('aria-hidden', 'true');
-        th.append(step, element('span', 'hillside-name', row.name), element('span', 'hillside-elevation', row.elevation));
+        th.append(element('span', 'hillside-name', row.name), element('span', 'hillside-elevation', row.elevation));
         tr.append(th, ...row.cells.map((cellView) => {
             const td = element('td', 'hillside-cell');
             td.dataset.type = cellView.type ?? 'unknown';
@@ -152,9 +276,8 @@ export function drawHillside(body) {
     }
     table.append(caption, thead, tbody);
     wrap.replaceChildren(table);
-    wrap.hidden = false;
 
-    // What the symbols mean. Built here, like the cells, because the icons are data.
+    // What the table's symbols mean. Built here, like the cells, because the icons are data.
     const legend = document.getElementById('hillside-legend');
     if (legend) {
         const items = ['snow', 'rain', 'mix', 'dry'].map((type) => {
@@ -176,8 +299,37 @@ export function drawHillside(body) {
         legend.replaceChildren(...items, range);
         legend.hidden = false;
     }
+}
 
-    now.textContent = `${view.columns[0]}: ${view.sentences[0]}`;
-    note.textContent = `${body.detail} The shaded cells are the heights between which rain turns to snow in that hour; `
-        + 'it is known only as a range between two forecast points.';
+/** Draw the snow level from the answer weatherHazards.js already fetched. */
+export function showSnowLevel(body) {
+    const box = document.getElementById('snow-level-chart');
+    const now = document.getElementById('snow-level-now');
+    const note = document.getElementById('snow-level-note');
+    const legend = document.getElementById('snow-level-legend');
+    const numbers = document.getElementById('snow-level-numbers');
+    const readout = document.getElementById('snow-level-readout');
+    if (!box || !now || !note) return;
+
+    const view = snowLevelView(body);
+    if (!view) {
+        shown = null;
+        box.replaceChildren();
+        if (legend) legend.hidden = true;
+        if (numbers) numbers.hidden = true;
+        if (readout) readout.textContent = '';
+        now.textContent = typeof body?.detail === 'string' ? body.detail : 'The rain and snow forecast is not available right now.';
+        note.textContent = '';
+        return;
+    }
+
+    shown = view;
+    if (redraw) redraw();
+    else redraw = drawAtWidth(box, draw);
+    drawTable(body);
+    if (legend) legend.hidden = false;
+    if (numbers) numbers.hidden = false;
+    now.textContent = `${view.hours[0].label}: ${view.hours[0].sentence}`;
+    note.textContent = `${body.detail} Each mark is a forecast point where the model has precipitation in that hour; an hour with none is `
+        + 'left blank. The grey band is where rain turns to snow: it is known only as a range between two forecast points.';
 }
