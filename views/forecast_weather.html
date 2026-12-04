@@ -25,7 +25,6 @@
     <link rel="stylesheet" href="/public/css/weather-map.css">
     <link rel="stylesheet" href="/public/css/weather-charts.css">
     <link rel="stylesheet" href="/public/css/llm-text.css">
-    <link rel="stylesheet" href="/public/css/overlays.css">
 </head>
 <body data-page-type="forecast_weather">
     <!-- Colored Bar -->
@@ -192,6 +191,24 @@
             <p class="hazard-note" id="snow-level-note"></p>
         </section>
 
+        <!-- The next two weeks: the GEFS ensemble's range for temperature and snow on the ground,
+             for the Basin as a whole. Drawn by gefsCharts.js when the reader reaches it; with no
+             fresh run it says so and draws nothing. -->
+        <section class="gefs-charts pane" id="gefs-outlook" aria-labelledby="gefs-outlook-title" data-views="industry" hidden>
+            <div class="section-header">
+                <h2 id="gefs-outlook-title">The next two weeks</h2>
+            </div>
+            <p class="chart-lede">For the Basin as a whole, not the place chosen above: one point that represents the Basin, in the 31 model runs of the GEFS ensemble.</p>
+            <p class="chart-verdict" id="gefs-outlook-notice">Loading the ensemble forecast…</p>
+            <ul class="chart-legend" id="gefs-outlook-legend" hidden>
+                <li><span class="chart-key gefs-key-band" aria-hidden="true"></span>8 in 10 of the model runs fall in the band</li>
+                <li><span class="chart-key chart-key-line" aria-hidden="true"></span>The middle run</li>
+            </ul>
+            <div class="gefs-chart" id="gefs-outlook-chart"></div>
+            <p class="chart-readout" id="gefs-outlook-readout"></p>
+            <p class="town-source" id="gefs-outlook-source"></p>
+        </section>
+
         <!-- Forecast map: the 1.5 MB model run loads when the reader scrolls here, not before,
              and never on the Public view, where this section is not shown. forecast_weather.js
              fills the layer buttons from what the run carries. -->
@@ -246,55 +263,22 @@
             </div>
         </section>
 
-        <!-- For forecasters: the 31-member GEFS charts, as images. They load when the reader
-             reaches them on the Forecasters view. -->
-        <section class="ensemble-charts pane" id="ensemble-charts" aria-labelledby="ensemble-title" data-views="forecasters" hidden>
+        <!-- For forecasters: every GEFS variable, each of the 31 runs as a faint line behind the
+             band. Drawn by gefsCharts.js when the reader reaches it on the Forecasters view. -->
+        <section class="gefs-charts pane" id="gefs-ensemble" aria-labelledby="gefs-ensemble-title" data-views="forecasters" hidden>
             <div class="section-header">
-                <h2 id="ensemble-title">GEFS ensemble charts</h2>
-                <p class="ensemble-hint">31 model runs, about 16 days, in °C and UTC</p>
+                <h2 id="gefs-ensemble-title">GEFS ensemble</h2>
             </div>
-
-            <section class="meteogram-section" aria-label="GEFS ensemble charts">
-                <div class="meteogram-controls">
-                    <div class="control-group">
-                        <label for="model-selector">Model:</label>
-                        <select id="model-selector" class="control-select">
-                            <option value="GEFS">GEFS</option>
-                        </select>
-                    </div>
-                    <div class="control-group">
-                        <label for="meteogram-inittime">Forecast run:</label>
-                        <select id="meteogram-inittime" class="control-select">
-                            <!-- Populated dynamically -->
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Variable Tabs -->
-                <div class="meteogram-tabs" id="meteogram-tabs">
-                    <button class="meteogram-tab active" data-variable="temp">Temperature</button>
-                    <button class="meteogram-tab" data-variable="wind">Wind</button>
-                    <button class="meteogram-tab" data-variable="mslp">Pressure</button>
-                    <button class="meteogram-tab" data-variable="snow">Snow</button>
-                    <button class="meteogram-tab" data-variable="solar">Solar</button>
-                </div>
-
-                <!-- Large Meteogram Display -->
-                <div class="meteogram-display" id="meteogram-display">
-                    <button class="fullscreen-btn" id="fullscreen-btn" title="View fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                    <div class="meteogram-image-large" id="meteogram-current"></div>
-                </div>
-
-                <!-- Fullscreen Modal -->
-                <div class="meteogram-fullscreen-modal" id="meteogram-modal">
-                    <button class="modal-close" id="modal-close">
-                        <i class="fas fa-times"></i>
-                    </button>
-                    <div class="modal-content" id="modal-content"></div>
-                </div>
-            </section>
+            <p class="chart-lede">All 31 model runs for one point that represents the Basin, about 16 days ahead, in Mountain time.</p>
+            <p class="chart-verdict" id="gefs-ensemble-notice">Loading the ensemble forecast…</p>
+            <ul class="chart-legend" id="gefs-ensemble-legend" hidden>
+                <li><span class="chart-key gefs-key-member" aria-hidden="true"></span>Each model run</li>
+                <li><span class="chart-key gefs-key-band" aria-hidden="true"></span>10th to 90th percentile</li>
+                <li><span class="chart-key chart-key-line" aria-hidden="true"></span>Median</li>
+            </ul>
+            <div class="gefs-chart" id="gefs-ensemble-chart"></div>
+            <p class="chart-readout" id="gefs-ensemble-readout"></p>
+            <p class="town-source" id="gefs-ensemble-source"></p>
         </section>
 
         </div>
@@ -310,6 +294,7 @@
     <script type="module" src="/public/js/weatherHazards.js"></script>
     <script type="module" src="/public/js/townForecast.js"></script>
     <script type="module" src="/public/js/forecast_weather.js"></script>
+    <script type="module" src="/public/js/gefsCharts.js"></script>
 
 </body>
 </html>

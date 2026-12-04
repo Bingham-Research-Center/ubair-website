@@ -18,7 +18,7 @@ const viewed = [...main.matchAll(/<(?:section|div)\b[^>]*\bdata-views="([^"]*)"[
 describe('weather forecast page', () => {
     test('runs top to bottom: hazards, the view tabs, town forecasts, the Basin in profile, the snow line, the map, then the forecasters\' charts', () => {
         const order = ['id="weather-hazards"', 'id="weather-view-tabs"', 'id="town-forecast"', 'id="basin-profile"', 'id="snow-level"',
-            'id="weather-map-section"', 'id="ensemble-charts"']
+            'id="gefs-outlook"', 'id="weather-map-section"', 'id="gefs-ensemble"']
             .map((marker) => main.indexOf(marker));
         expect(order.every((index) => index > -1)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -50,7 +50,8 @@ describe('weather forecast page', () => {
         expect(viewsOf('basin-profile')).toEqual(['industry', 'forecasters']);
         expect(viewsOf('snow-level')).toEqual(['industry', 'forecasters']);
         expect(viewsOf('weather-map-section')).toEqual(['industry', 'forecasters']);
-        expect(viewsOf('ensemble-charts')).toEqual(['forecasters']);
+        expect(viewsOf('gefs-outlook')).toEqual(['industry']);
+        expect(viewsOf('gefs-ensemble')).toEqual(['forecasters']);
         // The hazards pane is above the views and on all of them.
         expect(main).not.toMatch(/id="weather-hazards"[^>]*data-views/);
         expect(main.indexOf('id="weather-hazards"')).toBeLessThan(main.indexOf('id="weather-view-panel"'));
@@ -80,7 +81,7 @@ describe('weather forecast page', () => {
 
     test('the 1.5 MB model run is fetched when the reader reaches the map: never on load, never on the Public view', () => {
         expect(script).toMatch(/whenNear\(document\.getElementById\('weather-map-section'\), startMap\)/);
-        expect(script).toMatch(/new IntersectionObserver/);
+        expect(read('public/js/whenNear.js')).toMatch(/new IntersectionObserver/);
         // Nothing but whenNear starts the map, and nothing but startMap sets it up or asks for a run.
         expect(script.match(/\bstartMap\b/g)).toHaveLength(2);                // its definition and the whenNear call
         expect(script.match(/\bsetupWeatherMap\(\)/g)).toHaveLength(2);       // its definition and one call
@@ -108,14 +109,40 @@ describe('weather forecast page', () => {
         expect(read('public/css/weather-views.css')).toMatch(/\.weather-view-panel \[data-views\]\[hidden\],[^{]*\{\s*display:\s*none;/);
     });
 
-    test('the ensemble charts are on the Forecasters view only and load when the reader reaches them', () => {
-        expect(main).toMatch(/<section class="ensemble-charts pane" id="ensemble-charts"[^>]*data-views="forecasters" hidden>/);
-        expect(main).not.toMatch(/expert-drawer/);
-        expect(script).toMatch(/whenNear\(document\.getElementById\('ensemble-charts'\), startMeteograms\)/);
-        expect(script.match(/\bstartMeteograms\b/g)).toHaveLength(2);
-        expect(script.match(/\binitializeMeteograms\(\)/g)).toHaveLength(2);
-        const charts = main.slice(main.indexOf('id="ensemble-charts"'));
-        expect(charts).toContain('id="meteogram-current"');
+    test('the GEFS ensemble is drawn by the site: a two-week pair on Industry, every variable on Forecasters', () => {
+        expect(main).toMatch(/<section class="gefs-charts pane" id="gefs-outlook"[^>]*data-views="industry" hidden>/);
+        expect(main).toMatch(/<section class="gefs-charts pane" id="gefs-ensemble"[^>]*data-views="forecasters" hidden>/);
+        expect(main).toMatch(/<h2 id="gefs-outlook-title">The next two weeks<\/h2>/);
+        // It is one point for the Basin, and the Industry view says so beside a place picker.
+        expect(main).toMatch(/For the Basin as a whole, not the place chosen above/);
+        // The charts start empty, with words in place of a chart until there is one.
+        expect(main).toMatch(/<div class="gefs-chart" id="gefs-outlook-chart"><\/div>/);
+        expect(main).toMatch(/<div class="gefs-chart" id="gefs-ensemble-chart"><\/div>/);
+        expect(main).toMatch(/<ul class="chart-legend" id="gefs-outlook-legend" hidden>/);
+        expect(html).toContain('/public/js/gefsCharts.js');
+    });
+
+    test('the GEFS charts ask for two answers, each only when its chart is reached', () => {
+        const gefs = read('public/js/gefsCharts.js');
+        expect(gefs.match(/fetch\('[^']+'/g)).toEqual(["fetch('/api/weather-forecast/gefs'", "fetch('/api/weather-forecast/gefs/members'"]);
+        expect(gefs).toMatch(/whenNear\(section, \(\) => start\(withMembers\)\)/);
+        // Nothing but whenNear starts them: both sections are hidden on Public, so Public asks for neither.
+        expect(gefs.match(/\bstart\(/g)).toHaveLength(2);     // its definition and the whenNear call
+        // The 31 runs are for the Forecasters view only.
+        expect(gefs).toMatch(/\['gefs-outlook', INDUSTRY_PAIR, false\]/);
+        expect(gefs).toMatch(/if \(membersWanted\) loadMembers\(\);/);
+    });
+
+    test('the producer\'s chart images, and the viewer that showed them, are gone', () => {
+        for (const text of [html, script, read('public/css/forecast_weather.css'), read('public/css/weather-panes.css')]) {
+            expect(text).not.toMatch(/meteogram|ensemble-charts|expert-drawer|fullscreen-btn|modal-close/i);
+        }
+        expect(main).not.toMatch(/<img\b/);
+        expect(script).not.toMatch(/innerHTML|\/api\/static\/images/);
+        // No page script asks for a whole directory's listing any more.
+        for (const file of ['forecast_weather.js', 'gefsCharts.js', 'townForecast.js', 'weatherHazards.js']) {
+            expect(read(`public/js/${file}`)).not.toMatch(/\/api\/filelist/);
+        }
     });
 
     test('snow on the map is a total since the run began, never a rate', async () => {
@@ -153,7 +180,7 @@ describe('weather forecast page', () => {
         // themeColours.js is the one place a script reads a colour, and it reads a token.
         expect(read('public/js/themeColours.js')).toMatch(/`--scale-\$\{name\}-\$\{step\}`/);
         for (const file of ['themeColours.js', 'basinProfile.js', 'townChart.js', 'snowLine.js', 'svgKit.js', 'chartStack.js',
-            'routeStrip.js', 'weatherViews.js', 'weatherPlaces.js']) {
+            'routeStrip.js', 'weatherViews.js', 'weatherPlaces.js', 'gefsCharts.js', 'whenNear.js']) {
             expect(read(`public/js/${file}`)).not.toMatch(/#[0-9a-fA-F]{6}\b|rgba?\(\s*\d/);
         }
         const tokens = read('public/css/theme/tokens.css');
@@ -235,8 +262,8 @@ describe('weather forecast page', () => {
         const towns = read('public/js/townForecast.js');
         expect(towns).toMatch(/setProfileHighlight\(chosenId\)/);
         expect(towns).toMatch(/drawTown\(chosenId\)/);
-        // The only dropdowns left on the page are the model-run pickers.
-        expect([...main.matchAll(/<select id="([^"]+)"/g)].map((m) => m[1])).toEqual(['forecast-run', 'model-selector', 'meteogram-inittime']);
+        // The only dropdown left on the page is the map's model-run picker, on Forecasters.
+        expect([...main.matchAll(/<select id="([^"]+)"/g)].map((m) => m[1])).toEqual(['forecast-run']);
     });
 
     test('the numbers behind the chart are one closed disclosure, not a table on the page', () => {
@@ -279,7 +306,7 @@ describe('weather forecast page', () => {
 
     test('draws its own charts: no chart library is loaded', () => {
         expect(html).not.toMatch(/plotly/i);
-        for (const file of ['townChart.js', 'chartStack.js', 'routeStrip.js', 'basinProfile.js']) {
+        for (const file of ['townChart.js', 'chartStack.js', 'routeStrip.js', 'basinProfile.js', 'snowLine.js', 'gefsCharts.js']) {
             expect(read(`public/js/${file}`)).not.toMatch(/Plotly/);
         }
     });
@@ -305,14 +332,15 @@ describe('weather forecast page', () => {
 
     test('loads its scripts and its pane styles', () => {
         for (const file of ['/public/js/weatherViews.js', '/public/js/weatherHazards.js', '/public/js/townForecast.js', '/public/js/forecast_weather.js',
+            '/public/js/gefsCharts.js',
             '/public/css/weather-views.css', '/public/css/weather-panes.css', '/public/css/weather-map.css', '/public/css/weather-charts.css']) {
             expect(html).toContain(file);
         }
     });
 
-    test('carries only icons that do something: play, expand and close', () => {
+    test('carries one icon, and it does something: play', () => {
         const icons = [...main.matchAll(/<i class="([^"]*)"/g)].map((m) => m[1]);
-        expect(icons).toEqual(['fas fa-play', 'fas fa-expand', 'fas fa-times']);
+        expect(icons).toEqual(['fas fa-play']);
     });
 
     test('its tables scroll inside their own box, so the page does not scroll sideways (#101)', () => {

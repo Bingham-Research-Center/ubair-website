@@ -11,12 +11,14 @@ opens on **Public**.
 | **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text, in the wording written for the view |
 | **Across the Basin** | Industry, Forecasters | How does it differ from the passes to the floor? | The run's 14 places, drawn in profile along US-40 |
 | **Snow level, hour by hour** | Industry, Forecasters | At what height does it turn to snow, hour by hour? | The HRRR model's precipitation type at 15 points along the highways |
+| **The next two weeks** | Industry | How cold, and how much snow on the ground, over two weeks? How sure is that? | The GEFS ensemble's range for one point that represents the Basin |
 | **Forecast map** | Industry, Forecasters | What does the whole Basin look like at a given hour? | The HRRR model on a grid |
-| **GEFS ensemble charts** | Forecasters | What do all 31 ensemble runs say for two weeks? | GEFS charts, as images |
+| **GEFS ensemble** | Forecasters | What do all 31 ensemble runs say for two weeks? | Every GEFS variable, each run drawn as a line |
 
 **Since:** version 1.7.6 (issue #407; the phone-width overflow in #101 was fixed with it). The
 banded map, its slider and derived layers, and the three drawn views came in 1.7.7. The three
-views, the place picker, the three-panel town chart and the snow-level chart came in 2.1.0.
+views, the place picker, the three-panel town chart, the snow-level chart and the site's own
+GEFS charts (in place of the producer's images) came in 2.1.0.
 
 ## How to read it
 
@@ -133,11 +135,27 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
 - The line under the map says which run it is and how old. There is no "next update" time:
   runs arrive in blocks through the day, so a promised time would usually be wrong.
 
-### For forecasters
+### The next two weeks, and the GEFS ensemble
 
-The Forecasters view ends with the GEFS charts (temperature, wind, pressure, snow, solar):
-every one of 31 model runs drawn as a line, about 16 days ahead, in °C and UTC. They are
-images made by the producer. Click a chart to enlarge it.
+GEFS is a weather model run 31 times with slightly different starts, about 16 days ahead.
+Where the runs agree the forecast is firm; where they spread it is not.
+
+- **The shaded band holds 8 in 10 of the runs** (the 10th to the 90th percentile); **the line
+  is the middle run** (the median). A narrow band is a confident forecast, a wide one is not.
+- **It is one point that represents the Basin, not a town**, and not the place chosen on the
+  strip. The page says so beside the chart.
+- **Industry** shows temperature and snow on the ground. **Forecasters** shows all five
+  variables (temperature, snow on the ground, wind speed, sea-level pressure, sunshine), with
+  each of the 31 runs as a faint line behind the band.
+- Point at a chart, or tap it, for one time in words. There is no zoom.
+- °F, inches, mph, hPa and W/m², in Mountain time, with a tick at each midnight. Values come
+  every 3 hours for 10 days and every 6 after.
+- **When there is no fresh run the charts say so and draw nothing.** The producer sends these
+  files only while its winter ozone job runs, so there are none for much of the year (producer
+  ask P4 would make them year-round). A run more than 30 hours old is not shown either: a run
+  normally reaches the page 11 hours after it starts and is replaced 6 hours later.
+- Until 2.1.0 these were five images made by the producer, in °C and UTC, in a drawer at the
+  foot of the page. The site no longer reads them.
 
 ## For developers
 
@@ -153,12 +171,15 @@ images made by the producer. Click a chart to enlarge it.
 | Across the Basin | `public/js/basinProfile.js` | `profilePoints`, `profileHour`, `profileSummary`, `chooseLabels` (pure, tested), `setProfileHighlight` and the SVG |
 | Snow level | `public/js/snowLine.js` | `snowLevelView`, `chooseHeightLabels`, `hillsideView`, `snowLineSentence` (pure, tested), the chart (through `chartStack.js`) and the table behind it. The range itself is the server's: `snowLineAt` in `server/statusLights.js` |
 | The map's layers | `public/js/mapLayers.js` | The scales, the layer list, `fitGrid` (where the model grid sits on the map) and `rasterise` (the banded picture). Pure, tested |
-| Map and charts | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the slider and Play, lazy loading, the expert drawer |
+| The map | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the layer buttons, the slider and Play |
+| GEFS charts | `public/js/gefsCharts.js` | `gefsView`, `gefsNotice`, `memberLines`, `finiteRuns`, `dayTicks`, `stepSentence` (pure, tested) and the charts, through `chartStack.js` |
+| Loading when reached | `public/js/whenNear.js` | Runs something once, when an element comes near the viewport. A hidden element is never near |
 | Colours from tokens | `public/js/themeColours.js` | Reads `--scale-*` from the theme for drawings a stylesheet cannot colour |
 | SVG helpers | `public/js/svgKit.js` | A dozen lines: elements, a linear scale, round ticks, redraw on resize |
 | Reading the map file | `public/js/hrrrFields.js` | `sliceFieldForHour`, `runningTotalForHour` (pure, tested) |
 | Mountain time | `public/js/mountainTime.js` | Shared with the server's status lights |
 | Town data | `server/routes/weatherForecast.js` | `GET /api/weather-forecast/towns` (newest waypoints run), `GET /api/weather-forecast/precip` (bands, places and the snow line), `GET /api/weather-forecast/observed` (station readings since the run began) |
+| GEFS data | `server/gefsWeather.js`, `server/routes/weatherForecast.js` | `GET /api/weather-forecast/gefs` (the newest percentiles file, if fresh) and `GET /api/weather-forecast/gefs/members` (its 31 member files as one answer). `gefsState`, `memberNames`, `bundleMembers` are pure and tested. The newest run is found in the upload index, never by listing the directory |
 | Station readings | `server/observedSeries.js` | Which station goes with which town, and its readings out of the ten-minute files. Pure, tested |
 | Alerts | `server/nwsAlerts.js` | `GET /api/weather-alerts` |
 | Styles | `public/css/weather-views.css`, `weather-panes.css`, `weather-map.css`, `weather-charts.css` (tokens only), `public/css/forecast_weather.css` (older) | |
@@ -182,6 +203,19 @@ images made by the producer. Click a chart to enlarge it.
   the readings, the LLM text) and **never fetches the map's run**: its section is hidden, and
   a hidden section is never "near". Before 2.1.0 every visitor who scrolled to the bottom
   fetched it. Changing view or place asks the server for nothing.
+- **The GEFS charts are much lighter than the images they replace** (measured on the dev box,
+  4 Dec 2026, on the 06Z run):
+
+  | | Before: the producer's images | Now: drawn by the site |
+  |---|---|---|
+  | Finding the run | the `images` file list: 264 kB, 15 kB gzipped | the upload index: no request, no directory listing |
+  | The data | 172 to 384 kB an image, 1.41 MB for the five | percentiles 9.9 kB (2.6 kB gzipped); members 72 kB (16.7 kB gzipped) |
+  | Server work | none | percentiles: one small file, kept in memory for its run. Members: 31 files read and parsed in 6 to 10 ms, folded together in 1 to 2 ms, gzipped in 4 ms, then kept in memory for the run |
+
+  The percentiles are asked for when the reader reaches a GEFS chart (Industry or
+  Forecasters); the members only on Forecasters. Public asks for neither. The five-panel chart
+  with its 155 member lines is about 250 SVG elements and redraws in about 50 ms, two
+  animation frames included.
 - **In the browser:** the three-panel chart draws in about 3.5 ms (some 55 SVG elements) and
   the picker in 1 to 2 ms, at phone and desktop widths alike. The five new files are 28 kB,
   under 9 kB gzipped.
@@ -201,7 +235,7 @@ snow field, which is a running total with gaps.
 **Nothing loads before it is wanted.** The map's model run is 1.5 MB (about 150 kB gzipped
 since 1.7.6): it is fetched when the reader scrolls near the map (`whenNear`, an
 `IntersectionObserver`), which can only happen on the Industry and Forecasters views. The
-ensemble charts are fetched the same way, on Forecasters.
+GEFS charts ask for their data the same way.
 
 **Putting a section on a view.** Give it `data-views="industry forecasters"` (any of `public`,
 `industry`, `forecasters`), and `hidden` unless it includes `public`: the page source is the
@@ -221,8 +255,10 @@ The separate kiosk panel went in 1.7.7: Play does its job.
 ```bash
 curl -s https://www.basinwx.dev/api/weather-forecast/towns | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['filename'], [s['name'] for s in d['forecast']['stations']])"
 curl -s https://www.basinwx.dev/api/weather-forecast/precip | python3 -m json.tool | head -30
+curl -s https://www.basinwx.dev/api/weather-forecast/gefs | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['status'], d.get('run'), d.get('reason'))"
+curl -s https://www.basinwx.dev/api/weather-forecast/gefs/members | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['status'], len(d.get('members', [])))"
 curl -s https://www.basinwx.dev/api/weather-forecast/observed | python3 -c "import json,sys; d=json.load(sys.stdin); print({k: (v['stid'], len(v['air_temp']['points']) if v['air_temp'] else None) for k, v in d['towns'].items()})"
-npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartStack townForecast weatherHazards hrrrFields weatherForecast mapLayers basinProfile townChart snowLine observedSeries
+npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartStack townForecast weatherHazards hrrrFields weatherForecast mapLayers basinProfile townChart snowLine observedSeries gefsWeather gefsCharts met
 ```
 
 ## Things to know before changing it
@@ -248,6 +284,11 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
   sends one point product (P13).
 - **Colours for the map and the drawings are tokens** (`--scale-*`, `--precip-*`). No script
   holds a hex value, and `weatherPage.test.js` fails if one appears.
+- **A GEFS unit must be one `met.js` knows.** The GEFS files write `°C` where the observation
+  feed writes `Celsius`; `met.js` learned the symbol in 2.1.0. A variable in a unit it does not
+  know is left off the chart, not drawn wrong.
+- **The GEFS staleness limit is 30 hours** (`GEFS_STALE_AFTER_HOURS` in `server/gefsWeather.js`).
+  It is John's number: change it with him.
 - **No Basin averages, no invented times.** `server/__tests__/weatherPage.test.js` fails if
   either comes back.
 - The tables scroll inside their own box. That box must stay `position: relative`, or the
@@ -257,7 +298,8 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
 
 - **LLM forecast discussion** (#408): drawn whenever the producer's file is current, in the
   wording for the view. The first file arrived on 1 Dec 2026; it is not yet sent on a schedule.
-- **GEFS days 1–15 as bands** drawn by the site in place of the images (#409): the next change.
+- **A chance of snow or rain** from the ensemble: the GEFS files carry no precipitation and no
+  threshold probabilities (a producer ask). **GEFS charts outside the winter** wait on P4.
 - **Towns off US-40** (Altamont, Neola, Tabiona, Bonanza): wait on the producers adding them to the town file.
 - **Colour for the worse hours on the charts:** not decided. No chart carries a threshold.
 - **Gusts, snow on the ground, cloud and humidity on the map:** the layers are written and
@@ -267,4 +309,4 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
 ## Related issues
 
 #407 this rework · #101 phone overflow · #404 the alerts helper · #403 the homepage tiles that
-share the precipitation bands · #408, #409 what comes next
+share the precipitation bands · #408 the LLM text · #409 the GEFS charts drawn by the site

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { feelsLikeColdF, toFahrenheit, toKilometres, toMiles, toMph, windChillF } from '../met.js';
+import { feelsLikeColdF, toFahrenheit, toHectopascals, toInches, toKilometres, toMiles, toMph, toWattsPerSquareMetre, windChillF } from '../met.js';
 import { mountainHour } from '../mountainTime.js';
 
 // Wind chill for the homepage forecast tile and the weather map. The numbers are the National
@@ -74,6 +74,28 @@ describe('temperature and wind conversions live in met.js', () => {
         expect(toMph(10, 'mph')).toBe(10);
         expect(toFahrenheit(25, 'degrees')).toBeNull();
         expect(toMph(null, 'm/s')).toBeNull();
+    });
+
+    test('reads the GEFS files\' own spellings: °C, mm, hPa and W/m²', () => {
+        // The observation feed writes "Celsius"; Clyfar's GEFS files write the symbol. Until
+        // 2.1.0 the symbol was a unit met.js did not know, so every GEFS temperature was null.
+        expect(toFahrenheit(0, '°C')).toBe(32);
+        expect(toFahrenheit(-10, '°C')).toBeCloseTo(14, 6);
+        expect(toInches(25.4, 'mm')).toBeCloseTo(1, 6);
+        expect(toInches(10, 'cm')).toBeCloseTo(3.937, 3);
+        expect(toHectopascals(1011.1, 'hPa')).toBe(1011.1);
+        expect(toHectopascals(101110, 'Pa')).toBeCloseTo(1011.1, 6);
+        expect(toWattsPerSquareMetre(412, 'W/m²')).toBe(412);
+    });
+
+    test('and still gives null, never a number, for a unit or a value it does not know', () => {
+        expect(toFahrenheit(0, 'C')).toBeNull();
+        expect(toInches(10, 'furlongs')).toBeNull();
+        expect(toInches(null, 'mm')).toBeNull();
+        expect(toHectopascals(30.1, 'inHg')).toBeNull();
+        expect(toHectopascals(NaN, 'hPa')).toBeNull();
+        expect(toWattsPerSquareMetre(412, 'langleys')).toBeNull();
+        expect(toWattsPerSquareMetre(undefined, 'W/m²')).toBeNull();
     });
 
     // roads/UnitsSystem.js is the roads page's imperial and metric switch, fed by UDOT in °F.

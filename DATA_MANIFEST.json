@@ -1,5 +1,5 @@
 {
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-01",
   "dataTypes": {
@@ -864,7 +864,7 @@
           "fieldsRead": ["clusters[].id", "clusters[].members", "clusters[].fraction", "clusters[].medoid", "clusters[].clyfar_ozone"]
         },
         "gefs_weather_percentiles": {
-          "description": "The 10th, 50th and 90th percentiles across Clyfar's 31 members of its Basin-representative GEFS weather (snow depth, sea-level pressure, wind speed, solar radiation, temperature), one file per run. No page reads it yet: it is what producer ask P4 (interactive meteograms in place of the PNGs) will draw. No entry here until 2.5.0 (P28).",
+          "description": "The 10th, 50th and 90th percentiles across Clyfar's 31 members of its Basin-representative GEFS weather (snow depth, sea-level pressure, wind speed, solar radiation, temperature), one file per run. Read by /forecast_weather since website 2.1.0 (public/js/gefsCharts.js, through GET /api/weather-forecast/gefs): drawn as a band from p10 to p90 with p50 as a line, in place of the meteogram PNGs. A run older than 30 hours is not shown. No entry here until 2.5.0 (P28).",
           "schedule": {
             "frequency": "15 3,9,15,21 * * *",
             "description": "With each Clyfar run, in ozone season (Mountain time).",
@@ -912,8 +912,8 @@
           ]
         },
         "gefs_weather_members": {
-          "description": "The same GEFS weather series for each of Clyfar's 31 members, one file each (about 10 KB). Sent but not read: no page draws a single member's weather, and the percentiles file carries what P4 needs. Declared in 2.5.0 (P28) so that freshness stops listing them as undeclared. Stopping them would take a Clyfar change, and Clyfar is frozen: John's call.",
-          "sentButUnread": true,
+          "description": "The same GEFS weather series for each of Clyfar's 31 members, one file each (about 10 KB). Read by /forecast_weather since website 2.1.0: the Forecasters view draws each member as a line behind the percentile band (GET /api/weather-forecast/gefs/members folds the 31 files into one answer). A member whose file is missing, or is from another run than the percentiles, is left out. Declared in 2.5.0 (P28).",
+          "fieldsRead": ["metadata.init_datetime", "metadata.member", "metadata.variables", "forecast_times", "weather"],
           "schedule": {
             "frequency": "15 3,9,15,21 * * *",
             "description": "With each Clyfar run, in ozone season (Mountain time).",

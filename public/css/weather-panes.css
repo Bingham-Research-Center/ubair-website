@@ -1,12 +1,11 @@
-/* The weather forecast page's panes: hazards, town forecasts, the notes under the map, and the
-   forecasters' ensemble charts. Flat and square, in the pane style.
+/* The weather forecast page's panes: hazards, town forecasts and the notes under the map.
+   Flat and square, in the pane style.
 
    Tokens only: this file's style-ratchet ceiling is zero. Colours that mean something are the
    status tokens. Tables scroll inside their own box, so the page never scrolls sideways. */
 
 .weather-hazards,
-.town-forecast,
-.ensemble-charts {
+.town-forecast {
     --pane-tab-inset: 1.5rem;
     padding: 1.5rem;
     margin-bottom: 2rem;
@@ -14,8 +13,7 @@
 
 .weather-hazards .section-header,
 .town-forecast .section-header,
-.weather-map-section .section-header,
-.ensemble-charts .section-header {
+.weather-map-section .section-header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -28,8 +26,7 @@
 
 .weather-hazards h2,
 .town-forecast h2,
-.weather-map-section h2,
-.ensemble-charts h2 {
+.weather-map-section h2 {
     margin: 0;
     color: var(--color-text);
     font-size: 1.25rem;
@@ -278,23 +275,9 @@
     display: none;
 }
 
-/* ── For forecasters: the ensemble charts ────────────────────────────────────────────── */
-
-.ensemble-hint {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.85rem;
-}
-
-.ensemble-charts .meteogram-section {
-    margin: 0;
-    padding: 0;
-}
-
 @media screen and (max-width: 480px) {
     .weather-hazards,
-    .town-forecast,
-    .ensemble-charts {
+    .town-forecast {
         --pane-tab-inset: 1rem;
         padding: 1rem;
     }
