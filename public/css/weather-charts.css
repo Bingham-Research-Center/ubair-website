@@ -130,9 +130,43 @@
     margin: 1.25rem 0 1.5rem;
 }
 
-/* Holds its height while the run loads, so the table below does not jump. */
+/* Holds its height while the run loads, so what is below does not jump. */
 .town-chart {
-    min-height: 15rem;
+    min-height: 27rem;
+}
+
+/* Each panel of the stack is titled in the gap above it. */
+.chart-panel-title {
+    fill: var(--color-text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.03rem;
+    text-transform: uppercase;
+}
+
+/* A finger moving across the chart reads the hours; moving down it still scrolls the page. */
+.chart-stack-hit {
+    touch-action: pan-y;
+}
+
+/* Under the wind line: the same colour, mostly see-through. */
+.town-chart-area {
+    fill: var(--color-accent);
+    fill-opacity: 0.12;
+    stroke: none;
+}
+
+.town-chart-arrow {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Precipitation of a kind the run does not state: ink, as on the side view, not a --precip-* colour. */
+.town-chart-bar {
+    fill: var(--color-neutral);
 }
 
 .town-chart-line {
@@ -190,6 +224,30 @@
     background: var(--color-text);
 }
 
+/* An arrow like the ones under the wind line: a shaft with a head, pointing right. */
+.chart-key-arrow {
+    position: relative;
+    width: 0.9rem;
+    height: 0;
+    border-top: 1.5px solid var(--color-text);
+}
+
+.chart-key-arrow::after {
+    content: "";
+    position: absolute;
+    top: -0.28rem;
+    right: 0;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-top: 1.5px solid var(--color-text);
+    border-right: 1.5px solid var(--color-text);
+    transform: rotate(45deg);
+}
+
+.chart-table-past {
+    margin-top: 1rem;
+}
+
 .chart-table {
     margin-top: 0.75rem;
 }
@@ -231,6 +289,13 @@
 .profile-point {
     cursor: pointer;
     outline: none;
+}
+
+/* The place chosen in the picker. */
+.profile-ring {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 2;
 }
 
 .profile-point:hover .profile-dot,

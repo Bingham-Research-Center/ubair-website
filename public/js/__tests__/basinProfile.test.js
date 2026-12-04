@@ -88,10 +88,10 @@ describe('profileSummary', () => {
         expect(summary(run(30, 30.2, 30.4))).toBe('About 30°F all along the road.');
     });
 
-    test('an inversion: the floor colder than the highest pass by 2°F or more', () => {
-        expect(summary(run(31, 27, 22))).toBe('Coldest: Myton 22°F. Warmest: Daniels Summit 31°F. '
-            + 'It is colder on the Basin floor than up at Daniels Summit (31°F, 8,190 ft): cold air is pooled low, which is a temperature inversion.');
-        // One degree is within the model's noise: not called an inversion.
+    test('says the same two things when the floor is the colder: the page draws no conclusion from it', () => {
+        // Until 2.1.0 this added a sentence calling it an inversion. The reader can see the floor
+        // and the passes side by side; the page explains inversions on /about, not here.
+        expect(summary(run(31, 27, 22))).toBe('Coldest: Myton 22°F. Warmest: Daniels Summit 31°F.');
         expect(summary(run(25, 27, 24))).toBe('Coldest: Myton 24°F. Warmest: Fruitland 27°F.');
     });
 
@@ -99,9 +99,14 @@ describe('profileSummary', () => {
         expect(profileSummary(profilePoints(RUN), {})).toBe('The run has no temperatures for this hour.');
     });
 
-    test('the real evening of 19 Nov 2026: no inversion, the pass is coldest', () => {
-        expect(summary(RUN)).toMatch(/^Coldest: Daniels Summit 25°F\. Warmest: /);
-        expect(summary(RUN)).not.toMatch(/inversion/);
+    test('the real evening of 19 Nov 2026: the pass is coldest', () => {
+        expect(summary(RUN)).toMatch(/^Coldest: Daniels Summit 25°F\. Warmest: [A-Z][A-Za-z ]+ \d+°F\.$/);
+    });
+
+    test('a place is called what this site calls it: the point at Jensen is named for its station in the file', () => {
+        const forecast = { variables: VARIABLES, stations: [place('vernal', 'Vernal', 5320, -109.53, [30]), place('split_mountain', 'Split Mountain', 4840, -109.357, [28])] };
+        expect(profilePoints(forecast).map((point) => point.name)).toEqual(['Vernal', 'Jensen']);
+        expect(summary(forecast)).toBe('Coldest: Jensen 28°F. Warmest: Vernal 30°F.');
     });
 });
 
@@ -123,6 +128,12 @@ describe('chooseLabels', () => {
 
     test('a place with no room worked out for it is not labelled', () => {
         expect([...chooseLabels(points, { vernal: [0, 40] })]).toEqual(['vernal']);
+    });
+
+    test('the place the reader chose is labelled first, ahead of a better-known neighbour', () => {
+        const extents = { vernal: [470, 510], asphalt_ridge: [420, 500] };
+        expect([...chooseLabels(points, extents)]).toEqual(['vernal']);
+        expect([...chooseLabels(points, extents, 10, 'asphalt_ridge')]).toEqual(['asphalt_ridge']);
     });
 });
 

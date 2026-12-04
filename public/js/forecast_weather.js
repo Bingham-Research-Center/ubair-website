@@ -1,10 +1,12 @@
-// Weather forecast page: the HRRR forecast map, and the GEFS ensemble charts in the expert
-// drawer. The hazards pane and the town forecasts above them are weatherHazards.js and
-// townForecast.js.
+// Weather forecast page: the HRRR forecast map, and the GEFS ensemble charts on the
+// Forecasters view. The hazards pane and the town forecasts above them are weatherHazards.js
+// and townForecast.js; which sections a view shows is weatherViews.js.
 //
 // Nothing here loads until it is wanted. The map's model run is 1.5 MB (about 145 KB on the
-// wire), so it is fetched when the reader scrolls to the map; the ensemble charts are fetched
-// when the drawer is opened. Times are Mountain time, with the model's own UTC hour beside a run.
+// wire), so it is fetched when the reader scrolls to the map, which is only on the Industry
+// and Forecasters views: a hidden section is never "near", so the Public view never asks for
+// it. The ensemble charts load the same way. Times are Mountain time, with the model's own UTC
+// hour beside a run.
 //
 // The map draws one layer as colour bands, like a contour map, with a time slider under it.
 // What a layer is and how it is worked out is mapLayers.js; this file fetches, draws and
@@ -19,6 +21,7 @@ import {
     fitGrid,
     formatValue,
     layerByKey,
+    layerGroups,
     legendBands,
     rasterise,
     valueAt,
@@ -64,6 +67,7 @@ const surfaceState = {
     payload: null,
     fit: null,          // where this run's grid sits on the map (mapLayers.fitGrid)
     layerKey: DEFAULT_LAYER,
+    lastOfGroup: {},    // the layer last shown under each of the picker's buttons
     values: [],         // the field on the map now, in the layer's display units
     hourIndex: 0,
     fromHour: 0,        // the hour under way: earlier hours of the run are history
@@ -107,11 +111,24 @@ function startMeteograms() {
 
 document.addEventListener('DOMContentLoaded', function() {
     whenNear(document.getElementById('weather-map-section'), startMap);
+    whenNear(document.getElementById('ensemble-charts'), startMeteograms);
+});
 
-    const drawer = document.getElementById('expert-drawer');
-    if (drawer) {
-        drawer.addEventListener('toggle', () => { if (drawer.open) startMeteograms(); });
-        if (drawer.open) startMeteograms();
+// A change of view (weatherViews.js) shows or hides the map's section.
+document.addEventListener('weatherview', (event) => {
+    const section = document.getElementById('weather-map-section');
+    if (!section || !weatherMap) return;
+    if (section.hidden) {
+        stopPlaying();
+        return;
+    }
+    // Leaflet measured its box while it was hidden, or not at all: measure it again.
+    weatherMap.invalidateSize();
+    // Only the Forecasters view offers older runs; anywhere else the map shows the newest.
+    if (event.detail?.view !== 'forecasters' && surfaceState.selectedRunIndex !== 0) {
+        const runSelect = document.getElementById('forecast-run');
+        if (runSelect) runSelect.value = '0';
+        selectSurfaceRun(0);
     }
 });
 
@@ -459,14 +476,6 @@ function setupSurfaceControls() {
         });
     }
 
-    const layerSelect = document.getElementById('weather-variable');
-    if (layerSelect) {
-        layerSelect.addEventListener('change', (event) => {
-            surfaceState.layerKey = event.target.value;
-            renderSurfaceForecast();
-        });
-    }
-
     const hourSlider = document.getElementById('forecast-hour');
     if (hourSlider) {
         // Dragging the slider is the reader taking over: stop playing.
@@ -498,16 +507,11 @@ async function fetchSurfaceRunIndex() {
         return Array.isArray(indexPayload.runs) ? indexPayload.runs : [];
     }
 
-    const fileListResponse = await fetch('/api/filelist/forecasts');
-    if (!fileListResponse.ok) return [];
-
-    const files = await fileListResponse.json();
-    return (Array.isArray(files) ? files : [])
-        .filter(name => name.startsWith(HRRR_RUN_PREFIX) && name.endsWith('.json') && name !== HRRR_INDEX_FILE)
-        .sort()
-        .reverse()
-        .slice(0, 3)
-        .map(name => ({ filename: name }));
+    // No index file: ask for the newest run by name, not for the whole directory's listing.
+    const latestResponse = await fetch(`/api/latest/forecasts?prefix=${HRRR_RUN_PREFIX}`);
+    if (!latestResponse.ok) return [];
+    const newest = (await latestResponse.json())?.filename;
+    return typeof newest === 'string' ? [{ filename: newest }] : [];
 }
 
 function populateRunSelector(runs) {
@@ -556,24 +560,45 @@ async function fetchSurfacePayload(filename) {
     return payload;
 }
 
-// The picker lists the layers this run can show. A layer whose field the producer has not
-// sent is simply not there; when the field arrives, so does the layer.
+// The picker: a button for each kind of layer this run can show (temperature, wind, rain,
+// snow), and under it the layers of the kind chosen, where there is more than one. A layer
+// whose field the producer has not sent is simply not there; when the field arrives, so does
+// the layer.
 function populateLayerSelector(payload) {
-    const layerSelect = document.getElementById('weather-variable');
-    if (!layerSelect) return;
+    const groupRow = document.getElementById('weather-layer-groups');
+    const variantRow = document.getElementById('weather-layer-variants');
+    if (!groupRow || !variantRow) return;
 
     const layers = availableLayers(payload);
     if (!layers.some(layer => layer.key === surfaceState.layerKey)) {
         surfaceState.layerKey = layers.some(layer => layer.key === DEFAULT_LAYER) ? DEFAULT_LAYER : layers[0]?.key;
     }
-    layerSelect.replaceChildren(...layers.map((layer) => {
-        const option = document.createElement('option');
-        option.value = layer.key;
-        option.textContent = layer.label;
-        return option;
+    const groups = layerGroups(layers);
+    const current = groups.find(group => group.layers.some(layer => layer.key === surfaceState.layerKey));
+    const button = (text, pressed, key) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'layer-button';
+        el.textContent = text;
+        el.setAttribute('aria-pressed', String(pressed));
+        el.addEventListener('click', () => {
+            if (surfaceState.layerKey === key) return;
+            surfaceState.layerKey = key;
+            populateLayerSelector(surfaceState.payload);
+            renderSurfaceForecast();
+        });
+        return el;
+    };
+    // A kind's button shows the layer last seen of that kind, or its first.
+    groupRow.replaceChildren(...groups.map((group) => {
+        const remembered = group.layers.find(layer => layer.key === surfaceState.lastOfGroup[group.key]);
+        return button(group.label, group === current, group === current ? surfaceState.layerKey : (remembered ?? group.layers[0]).key);
     }));
-    if (surfaceState.layerKey) layerSelect.value = surfaceState.layerKey;
-    layerSelect.disabled = layers.length === 0;
+    if (current) surfaceState.lastOfGroup[current.key] = surfaceState.layerKey;
+    const variants = current && current.layers.length > 1 ? current.layers : [];
+    variantRow.replaceChildren(...variants.map(layer => button(layer.short, layer.key === surfaceState.layerKey, layer.key)));
+    variantRow.hidden = variants.length === 0;
+    if (current) variantRow.setAttribute('aria-label', `Which ${current.label.toLowerCase()} layer`);
 }
 
 // The slider runs from the hour under way to the end of the run: a run's first hours are

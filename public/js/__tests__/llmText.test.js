@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { fileState, placementText } from '../llmForecast.js';
 import { jest } from '@jest/globals';
-import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles } from '../llmText.js';
+import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles, modelForTier } from '../llmText.js';
 
 // Showing LLM forecast text (issue #405): when a block is drawn, when it is not, and what it
 // says. The fixtures were issued at 12:10Z (Ffion) and 12:00Z (Rhiannon) on 3 Dec 2026.
@@ -216,5 +216,44 @@ describe('loadLlmFiles', () => {
     test('a persona the site does not know is not passed on', async () => {
         globalThis.fetch = answer(true, { status: 'ok', files: { ffion: FFION, gwen: { text: 'x' } } });
         expect(Object.keys(await loadLlmFiles())).toEqual(['ffion', 'rhiannon']);
+    });
+});
+
+describe('modelForTier: a page that chooses the tier itself', () => {
+    const whole = blockModel('weather.discussion', { ffion: FFION, rhiannon: null }, { now: NOW });
+
+    test('one tier of the text, so the block needs no tab row of its own', () => {
+        expect(whole.tabs.map((tab) => tab.tier)).toEqual(['public', 'industry', 'expert']);
+        for (const tier of ['public', 'industry', 'expert']) {
+            const one = modelForTier(whole, tier);
+            expect(one.tabs.map((tab) => tab.tier)).toEqual([tier]);
+            expect(one.tabs[0]).toBe(whole.tabs.find((tab) => tab.tier === tier));
+            expect(one.label).toBe(LLM_LABEL);
+            expect(one.disclaimer).toBe(LLM_DISCLAIMER);
+        }
+    });
+
+    test('what it was built from still shows for forecasters, and only for them', () => {
+        expect(modelForTier(whole, 'expert').tabs[0].sources.length).toBeGreaterThan(0);
+        expect(modelForTier(whole, 'public').tabs[0].sources).toEqual([]);
+    });
+
+    test('no tier named leaves the block as it is: the homepage keeps its three tabs', () => {
+        expect(modelForTier(whole, undefined)).toBe(whole);
+        expect(modelForTier(whole, '')).toBe(whole);
+    });
+
+    test('nothing to show stays nothing, and a tier the text lacks shows nothing', () => {
+        expect(modelForTier(null, 'public')).toBeNull();
+        expect(modelForTier({ ...whole, tabs: whole.tabs.filter((tab) => tab.tier !== 'industry') }, 'industry')).toBeNull();
+        expect(modelForTier(whole, 'forecasters')).toBeNull();
+    });
+
+    test('the block follows the tier named on it, from the files already in hand', () => {
+        const source = fs.readFileSync(new URL('../llmText.js', import.meta.url), 'utf8');
+        expect(source).toMatch(/modelForTier\(whole, container\.dataset\.llmTier\)/);
+        expect(source).toMatch(/attributeFilter: \['data-llm-tier'\]/);
+        // A change of tier draws again; it does not ask the server again.
+        expect(source).toMatch(/new MutationObserver\(draw\)/);
     });
 });

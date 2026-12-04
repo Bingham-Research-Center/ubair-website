@@ -1,22 +1,28 @@
 # Weather Forecast Page
 
-**What it is.** The page at `/forecast_weather`. It answers, in this order, the questions a
-visitor arrives with:
+**What it is.** The page at `/forecast_weather`. A hazards pane sits at the top for everyone;
+under it the page has three views, chosen by tabs, each written for a different reader. It
+opens on **Public**.
 
-| Part of the page | Question | Where the answer comes from |
-|---|---|---|
-| **Hazards** | Is there an official weather alert? Will it rain or snow, and how high up? | National Weather Service alerts; the HRRR model's precipitation type along the highways |
-| **Town forecasts** | What will it be like in my town over the next 15 hours or so? Has the forecast been right so far? | The HRRR model at 14 towns and passes along US-40; the town's paired weather station |
-| **Across the Basin** | How does it differ from the passes to the floor? | The same 14 places, drawn in profile along US-40 |
-| **Where rain turns to snow** | At what height does it turn to snow, hour by hour? | The HRRR model's precipitation type at 15 points along the highways |
-| **Forecast map** | What does the whole Basin look like at a given hour? | The HRRR model on a grid |
-| **For forecasters** (closed drawer) | What do all 31 ensemble runs say for two weeks? | GEFS ensemble charts |
+| Part of the page | Views | Question | Where the answer comes from |
+|---|---|---|---|
+| **Hazards** | all | Is there an official weather alert? Will it rain or snow, and how high up? | National Weather Service alerts; the HRRR model's precipitation type along the highways |
+| **Town forecasts** | Public, Industry | What will it be like in my town over the next 15 hours or so? Has the forecast been right so far? | The HRRR model at towns and passes along US-40; the town's paired weather station |
+| **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text, in the wording written for the view |
+| **Across the Basin** | Industry, Forecasters | How does it differ from the passes to the floor? | The run's 14 places, drawn in profile along US-40 |
+| **Where rain turns to snow** | Industry, Forecasters | At what height does it turn to snow, hour by hour? | The HRRR model's precipitation type at 15 points along the highways |
+| **Forecast map** | Industry, Forecasters | What does the whole Basin look like at a given hour? | The HRRR model on a grid |
+| **GEFS ensemble charts** | Forecasters | What do all 31 ensemble runs say for two weeks? | GEFS charts, as images |
 
 **Since:** version 1.7.6 (issue #407; the phone-width overflow in #101 was fixed with it). The
-banded map, its slider and derived layers, and the three drawn views came in 1.7.7.
+banded map, its slider and derived layers, and the three drawn views came in 1.7.7. The three
+views, the place picker and the three-panel town chart came in 2.1.0.
 
 ## How to read it
 
+- **The view is in the address.** `?view=industry` or `?view=forecasters` opens that view, and
+  `?place=roosevelt` opens on that place, so a link can be sent to someone. A bare link is
+  always Public and Vernal: nothing is remembered on the device.
 - **Everything except the alerts is a model forecast, not a measurement.** Each part says which
   model run it shows and how old that run is. HRRR is a weather model that is re-run every
   hour; a run reaches this page two to six hours after it starts.
@@ -29,8 +35,9 @@ banded map, its slider and derived layers, and the three drawn views came in 1.7
 ### Hazards
 
 - **Alerts** are grouped: the **Basin floor** first (where people live), then **Nearby high
-  ground** (the Uinta Mountains, the passes, the Tavaputs). A warning has a red rule, anything
-  else amber. "What the NWS says" opens the forecasters' own text.
+  ground** (the Uinta Mountains, the passes, the Tavaputs). Each alert is one line: what it is,
+  where, and until when. A warning has a red rule, anything else amber. **Show NWS text**, one
+  control for all of them, opens the forecasters' own wording.
 - **Rain or snow, by elevation** is a small table: one row each for the passes (above 7,500
   ft), the benches and the floor (below 5,900 ft), one column per hour. A snowflake is snow, a
   rain cloud is rain, both together is a mix, a dash is dry. It is the same forecast as the
@@ -38,17 +45,25 @@ banded map, its slider and derived layers, and the three drawn views came in 1.7
 
 ### Town forecasts
 
-- Pick a town or pass from the list. Vernal shows first.
-- The sentence above the table sums the hours up: the low and high, the strongest wind, and how
-  many hours have precipitation.
-- **Precip** is liquid equivalent: what the snow or rain would measure as water. An inch of
-  water is very roughly ten inches of snow.
-- A value the model file does not carry shows as `--`.
-- **Forecast and measured** is the chart above the table: the model's temperature as a line,
-  and a dot for each reading the town's paired weather station has made since the model run
-  began. A run reaches the page about three hours after it starts, so its first hours can
-  already be checked. The sentence under the chart says how the run has done so far and how
-  many hours that rests on; "The hours already past, as a table" gives the numbers.
+- **Pick a place on the strip:** nine towns and passes along US-40 as dots on a small sketch
+  of the road, west to east, each at its own height. Tap a dot, or step **West** or **East**.
+  Vernal shows first. The point the model file calls Split Mountain (after the weather station
+  beside it) is at Jensen, and is called Jensen here.
+- The sentence under the strip sums the hours up: the low and high, the strongest wind, and
+  how many hours have precipitation.
+- **The chart is three panels on one time axis:** temperature, wind and precipitation. Point
+  at it, or tap it, and one line through all three reads that hour in words. There is no zoom:
+  it always shows the whole run.
+  - **Temperature** is the model's line, with a dot for each reading the town's paired weather
+    station has made since the model run began. A run reaches the page about three hours after
+    it starts, so its first hours can already be checked. The sentence under the chart says how
+    the run has done so far and how many hours that rests on.
+  - **Wind** is the sustained speed, with an arrow every few hours pointing the way the air is
+    moving.
+  - **Precipitation** is liquid equivalent: what the snow or rain would measure as water. An
+    inch of water is very roughly ten inches of snow. This file does not say rain or snow.
+- **Show the numbers** opens the same hours as a table, and the hours already past beside what
+  was measured. A value the model file does not carry shows as `--`.
   - Ten of the fourteen places have a station in our feed. The other four show the line and
     say there is nothing to hold it against. No dot is ever made up.
   - Vernal is held against Vernal Regional Airport, the station the homepage shows.
@@ -62,11 +77,11 @@ banded map, its slider and derived layers, and the three drawn views came in 1.7
 
 US-40 seen from the side, west to east, from Daniels Summit to Dinosaur: each place sits at
 its own height and is coloured by its forecast temperature. Move the slider to step through
-the hours.
+the hours. The place chosen on the strip is ringed.
 
-- **This is where an inversion shows.** On a still winter night the cold settles on the
-  Basin floor and the passes stay warmer. When the floor is at least 2 °F colder than the
-  highest pass, the sentence under the drawing says so.
+- The sentence under the drawing names the coldest and the warmest place at that hour. It
+  draws no conclusion from them: the page does not speak of inversions (`/about` explains
+  what one is).
 - Three slanted strokes over a dot mean precipitation in that hour. This file does not say
   rain or snow; the next part of the page does.
 - **The ground is a sketch:** the fourteen places' own heights joined by straight lines. It is
@@ -92,10 +107,13 @@ hour by hour. The grey steps down the left are the heights, so the left edge is 
 - **The colours are bands, like a contour map:** every 5 °F for temperature, with a thin line
   along each band edge. Blue is colder than freezing, red is warmer, and the pale grey band
   holds 32 °F. The model's points are about 6 km apart, so nothing narrower than that shows.
-- **"Show" lists what the run can show:** temperature, feels like (wind chill), below
-  freezing, the coldest and the warmest hour between now and the end of the run, wind speed,
-  rain in the hour, a rain total, and snow. The note under the list says how each is worked
-  out. All of it is worked out in your browser from the one file already downloaded.
+- **The buttons are what the run can show:** Temperature, Wind, Rain and Snow. Temperature
+  and Rain have a second row for their kinds: now, feels like (wind chill), below freezing,
+  the coldest and the warmest hour between now and the end of the run; rain in the hour, and a
+  total. The note under the buttons says how each is worked out. All of it is worked out in
+  your browser from the one file already downloaded.
+- **The Forecasters view adds a "Model run" picker** for the two runs before the newest. On
+  Industry the map always shows the newest.
 - **Drag the slider or press Play** to step through the hours. The arrows are wind. A layer
   that covers the whole run (coldest, warmest, rain total) does not move with the slider, so
   the slider is switched off while one is showing.
@@ -109,18 +127,22 @@ hour by hour. The grey steps down the left are the heights, so the left edge is 
 
 ### For forecasters
 
-The drawer at the bottom holds the GEFS charts (temperature, wind, pressure, snow, solar):
-every one of 31 model runs drawn as a line, about 16 days ahead, in °C and UTC. It is closed
-by default because it is the hardest thing on the page to read. Click a chart to enlarge it.
+The Forecasters view ends with the GEFS charts (temperature, wind, pressure, snow, solar):
+every one of 31 model runs drawn as a line, about 16 days ahead, in °C and UTC. They are
+images made by the producer. Click a chart to enlarge it.
 
 ## For developers
 
 | Piece | File | Job |
 |---|---|---|
-| Hazards pane | `public/js/weatherHazards.js` | `alertsView`, `precipTable` (pure, tested) and the drawing |
-| Town forecasts | `public/js/townForecast.js` | `townList`, `townHours`, `townSummary` (pure, tested) and the drawing. Converts with `public/js/met.js`. Hands the run it loaded to the two drawings below |
-| Forecast and measured | `public/js/townChart.js` | `chartSeries`, `comparisonRows`, `verdictSentence` (pure, tested) and the SVG |
-| Across the Basin | `public/js/basinProfile.js` | `profilePoints`, `profileHour`, `profileSummary`, `chooseLabels` (pure, tested) and the SVG |
+| The three views | `public/js/weatherViews.js` | `viewFromSearch`, `searchWith`, `sectionVisible` (pure, tested); shows the sections whose `data-views` names the view, keeps `?view=` and `?place=` in the address, and tells the LLM block which tier to show |
+| Place names | `public/js/weatherPlaces.js` | What a point is called here (`DISPLAY_NAMES`) and which points the picker offers (`STRIP_ROWS`). Pure, tested |
+| Place picker | `public/js/routeStrip.js` | `stripPlaces`, `stripLayout`, `stepPlace` (pure, tested) and the SVG |
+| Hazards pane | `public/js/weatherHazards.js` | `alertsView`, `alertTexts`, `precipTable` (pure, tested) and the drawing |
+| Town forecasts | `public/js/townForecast.js` | `townList`, `chosenPlace`, `townHours`, `townSummary` (pure, tested) and the drawing. Converts with `public/js/met.js`. Hands the run it loaded to the three drawings below |
+| Town chart | `public/js/townChart.js` | `chartSeries`, `stackHours`, `stackSentence`, `comparisonRows`, `verdictSentence` (pure, tested) and the three panels |
+| Stacked panels | `public/js/chartStack.js` | `stackLayout`, `labelEvery`, `nearestIndex`, `hourTicks` (pure, tested) and `drawStack`: panels on one time axis with one pointer |
+| Across the Basin | `public/js/basinProfile.js` | `profilePoints`, `profileHour`, `profileSummary`, `chooseLabels` (pure, tested), `setProfileHighlight` and the SVG |
 | Where rain turns to snow | `public/js/snowLine.js` | `hillsideView`, `snowLineSentence` (pure, tested) and the table. The range itself is the server's: `snowLineAt` in `server/statusLights.js` |
 | The map's layers | `public/js/mapLayers.js` | The scales, the layer list, `fitGrid` (where the model grid sits on the map) and `rasterise` (the banded picture). Pure, tested |
 | Map and charts | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the slider and Play, lazy loading, the expert drawer |
@@ -131,7 +153,7 @@ by default because it is the hardest thing on the page to read. Click a chart to
 | Town data | `server/routes/weatherForecast.js` | `GET /api/weather-forecast/towns` (newest waypoints run), `GET /api/weather-forecast/precip` (bands, places and the snow line), `GET /api/weather-forecast/observed` (station readings since the run began) |
 | Station readings | `server/observedSeries.js` | Which station goes with which town, and its readings out of the ten-minute files. Pure, tested |
 | Alerts | `server/nwsAlerts.js` | `GET /api/weather-alerts` |
-| Styles | `public/css/weather-panes.css`, `weather-map.css`, `weather-charts.css` (tokens only), `public/css/forecast_weather.css` (older) | |
+| Styles | `public/css/weather-views.css`, `weather-panes.css`, `weather-map.css`, `weather-charts.css` (tokens only), `public/css/forecast_weather.css` (older) | |
 
 **What it costs.** John asked before agreeing to any of it, so the numbers are here.
 
@@ -145,8 +167,16 @@ by default because it is the hardest thing on the page to read. Click a chart to
 - **The readings route** (`/observed`) is the one new piece of server work. Its answer is kept
   for five minutes, and a rebuild reads only the observation files that have arrived since the
   last one (about 160 ms for a cold start over six hours of files). The answer is 2 to 3 kB.
-- **The three drawn views fetch nothing of their own.** Two take the town run, one takes the
-  precipitation answer the hazards pane already asked for.
+- **The drawn views fetch nothing of their own.** The picker, the chart and the side view take
+  the town run; the hillside takes the precipitation answer the hazards pane already asked for.
+- **The three views cost the server nothing and save it work** (measured on the dev box,
+  4 Dec 2026). The Public view makes five small requests (alerts, precipitation, the town run,
+  the readings, the LLM text) and **never fetches the map's run**: its section is hidden, and
+  a hidden section is never "near". Before 2.1.0 every visitor who scrolled to the bottom
+  fetched it. Changing view or place asks the server for nothing.
+- **In the browser:** the three-panel chart draws in about 3.5 ms (some 55 SVG elements) and
+  the picker in 1 to 2 ms, at phone and desktop widths alike. The five new files are 28 kB,
+  under 9 kB gzipped.
 
 **Adding a map layer.** Add one entry to `MAP_LAYERS` in `mapLayers.js`: the fields it needs
 (each with the `met.js` converter that must know its unit), a scale, and a `values` function.
@@ -162,10 +192,21 @@ snow field, which is a running total with gaps.
 
 **Nothing loads before it is wanted.** The map's model run is 1.5 MB (about 150 kB gzipped
 since 1.7.6): it is fetched when the reader scrolls near the map (`whenNear`, an
-`IntersectionObserver`). The ensemble charts are fetched when the drawer is opened.
+`IntersectionObserver`), which can only happen on the Industry and Forecasters views. The
+ensemble charts are fetched the same way, on Forecasters.
 
-**For a wall screen,** `?kiosk=1` on the address starts the map playing by itself, one hour
-every five seconds. The separate kiosk panel went in 1.7.7: Play does its job.
+**Putting a section on a view.** Give it `data-views="industry forecasters"` (any of `public`,
+`industry`, `forecasters`), and `hidden` unless it includes `public`: the page source is the
+Public view. A section on two views is one element. Do not put `data-views` on an element
+whose own script also sets `hidden`; wrap it instead.
+
+**Adding a place to the picker.** Add its id to `STRIP_ROWS` in `weatherPlaces.js`. It shows
+once the town file carries a station with that id. Towns off US-40 would be a second row,
+once the producers add them to the town file.
+
+**For a wall screen,** `?kiosk=1` on the address opens the Industry view (where the map is) and
+starts the map playing by itself, one hour every five seconds, once it has been scrolled to.
+The separate kiosk panel went in 1.7.7: Play does its job.
 
 **Try it:**
 
@@ -173,7 +214,7 @@ every five seconds. The separate kiosk panel went in 1.7.7: Play does its job.
 curl -s https://www.basinwx.dev/api/weather-forecast/towns | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['filename'], [s['name'] for s in d['forecast']['stations']])"
 curl -s https://www.basinwx.dev/api/weather-forecast/precip | python3 -m json.tool | head -30
 curl -s https://www.basinwx.dev/api/weather-forecast/observed | python3 -c "import json,sys; d=json.load(sys.stdin); print({k: (v['stid'], len(v['air_temp']['points']) if v['air_temp'] else None) for k, v in d['towns'].items()})"
-npm test -- --runInBand weatherPage townForecast weatherHazards hrrrFields weatherForecast mapLayers basinProfile townChart snowLine observedSeries
+npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartStack townForecast weatherHazards hrrrFields weatherForecast mapLayers basinProfile townChart snowLine observedSeries
 ```
 
 ## Things to know before changing it
@@ -206,8 +247,12 @@ npm test -- --runInBand weatherPage townForecast weatherHazards hrrrFields weath
 
 ## Not here yet
 
-- **LLM forecast discussion** at the top of the page (#408): waits on the producer's text.
-- **GEFS days 1–15 as bands** (#409): waits on the GEFS percentiles file (producer ask P4).
+- **LLM forecast discussion** (#408): drawn whenever the producer's file is current, in the
+  wording for the view. The first file arrived on 1 Dec 2026; it is not yet sent on a schedule.
+- **A redrawn "Where rain turns to snow"** as a chart of height against time, and **GEFS days
+  1–15 as bands** drawn by the site in place of the images (#409): the next two changes.
+- **Towns off US-40** (Altamont, Neola, Tabiona, Bonanza): wait on the producers adding them to the town file.
+- **Colour for the worse hours on the charts:** not decided. No chart carries a threshold.
 - **Gusts, snow on the ground, cloud and humidity on the map:** the layers are written and
   wait for the fields (producer ask P12). Precipitation type on the map needs a layer too.
 - **"Tomorrow"** in the town views: needs the 48-hour point forecast (P13).

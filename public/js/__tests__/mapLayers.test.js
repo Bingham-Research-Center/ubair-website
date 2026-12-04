@@ -1,6 +1,7 @@
 import fs from 'fs';
 import {
     DEFAULT_LAYER,
+    LAYER_GROUPS,
     MAP_LAYERS,
     SCALES,
     availableLayers,
@@ -10,6 +11,7 @@ import {
     formatValue,
     layerAvailable,
     layerByKey,
+    layerGroups,
     legendBands,
     rampColour,
     rasterise,
@@ -132,6 +134,42 @@ describe('scales', () => {
         expect(rampColour(steps, 7)).toEqual([200, 100, 20]);
         expect(rampColour([[9, 8, 7]], 0.3)).toEqual([9, 8, 7]);
         expect(rampColour([], 0.3)).toBeNull();
+    });
+});
+
+describe('the picker\'s buttons', () => {
+    test('today\'s run gives four buttons: temperature, wind, rain, snow', () => {
+        const groups = layerGroups(availableLayers(run()));
+        expect(groups.map((group) => group.label)).toEqual(['Temperature', 'Wind', 'Rain', 'Snow']);
+        expect(groups.map((group) => group.layers.map((layer) => layer.key))).toEqual([
+            ['temperature', 'feels_like', 'below_freezing', 'coldest', 'warmest'],
+            ['wind_speed'],
+            ['rain_rate', 'rain_total'],
+            ['snowfall_1h_mm'],
+        ]);
+    });
+
+    test('under a button, each layer has a short name of its own', () => {
+        for (const group of layerGroups(MAP_LAYERS)) {
+            const names = group.layers.map((layer) => layer.short);
+            expect(names.every((name) => typeof name === 'string' && name.length > 0 && name.length <= 20)).toBe(true);
+            expect(new Set(names).size).toBe(names.length);
+        }
+        expect(layerByKey('temperature').short).toBe('Now');
+    });
+
+    test('every layer sits under a button, and the default layer is the first button\'s first', () => {
+        const keys = LAYER_GROUPS.map((group) => group.key);
+        for (const layer of MAP_LAYERS) expect(keys).toContain(layer.group);
+        expect(layerGroups(MAP_LAYERS).flatMap((group) => group.layers)).toHaveLength(MAP_LAYERS.length);
+        expect(layerGroups(MAP_LAYERS)[0].layers[0].key).toBe(DEFAULT_LAYER);
+    });
+
+    test('a button whose layers the run cannot draw is not there; nor is one for no layers at all', () => {
+        // Cloud and humidity wait on fields the producer does not send yet (ask P12).
+        expect(layerGroups(availableLayers(run())).map((group) => group.key)).not.toContain('sky');
+        expect(layerGroups(MAP_LAYERS).map((group) => group.key)).toContain('sky');
+        expect(layerGroups([])).toEqual([]);
     });
 });
 

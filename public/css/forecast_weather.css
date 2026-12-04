@@ -42,92 +42,9 @@ body[data-page-type="forecast_weather"] h1::after {
 
 /* Every box on this page is a pane (theme/panes.css): square, hairline, accent tab on the
    top edge. The rules here only set padding, spacing and the tab inset to match. */
-.control-panel,
 .weather-map-section,
 .meteogram-section {
     --pane-tab-inset: 1.5rem;
-}
-
-/* Control Panel */
-.control-panel {
-    padding: 1.5rem;
-    margin-bottom: 2rem;
-}
-
-.controls-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1.5rem;
-    align-items: end;
-}
-
-.variable-selector,
-.run-selector {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.run-selector label,
-.variable-selector label {
-    color: var(--weather-primary);
-    font-weight: 600;
-    font-size: 0.9rem;
-}
-
-.control-select {
-    padding: 0.75rem;
-    border: 2px solid rgba(47, 79, 79, 0.2);
-    border-radius: var(--radius-lg);
-    background: white;
-    color: var(--weather-primary);
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    cursor: pointer;
-}
-
-.control-select:focus {
-    outline: none;
-    border-color: var(--weather-secondary);
-    box-shadow: 0 0 0 3px rgba(70, 130, 180, 0.1);
-}
-
-.control-select:hover {
-    border-color: var(--weather-accent);
-}
-
-.forecast-status {
-    margin: 1rem 0 0;
-    color: var(--weather-primary);
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-.layer-toggles {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.toggle-label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    user-select: none;
-}
-
-.toggle-label input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--weather-accent);
-    cursor: pointer;
-}
-
-.toggle-text {
-    color: var(--weather-primary);
-    font-weight: 500;
-    font-size: 0.9rem;
 }
 
 /* Weather Map Section: the section is the pane; the map sits inside its padding so the
@@ -180,21 +97,9 @@ body[data-page-type="forecast_weather"] h1::after {
 
 /* Responsive Design */
 @media (max-width: 768px) {
-    .controls-row {
-        grid-template-columns: 1fr;
-        gap: 1rem;
-    }
-    
     .weather-map {
         height: 400px;
     }
-    
-    .layer-toggles {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 1rem;
-    }
-
 }
 
 @media (max-width: 480px) {
@@ -211,12 +116,6 @@ body[data-page-type="forecast_weather"] h1::after {
     100% { transform: rotate(360deg); }
 }
 
-/* Focus states for accessibility */
-.control-select:focus,
-.toggle-label:focus-within {
-    outline: 2px solid var(--weather-warning);
-    outline-offset: 2px;
-}
 
 /* Animation for timeline items */
 

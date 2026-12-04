@@ -186,6 +186,8 @@ function windMph(payload, hour) {
 
 /**
  * The layers, in the order the picker lists them. Each has:
+ *   group      which button of the picker it sits under (LAYER_GROUPS)
+ *   short      its name under that button, where the group has more than one layer
  *   needs      the fields it reads, and the converter that must know each field's unit
  *   values     (payload, hourIndex, fromHour) -> one number per grid point, in display units
  *   wholeRun   true when the layer covers the hours from now to the end of the run, so it
@@ -196,6 +198,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'temperature',
         label: 'Temperature',
+        group: 'temperature',
+        short: 'Now',
         scale: 'temperature',
         needs: { temperature_2m_c: toFahrenheit },
         values: (payload, hour) => tempF(payload, hour),
@@ -204,6 +208,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'feels_like',
         label: 'Feels like (wind chill)',
+        group: 'temperature',
+        short: 'Feels like',
         scale: 'temperature',
         needs: { temperature_2m_c: toFahrenheit, wind_u_10m_ms: toMph, wind_v_10m_ms: toMph },
         values: (payload, hour) => {
@@ -216,6 +222,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'below_freezing',
         label: 'Below freezing',
+        group: 'temperature',
+        short: 'Below freezing',
         scale: 'freezing',
         needs: { temperature_2m_c: toFahrenheit },
         values: (payload, hour) => tempF(payload, hour),
@@ -224,6 +232,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'coldest',
         label: 'Coldest, now to the end of the run',
+        group: 'temperature',
+        short: 'Coldest ahead',
         scale: 'temperature',
         wholeRun: true,
         needs: { temperature_2m_c: toFahrenheit },
@@ -233,6 +243,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'warmest',
         label: 'Warmest, now to the end of the run',
+        group: 'temperature',
+        short: 'Warmest ahead',
         scale: 'temperature',
         wholeRun: true,
         needs: { temperature_2m_c: toFahrenheit },
@@ -242,6 +254,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'wind_speed',
         label: 'Wind speed',
+        group: 'wind',
+        short: 'Sustained',
         scale: 'wind',
         needs: { wind_u_10m_ms: toMph, wind_v_10m_ms: toMph },
         values: (payload, hour) => windMph(payload, hour),
@@ -250,6 +264,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'wind_gust',
         label: 'Wind gusts',
+        group: 'wind',
+        short: 'Gusts',
         scale: 'wind',
         needs: { wind_gust_10m_ms: toMph },
         values: (payload, hour) => converted(payload, 'wind_gust_10m_ms', hour, toMph),
@@ -258,6 +274,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'rain_rate',
         label: 'Rain in the hour',
+        group: 'rain',
+        short: 'In the hour',
         scale: 'rainRate',
         needs: { rainfall_1h_mm: inchesOf },
         values: (payload, hour) => converted(payload, 'rainfall_1h_mm', hour, inchesOf),
@@ -266,6 +284,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'rain_total',
         label: 'Rain, now to the end of the run',
+        group: 'rain',
+        short: 'Total ahead',
         scale: 'rainTotal',
         wholeRun: true,
         needs: { rainfall_1h_mm: inchesOf },
@@ -277,6 +297,8 @@ export const MAP_LAYERS = Object.freeze([
         // A running total since the run began, not an hourly amount: see hrrrFields.js.
         key: 'snowfall_1h_mm',
         label: 'Snow since the run began',
+        group: 'snow',
+        short: 'Since the run began',
         scale: 'snowTotal',
         runningTotal: true,
         needs: { snowfall_1h_mm: inchesOf },
@@ -289,6 +311,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'snow_depth',
         label: 'Snow on the ground',
+        group: 'snow',
+        short: 'On the ground',
         scale: 'snowDepth',
         needs: { snow_depth_mm: inchesOf },
         values: (payload, hour) => converted(payload, 'snow_depth_mm', hour, inchesOf),
@@ -297,6 +321,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'cloud_cover',
         label: 'Cloud cover',
+        group: 'sky',
+        short: 'Cloud',
         scale: 'percent',
         needs: { cloud_cover_pct: percentOf },
         values: (payload, hour) => converted(payload, 'cloud_cover_pct', hour, percentOf),
@@ -305,6 +331,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'humidity',
         label: 'Relative humidity',
+        group: 'sky',
+        short: 'Humidity',
         scale: 'humidity',
         needs: { rh_2m_pct: percentOf },
         values: (payload, hour) => converted(payload, 'rh_2m_pct', hour, percentOf),
@@ -313,6 +341,22 @@ export const MAP_LAYERS = Object.freeze([
 ].map((layer) => Object.freeze(layer)));
 
 export const DEFAULT_LAYER = 'temperature';
+
+/** The picker's buttons, in order. A group shows only while the run can draw one of its layers. */
+export const LAYER_GROUPS = Object.freeze([
+    { key: 'temperature', label: 'Temperature' },
+    { key: 'wind', label: 'Wind' },
+    { key: 'rain', label: 'Rain' },
+    { key: 'snow', label: 'Snow' },
+    { key: 'sky', label: 'Sky' },
+].map((group) => Object.freeze(group)));
+
+/** `layers` sorted into the picker's buttons: `[{ key, label, layers }]`, empty groups left out. */
+export function layerGroups(layers) {
+    return LAYER_GROUPS
+        .map((group) => ({ ...group, layers: layers.filter((layer) => layer.group === group.key) }))
+        .filter((group) => group.layers.length > 0);
+}
 
 /** True when the run has every field the layer reads, each in a unit its converter knows. */
 export function layerAvailable(layer, payload) {

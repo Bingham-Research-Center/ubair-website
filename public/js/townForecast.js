@@ -1,7 +1,10 @@
-// Town forecasts on /forecast_weather: hour by hour for 14 towns and passes along US-40, from
-// the HRRR waypoints run that reaches both boxes every hour. The same run is handed to two
-// drawings: the forecast-and-measured chart above the table (townChart.js) and the Basin in
-// profile below it (basinProfile.js).
+// Town forecasts on /forecast_weather: hour by hour for the towns and passes along US-40, from
+// the HRRR waypoints run that reaches both boxes every hour. The same run is handed to three
+// drawings: the place picker (routeStrip.js), the chart of the chosen place (townChart.js) and
+// the Basin in profile (basinProfile.js). The numbers behind the chart are a table, closed
+// until asked for.
+//
+// The chosen place is in the address (`?place=roosevelt`), so a link opens on it.
 //
 // The run arrives in SI units and is converted here, at display, with met.js, from the units
 // the file itself states. A unit met.js does not know gives "--", never a wrong number. It is
@@ -9,26 +12,32 @@
 //
 // The functions above the "drawing" line are pure and tested; the rest touches the page.
 
-import { showProfile } from './basinProfile.js';
+import { setProfileHighlight, showProfile } from './basinProfile.js';
 import { getCardinalDirection } from './mapUtils.js';
 import { toFahrenheit, toMillimetres, toMph } from './met.js';
 import { modelRunLabel, mountainClock, mountainTime, mountainWeekday, sameMountainDay } from './mountainTime.js';
+import { showRouteStrip } from './routeStrip.js';
 import { showTownChart } from './townChart.js';
+import { DEFAULT_PLACE, STRIP_ROWS, displayName, placeSlug, resolvePlace } from './weatherPlaces.js';
+import { placeFromAddress, writePlace } from './weatherViews.js';
 
-export const DEFAULT_TOWN = 'vernal';
+export const DEFAULT_TOWN = DEFAULT_PLACE;
 const FEET_PER_METRE = 3.28084;
 const MM_PER_INCH = 25.4;
 const HOUR = 60 * 60 * 1000;
 // An hour that began up to this long ago is still "now" on the table.
 const CURRENT_HOUR_SLACK_MS = 30 * 60 * 1000;
 
-/** The places in the run, west to east as the file lists them: [{ id, name, elevationFt }]. */
+/**
+ * The places in the run, west to east as the file lists them: [{ id, name, elevationFt }].
+ * The name is the one this site uses (weatherPlaces.js), where that differs from the file's.
+ */
 export function townList(forecast) {
     return (Array.isArray(forecast?.stations) ? forecast.stations : [])
         .filter((station) => typeof station?.id === 'string' && typeof station?.name === 'string')
         .map((station) => ({
             id: station.id,
-            name: station.name,
+            name: displayName(station),
             elevationFt: Number.isFinite(station.elevation_m) ? Math.round((station.elevation_m * FEET_PER_METRE) / 10) * 10 : null,
         }));
 }
@@ -68,6 +77,19 @@ export function townHours(forecast, townId, now) {
         });
     });
     return rows;
+}
+
+/**
+ * The place to show: the one asked for (by the reader, or the address), if the run has it;
+ * otherwise Vernal; otherwise the first place the picker offers; otherwise the run's first.
+ */
+export function chosenPlace(asked, towns) {
+    const ids = towns.map((town) => town.id);
+    return resolvePlace(asked, ids)
+        ?? resolvePlace(DEFAULT_TOWN, ids)
+        ?? STRIP_ROWS[0].ids.find((id) => ids.includes(id))
+        ?? ids[0]
+        ?? null;
 }
 
 /** Lowest and highest temperature, strongest wind, and how many hours have precipitation. */
@@ -166,8 +188,10 @@ function drawTown(townId) {
     const now = Date.now();
     const town = townList(latest).find((candidate) => candidate.id === townId);
     const rows = town ? townHours(latest, town.id, now) : [];
+    const numbers = document.getElementById('town-numbers');
     if (!town || rows.length === 0) {
         table.hidden = true;
+        if (numbers) numbers.hidden = true;
         summaryEl.textContent = 'The newest town forecast has no hours ahead of now. It will return with the next model run.';
         if (source) source.textContent = runLine(latest, now);
         return;
@@ -188,34 +212,37 @@ function drawTown(townId) {
         return tr;
     }));
     table.hidden = false;
+    if (numbers) numbers.hidden = false;
     if (source) source.textContent = runLine(latest, now);
 }
 
-function drawPicker() {
-    const select = document.getElementById('town-select');
-    if (!select || !latest) return;
-    const towns = townList(latest);
-    const chosen = towns.some((town) => town.id === select.value) ? select.value
-        : (towns.some((town) => town.id === DEFAULT_TOWN) ? DEFAULT_TOWN : towns[0]?.id);
-    select.replaceChildren(...towns.map((town) => {
-        const option = document.createElement('option');
-        option.value = town.id;
-        option.textContent = town.elevationFt === null ? town.name : `${town.name} (${town.elevationFt.toLocaleString('en-US')} ft)`;
-        return option;
-    }));
-    if (chosen) select.value = chosen;
-    select.disabled = towns.length === 0;
-    drawTown(select.value);
+// The place on show. Null until a run arrives; then the address's, or Vernal.
+let chosenId = null;
+
+function choose(id) {
+    chosenId = id;
+    // Vernal is the plain address; any other place is named in it.
+    writePlace(id === DEFAULT_TOWN ? null : placeSlug(id));
+    drawPlaces();
+}
+
+function drawPlaces() {
+    if (!latest) return;
+    chosenId = chosenPlace(chosenId ?? placeFromAddress(), townList(latest));
+    showRouteStrip(latest, chosenId, choose);
+    setProfileHighlight(chosenId);
+    drawTown(chosenId);
 }
 
 function drawUnavailable(message) {
     showTownChart(null, null, '', null);
+    showRouteStrip(null);
     const summaryEl = document.getElementById('town-summary');
     const table = document.getElementById('town-table');
-    const select = document.getElementById('town-select');
+    const numbers = document.getElementById('town-numbers');
     if (summaryEl) summaryEl.textContent = message;
     if (table) table.hidden = true;
-    if (select) select.disabled = true;
+    if (numbers) numbers.hidden = true;
 }
 
 async function loadTowns() {
@@ -225,8 +252,8 @@ async function loadTowns() {
         const body = await response.json();
         if (!body?.forecast) throw new Error('no forecast in the answer');
         latest = body.forecast;
-        drawPicker();
         showProfile(latest);
+        drawPlaces();
         loadObserved();
     } catch (error) {
         console.warn('weather page: town forecast unavailable', error);
@@ -246,12 +273,10 @@ async function loadObserved() {
         console.warn('weather page: station readings unavailable', error);
         observed = null;
     }
-    const select = document.getElementById('town-select');
-    if (select?.value) drawChart(select.value);
+    if (chosenId) drawChart(chosenId);
 }
 
 if (typeof document !== 'undefined' && document.getElementById('town-forecast')) {
-    document.getElementById('town-select')?.addEventListener('change', (event) => drawTown(event.target.value));
     loadTowns();
     setInterval(loadTowns, REFRESH_MS);
 }
