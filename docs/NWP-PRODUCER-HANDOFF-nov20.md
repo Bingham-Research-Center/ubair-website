@@ -18,7 +18,7 @@ the send to both hosts are still to come.
 
 ---
 
-## 0. Every ask, as of 1 Dec 2026
+## 0. Every ask, as of 1 Dec 2026 (P30 to P32 added 4 Dec)
 
 "Checked" says how the state is known: **today** = read on 1 Dec from the files on `.dev`,
 `scripts/probe.py` against both boxes, or the repo named; **carried** = as the 21 Nov documents
@@ -33,13 +33,13 @@ A-numbers are the old ledger's (§10).
 | **P3** | **Rhiannon run**, expert tiers only | No repo and no spec. It will run on the ADS-B Linode (`brc-linode-dev`), because aircraft data never reaches CHPC. That Linode cannot upload yet: see P6 | today | O11; website #410, #411 |
 | **P6** | The hub pushes aircraft products to `aircraft` (§6) | Never sent: no `aircraft` directory on either box. The Linode's hostname prints `localhost` and both boxes accept `.chpc.utah.edu` only, so it needs a real hostname and `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,<name>` in each box's `.env` (prod: John, as root), then a restart | today | website #412 |
 | **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Not started; after 2.0.0 | carried | website #413 |
-| **P4** (year-round) | GEFS percentiles outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March | carried | O12; website #409 |
-| **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | Open. Waypoints still 19 hourly steps, `road-forecast` 12 | today | — |
+| **P4** (year-round) | GEFS percentiles **and member files** outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March. **Since website 2.1.0 the weather page draws both** (the band from the percentiles, the 31 lines from the members: §11), so when they stop the GEFS charts on `/forecast_weather` say "unavailable" and draw nothing | 4 Dec | O12; website #409 |
+| **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | Open. Waypoints still 19 hourly steps, `road-forecast` 12. **This is what would lengthen the side view "Across the Basin" and the town chart** (§11): both are written to take a run of any length and show 18 hours only because that is what arrives | 4 Dec | — |
 | **P11 / R2** | Surface layers every hour, newest run only | **Open on CHPC, one crontab line.** The manifest has declared hourly since 2.5.0, but bundles of three runs still land every six hours (07:47, 13:47, 19:47, 01:47Z on 30 Nov–1 Dec), so the monitor reads this product stale about four hours in six | today | O2 |
 | **P12** | More map fields in the surface layers (names in the manifest) | Open. The file carries five fields: temperature, wind u and v, rainfall, snowfall | today | — |
 | **P18** | Cold-pool fields: 700 hPa temperature, boundary-layer height, a model sounding | Open | carried | — |
 | **P19** | Aviation (§7) | Open. The crosswind file is still 6 h at 15 minutes | today | website #411 |
-| **P20 / R3** | Retire the five meteogram PNGs per cycle | Open. After P4 year-round and website #409; the PNGs still arrive | today | website #409 |
+| **P20 / R3** | Retire the five meteogram PNGs per cycle | Open, and **no longer waits on P4**: website 2.1.0 draws the GEFS charts itself and reads no PNG (§11). The producers can stop sending them **once 2.1.0 is on basinwx.com**; until then `.com` still shows them. The PNGs still arrive | 4 Dec | website #409 |
 | **P21** | Fruitland `QFL` in the observation request (§9) | Open. Not in the feed or the metadata | today | — |
 | **P22** | NO and NO2 where reported (§9) | Open. Only `NOx_concentration` arrives | today | — |
 | **P23** | Drop never-reporting stations from the metadata (§9) | Open. All six are still listed | today | — |
@@ -47,6 +47,9 @@ A-numbers are the old ledger's (§10).
 | **P25** (second half) | Re-send a missed run on the next cycle | Open | carried | O4 (was A7) |
 | **P26** | The wind frame and a `producer` stamp in each file (§10) | Open on CHPC. The manifest has allowed both since 2.5.0; no file carries either yet | today | brc-tools PR to come |
 | **P29** | The Wyoming edge (§9) | Open. No Wyoming station is requested; `K33U` (Dutch John) is requested and never arrives | today | — |
+| **P30** | Name the waypoints for the places, not their stations (§11) | Open. `split_mountain` "Split Mountain" is at Jensen (40.38, -109.357), and `little_red_fox` "Little Red Fox" is a point between Duchesne and Myton; both are named after the station beside them. The website shows `split_mountain` as **Jensen** from 2.1.0 and accepts a new id `jensen` without a change | 4 Dec | — |
+| **P31** | Towns off US-40 in the waypoints file: **Altamont, Neola, Tabiona, Bonanza** (§11) | Open. They arrive today only in `road-forecast` (Altamont), or not at all, so the town chart cannot show them. John's list, 4 Dec | 4 Dec | — |
+| **P32** | Precipitation in the GEFS export, with threshold probabilities (§11) | Open, and was never on this list: it is C2 of `WEATHER-PAGE-CONTENDERS-nov13.md`. The GEFS files carry snow depth, pressure, wind speed, solar and temperature only, so the site cannot draw a chance of rain or snow. Needs a Clyfar change, and Clyfar is frozen: John's call | 4 Dec | — |
 | **R4** | Prune old files on both boxes | The pruner from website #428 exists and has never been run; it waits on John's keep-window | carried | website #168 (was A9) |
 | **A6** | Prove that a failed upload is loud: a non-zero exit, no index, and a person told (§10) | Open. The code now raises and prints an alert; nobody has shown that a person receives it | carried | O14 |
 | Missed Clyfar cycles | `llm_outlooks` skipped 7 of 40 cycles from 20 Nov 18Z to 30 Nov 12Z (24 Nov 00, 06, 12Z; 28 Nov 12Z; 29 Nov 06, 12Z; 30 Nov 00Z) | Not explained. The Slurm logs on CHPC say whether the model stage or the checks failed | today | — |
@@ -592,8 +595,72 @@ curl -fsS https://www.basinwx.dev/api/static/forecasts/forecast_hrrr_surface_lay
   | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("producer"), d["variables"]["wind_u_10m_ms"])'
 ```
 
+---
+
+## 11. What the weather page redesign asks (4 Dec; P30 to P32, and P4, P13, P20 restated)
+
+Website 2.1.0 reworks `/forecast_weather` into three views (Public, Industry, Forecasters),
+with one place picker, a three-panel town chart, a snow-level chart and the GEFS ensemble
+drawn by the site (`docs/features/WEATHER-FORECAST-PAGE.md`). None of it needed a producer
+change. These asks are what would let it show more.
+
+### P30. Names for places
+
+The waypoints file names two points after the weather station beside them:
+
+| id | Name in the file | Where it is | What the site does |
+|---|---|---|---|
+| `split_mountain` | Split Mountain | Jensen (40.38, -109.357; station `SPMU1`) | Shown as **Jensen** since 2.1.0 (`DISPLAY_NAMES` in `public/js/weatherPlaces.js`) |
+| `little_red_fox` | Little Red Fox | Between Duchesne and Myton (40.18, -110.305; station `LRFU1`) | Left off the place picker; still a dot in the side view |
+
+**Ask:** name them for the place in the file. If the id changes too, `jensen` is already
+accepted by the picker and by `?place=jensen`; tell the website of any other new id so it can
+be added to `STRIP_ROWS`. `reference_stid` stays as it is: that is the station.
+
+### P31. Towns off US-40
+
+John's list: **Altamont, Neola, Tabiona** and **Bonanza** (for the south end of the Basin).
+
+- **Ask:** add them to the waypoints file with the same variables and hours as the fourteen
+  there now, each with `id`, `name`, `lat`, `lon`, `elevation_m` and, where a station in the
+  feed is near, `reference_stid` (the town chart draws that station's readings as dots).
+- **Say which row a point belongs to.** The fourteen are a line along US-40, and the side
+  view draws them as one. A point off the highway must not be drawn into that line. A field
+  on each station, for example `"route": "us40"` or `"route": "off_highway"`, lets the site
+  keep the two apart; declare it in `DATA_MANIFEST.json` first. Without it the site would
+  have to keep its own list.
+- The picker is written to take a second row (`STRIP_ROWS`); nothing shows until the file
+  carries the towns.
+- Altamont is already a `road-forecast` point, with a different height convention and 12
+  hours. The site does not mix the two files (P13), so that does not count.
+
+### P32. A chance of rain or snow from the ensemble
+
+The GEFS export has no precipitation. With accumulated precipitation and snowfall per member
+(or their percentiles), and the share of members over a few thresholds (for example 0.01,
+0.1 and 0.5 in of liquid; 1, 3 and 6 in of snow) per day, the site could draw "chance of
+snow" beside the two-week bands. The thresholds would be John's. Until then the page shows no
+probability of precipitation, by any name.
+
+### P4, P13 and P20, restated
+
+- **P4 year-round now covers the member files too.** `/api/weather-forecast/gefs` serves the
+  newest `forecast_gefs_weather_percentiles_*` if its run is under 30 hours old, and
+  `/gefs/members` folds that run's 31 `forecast_gefs_weather_clyfarNNN_*` files into one
+  answer. Check either from CHPC:
+  ```bash
+  curl -fsS https://www.basinwx.dev/api/weather-forecast/gefs | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d.get("run"), d.get("reason"))'
+  curl -fsS https://www.basinwx.dev/api/weather-forecast/gefs/members | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], len(d.get("members", [])))'
+  ```
+  The site reads `°C`, `mm`, `m/s`, `hPa` and `W/m²` as the files state them today. A unit
+  spelled another way is a variable left off the chart, so say so before changing one.
+- **P13 at 48 hours** lengthens the town chart and the side view with no website change.
+- **P20:** stop the PNGs once website 2.1.0 is on basinwx.com (`scripts/probe.py` says which
+  version each box serves).
+
 <sub>Drafted with Claude Code on 2026-11-20 from the NWP dashboard plan and John's answers that
 day; regrouped by repo the same evening from the notchpeak1 session that opened brc-tools
 #76–#78 and resumed Clyfar. §9 added on 21 Nov from the air-quality map audit (#423). §0 and
 §10 added on 1 Dec 2026, when the ingest handoff, CHPC's reply, the open-asks ledger and the
-dashboard plan were folded in and deleted.</sub>
+dashboard plan were folded in and deleted. §11 and P30 to P32 added on 4 Dec 2026 from the
+weather page redesign.</sub>
