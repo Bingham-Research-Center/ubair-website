@@ -617,6 +617,11 @@ The waypoints file names two points after the weather station beside them:
 accepted by the picker and by `?place=jensen`; tell the website of any other new id so it can
 be added to `STRIP_ROWS`. `reference_stid` stays as it is: that is the station.
 
+In the producer (brc-tools `98cccf1`, read 4 Dec): the name is made from the id, at
+`brc_tools/nwp/waypoint_forecast.py:143` (`wp_name.replace("_", " ").title()`). The smallest
+change is an optional `name` key on a waypoint in `lookups.toml`, used when present, so the id
+and every group that lists it stay as they are.
+
 ### P31. Towns off US-40
 
 John's list: **Altamont, Neola, Tabiona** and **Bonanza** (for the south end of the Basin).
@@ -633,6 +638,14 @@ John's list: **Altamont, Neola, Tabiona** and **Bonanza** (for the south end of 
   carries the towns.
 - Altamont is already a `road-forecast` point, with a different height convention and 12
   hours. The site does not mix the two files (P13), so that does not count.
+- In the producer (brc-tools `98cccf1`, read 4 Dec) all four are already in
+  `brc_tools/nwp/lookups.toml`, and all four lie inside the `uinta_basin` fetch box. Altamont,
+  Neola and Tabiona are marked `kind = "landmark"` ("label only: never a waypoint_groups
+  member") and none of the four has a `reference_stid`. The hourly job sends the group
+  `us40_dense` (`GROUP` in brc-data-ops `cron/run_hrrr_waypoint_push.sh`). So the work is: lift
+  the landmark rule for these three or define forecast points beside them, pair a station where
+  one is near, add them to the group the job sends (or a second group in the same file), and
+  write the route field.
 
 ### P32. A chance of rain or snow from the ensemble
 
@@ -655,6 +668,8 @@ probability of precipitation, by any name.
   The site reads `°C`, `mm`, `m/s`, `hPa` and `W/m²` as the files state them today. A unit
   spelled another way is a variable left off the chart, so say so before changing one.
 - **P13 at 48 hours** lengthens the town chart and the side view with no website change.
+  The waypoint exporter already takes `--max-fxx` (default 18). HRRR runs past 18 hours only
+  on the 00, 06, 12 and 18Z cycles, so the longer file is those four runs a day.
 - **P20:** stop the PNGs once website 2.1.0 is on basinwx.com (`scripts/probe.py` says which
   version each box serves).
 
