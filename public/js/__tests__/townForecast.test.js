@@ -1,6 +1,7 @@
 import fs from 'fs';
 import {
     DEFAULT_TOWN,
+    chosenPlace,
     hourLabels,
     humidityLabel,
     precipLabel,
@@ -64,6 +65,37 @@ describe('townList', () => {
 
     test('is empty for a file with no stations', () => {
         for (const odd of [null, {}, { stations: 'x' }]) expect(townList(odd)).toEqual([]);
+    });
+
+    test('names a place as this site does: the point the file calls Split Mountain is Jensen', () => {
+        const run = { stations: [{ id: 'split_mountain', name: 'Split Mountain', elevation_m: 1475 }] };
+        expect(townList(run)).toEqual([{ id: 'split_mountain', name: 'Jensen', elevationFt: 4840 }]);
+    });
+});
+
+describe('chosenPlace', () => {
+    const towns = townList(RUN); // daniels_summit, duchesne, roosevelt, vernal
+
+    test('the place asked for, when the run has it', () => {
+        expect(chosenPlace('roosevelt', towns)).toBe('roosevelt');
+        expect(chosenPlace('Duchesne', towns)).toBe('duchesne');
+    });
+
+    test('Vernal when nothing is asked for, or the run does not have the place asked for', () => {
+        expect(chosenPlace(null, towns)).toBe('vernal');
+        expect(chosenPlace('altamont', towns)).toBe('vernal');
+        expect(chosenPlace('', towns)).toBe('vernal');
+    });
+
+    test('Jensen from the address, whichever id the run uses for it', () => {
+        expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'split_mountain' }])).toBe('split_mountain');
+        expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'jensen' }])).toBe('jensen');
+    });
+
+    test('without Vernal, the first place the picker offers; without any of those, the run\'s first; with no run, none', () => {
+        expect(chosenPlace(null, [{ id: 'starvation' }, { id: 'myton' }, { id: 'dinosaur' }])).toBe('myton');
+        expect(chosenPlace(null, [{ id: 'starvation' }, { id: 'little_red_fox' }])).toBe('starvation');
+        expect(chosenPlace('vernal', [])).toBeNull();
     });
 });
 

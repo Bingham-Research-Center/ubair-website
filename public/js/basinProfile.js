@@ -1,7 +1,7 @@
 // "Across the Basin" on /forecast_weather: the 14 towns and passes of the HRRR waypoints run
 // drawn in profile along US-40, from Daniels Summit in the west to Dinosaur in the east, each
-// coloured by its forecast temperature. Seen from the side, the Basin's shape explains its
-// weather: on a still winter night the cold settles on the floor and the passes stay warmer.
+// coloured by its forecast temperature, so a reader can compare the floor with the passes by eye.
+// The place chosen in the picker above (routeStrip.js) is ringed.
 //
 // It is the same run the town table reads (townForecast.js hands it over), so nothing more is
 // fetched. The ground is drawn from the 14 points' own heights, joined by straight lines: a
@@ -15,16 +15,13 @@ import { toFahrenheit, toMillimetres, toMph } from './met.js';
 import { firstHourFromNow, mountainTime } from './mountainTime.js';
 import { drawAtWidth, linear, svg, svgText, ticksBetween } from './svgKit.js';
 import { bandRgb, cssRgb } from './themeColours.js';
+import { displayName } from './weatherPlaces.js';
 
 const FEET_PER_METRE = 3.28084;
 const MM_PER_INCH = 25.4;
 const EARTH_RADIUS_MILES = 3958.8;
 // A hundredth of an inch in the hour is the least anyone would call precipitation.
 const WET_INCHES = 0.01;
-// The floor: where the Basin's towns are, and where cold air pools (the homepage's lowest band).
-const FLOOR_MAX_FT = 5900;
-// The pass must be this much warmer than the floor before the page calls it an inversion.
-const INVERSION_MIN_F = 2;
 
 function milesBetween(a, b) {
     const rad = (degrees) => (degrees * Math.PI) / 180;
@@ -46,7 +43,7 @@ export function profilePoints(forecast) {
     let miles = 0;
     return stations.map((station, i) => {
         if (i > 0) miles += milesBetween(stations[i - 1], station);
-        return { id: station.id, name: station.name, elevationFt: Math.round((station.elevation_m * FEET_PER_METRE) / 10) * 10, miles };
+        return { id: station.id, name: displayName(station), elevationFt: Math.round((station.elevation_m * FEET_PER_METRE) / 10) * 10, miles };
     });
 }
 
@@ -82,11 +79,7 @@ export function pointSentence(point, values) {
     return `${where}: ${[`${Math.round(values.tempF)}°F`, wind, precip].filter(Boolean).join(', ')}.`;
 }
 
-/**
- * One or two sentences about the hour: the coldest and warmest places, and, when the Basin
- * floor is colder than the highest pass, that it is an inversion. Two named places each time,
- * never an average.
- */
+/** One sentence about the hour: the coldest and warmest places. Two named places, never an average. */
 export function profileSummary(points, hour) {
     const known = points.filter((point) => Number.isFinite(hour?.[point.id]?.tempF));
     if (known.length < 2) return 'The run has no temperatures for this hour.';
@@ -94,17 +87,9 @@ export function profileSummary(points, hour) {
     const say = (point) => `${point.name} ${Math.round(temp(point))}°F`;
     const coldest = known.reduce((a, b) => (temp(b) < temp(a) ? b : a));
     const warmest = known.reduce((a, b) => (temp(b) > temp(a) ? b : a));
-    const range = Math.round(temp(coldest)) === Math.round(temp(warmest))
+    return Math.round(temp(coldest)) === Math.round(temp(warmest))
         ? `About ${Math.round(temp(coldest))}°F all along the road.`
         : `Coldest: ${say(coldest)}. Warmest: ${say(warmest)}.`;
-
-    const top = known.reduce((a, b) => (b.elevationFt > a.elevationFt ? b : a));
-    const floor = known.filter((point) => point.elevationFt < FLOOR_MAX_FT);
-    if (floor.length === 0 || top.elevationFt < FLOOR_MAX_FT) return range;
-    const floorColdest = floor.reduce((a, b) => (temp(b) < temp(a) ? b : a));
-    if (temp(top) - temp(floorColdest) < INVERSION_MIN_F) return range;
-    return `${range} It is colder on the Basin floor than up at ${top.name} (${Math.round(temp(top))}°F, ${top.elevationFt.toLocaleString('en-US')} ft): `
-        + 'cold air is pooled low, which is a temperature inversion.';
 }
 
 // The names that get a label first when there is not room for all fourteen.
@@ -114,10 +99,11 @@ const LABEL_ORDER = ['vernal', 'daniels_summit', 'roosevelt', 'dinosaur', 'duche
 /**
  * Which places to label so that no two labels run into each other: the ids, taken in order of
  * how well known the place is, each kept only if its label clears every label kept so far.
- * `extents` is `{ [id]: [left, right] }`, the space each label would take, in pixels.
+ * `extents` is `{ [id]: [left, right] }`, the space each label would take, in pixels. `first`
+ * is an id that is labelled before any other: the place the reader has chosen.
  */
-export function chooseLabels(points, extents, gap = 10) {
-    const rank = (id) => (LABEL_ORDER.includes(id) ? LABEL_ORDER.indexOf(id) : LABEL_ORDER.length);
+export function chooseLabels(points, extents, gap = 10, first = null) {
+    const rank = (id) => (id === first ? -1 : (LABEL_ORDER.includes(id) ? LABEL_ORDER.indexOf(id) : LABEL_ORDER.length));
     const kept = [];
     for (const point of [...points].sort((p, q) => rank(p.id) - rank(q.id))) {
         const [left, right] = extents[point.id] || [];
@@ -139,6 +125,7 @@ let run = null;      // the forecast townForecast.js handed over
 let hourIndex = 0;
 let fromHour = 0;
 let redraw = null;
+let highlightId = null;   // the place chosen in the picker
 
 function draw(width) {
     const box = document.getElementById('profile-chart');
@@ -192,7 +179,7 @@ function draw(width) {
         const anchor = anchorOf(cx);
         return [point.id, anchor === 'start' ? [cx, cx + w] : (anchor === 'end' ? [cx - w, cx] : [cx - w / 2, cx + w / 2])];
     }));
-    const labelled = chooseLabels(points, extents);
+    const labelled = chooseLabels(points, extents, 10, highlightId);
     const say = (point) => { if (readout) readout.textContent = pointSentence(point, hour[point.id]); };
     // Numbers and names go on last, over every dot, so a neighbouring dot cannot cover one.
     const labels = [];
@@ -211,6 +198,8 @@ function draw(width) {
                 group.append(svg('line', { class: 'profile-precip', x1: cx + dx + 2, x2: cx + dx - 2, y1: cy - 21, y2: cy - 12 }));
             }
         }
+        // The place chosen in the picker: a ring round its dot.
+        if (point.id === highlightId) group.append(svg('circle', { class: 'profile-ring', cx, cy, r: 12 }));
         const dot = svg('circle', { class: 'profile-dot', cx, cy, r: 7 });
         const band = Number.isFinite(values?.tempF) ? tempBand(values.tempF) : null;
         if (band) dot.style.fill = cssRgb(bandRgb(band));
@@ -266,6 +255,13 @@ function draw(width) {
         const on = hourIndex - fromHour;
         label.textContent = `${mountainTime(Date.parse(time), Date.now())} (${on <= 0 ? 'the hour under way' : `${on} hour${on === 1 ? '' : 's'} on`})`;
     }
+}
+
+/** Ring one place: the one chosen in the picker. Called by townForecast.js. */
+export function setProfileHighlight(id) {
+    if (id === highlightId) return;
+    highlightId = id;
+    redraw?.();
 }
 
 /** Called by townForecast.js with each run it loads, or with null when there is none. */

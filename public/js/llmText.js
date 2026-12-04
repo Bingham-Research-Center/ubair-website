@@ -9,6 +9,9 @@
 //    stale, or about an older model run than the chart beside it is not there at all: no
 //    placeholder, no spinner, no "unavailable".
 //  - Every block opens on Public, every time. Tabs are independent from block to block.
+//  - A page with reader tabs of its own (the weather page's Public / Industry / Forecasters)
+//    names the tier on the block, `data-llm-tier="industry"`; the block then shows that tier
+//    alone, with no tab row, and follows the attribute when it changes.
 //  - It is always labelled "LLM forecast", with a line saying no forecaster wrote it. Persona
 //    names never reach the page.
 //  - The text goes in as text. Blank lines are paragraph breaks; nothing in it is run as HTML.
@@ -56,6 +59,17 @@ export function blockModel(placementKey, files, { now, chartGefs = null } = {}) 
             sources: entry.tier === 'expert' ? entry.sources : [],
         })),
     };
+}
+
+/**
+ * `model` cut down to one tier, for a page that chooses the tier itself. With no tier named
+ * the model is returned as it is; a tier this text does not have gives null, so the block is
+ * not there at all.
+ */
+export function modelForTier(model, tier) {
+    if (!model || !tier) return model;
+    const tabs = model.tabs.filter((tab) => tab.tier === tier);
+    return tabs.length > 0 ? { ...model, tabs } : null;
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
@@ -173,12 +187,14 @@ export async function loadLlmFiles() {
 export function mountLlmBlocks({ getChartGefs = () => null } = {}) {
     const containers = [...document.querySelectorAll('[data-llm-placement]')];
     if (containers.length === 0) return;
-    let shown = new Map();
-    const refresh = async () => {
-        const files = await loadLlmFiles();
+    const shown = new Map();
+    let files = null;
+    const draw = () => {
+        if (!files) return;
         const now = Date.now();
         for (const container of containers) {
-            const model = blockModel(container.dataset.llmPlacement, files, { now, chartGefs: getChartGefs() });
+            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs: getChartGefs() });
+            const model = modelForTier(whole, container.dataset.llmTier);
             // Redraw only when the words change, so a reader's chosen tab survives a refresh.
             const signature = model ? JSON.stringify(model.tabs.map((tab) => [tab.tier, tab.paragraphs, tab.meta])) : '';
             if (shown.get(container) === signature) continue;
@@ -186,6 +202,15 @@ export function mountLlmBlocks({ getChartGefs = () => null } = {}) {
             renderLlmBlock(container, model);
         }
     };
+    const refresh = async () => {
+        files = await loadLlmFiles();
+        draw();
+    };
+    // A page that names the tier on the block may change it: draw again from the files in hand.
+    if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(draw);
+        for (const container of containers) observer.observe(container, { attributes: true, attributeFilter: ['data-llm-tier'] });
+    }
     refresh();
     setInterval(refresh, REFRESH_MS);
 }

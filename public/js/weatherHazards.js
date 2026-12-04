@@ -48,6 +48,16 @@ export function alertsView(result, now) {
     return { state: 'alerts', message: `From the National Weather Service.${checked}`, groups };
 }
 
+/**
+ * The NWS's own wording for every alert that has any, in the order the alerts are listed:
+ * `[{ title, text }]`. One disclosure holds them all.
+ */
+export function alertTexts(view) {
+    return view.groups.flatMap((group) => group.alerts)
+        .filter((alert) => alert.text)
+        .map((alert) => ({ title: [alert.event, alert.where ? `for ${alert.where}` : ''].filter(Boolean).join(' '), text: alert.text }));
+}
+
 export const PRECIP_WORDS = { snow: 'Snow', rain: 'Rain', mix: 'Mix', dry: 'Dry' };
 export const PRECIP_ICONS = { snow: ['fa-snowflake'], rain: ['fa-cloud-rain'], mix: ['fa-cloud-rain', 'fa-snowflake'], dry: [] };
 
@@ -103,15 +113,24 @@ function drawAlerts(result) {
             const head = element('p', 'hazard-head');
             const rest = [alert.where ? `for ${alert.where}` : '', alert.until].filter(Boolean).join(', ');
             head.append(element('strong', '', alert.event), rest ? ` ${rest}` : '');
+            head.title = [alert.event, rest].filter(Boolean).join(' ');
             item.append(head);
-            if (alert.text) {
-                const more = element('details', 'hazard-more');
-                more.append(element('summary', '', 'What the NWS says'), element('p', 'hazard-text', alert.text));
-                item.append(more);
-            }
             list.append(item);
         }
         parts.push(list);
+    }
+    // One line an alert; the NWS's full wording for all of them opens together, below.
+    const texts = alertTexts(view);
+    if (texts.length > 0) {
+        const more = element('details', 'hazard-more hazard-texts');
+        more.id = 'hazard-texts';
+        // A refresh redraws the pane: a reader part-way through the text keeps it open.
+        more.open = Boolean(box.querySelector('#hazard-texts')?.open);
+        more.append(element('summary', '', 'Show NWS text'));
+        for (const entry of texts) {
+            more.append(element('h4', 'hazard-text-title', entry.title), element('p', 'hazard-text', entry.text));
+        }
+        parts.push(more);
     }
     parts.push(element('p', 'hazard-note', view.message));
     box.replaceChildren(...parts);
