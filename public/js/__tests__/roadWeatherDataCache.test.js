@@ -69,4 +69,14 @@ describe('shared road weather data', () => {
         await cache.getData();
         expect(fetch).toHaveBeenCalledTimes(2);
     });
+
+    it('asks again inside the five minutes when the page\'s timer says so, for every reader after', async () => {
+        const newer = { ...payload, segments: [{ name: 'US-40 Through Roosevelt' }] };
+        const fetch = jest.fn().mockResolvedValueOnce(response()).mockResolvedValueOnce({ ok: true, json: async () => newer });
+        const { cache } = browser(fetch);
+        await cache.getData();
+        await expect(cache.getData({ refresh: true })).resolves.toBe(newer);
+        await expect(cache.getData()).resolves.toBe(newer);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
 });

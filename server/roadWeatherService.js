@@ -7,6 +7,7 @@ import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { CLOSED_STATUS, classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
 import { roadStationIsCurrent } from './statusLights.js';
+import { routeOf } from './roadConditionRules.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
 
@@ -552,6 +553,11 @@ class RoadWeatherService {
                 // Compute ensemble from all available sources
                 const sources = this.gatherSourcesForSegment(segment, hrrrForecast, cameraSnowDetections, weatherStations);
                 segment.overallCondition = this.computeEnsembleCondition(sources);
+
+                // What UDOT itself reported, apart from the blend, and the major Basin route the
+                // stretch is on, if any: the corridor table's "Now" reads these two (#482).
+                segment.udot = classifyUdotRoad(segment.roadCondition, segment.weatherCondition, segment.restriction, { major: segment.major });
+                segment.majorRoute = segment.major ? routeOf(segment.name) : null;
 
                 return segment;
             });

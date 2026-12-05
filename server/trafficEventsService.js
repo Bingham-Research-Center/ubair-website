@@ -3,6 +3,7 @@ import { fetchJson } from './outboundFetch.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { alertLocation, filterBasinAlerts, isAlertRelevantToBasin } from './basinAlertFilter.js';
+import { isMajorBasinPoint, routeOf } from './roadConditionRules.js';
 
 // How long a list UDOT sent is served as current. The background job asks every five minutes
 // whatever is held here (`refresh: true`, server/backgroundRefresh.js), so a list is at most
@@ -191,6 +192,8 @@ class TrafficEventsService {
                 sourceId: event.SourceId,
                 organization: event.Organization,
                 roadwayName: event.RoadwayName,
+                // The major Basin route the event is on, if any: its row in the corridor table.
+                majorRoute: isMajorBasinPoint(event.RoadwayName, event.Latitude, event.Longitude) ? routeOf(event.RoadwayName) : null,
                 directionOfTravel: event.DirectionOfTravel,
                 description: event.Description,
                 reported: new Date(event.Reported * 1000).toISOString(),
