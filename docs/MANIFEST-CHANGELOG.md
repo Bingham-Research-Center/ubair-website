@@ -1,5 +1,45 @@
 # Data Manifest Change Log
 
+## Version 2.8.0 (2026-12-05)
+
+### Type: Minor - GEFS precipitation for the Basin floor declared; the towns and the 48-hour file as they now arrive
+
+**Summary:** one new product, `gefs_precip`: precipitation and snowfall from each of the 31
+GEFS members, with the share of members at or over a few amounts each day (ask P32). It is
+declared from the one real file on basinwx.dev. Nothing reads it yet. The rest records what
+the producers did on 5 Dec once website 2.1.0 was on both boxes.
+
+### Changes Made
+
+- **Added:** `forecasts.products.gefs_precip`: `forecast_gefs_precip_YYYYMMDD_HHMMZ.json`, one
+  file a GEFS run, about 36 KB. The schema is written from
+  `forecast_gefs_precip_20261204_1800Z.json` (brc-tools PR #101 at `9c2c6cf`), and that file
+  passes it. The notes carry what a reader must know: a valid time is the end of its six-hour
+  window; a day runs 06 to 06 UTC and the first day is a part day; a share is a count of
+  members, not a calibrated probability; the run is often one ahead of Clyfar's GEFS files.
+- **Its `frequency` is `ad-hoc`,** on purpose: no job sends it. With a cron line, the hand-sent
+  file on `.dev` would read "stale" from its first missed cycle. It reads `unscheduled` on
+  `.dev` and `no_data` on `.com` until the job runs.
+- **Changed:** `hrrr_waypoints` description and notes: the four off-highway towns are in the
+  file from the 17Z run of 2026-12-05, on both boxes (ask P31).
+- **Changed:** `hrrr_points48` schedule description: scheduled by the producer on 2026-12-05,
+  first file the 18Z run (ask P13).
+
+### Why MINOR
+
+One new product. Every file sent before it is still valid and reads as it did.
+
+### For the producers
+
+`forecast_gefs_precip_*` can be scheduled, to both hosts, once basinwx.dev reports manifest
+2.8.0 at `/api/health`. No release has to be on either box first: no page reads the file, and
+a site without this entry accepts it and lists it as "not in the manifest", which is not a
+fault. basinwx.com has the entry with website 2.1.1.
+
+Nothing in the file needs to change. When the job has a cron line, send it to the website: a
+patch puts it in `frequency`, and only then does the freshness check call a missed run
+late. A change to a key, a unit, a threshold or the day's hours is declared here first.
+
 ## Version 2.7.1 (2026-12-05)
 
 ### Type: Patch - The 48-hour point file is read; no schema change
