@@ -1,5 +1,37 @@
 # Data Manifest Change Log
 
+## Version 2.9.0 (2026-12-05)
+
+### Type: Minor - Clyfar's ozone files as they arrive, now that a page reads them
+
+**Summary:** `/forecast_air_quality` draws Clyfar's forecast from its JSON in place of its
+PNGs. The page reads three products the manifest already declared, so their schemas are
+brought in line with the files as sent (the 06Z run of 2026-12-05, Clyfar v1.0.7). No
+producer changes anything.
+
+### Changes Made
+
+- **Changed:** `possibility_heatmap`, `percentile_scenarios` and `exceedance_probabilities`:
+  a value may be `null`. Every file has a first date with no value: the day before the run,
+  of which the run holds too few hours for a daily maximum.
+- **Added:** `possibility_heatmap.metadata.num_missing` and `missing_dates`, as delivered. The
+  site reads the nulls, not these fields.
+- **Added:** notes on `possibility_heatmap`: a possibility is not a probability (a day's four
+  values need not add to 1); null is not zero; and the four categories are Clyfar v1's fuzzy
+  sets of the day's peak ozone, which no file carries. The site holds a copy (`CLYFAR_SETS` in
+  `public/js/clyfarModel.js`) to draw its legend diagram.
+
+### Why MINOR
+
+New optional fields and a wider value type. Every file sent before is still valid.
+
+### For the producers
+
+Nothing to do. Clyfar is frozen and the page uses only what is already sent. Once the release
+that carries the new page is on **both** boxes, the 31 `heatmap_UB-dailymax_ozone_*` PNGs a
+run sends are read by no page (the 31 `heatmap_UB-poss_ozone_*` never were): stopping them is
+a new ask, to be made then and not before.
+
 ## Version 2.8.0 (2026-12-05)
 
 ### Type: Minor - GEFS precipitation for the Basin floor declared; the towns and the 48-hour file as they now arrive

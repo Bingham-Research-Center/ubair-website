@@ -95,6 +95,14 @@
     --epa-very-unhealthy: #8f3f97;
     --epa-hazardous: #7e0023;
 
+    /* Clyfar's four ozone levels, lowest to highest. Four hues that stay apart for colour-blind
+       readers (checked pairwise, protan, deutan and tritan) and are not the EPA's colours:
+       a Clyfar level is a fuzzy range of ppb, not an AQI category. */
+    --ozone-blue: #2f7fc0;
+    --ozone-gold: #d19a00;
+    --ozone-red: #b5301c;
+    --ozone-purple: #7a2bbf;
+
     /* Clyfar's ember: three dark reds a few degrees of hue apart (wine, oxblood, rust) and about
        equally dark, so white text reads the same on each; and a warm light for an icon on them. */
     --ember-wine: #45162a;
@@ -153,6 +161,14 @@
     --aqi-unhealthy: var(--epa-unhealthy);
     --aqi-very-unhealthy: var(--epa-very-unhealthy);
     --aqi-hazardous: var(--epa-hazardous);
+
+    /* Clyfar's ozone levels on /forecast_air_quality. The level is the hue; how possible it is
+       is the cell's opacity, set by the script. The share of runs over a ppb level is ink. */
+    --clyfar-level-background: var(--ozone-blue);
+    --clyfar-level-moderate: var(--ozone-gold);
+    --clyfar-level-elevated: var(--ozone-red);
+    --clyfar-level-extreme: var(--ozone-purple);
+    --clyfar-share: var(--color-text);
 
     /* Ozone outlook risk, least to most: the five words the forecasters write (NO, LOW, SOME,
        MODERATE, HIGH). Each has a flat fill and the ink that goes on it. SOME and MODERATE

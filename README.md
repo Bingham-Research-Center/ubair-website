@@ -27,7 +27,7 @@ code and tests are. Words you do not know are in the
 | **Air-quality maps** | Live readings on the homepage and Live AQ maps: each station shows its own (never a neighbour's), and is grey when it has nothing recent | `public/js/config.js` (the station list) |
 | **Homepage status lights** | Five tiles: weather alerts, the forecast for the next part of the day, ozone risk, road trouble, and rain or snow by elevation | [HOMEPAGE-STATUS-LIGHTS](docs/features/HOMEPAGE-STATUS-LIGHTS.md) |
 | **Ozone outlooks** | Human-written wintertime ozone forecasts, checked against one template when they are sent | [SOP-outlook-upload](docs/SOP-outlook-upload.md) |
-| **Clyfar** | In-house ensemble model (Welsh "wise") that gives the outlooks their guidance | |
+| **Clyfar** | In-house ensemble model (Welsh "wise") that gives the outlooks their guidance. Its page shows how possible each level of ozone is, day by day, for two weeks | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
 | **Weather forecast page** | Alerts; a forecast for your town hour by hour, checked against its weather station; the Basin in profile; where rain turns to snow; a map with a time slider | [WEATHER-FORECAST-PAGE](docs/features/WEATHER-FORECAST-PAGE.md) |
 | **NWS weather alerts** | One honest source of official alerts for every page: a failed check never reads as "no alerts" | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) |
 | **Road weather page** | UDOT conditions, cameras and stations with a 12-hour forecast. Advisory only: go to [udottraffic.utah.gov](https://udottraffic.utah.gov) for real decisions | [ROAD-WEATHER-PAGE](docs/features/ROAD-WEATHER-PAGE.md) |

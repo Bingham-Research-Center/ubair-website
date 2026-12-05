@@ -3,6 +3,7 @@ import {
     GEFS_UNAVAILABLE,
     GEFS_VARIABLES,
     INDUSTRY_PAIR,
+    chartedRun,
     dayTicks,
     finiteRuns,
     gefsNotice,
@@ -227,5 +228,22 @@ describe('the module', () => {
     test('an answer that cannot be drawn leaves words, never an empty chart or a stand-in line', () => {
         expect(source).toMatch(/chart\.notice\.hidden = drawable;/);
         expect(source).toMatch(/if \(!drawable\) \{\s*chart\.box\.replaceChildren\(\);/);
+    });
+});
+
+describe('the run the LLM text is compared with', () => {
+    const view = { initMs: Date.parse('2026-12-05T06:00:00Z') };
+
+    test('is the charted run, in the form the text file states its own', () => {
+        expect(chartedRun(view, true)).toBe('2026-12-05T06:00:00Z');
+    });
+
+    test('is nothing when no chart is on show: Public keeps its text whatever was opened before', () => {
+        expect(chartedRun(view, false)).toBeNull();
+    });
+
+    test('is nothing when the chart cannot be drawn or its run time cannot be read', () => {
+        expect(chartedRun(null, true)).toBeNull();
+        expect(chartedRun({ initMs: NaN }, true)).toBeNull();
     });
 });

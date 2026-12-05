@@ -1,4 +1,5 @@
-// The three views of /forecast_weather: Public, Industry, Forecasters.
+// The three views of /forecast_weather: Public, Industry, Forecasters. The Clyfar page
+// (/forecast_air_quality) has the same three and uses this module as it is, with the same ids.
 //
 // One page, read by three kinds of reader. Each section says which views it belongs to
 // (`data-views="industry forecasters"`), and this module shows the sections of the view chosen

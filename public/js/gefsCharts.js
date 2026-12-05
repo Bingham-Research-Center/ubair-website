@@ -78,6 +78,15 @@ export function gefsView(body) {
 }
 
 /**
+ * The GEFS run a reader can see charted right now, as a UTC time string ("2026-12-05T06:00:00Z"),
+ * or null: when nothing can be drawn, or when no chart's section is on show (the Public view).
+ */
+export function chartedRun(view, chartOnShow) {
+    if (!chartOnShow || !view || !Number.isFinite(view.initMs)) return null;
+    return new Date(view.initMs).toISOString().replace('.000Z', 'Z');
+}
+
+/**
  * One variable's member runs in display units, one list per member, for the run `view` shows.
  * Empty when the members are unavailable, are from another run than the band, or do not share
  * its times: lines from one run are never drawn behind a band from another.
@@ -176,7 +185,7 @@ const IDLE = 'Point at the chart, or tap it, for one time.';
 
 let percentiles = null;   // the answer from /api/weather-forecast/gefs, or null before it arrives
 let members = null;       // the answer from /api/weather-forecast/gefs/members, or null
-const charts = [];        // { box, readout, notice, source, legend, keys, withMembers, redraw }
+const charts = [];        // { section, box, readout, notice, source, legend, keys, withMembers, redraw }
 
 function panelFor(variable, view, lines, narrow, height) {
     const bands = view.variables[variable.key];
@@ -251,9 +260,21 @@ function drawChart(chart, width) {
     if (chart.readout) chart.readout.textContent = IDLE;
 }
 
+// The LLM text beside a chart is hidden once it describes an older run than the chart
+// (llmText.js reads this attribute). The text may arrive first, so the run is published when
+// the chart is drawn, and again when the view changes: Public shows no GEFS chart, so there
+// the text is judged by its own expiry alone, whatever view the reader opened before.
+function publishRun() {
+    const root = document.documentElement;
+    const run = chartedRun(gefsView(percentiles), charts.some((chart) => !chart.section.hidden));
+    if (run && root.dataset.chartGefs !== run) root.dataset.chartGefs = run;
+    if (!run && root.hasAttribute('data-chart-gefs')) root.removeAttribute('data-chart-gefs');
+}
+
 function showAll() {
     const notice = percentiles === null ? '' : gefsNotice(percentiles);
     const view = notice === null ? gefsView(percentiles) : null;
+    publishRun();
     for (const chart of charts) {
         const drawable = Boolean(view);
         if (chart.notice) {
@@ -321,6 +342,7 @@ if (typeof document !== 'undefined') {
         const box = document.getElementById(`${id}-chart`);
         if (!section || !box) continue;
         charts.push({
+            section,
             box,
             keys,
             withMembers,
@@ -333,4 +355,6 @@ if (typeof document !== 'undefined') {
         // Nothing is asked for until the reader reaches a chart; a hidden section is never near.
         whenNear(section, () => start(withMembers));
     }
+    // weatherViews.js has hidden or shown the sections by the time it says the view changed.
+    document.addEventListener('weatherview', publishRun);
 }
