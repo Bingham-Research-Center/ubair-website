@@ -729,7 +729,7 @@
           "description": "The same towns and passes as hrrr_waypoints, out to 48 hours, from the four HRRR runs a day that go that far (producer ask P13; the file name is John's, 2026-12-05). Read from website 2.1.0 by GET /api/weather-forecast/towns (server/pointRuns.js): the newest hourly run is served for as far as it reaches, then this run's later hours after it, and the page marks the join and names both runs. A run older than 15 hours is not used, and a box without the reader ignores the file. It never replaces the hourly file, which stays exactly as it is.",
           "schedule": {
             "frequency": "10 2,8,14,20 * * *",
-            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Scheduled by the producer on 2026-12-05, to both boxes, once website 2.1.0 was on both: the first file is the 18Z run of that day. The producer notes that under MDT the line moves an hour with the clocks.",
+            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Scheduled by the producer on 2026-12-05, to both boxes, once website 2.1.0 was on both: the first file, the 18Z run of that day, reached both at 20:12Z (105 KB, 17 stations, 49 steps) and the page drew it. The producer notes that under MDT the line moves an hour with the clocks.",
             "timezone": "UTC"
           },
           "filename": {

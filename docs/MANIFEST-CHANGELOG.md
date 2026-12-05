@@ -22,8 +22,8 @@ the producers did on 5 Dec once website 2.1.0 was on both boxes.
   `.dev` and `no_data` on `.com` until the job runs.
 - **Changed:** `hrrr_waypoints` description and notes: the four off-highway towns are in the
   file from the 17Z run of 2026-12-05, on both boxes (ask P31).
-- **Changed:** `hrrr_points48` schedule description: scheduled by the producer on 2026-12-05,
-  first file the 18Z run (ask P13).
+- **Changed:** `hrrr_points48` schedule description: scheduled by the producer on 2026-12-05.
+  The first file, the 18Z run, reached both boxes at 20:12Z and the page drew it (ask P13).
 
 ### Why MINOR
 

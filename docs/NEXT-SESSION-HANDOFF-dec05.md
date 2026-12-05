@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 19:10Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 20:15Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The hour-by-hour record of
@@ -17,17 +17,17 @@ boxes and acted within the hour (§5).**
 | `ops` | 2.1.0, tag `v2.1.0`, release published | `05c565e` (#498, 5 Dec) |
 | www.basinwx.com | 2.1.0, manifest 2.7.1 (`probe.py`: `release matches newest tag v2.1.0`) | `05c565e`, started 5 Dec 18:02Z |
 | `main` | v2.1.0 | `ca3950f` (#501, 5 Dec) |
-| `dev` | 2.1.1-dev (reopened by #502) | `dd1305f`, plus this PR |
+| `dev` | 2.1.1-dev (reopened by #502) | `dd1305f`, plus #504 |
 | www.basinwx.dev | 2.1.1-dev, manifest 2.7.1 | `dd1305f`, started 5 Dec 18:22Z |
 
-- **`.dev` carries everything on `dev` but this PR.** This PR takes the manifest to 2.8.0;
+- **`.dev` carries everything on `dev` but #504.** #504 takes the manifest to 2.8.0;
   `.dev` reports it only after a deploy, which is John's OK of its own, and CHPC waits on that
   number before it schedules the GEFS precipitation file (§5).
 - **The roads preview is down.** `theme.basinwx.dev` answers 502 (idle, as intended), its pm2
   app and worktree are gone, and pm2 runs `regs-alpha` and `basinwx-dev` only. The local
   branch `preview/roads-all` is still there and can go.
 - The suite is 1,652 tests in 106 suites, green: run on the dev box on 5 Dec at `dd1305f`
-  plus this PR (`iconNames.test.js` on its own, with the temporary link it needs).
+  plus #504 (`iconNames.test.js` on its own, with the temporary link it needs).
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's
   call; `public/js/launchBanner.js` lists the five things to delete.
 
@@ -65,10 +65,10 @@ the code map are in [`features/WEATHER-FORECAST-PAGE.md`](features/WEATHER-FOREC
 chart and says that no station is paired with it, the side view still draws the 13 highway
 points, and no request failed.
 
-**The 48-hour join has still been seen only with made-up data.** The first real file is the
-18Z run, due at 20:10Z on 5 Dec; none had arrived at 19:10Z. When one lands, look at the town
-chart on `.dev`: it should run past 18 hours, mark the join and name both runs, and
-`probe.py` should stop reporting `hrrr_points48 no_data`.
+**So has the 48-hour join** (20:15Z on 5 Dec, both boxes, 390 px and 1366 px). The first
+file, the 18Z run, landed at 20:12Z. The town chart runs 47 hours ahead with the join marked
+("from the 11 AM run"), the summary reads "next 47 hours", the side view's hour slider reaches
+48, the off-highway towns get the long run too, and no request failed.
 
 **Copilot posted no review on any PR from #468 to #476**, though the repo is set to have it
 review every push. Whether it is still switched on is worth a look in the GitHub settings.
@@ -88,7 +88,7 @@ review every push. Whether it is still switched on is worth a look in the GitHub
 
 ## 4. What needs John
 
-- **Deploying `.dev` once this PR is merged,** so that it reports manifest 2.8.0, and then the
+- **Deploying `.dev` once #504 is merged,** so that it reports manifest 2.8.0, and then the
   word to CHPC that the GEFS precipitation file can be scheduled (§5).
 - **Three things at CHPC, each in its own repo** (§5): brc-tools #101, clyfar #27, and a Slurm
   job in brc-data-ops.
@@ -122,8 +122,8 @@ review every push. Whether it is still switched on is worth a look in the GitHub
   sidebar's webcams link is dead (ubair.usu.edu is gone) and he asks for a page that shows
   four cameras. Where the job that takes the stills runs, and how old a still may be, are
   open in the issue.
-- **A chance of rain or snow on the page (P32).** The file is declared (manifest 2.8.0, this
-  PR) and no page reads it. A chart from it is new work: which amounts to show is his. What a
+- **A chance of rain or snow on the page (P32).** The file is declared (manifest 2.8.0,
+  #504) and no page reads it. A chart from it is new work: which amounts to show is his. What a
   reader has to handle is in the product's notes in `DATA_MANIFEST.json`: the first day is a
   part day, a day runs 11 pm to 11 pm in winter, and a share is a count of members.
 - **LLM text on the page.** Files reach `.dev` (the newest at 12:27Z on 5 Dec); `.com` has
@@ -146,8 +146,8 @@ As read from the files on both boxes at 18:55Z on 5 Dec, and from CHPC's note of
   US-40 with `route` `us40`, then Altamont, Neola, Tabiona and Bonanza with `off_highway`, a
   null `reference_stid` and the place's own height (P31, done). `split_mountain` is named
   "Jensen" at source. No file carries a `producer` stamp or a wind frame (P26).
-- **The 48-hour file is scheduled** for 02:10, 08:10, 14:10 and 20:10 UTC, to both boxes, with
-  the same 17 stations (P13). First file: the 18Z run at 20:10Z on 5 Dec, not yet seen.
+- **The 48-hour file arrives** at 02:10, 08:10, 14:10 and 20:10 UTC, on both boxes, with the
+  same 17 stations (P13). The first, the 18Z run, landed at 20:12Z on 5 Dec (105 KB).
 - **The five GEFS meteogram PNGs still arrive.** Nothing reads them on either box. Clyfar's
   own job sends them, so stopping them is a Clyfar change (P20).
 - **One GEFS precipitation file is on `.dev`,** sent by hand; no job runs it (P32).
@@ -174,7 +174,7 @@ and the two must never be in the same sent group.
 
 | Where | PR or branch | What | State |
 |---|---|---|---|
-| ubair-website | this PR, `docs/manifest-gefs-precip` | Manifest 2.8.0 declares `gefs_precip`; the two handoffs brought up to 19:10Z | Open |
+| ubair-website | #504 `docs/manifest-gefs-precip` | Manifest 2.8.0 declares `gefs_precip`; the two handoffs brought up to 20:15Z | Open |
 | ubair-website | #451 `feat/outlook-email` | An outlook is emailed once, after a hold | Draft; worktree `~/worktrees/outlook-email` |
 | ubair-website | #419 (issue) | Roads: three data-honesty follow-ups of 20 Nov | Mostly done in v2.0.0 (#452, #455); its last comment says what is left |
 | ubair-website | #401 `quinten-changes` | Quinten's draft | Untouched; conflicts with `dev`. Keep the branch and his authorship |
@@ -211,6 +211,12 @@ Three places, and no others:
   on `.dev` (§4); no page reads it. No job fetches RRFS: one hand-run file from 21 Nov sits on
   `.dev`, read by nothing.
 - **Rain or snow in the town chart:** the town file has no precipitation type.
+- **The town chart names one run twice** for about an hour after each 48-hour file lands. The
+  hourly file and the long file are then the same run (seen with 18Z on 5 Dec), and the source
+  line reads "HRRR model run from Sat 11 AM (18Z) ... the hours from Sun 6 AM on are from the
+  run of Sat 11 AM (18Z), the newest that reaches further", with the join line drawn. True,
+  and odd to read. When both files are one run, `server/pointRuns.js` could say so and the
+  page could leave the line out; whether to is John's call.
 - `views/forecast_data.html` has no route and no link: delete it or route it.
 - `/api/latest` answers `filename: null` for products that are not JSON (outlooks).
 - The two 2024 sample outlooks say 2025 in their text.
