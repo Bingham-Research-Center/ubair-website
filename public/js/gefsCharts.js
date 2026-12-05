@@ -17,7 +17,7 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { NARROW_PX, drawStack, stackLayout } from './chartStack.js';
-import { toFahrenheit, toHectopascals, toInches, toMph, toWattsPerSquareMetre } from './met.js';
+import { inchesToCentimetres, oneDecimal, toFahrenheit, toHectopascals, toInches, toMph, toWattsPerSquareMetre } from './met.js';
 import { modelRunLabel, mountainClock, mountainDay, mountainHour } from './mountainTime.js';
 import { drawAtWidth, svg, ticksBetween } from './svgKit.js';
 import { whenNear } from './whenNear.js';
@@ -27,7 +27,8 @@ const HOUR = 60 * 60 * 1000;
 /** The variables the producer sends, in the order the Forecasters view stacks them. */
 export const GEFS_VARIABLES = Object.freeze([
     { key: 'temp', name: 'temperature', title: 'Temperature (°F)', convert: toFahrenheit, unit: '°F', digits: 0, fromZero: false },
-    { key: 'snow', name: 'snow on the ground', title: 'Snow on the ground (in)', convert: toInches, unit: ' in', digits: 1, fromZero: true },
+    { key: 'snow', name: 'snow on the ground', title: 'Snow on the ground (in)', convert: toInches, unit: ' in', digits: 1, fromZero: true,
+        metric: Object.freeze({ unit: ' cm', convert: inchesToCentimetres }) },
     { key: 'wind', name: 'wind', title: 'Wind speed (mph)', convert: toMph, unit: ' mph', digits: 0, fromZero: true },
     { key: 'mslp', name: 'pressure', title: 'Sea-level pressure (hPa)', convert: toHectopascals, unit: ' hPa', digits: 0, fromZero: false },
     { key: 'solar', name: 'sunshine', title: 'Sunshine reaching the ground (W/m²)', convert: toWattsPerSquareMetre, unit: ' W/m²', digits: 0, fromZero: true },
@@ -148,7 +149,14 @@ export function stepSentence(view, keys, index) {
         if (!variable || !bands || ![bands.p10[index], bands.p50[index], bands.p90[index]].every(Number.isFinite)) continue;
         const [low, middle, high] = [bands.p10[index], bands.p50[index], bands.p90[index]].map((value) => amount(value, variable));
         const range = low === high ? `${low}${variable.unit}` : `${low} to ${high}${variable.unit}`;
-        parts.push(`${variable.name} ${range}${parts.length === 0 ? ' in most runs' : ''}, middle ${middle}${variable.unit}`);
+        // Inches first, then the same three numbers in the metric unit, in brackets.
+        let metric = '';
+        if (variable.metric) {
+            const [lowM, middleM, highM] = [bands.p10[index], bands.p50[index], bands.p90[index]]
+                .map((value) => oneDecimal(variable.metric.convert(value)));
+            metric = ` (${lowM === highM ? lowM : `${lowM} to ${highM}`}${variable.metric.unit}, middle ${middleM}${variable.metric.unit})`;
+        }
+        parts.push(`${variable.name} ${range}${parts.length === 0 ? ' in most runs' : ''}, middle ${middle}${variable.unit}${metric}`);
     }
     const when = `${mountainDay(t)}, ${mountainClock(t)}`;
     return parts.length ? `${when}: ${parts.join('; ')}.` : `${when}: the run has no values for this time.`;

@@ -225,7 +225,14 @@ describe('stackHours: the three panels\' hours', () => {
         // 10 PM is an hour into the run and past; the nearest reading was 35°F at 9:55.
         expect(stackSentence(series, hours, 1)).toBe('Thu 10 PM: forecast 36°F, measured 35°F; wind W 10 mph; no precipitation.');
         expect(stackSentence(series, hours, 2)).toBe('Thu 11 PM: forecast 36°F, measured 35°F; calm; no precipitation.');
-        expect(stackSentence(series, hours, 3)).toBe('12 AM: forecast 34°F, measured 32°F; wind NW 20 mph; 0.10 in of precipitation.');
+        expect(stackSentence(series, hours, 3)).toBe('12 AM: forecast 34°F, measured 32°F; wind NW 20 mph; 0.10 in (2.5 mm) of precipitation.');
+    });
+
+    test('an hour that comes from the older, longer run says so; an hour from the newest run does not', () => {
+        const seam = { fromMs: hours[3].t, initMs: hours[0].t - 5 * HOUR, lineMs: hours[3].t - HOUR / 2 };
+        expect(stackSentence(series, hours, 2, seam)).toBe('Thu 11 PM: forecast 36°F, measured 35°F; calm; no precipitation.');
+        expect(stackSentence(series, hours, 3, seam))
+            .toBe('12 AM: forecast 34°F, measured 32°F; wind NW 20 mph; 0.10 in (2.5 mm) of precipitation. From the Thu 4 PM run.');
     });
 
     test('and leaves out whatever the run does not carry for that hour', () => {

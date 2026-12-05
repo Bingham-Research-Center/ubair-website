@@ -152,7 +152,7 @@ describe('weather forecast page', () => {
         const snow = layerByKey('snowfall_1h_mm');
         expect(snow).toMatchObject({ label: 'Snow since the run began', runningTotal: true });
         expect(SCALES[snow.scale].unit).toBe('in');
-        expect(script).toMatch(/in since this run began, somewhere on the map/);
+        expect(script).toMatch(/snowLabel\(mmToIn\(snowTotal\)\)\} since this run began, somewhere on the map/);
         for (const text of [script, layers]) {
             expect(text).not.toMatch(/sliceFieldForHour\(payload, 'snowfall_1h_mm'/);
         }

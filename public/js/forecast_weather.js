@@ -25,7 +25,7 @@ import {
     rasterise,
     valueAt,
 } from './mapLayers.js';
-import { toMph } from './met.js';
+import { liquidLabel, snowLabel, toMph } from './met.js';
 import { bandRgb, cssRgb, tokenRgb } from './themeColours.js';
 import { firstHourFromNow, modelRunLabel, mountainTime } from './mountainTime.js';
 import { whenNear } from './whenNear.js';
@@ -620,7 +620,18 @@ function updateLegend(layer, scale, values) {
         swatch.className = 'map-legend-swatch';
         swatch.setAttribute('aria-hidden', 'true');
         swatch.style.backgroundColor = cssRgb(bandRgb(band.colour));
-        row.append(swatch, band.label);
+        // A rain or snow band reads "1 to 3 in (2.5 to 7.6 cm)": the metric part is set quieter.
+        const text = document.createElement('span');
+        const cut = scale.metric ? band.label.indexOf(' (') : -1;
+        if (cut > 0) {
+            const metric = document.createElement('span');
+            metric.className = 'map-legend-metric';
+            metric.textContent = band.label.slice(cut);
+            text.append(band.label.slice(0, cut), metric);
+        } else {
+            text.textContent = band.label;
+        }
+        row.append(swatch, text);
         return row;
     }));
     legend.replaceChildren(title, list);
@@ -649,10 +660,10 @@ function updateSpecialConditions(payload) {
         items.push(renderConditionBlock('alert', 'Freezing:', `${Math.round(freezingFraction * 100)}% of the map's grid points are at or below 32°F.`));
     }
     if (mmToIn(snowTotal) >= 1.0) {
-        items.push(renderConditionBlock('alert', 'Snow:', `up to ${mmToIn(snowTotal).toFixed(1)} in since this run began, somewhere on the map.`));
+        items.push(renderConditionBlock('alert', 'Snow:', `up to ${snowLabel(mmToIn(snowTotal))} since this run began, somewhere on the map.`));
     }
     if (maxRain >= 0.5) {
-        items.push(renderConditionBlock('note', 'Rain:', `up to ${mmToIn(maxRain).toFixed(2)} in/hr somewhere on the map.`));
+        items.push(renderConditionBlock('note', 'Rain:', `up to ${liquidLabel(mmToIn(maxRain))} in the hour, somewhere on the map.`));
     }
     if (maxWind >= 10.0) {
         items.push(renderConditionBlock('note', 'Wind:', `up to ${msToMph(maxWind).toFixed(0)} mph somewhere on the map.`));

@@ -117,7 +117,8 @@ function weatherRows(measurements, units, imperial) {
     const snow = measurements['Snow Depth'];
     if (hasValue(snow)) {
         const mm = toMillimetres(snow, units['Snow Depth']);
-        if (mm !== null) rows.push(['Snow depth', imperial ? `${formatNumber(mm / 25.4)} in` : `${formatNumber(mm / 10)} cm`]);
+        // Inches first, with the metric depth in brackets; the metric display gives centimetres alone.
+        if (mm !== null) rows.push(['Snow depth', imperial ? `${formatNumber(mm / 25.4)} in (${formatNumber(mm / 10)} cm)` : `${formatNumber(mm / 10)} cm`]);
     }
 
     return rows;

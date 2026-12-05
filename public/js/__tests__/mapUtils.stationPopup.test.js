@@ -28,7 +28,7 @@ describe('createStationPopup', () => {
             'NOx: 4.8 ppb',
             'Temperature: 33 °F',
             'Wind: WNW 5 mph',
-            'Snow depth: 0 in'
+            'Snow depth: 0 in (0 cm)'
         ]);
     });
 
@@ -107,7 +107,7 @@ describe('createStationPopup for a quiet station', () => {
             }]
         });
         expect(html).toContain('<h4 class="station-popup-sub">Dinosaur NM co-op</h4>');
-        expect(rows(html)).toEqual(['Ozone: 34 ppb Good', 'Snow depth: 0 in']);
+        expect(rows(html)).toEqual(['Ozone: 34 ppb Good', 'Snow depth: 0 in (0 cm)']);
         expect(html).toContain('Snow depth is a once-a-day report.');
     });
 
@@ -115,7 +115,7 @@ describe('createStationPopup for a quiet station', () => {
         const html = createStationPopup('Altamont', { 'Snow Depth': 101.6 }, {
             units: UNITS, observedAt: '2026-11-12T10:00:00Z', shownAt: { 'Snow Depth': '2026-11-12T10:00:00Z' }, now: NOW
         });
-        expect(rows(html)).toEqual(['Snow depth: 4.0 in']);
+        expect(rows(html)).toEqual(['Snow depth: 4.0 in (10 cm)']);
         expect(html).not.toContain('once-a-day');
     });
 });

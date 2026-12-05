@@ -42,6 +42,28 @@ export function toMillimetres(value, unit) {
     return null;
 }
 
+// ── Amounts as the site prints them ───────────────────────────────────────────────────────
+// John's rule (5 Dec 2026), for every page: inches first, the metric amount in brackets, and
+// never more than one decimal place for snow. Liquid keeps hundredths of an inch, as the
+// Weather Service reports it: at one decimal nearly every hourly amount would read "0.0".
+
+const MM_PER_INCH = 25.4;
+/** A number to at most one decimal place: "4.6", "12", never "12.0". */
+export const oneDecimal = (value) => value.toFixed(1).replace(/\.0$/, '').replace(/^-0$/, '0');
+
+/** Rain, or snow as melted water, from inches: "0.05 in (1.3 mm)". Null for no number. */
+export function liquidLabel(inches) {
+    return Number.isFinite(inches) ? `${inches.toFixed(2)} in (${oneDecimal(inches * MM_PER_INCH)} mm)` : null;
+}
+
+/** Snow depth or snowfall, from inches: "4.6 in (11.7 cm)". Null for no number. */
+export function snowLabel(inches) {
+    return Number.isFinite(inches) ? `${oneDecimal(inches)} in (${oneDecimal((inches * MM_PER_INCH) / 10)} cm)` : null;
+}
+
+export const inchesToMillimetres = (inches) => inches * MM_PER_INCH;
+export const inchesToCentimetres = (inches) => (inches * MM_PER_INCH) / 10;
+
 /** A depth or an amount in inches, from any length toMillimetres knows. */
 export function toInches(value, unit) {
     const mm = toMillimetres(value, unit);

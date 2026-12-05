@@ -115,6 +115,13 @@
     stroke-dasharray: 3 3;
 }
 
+/* Where one model run gives way to another. */
+.chart-seam {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 1 4;
+}
+
 .chart-cursor {
     stroke: var(--color-text);
     stroke-width: 1;

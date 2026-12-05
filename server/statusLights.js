@@ -612,7 +612,8 @@ const aboutInches = (inches) => {
     for (const threshold of [NEW_SNOW_AMBER_IN, NEW_SNOW_RED_IN]) {
         if (inches < threshold && shown >= threshold) shown = threshold - 0.5;
     }
-    return `${shown} in`;
+    // Inches first, the metric depth after it in brackets. "About", so whole centimetres.
+    return `${shown} in (${Math.round(shown * 2.54)} cm)`;
 };
 const gustMph = (mph) => {
     let shown = Math.round(mph);

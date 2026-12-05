@@ -11,8 +11,9 @@
 
 import { getCardinalDirection } from './mapUtils.js';
 import { SCALES, bandIndex, legendBands } from './mapLayers.js';
-import { toFahrenheit, toMillimetres, toMph } from './met.js';
+import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
 import { firstHourFromNow, mountainTime } from './mountainTime.js';
+import { fromOlderRun, olderRunName, runSeam } from './runSeam.js';
 import { drawAtWidth, linear, svg, svgText, ticksBetween } from './svgKit.js';
 import { bandRgb, cssRgb } from './themeColours.js';
 import { displayName, onHighway } from './weatherPlaces.js';
@@ -76,7 +77,7 @@ export function pointSentence(point, values) {
     const wind = values.windMph === null ? null
         : (Math.round(values.windMph) === 0 ? 'calm' : `wind ${values.windFrom ? `${values.windFrom} ` : ''}${Math.round(values.windMph)} mph`);
     const precip = values.precipIn === null ? null
-        : (values.precipIn >= WET_INCHES ? `${values.precipIn.toFixed(2)} in of precipitation in the hour` : 'no precipitation');
+        : (values.precipIn >= WET_INCHES ? `${liquidLabel(values.precipIn)} of precipitation in the hour` : 'no precipitation');
     return `${where}: ${[`${Math.round(values.tempF)}°F`, wind, precip].filter(Boolean).join(', ')}.`;
 }
 
@@ -254,7 +255,10 @@ function draw(width) {
     const time = run.valid_times?.[hourIndex];
     if (label && time) {
         const on = hourIndex - fromHour;
-        label.textContent = `${mountainTime(Date.parse(time), Date.now())} (${on <= 0 ? 'the hour under way' : `${on} hour${on === 1 ? '' : 's'} on`})`;
+        // An hour past the end of the newest run comes from the older, longer one, and says so.
+        const seam = runSeam(run);
+        const older = fromOlderRun(seam, Date.parse(time)) ? `, from ${olderRunName(seam, Date.now())}` : '';
+        label.textContent = `${mountainTime(Date.parse(time), Date.now())} (${on <= 0 ? 'the hour under way' : `${on} hour${on === 1 ? '' : 's'} on`}${older})`;
     }
 }
 
@@ -285,8 +289,10 @@ export function showProfile(forecast) {
     run = forecast;
     const times = Array.isArray(forecast.valid_times) ? forecast.valid_times : [];
     fromHour = firstHourFromNow(times, Date.now());
-    // A refresh of the same run keeps the hour the reader chose, unless it has slipped into the past.
+    // A refresh of the same run keeps the hour the reader chose, unless it has slipped into the
+    // past, or past the end of a run that no longer has a longer one after it.
     if (!sameRun || hourIndex < fromHour) hourIndex = fromHour;
+    hourIndex = Math.min(hourIndex, Math.max(fromHour, times.length - 1));
     if (slider) {
         slider.min = String(fromHour);
         slider.max = String(Math.max(fromHour, times.length - 1));

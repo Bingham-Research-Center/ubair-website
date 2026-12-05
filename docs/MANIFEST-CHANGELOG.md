@@ -1,5 +1,29 @@
 # Data Manifest Change Log
 
+## Version 2.7.1 (2026-12-05)
+
+### Type: Patch - The 48-hour point file is read; no schema change
+
+**Summary:** website 2.1.0 reads `hrrr_points48`. Nothing about the file changes.
+
+### Changes Made
+
+- **Changed:** `forecasts.products.hrrr_points48.description` and notes: `GET
+  /api/weather-forecast/towns` serves the newest hourly run and, after its last hour, this
+  run's later hours (`server/pointRuns.js`). The page marks the join and names both runs. A
+  run older than 15 hours is not used.
+- **Added, as a note:** the join is by station id and by variable, so a station missing from
+  this file, or a unit spelled differently from the hourly file's, is a gap on the chart.
+
+### Why PATCH
+
+Descriptions only.
+
+### For the producers
+
+The 48-hour file can be scheduled once a site that reads it is deployed. A box that does not
+have the reader yet ignores the file: nothing breaks if it arrives early.
+
 ## Version 2.7.0 (2026-12-05)
 
 ### Type: Minor - A `route` on each town-forecast point; the 48-hour point file declared; what the map file now carries
