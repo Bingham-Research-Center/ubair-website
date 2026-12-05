@@ -9,14 +9,16 @@
    Tokens only: this file's style-ratchet ceiling is zero. */
 
 .basin-profile,
-.snow-level {
+.snow-level,
+.gefs-charts {
     margin-bottom: 2rem;
     padding: 1.5rem;
     --pane-tab-inset: 1.5rem;
 }
 
 .basin-profile .section-header,
-.snow-level .section-header {
+.snow-level .section-header,
+.gefs-charts .section-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -26,7 +28,8 @@
 }
 
 .basin-profile h2,
-.snow-level h2 {
+.snow-level h2,
+.gefs-charts h2 {
     margin: 0;
     color: var(--color-text);
     font-size: 1.35rem;
@@ -344,6 +347,51 @@
     letter-spacing: 0.1rem;
 }
 
+/* ── The GEFS ensemble ───────────────────────────────────────────────────────────────── */
+
+.gefs-chart svg {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+}
+
+/* The range of the model runs: the forecast colour, mostly see-through, under the median line. */
+.gefs-band {
+    fill: var(--color-accent);
+    fill-opacity: 0.2;
+    stroke: none;
+}
+
+/* One model run: thin and faint, so thirty-one of them read as a spread, not as thirty-one lines. */
+.gefs-member {
+    fill: none;
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-opacity: 0.3;
+    stroke-linejoin: round;
+}
+
+.gefs-key-band {
+    position: relative;
+    width: 1.5rem;
+    height: 0.7rem;
+}
+
+.gefs-key-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-accent);
+    opacity: 0.2;
+}
+
+.gefs-key-member {
+    width: 1.5rem;
+    height: 0;
+    border-top: 1px solid var(--color-text-muted);
+    opacity: 0.6;
+}
+
 /* ── Snow level, hour by hour ────────────────────────────────────────────────────────── */
 
 /* Holds its height while the forecast loads. */
@@ -514,7 +562,8 @@
 
 @media screen and (max-width: 480px) {
     .basin-profile,
-    .snow-level {
+    .snow-level,
+    .gefs-charts {
         padding: 1rem;
         --pane-tab-inset: 1rem;
     }

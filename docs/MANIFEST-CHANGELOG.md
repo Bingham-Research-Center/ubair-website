@@ -1,5 +1,27 @@
 # Data Manifest Change Log
 
+## Version 2.6.1 (2026-12-04)
+
+### Type: Patch - The GEFS percentiles and members are read by a page; no schema change
+
+**Summary:** `/forecast_weather` draws the GEFS ensemble itself from website 2.1.0, so the two
+GEFS weather products are no longer "sent but unread". Nothing a producer sends changes.
+
+### Changes Made
+
+- **Changed:** `forecasts.products.gefs_weather_percentiles.description` says what reads it
+  (`public/js/gefsCharts.js`, through `GET /api/weather-forecast/gefs`) and that a run older
+  than 30 hours is not shown.
+- **Changed:** `forecasts.products.gefs_weather_members`: `sentButUnread` is removed and
+  `fieldsRead` added. The Forecasters view draws each member as a line behind the band.
+- **Not changed:** the `images` meteogram PNGs are still declared. The website stops reading
+  them in 2.1.0; the producers can stop sending them once that release is on basinwx.com
+  (producer ask P20).
+
+### Why PATCH
+
+Descriptions only. No name, field, unit or schedule changes, and no producer has to act.
+
 ## Version 2.6.0 (2026-12-01)
 
 ### Type: Minor - An ozone outlook is checked against its template at upload; no outlook issued last season is refused

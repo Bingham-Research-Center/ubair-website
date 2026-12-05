@@ -1,12 +1,11 @@
-// Weather forecast page: the HRRR forecast map, and the GEFS ensemble charts on the
-// Forecasters view. The hazards pane and the town forecasts above them are weatherHazards.js
-// and townForecast.js; which sections a view shows is weatherViews.js.
+// Weather forecast page: the HRRR forecast map. The hazards pane and the town forecasts above
+// it are weatherHazards.js and townForecast.js, the GEFS charts are gefsCharts.js, and which
+// sections a view shows is weatherViews.js.
 //
 // Nothing here loads until it is wanted. The map's model run is 1.5 MB (about 145 KB on the
 // wire), so it is fetched when the reader scrolls to the map, which is only on the Industry
 // and Forecasters views: a hidden section is never "near", so the Public view never asks for
-// it. The ensemble charts load the same way. Times are Mountain time, with the model's own UTC
-// hour beside a run.
+// it. Times are Mountain time, with the model's own UTC hour beside a run.
 //
 // The map draws one layer as colour bands, like a contour map, with a time slider under it.
 // What a layer is and how it is worked out is mapLayers.js; this file fetches, draws and
@@ -29,10 +28,9 @@ import {
 import { toMph } from './met.js';
 import { bandRgb, cssRgb, tokenRgb } from './themeColours.js';
 import { firstHourFromNow, modelRunLabel, mountainTime } from './mountainTime.js';
+import { whenNear } from './whenNear.js';
 
-const API_IMAGES = '/api/static/images';
 const API_FORECASTS = '/api/static/forecasts';
-const GEFS_VARIABLES = ['temp', 'wind', 'mslp', 'snow', 'solar'];
 const HRRR_INDEX_FILE = 'forecast_hrrr_surface_layers_index.json';
 const HRRR_RUN_PREFIX = 'forecast_hrrr_surface_layers_';
 
@@ -55,11 +53,6 @@ let weatherMap;
 let fieldOverlay;
 let windLayerGroup;
 
-let allMeteograms = [];
-let currentModel = 'GEFS';
-let currentInitTime = null;
-let currentVariable = 'temp';
-
 const surfaceState = {
     cache: new Map(),
     runs: [],
@@ -76,22 +69,6 @@ const surfaceState = {
     playMs: PLAY_MS
 };
 
-// Run `start` once, the first time `element` comes within a short scroll of the viewport.
-function whenNear(element, start) {
-    if (!element) return;
-    if (typeof IntersectionObserver === 'undefined') {
-        start();
-        return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-        if (entries.some(entry => entry.isIntersecting)) {
-            observer.disconnect();
-            start();
-        }
-    }, { rootMargin: '200px 0px' });
-    observer.observe(element);
-}
-
 let mapStarted = false;
 async function startMap() {
     if (mapStarted) return;
@@ -100,18 +77,8 @@ async function startMap() {
     await initializeSurfaceForecasts();
 }
 
-let meteogramsStarted = false;
-function startMeteograms() {
-    if (meteogramsStarted) return;
-    meteogramsStarted = true;
-    initializeMeteograms();
-    setupMeteogramTabs();
-    setupFullscreen();
-}
-
 document.addEventListener('DOMContentLoaded', function() {
     whenNear(document.getElementById('weather-map-section'), startMap);
-    whenNear(document.getElementById('ensemble-charts'), startMeteograms);
 });
 
 // A change of view (weatherViews.js) shows or hides the map's section.
@@ -234,210 +201,6 @@ function createFieldOverlay() {
     });
     return new FieldOverlay();
 }
-
-// ============================================
-// METEOGRAM SECTION
-// ============================================
-
-async function initializeMeteograms() {
-    try {
-        const response = await fetch('/api/filelist/images');
-        if (!response.ok) {
-            showMeteogramError('Unable to fetch image list');
-            return;
-        }
-
-        const files = await response.json();
-        const imageList = Array.isArray(files) ? files : (files.files || []);
-
-        allMeteograms = imageList.filter(f =>
-            f.includes('meteogram_UB-repr') && f.endsWith('_GEFS.png')
-        );
-
-        if (allMeteograms.length === 0) {
-            showMeteogramError('No GEFS meteogram data available yet');
-            return;
-        }
-
-        const initTimes = extractInitTimes(allMeteograms);
-        if (initTimes.length === 0) {
-            showMeteogramError('No valid init times found');
-            return;
-        }
-
-        populateInitTimeDropdown(initTimes);
-        currentInitTime = initTimes[0];
-        setupMeteogramControls();
-        renderCurrentMeteogram();
-    } catch (error) {
-        console.error('Error initializing meteograms:', error);
-        showMeteogramError('Error loading meteogram data');
-    }
-}
-
-function extractInitTime(filename) {
-    const match = filename.match(/(\d{8}-\d{4})/);
-    return match ? match[1] : null;
-}
-
-function extractInitTimes(files) {
-    const times = new Set();
-    files.forEach(f => {
-        const time = extractInitTime(f);
-        if (time) times.add(time);
-    });
-    return Array.from(times).sort().reverse();
-}
-
-function formatInitTime(initTime) {
-    if (!initTime) return 'Unknown';
-    const [date, time] = initTime.split('-');
-    const month = parseInt(date.slice(4, 6), 10) - 1;
-    const day = parseInt(date.slice(6, 8), 10);
-    const hour = time.slice(0, 2);
-    const minute = time.slice(2, 4);
-
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${monthNames[month]} ${day}, ${hour}:${minute} UTC`;
-}
-
-function populateInitTimeDropdown(initTimes) {
-    const dropdown = document.getElementById('meteogram-inittime');
-    if (!dropdown) return;
-
-    dropdown.innerHTML = '';
-    initTimes.forEach(time => {
-        const option = document.createElement('option');
-        option.value = time;
-        option.textContent = formatInitTime(time);
-        dropdown.appendChild(option);
-    });
-}
-
-function setupMeteogramControls() {
-    const modelDropdown = document.getElementById('model-selector');
-    if (modelDropdown) {
-        modelDropdown.addEventListener('change', (e) => {
-            currentModel = e.target.value;
-            renderCurrentMeteogram();
-        });
-    }
-
-    const initTimeDropdown = document.getElementById('meteogram-inittime');
-    if (initTimeDropdown) {
-        initTimeDropdown.addEventListener('change', (e) => {
-            currentInitTime = e.target.value;
-            renderCurrentMeteogram();
-        });
-    }
-}
-
-function renderCurrentMeteogram() {
-    const container = document.getElementById('meteogram-current');
-    if (!container) return;
-
-    const filtered = allMeteograms.filter(f =>
-        f.includes(currentInitTime) && f.includes(currentModel)
-    );
-    const img = filtered.find(f => f.includes(`_${currentVariable}_`));
-
-    if (img) {
-        container.innerHTML = `
-            <img
-                src="${API_IMAGES}/${img}"
-                alt="${currentVariable} meteogram"
-                class="meteogram-img"
-                loading="lazy"
-                onclick="openFullscreen(this.src)"
-                onerror="this.parentElement.innerHTML='<div class=\\'chart-error\\'><i class=\\'fas fa-exclamation-triangle\\'></i><p>Image failed to load</p></div>'"
-            />
-        `;
-    } else {
-        container.innerHTML = `
-            <div class="chart-no-data">
-                <i class="fas fa-cloud-sun"></i>
-                <p>No data available for ${currentVariable}</p>
-            </div>
-        `;
-    }
-}
-
-function showMeteogramError(message) {
-    const container = document.getElementById('meteogram-current');
-    if (container) {
-        container.innerHTML = `
-            <div class="chart-no-data">
-                <i class="fas fa-exclamation-circle"></i>
-                <p>${message}</p>
-            </div>
-        `;
-    }
-}
-
-function setupMeteogramTabs() {
-    const tabs = document.querySelectorAll('.meteogram-tab');
-    tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            tabs.forEach(t => t.classList.remove('active'));
-            tab.classList.add('active');
-            currentVariable = tab.dataset.variable;
-            renderCurrentMeteogram();
-        });
-    });
-}
-
-// ============================================
-// FULLSCREEN
-// ============================================
-
-function setupFullscreen() {
-    const fullscreenBtn = document.getElementById('fullscreen-btn');
-    const modal = document.getElementById('meteogram-modal');
-    const modalClose = document.getElementById('modal-close');
-
-    if (fullscreenBtn) {
-        fullscreenBtn.addEventListener('click', () => {
-            const img = document.querySelector('#meteogram-current .meteogram-img');
-            if (img) openFullscreen(img.src);
-        });
-    }
-
-    if (modalClose) {
-        modalClose.addEventListener('click', closeFullscreen);
-    }
-
-    if (modal) {
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) closeFullscreen();
-        });
-    }
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeFullscreen();
-    });
-}
-
-function openFullscreen(src) {
-    const modal = document.getElementById('meteogram-modal');
-    const content = document.getElementById('modal-content');
-
-    if (modal && content) {
-        content.innerHTML = `<img src="${src}" alt="Meteogram fullscreen" />`;
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
-    }
-}
-
-function closeFullscreen() {
-    const modal = document.getElementById('meteogram-modal');
-    if (modal) {
-        modal.classList.remove('active');
-        document.body.style.overflow = '';
-    }
-}
-
-window.openFullscreen = openFullscreen;
-window.closeFullscreen = closeFullscreen;
 
 // ============================================
 // HRRR SURFACE FORECASTS

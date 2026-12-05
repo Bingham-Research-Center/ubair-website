@@ -367,7 +367,8 @@ the manifest, but do not leave them disagreeing. Since website 1.7.9 and manifes
   once nothing has arrived for 7 days. Within those 7 days a missed run is stale as usual.
 - **Files that match no listed product** are named under `undeclared`. Since manifest 2.5.0
   that is only the hand-run RRFS draft; Clyfar's clustering summary, GEFS weather percentiles
-  and members are declared (the members as `sentButUnread`).
+  and members are declared (the members were `sentButUnread` until 2.6.1; the weather page reads
+  both since website 2.1.0).
 - The crontab on notchpeak1 runs in Mountain time (no `CRON_TZ`). Only the interval between
   fires is used, so the offset does not matter here.
 
