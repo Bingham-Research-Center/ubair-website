@@ -212,9 +212,21 @@ body[data-page-type="roads"] .camera-popup h4 {
     text-align: left;
 }
 
+/* On a phone the controls and the summary sit above and below the map, not on it: over it
+   they hid about 70% of the map (#71). The map stays shorter than the screen so a thumb can
+   scroll past it. */
 @media (max-width: 768px) {
-    body[data-page-type="roads"] .map-container-fullscreen { height: max(680px, 80svh); }
-    .roads-map-control-cluster { inset: 8px 8px auto; gap: 8px; padding: 8px; }
+    body[data-page-type="roads"] .map-container-fullscreen {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        height: auto;
+        overflow: visible;
+        border: 0;
+    }
+    body[data-page-type="roads"] .road-network-map { height: 60svh; min-height: 22rem; }
+    .roads-map-control-cluster { position: relative; inset: auto; order: -1; gap: 8px; padding: 8px; }
+    .roads-map-control-cluster .hrrr-map-hour-control[aria-disabled="true"] { display: none; }
     .roads-map-control-cluster .hrrr-map-controls { width: 100%; gap: 8px; }
     .roads-map-control-cluster .hrrr-map-control-group { width: 100%; }
     .roads-map-control-cluster :is(.hrrr-map-toggle, .hrrr-map-hours) { width: 100%; }
@@ -224,7 +236,7 @@ body[data-page-type="roads"] .camera-popup h4 {
     .roads-map-actions button { width: 100%; }
     .roads-map-control-cluster :is(button, .leaflet-control-zoom a) { min-height: 44px; padding-inline: 5px; }
     .roads-map-control-cluster .leaflet-control-zoom a { flex: 1; }
-    body[data-page-type="roads"] .conditions-overlay { bottom: 30px; padding: 8px; }
+    body[data-page-type="roads"] .conditions-overlay { position: static; transform: none; width: auto; padding: 8px; }
     body[data-page-type="roads"] .condition-cards-horizontal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     body[data-page-type="roads"] .condition-card-compact { min-width: 0; }
     body[data-page-type="roads"] .card-data .value { white-space: normal; }
