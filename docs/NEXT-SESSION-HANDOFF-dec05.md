@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 20:15Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 20:45Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The hour-by-hour record of
@@ -9,7 +9,8 @@ the v2.0.0 and v2.0.1 trains is in this file's history (`NEXT-SESSION-HANDOFF-de
 ## 1. Where things stand
 
 **The v2.1.0 train is finished: `ops`, basinwx.com and `main` all carry it, and `dev` is
-reopened at 2.1.1-dev with Michael's eight roads fixes. CHPC was told that 2.1.0 is on both
+reopened at 2.1.1-dev with Michael's eight roads fixes, manifest 2.8.0 and one weather-page
+fix. CHPC was told that 2.1.0 is on both
 boxes and acted within the hour (§5).**
 
 | | Version | Commit |
@@ -17,17 +18,16 @@ boxes and acted within the hour (§5).**
 | `ops` | 2.1.0, tag `v2.1.0`, release published | `05c565e` (#498, 5 Dec) |
 | www.basinwx.com | 2.1.0, manifest 2.7.1 (`probe.py`: `release matches newest tag v2.1.0`) | `05c565e`, started 5 Dec 18:02Z |
 | `main` | v2.1.0 | `ca3950f` (#501, 5 Dec) |
-| `dev` | 2.1.1-dev (reopened by #502) | `dd1305f`, plus #504 |
-| www.basinwx.dev | 2.1.1-dev, manifest 2.7.1 | `dd1305f`, started 5 Dec 18:22Z |
+| `dev` | 2.1.1-dev (reopened by #502) | `6de59b8` (#505, 5 Dec) |
+| www.basinwx.dev | 2.1.1-dev, manifest 2.8.0 | `6de59b8`, started 5 Dec 20:40Z |
 
-- **`.dev` carries everything on `dev` but #504.** #504 takes the manifest to 2.8.0;
-  `.dev` reports it only after a deploy, which is John's OK of its own, and CHPC waits on that
-  number before it schedules the GEFS precipitation file (§5).
+- **`.dev` carries everything on `dev`,** and has reported manifest 2.8.0 since 20:40Z on
+  5 Dec: the number CHPC waits on before it schedules the GEFS precipitation file (§5).
+  basinwx.com reports 2.7.1 until 2.1.1 is released.
 - **The roads preview is down.** `theme.basinwx.dev` answers 502 (idle, as intended), its pm2
   app and worktree are gone, and pm2 runs `regs-alpha` and `basinwx-dev` only. The local
   branch `preview/roads-all` is still there and can go.
-- The suite is 1,652 tests in 106 suites, green: run on the dev box on 5 Dec at `dd1305f`
-  plus #504 (`iconNames.test.js` on its own, with the temporary link it needs).
+- The suite is 1,654 tests in 106 suites, green: run on the dev box on 5 Dec at `6de59b8`.
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's
   call; `public/js/launchBanner.js` lists the five things to delete.
 
@@ -41,8 +41,12 @@ boxes and acted within the hour (§5).**
 5. #502 reopened `dev` at 2.1.1-dev; the eight roads PRs merged after it (18:11Z to 18:19Z);
    `.dev` restarted on `dd1305f` at 18:22Z.
 6. CHPC was told once prod was deployed, and answered within the hour (§5).
+7. #504 (manifest 2.8.0) and #505 (the town chart's one-run case, §2) merged at 20:40Z;
+   `.dev` restarted on `6de59b8` at 20:40Z, and the weather page loaded at 390 px and 1366 px
+   with no failed request, console error or sideways scroll.
 
-**2.1.1 is not released.** The roads fixes and #491 (below) reach basinwx.com with it: a strip
+**2.1.1 is not released.** The roads fixes, #491 (below), manifest 2.8.0 and #505 reach
+basinwx.com with it: a strip
 PR, a promotion PR and a prod deploy, each John's OK by number.
 
 ## 2. What is in v2.1.0: the weather page redesign
@@ -70,6 +74,12 @@ file, the 18Z run, landed at 20:12Z. The town chart runs 47 hours ahead with the
 ("from the 11 AM run"), the summary reads "next 47 hours", the side view's hour slider reaches
 48, the off-highway towns get the long run too, and no request failed.
 
+**When both files are the same run, the page names it once** (#505, on `.dev`, not on
+basinwx.com). From when a 48-hour file lands until the next hourly file does, about 40
+minutes four times a day, the chart used to draw the join and name one run twice. It now has
+no line and reads as any single run does; the chart still reaches 48 hours. Seen on `.dev`
+with the real 18Z files at 20:41Z on 5 Dec.
+
 **Copilot posted no review on any PR from #468 to #476**, though the repo is set to have it
 review every push. Whether it is still switched on is worth a look in the GitHub settings.
 
@@ -88,8 +98,10 @@ review every push. Whether it is still switched on is worth a look in the GitHub
 
 ## 4. What needs John
 
-- **Deploying `.dev` once #504 is merged,** so that it reports manifest 2.8.0, and then the
-  word to CHPC that the GEFS precipitation file can be scheduled (§5).
+- **The word to CHPC that the GEFS precipitation file can be scheduled** (§5): `.dev` reports
+  manifest 2.8.0.
+- **His next subject, in his words (5 Dec):** "clyfar heatmap rendering versus current pngs".
+  Nothing is built or decided.
 - **Three things at CHPC, each in its own repo** (§5): brc-tools #101, clyfar #27, and a Slurm
   job in brc-data-ops.
 - **Three calls in Michael's roads PRs went in as built** when the PRs merged on 5 Dec, and
@@ -116,7 +128,8 @@ review every push. Whether it is still switched on is worth a look in the GitHub
   left off the chart. My number, his to change.
 - **Deleting merged branches on GitHub**, his OK by name: `feat/weather-route-field`,
   `feat/weather-long-run`, `docs/claude-md-tidy`, `chore/strip-dev-2.1.0`,
-  `docs/closeout-dec05`, `chore/reopen-dev-2.1.1`. Michael's eight `fix/roads-*` branches are
+  `docs/closeout-dec05`, `chore/reopen-dev-2.1.1`, `docs/manifest-gefs-precip`,
+  `fix/town-chart-one-run`. Michael's eight `fix/roads-*` branches are
   merged too; they are his.
 - **#500, Seth's request for a webcams page** (it was PR #497, which changed no file): the
   sidebar's webcams link is dead (ubair.usu.edu is gone) and he asks for a page that shows
@@ -157,7 +170,7 @@ As read from the files on both boxes at 18:55Z on 5 Dec, and from CHPC's note of
 | Repo | What | Why it waits on him |
 |---|---|---|
 | **brc-tools** | Merge PR #101 (`9c2c6cf`): the GEFS precipitation method and its exporter, `scripts/export_gefs_basin_precip.py` | It is the code the job below runs. The website asks no change to its file: all nine of its answers were checked against the real file |
-| **brc-data-ops** | Write and schedule the Slurm job for that exporter (backlog row O12; the repo has no `slurm/` yet), sending to both hosts | A run is 12 to 15 minutes and about 4,000 byte-range requests: never on a login node. **Schedule it only once `.dev` reports manifest 2.8.0**, then send the website the cron line so a patch can declare it as `frequency` |
+| **brc-data-ops** | Write and schedule the Slurm job for that exporter (backlog row O12; the repo has no `slurm/` yet), sending to both hosts | A run is 12 to 15 minutes and about 4,000 byte-range requests: never on a login node. **`.dev` has reported manifest 2.8.0 since 20:40Z on 5 Dec, so it can be scheduled**; then send the website the cron line so a patch can declare it as `frequency` |
 | **clyfar** | Decide on PR #27 (draft): it stops the five meteogram PNGs at upload, with a test. Then pull the checkout CHPC runs | Clyfar is frozen, so a merge there is his call. Leaving it costs only disk: five PNGs a run on each box |
 | **brc-data-ops** | Answer one question about the 48-hour cron line | CHPC's note says the line "moves an hour with the clocks" under MDT. If that is an hour earlier by UTC, the job starts about 70 minutes after the run, before the 48th hour is on S3 (105 to 117 minutes). What it sends then should be known before March |
 
@@ -174,7 +187,6 @@ and the two must never be in the same sent group.
 
 | Where | PR or branch | What | State |
 |---|---|---|---|
-| ubair-website | #504 `docs/manifest-gefs-precip` | Manifest 2.8.0 declares `gefs_precip`; the two handoffs brought up to 20:15Z | Open |
 | ubair-website | #451 `feat/outlook-email` | An outlook is emailed once, after a hold | Draft; worktree `~/worktrees/outlook-email` |
 | ubair-website | #419 (issue) | Roads: three data-honesty follow-ups of 20 Nov | Mostly done in v2.0.0 (#452, #455); its last comment says what is left |
 | ubair-website | #401 `quinten-changes` | Quinten's draft | Untouched; conflicts with `dev`. Keep the branch and his authorship |
@@ -184,11 +196,13 @@ and the two must never be in the same sent group.
 | brc-ffion | #2 `feat/bundle-1.2.0` | The outlook written from a digest | Open |
 
 Merged on 5 Dec and no longer open: Michael's eight roads fixes (#477, #478, #491 to #496),
-on `dev` and `.dev`, for 2.1.1.
+#504 (manifest 2.8.0) and #505 (the town chart's one-run case), all on `dev` and `.dev`, for
+2.1.1.
 
 Local-only branches kept on purpose: `preview/theme` (the look switcher, #355) and
-`rebased/feature/braxton-sports`. Left over and safe to remove: the worktree
-`~/worktrees/closeout` (its PR, #499, is merged) and the branch `preview/roads-all`.
+`rebased/feature/braxton-sports`. Left over and safe to remove: the worktrees
+`~/worktrees/closeout` and `~/worktrees/manifest-gefs-precip` (their PRs, #499 and #504, are
+merged) and the branch `preview/roads-all`.
 
 ## 7. Where outstanding work lives
 
@@ -211,12 +225,6 @@ Three places, and no others:
   on `.dev` (§4); no page reads it. No job fetches RRFS: one hand-run file from 21 Nov sits on
   `.dev`, read by nothing.
 - **Rain or snow in the town chart:** the town file has no precipitation type.
-- **The town chart names one run twice** for about an hour after each 48-hour file lands. The
-  hourly file and the long file are then the same run (seen with 18Z on 5 Dec), and the source
-  line reads "HRRR model run from Sat 11 AM (18Z) ... the hours from Sun 6 AM on are from the
-  run of Sat 11 AM (18Z), the newest that reaches further", with the join line drawn. True,
-  and odd to read. When both files are one run, `server/pointRuns.js` could say so and the
-  page could leave the line out; whether to is John's call.
 - `views/forecast_data.html` has no route and no link: delete it or route it.
 - `/api/latest` answers `filename: null` for products that are not JSON (outlooks).
 - The two 2024 sample outlooks say 2025 in their text.
