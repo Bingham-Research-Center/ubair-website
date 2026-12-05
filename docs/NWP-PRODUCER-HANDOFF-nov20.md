@@ -34,7 +34,7 @@ A-numbers are the old ledger's (§10).
 | **P6** | The hub pushes aircraft products to `aircraft` (§6) | Never sent: no `aircraft` directory on either box. The Linode's hostname prints `localhost` and both boxes accept `.chpc.utah.edu` only, so it needs a real hostname and `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,<name>` in each box's `.env` (prod: John, as root), then a restart | today | website #412 |
 | **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Not started; after 2.0.0 | carried | website #413 |
 | **P4** (year-round) | GEFS percentiles **and member files** outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March. **Since website 2.1.0 the weather page draws both** (the band from the percentiles, the 31 lines from the members: §11), so when they stop the GEFS charts on `/forecast_weather` say "unavailable" and draw nothing | 4 Dec | O12; website #409 |
-| **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | Open. Waypoints still 19 hourly steps, `road-forecast` 12. **This is what would lengthen the side view "Across the Basin" and the town chart** (§11): both are written to take a run of any length and show 18 hours only because that is what arrives | 4 Dec | — |
+| **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | Open. Waypoints still 19 hourly steps, `road-forecast` 12. **This is what would lengthen the side view "Across the Basin" and the town chart** (§11): both are written to take a run of any length and show 18 hours only because that is what arrives. **The site reads the newest run only**, so the long runs need a file name of their own first (§11) | 5 Dec | — |
 | **P11 / R2** | Surface layers every hour, newest run only | **Open on CHPC, one crontab line.** The manifest has declared hourly since 2.5.0, but bundles of three runs still land every six hours (07:47, 13:47, 19:47, 01:47Z on 30 Nov–1 Dec), so the monitor reads this product stale about four hours in six | today | O2 |
 | **P12** | More map fields in the surface layers (names in the manifest) | Open. The file carries five fields: temperature, wind u and v, rainfall, snowfall | today | — |
 | **P18** | Cold-pool fields: 700 hPa temperature, boundary-layer height, a model sounding | Open | carried | — |
@@ -667,9 +667,16 @@ probability of precipitation, by any name.
   ```
   The site reads `°C`, `mm`, `m/s`, `hPa` and `W/m²` as the files state them today. A unit
   spelled another way is a variable left off the chart, so say so before changing one.
-- **P13 at 48 hours** lengthens the town chart and the side view with no website change.
-  The waypoint exporter already takes `--max-fxx` (default 18). HRRR runs past 18 hours only
-  on the 00, 06, 12 and 18Z cycles, so the longer file is those four runs a day.
+- **P13 at 48 hours needs a name agreed first.** The town chart and the side view draw a run
+  of any length, but `/api/weather-forecast/towns` serves only the newest file named
+  `forecast_hrrr_waypoints_us40_dense_<stamp>.json`. A 48-hour run sent under that name
+  would show for one hour and then be replaced by the next 18-hour run. So leave the hourly
+  file as it is and do not send a long run under the same name. The proposal, for John to
+  agree: the 00, 06, 12 and 18Z runs also go out as a second file with its own prefix (HRRR
+  runs past 18 hours only on those cycles; the exporter already takes `--max-fxx`, default
+  18), declared in `DATA_MANIFEST.json` first; the website then adds a reader for it and says
+  on the page which run each part of the chart comes from. Until that reader exists a long
+  file changes nothing on the page.
 - **P20:** stop the PNGs once website 2.1.0 is on basinwx.com (`scripts/probe.py` says which
   version each box serves).
 
