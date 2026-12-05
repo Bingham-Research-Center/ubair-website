@@ -11,6 +11,9 @@ const utcHour = (ms) => `${String(new Date(ms).getUTCHours()).padStart(2, '0')}Z
 
 const hour24 = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, hour: 'numeric', hourCycle: 'h23' });
 
+/** The Mountain-time date as "2026-12-05", which sorts as text. */
+export const mountainDateKey = (ms) => dayKey.format(new Date(ms));
+
 /** The hour of the day in Mountain time, 0 to 23. */
 export function mountainHour(ms) {
     return Number(hour24.format(new Date(ms)));
