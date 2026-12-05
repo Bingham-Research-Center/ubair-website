@@ -1,8 +1,9 @@
-import fetch from 'node-fetch';
+import { fetchBytes } from './outboundFetch.js';
 import NodeCache from 'node-cache';
 import jpegjs from 'jpeg-js';
 import pngjs from 'pngjs';
 import gifuct from 'gifuct-js';
+import { createHash } from 'node:crypto';
 import { roadStationIsCurrent } from './statusLights.js';
 import {
     getConfidenceLevel,
@@ -17,10 +18,27 @@ const { PNG } = pngjs;
 const { parseGIF, decompressFrames } = gifuct;
 const MAX_GIF_FRAMES = 8;
 
+// In place of a camera that is down UDOT serves a card: its logo and "This camera is offline"
+// on dark blue, 1280 by 720, as a PNG. The feed still calls the view enabled. The cards differ
+// only in a label in the bottom right corner ("Source: BDX", "Source: ARCH"), so a picture is
+// known by its size and by everything above its bottom ninth.
+// As served on 4 Dec 2026. A redrawn card is graded as a picture until its signature is added.
+export const UDOT_OFFLINE_CARDS = Object.freeze([
+    '1280x720:ef0a673272deba34c6ed39dbf143bfdaef4d733ad0ac9ed606099ac1dd1afa0c',
+]);
+
+/** A decoded picture's size, and a SHA-256 of its pixels above the bottom ninth. */
+export function pictureSignature({ data, width, height }) {
+    const rows = Math.floor(height * 8 / 9);
+    const hash = createHash('sha256').update(data.subarray(0, rows * width * 4)).digest('hex');
+    return `${width}x${height}:${hash}`;
+}
+
 class SnowDetectionService {
     constructor() {
         this.processingCache = new Map();
         this.detectionHistory = new Map();
+        this.offlineCards = new Set(UDOT_OFFLINE_CARDS);
         
         // Detection thresholds
         this.thresholds = {
@@ -85,20 +103,18 @@ class SnowDetectionService {
             }
 
             // Fetch the image
-            const response = await fetch(imageUrl, {
-                timeout: 10000,
+            const { buffer: imageBuffer, contentType: responseContentType } = await fetchBytes(imageUrl, {
                 headers: {
                     'User-Agent': 'BasinWX-SnowDetection/1.0'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch image: ${response.status}`);
+            
+            // An error page sent with a 200 is bytes, and no picture. Like any failed look, it
+            // is not kept: the next look asks again.
+            if (this.detectImageMime(imageBuffer, responseContentType) === 'image/raw-rgb') {
+                return { ...this.getDefaultResult(cameraId, 'not_an_image'), analysisKey: historyKey };
             }
 
-            const imageBuffer = await response.buffer();
-            const responseContentType = response.headers.get('content-type');
-            
             // Analyze the image for snow
             const analysisResult = await this.processImageForSnow(
                 imageBuffer,
@@ -108,6 +124,12 @@ class SnowDetectionService {
             );
             analysisResult.cameraId = cameraId;
             analysisResult.analysisKey = historyKey;
+
+            // UDOT's offline card is no view of the road: nothing to remember or to smooth.
+            if (analysisResult.error) {
+                cache.set(cacheKey, analysisResult);
+                return analysisResult;
+            }
             
             // Store in history for temporal analysis
             this.updateDetectionHistory(historyKey, analysisResult);
@@ -298,6 +320,10 @@ class SnowDetectionService {
             };
         } else if (contentType === 'image/png' || contentType === 'image/jpeg') {
             const decodedImage = this.decodeStillImageToRgba(imageBuffer, contentType);
+            // Only a PNG can be the card: a JPEG's pixels never match exactly.
+            if (contentType === 'image/png' && this.offlineCards.has(pictureSignature(decodedImage))) {
+                return { ...this.getDefaultResult(cameraId, 'camera_offline'), contentType, imageSize };
+            }
             whitePixelPercentage = this.analyzeRgbaPixelData(decodedImage.data);
             whitePixelPercentage = this.applyTemperatureFactor(whitePixelPercentage, temperatureCheck);
             snowLevel = this.determineSnowLevel(whitePixelPercentage);
@@ -1056,6 +1082,7 @@ class SnowDetectionService {
                 icon: confidenceLevel.icon
             },
             temperatureOverride: successfulViews.every((view) => view.temperatureOverride),
+            reason: worstCaseView.reason ?? null,
             temperature: worstCaseView.temperature,
             temperatureInfo: worstCaseView.temperatureInfo || null,
             contentType: worstCaseView.contentType || null,
@@ -1168,6 +1195,8 @@ class SnowDetectionService {
                                         snowLevel: viewResult.snowLevel,
                                         confidence: viewResult.confidence,
                                         temperatureOverride: viewResult.temperatureOverride || false,
+                                        // Why the picture was not read, when it was skipped.
+                                        reason: viewResult.reason ? String(viewResult.reason).trim() : null,
                                         temperature: viewResult.temperature ?? null,
                                         temperatureInfo: viewResult.temperatureInfo || null,
                                         whitePixelPercentage: viewResult.whitePixelPercentage || 0,

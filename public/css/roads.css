@@ -1206,20 +1206,11 @@ body[data-page-type="roads"] .leaflet-drag-target {
     z-index: 9999 !important;
 }
 
-.alert-closure-overlay {
-    z-index: 10000 !important;
-}
-
 .closure-popup {
     max-width: 250px;
 }
 
-.alert-closure-popup {
-    max-width: 280px;
-}
-
-.closure-popup h4,
-.alert-closure-popup h4 {
+.closure-popup h4 {
     border-bottom: 1px solid rgba(220, 38, 38, 0.3);
     padding-bottom: 4px;
 }
@@ -2293,6 +2284,10 @@ body[data-page-type="roads"] .leaflet-drag-target {
     border-radius: var(--radius-sm);
     font-weight: 600;
     margin: 8px 0;
+}
+
+.road-popup .road-restriction {
+    margin: 0 0 0.5rem;
 }
 
 .road-status.green {

@@ -127,6 +127,10 @@ not here.
   `server/roadConditionRules.js`, so the homepage and `/roads` never disagree about a road.
 - The light reads **UDOT's reports only**. The roads page also blends in a forecast and
   camera estimates; an estimate is not "now".
+- **One closure is counted once** (#481). UDOT sends a closure as a traffic event and again on
+  the road report of the closed stretch. An event on the same route, within about 5 km of
+  that stretch (`SAME_CLOSURE_DEG`), is the same closure and is left out. On 4 Dec 2026 the
+  tile said "Closed: US-191, and 1 more" for the one Indian Canyon closure.
 - On the roads page, a UDOT report of a closure, ice, or snow covering a main route now stays
   red. Before 1.7.5 a forecast and a camera could average it down to "use caution".
 

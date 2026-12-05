@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { inspect } from 'node:util';
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 
 const fetch = jest.fn();
@@ -58,6 +59,17 @@ describe('traffic feed availability', () => {
             { query: {}, params: { eventType: 'closures' } }, res);
         expect(res.status).toHaveBeenCalledWith(503);
         expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false, status: 'unavailable' }));
+        // The reason stays in the log: an error's text is not for the browser.
+        expect(res.json.mock.calls[0][0]).not.toHaveProperty('message');
+    });
+
+    it.each(['fetchUDOTTrafficEvents', 'fetchUDOTAlerts'])('%s keeps the UDOT key out of a failed request\'s error and log', async method => {
+        service.udotApiKey = 'SECRET123';
+        fetch.mockImplementation(async url => { throw new Error(`request to ${url} failed, reason: connect ECONNREFUSED`); });
+        const error = await service[method]().catch(thrown => thrown);
+        expect(fetch.mock.calls[0][0]).toContain('key=SECRET123');
+        expect(inspect([error, console.error.mock.calls], { depth: 6 })).toContain('ECONNREFUSED');
+        expect(inspect([error, console.error.mock.calls], { depth: 6 })).not.toContain('SECRET123');
     });
 
     it.each([['fetchUDOTTrafficEvents', 'events'], ['fetchUDOTAlerts', 'alerts']])(

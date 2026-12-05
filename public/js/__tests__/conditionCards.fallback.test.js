@@ -220,3 +220,15 @@ describe('the Basin summary speaks for the Basin floor only', () => {
         expect(sourceLabel.textContent).toBe('Basin summary · weather data unavailable');
     });
 });
+
+// A UDOT station says only whether any precipitation is falling (#483).
+describe('a station\'s precipitation, as UDOT sends it', () => {
+    it.each([
+        ['Yes', 'Yes'], ['0', 'None'], ['None', 'None'], ['none', 'None'], [' 0 ', 'None'], ['No', 'None'],
+        [null, 'Not reported'], [undefined, 'Not reported'], ['', 'Not reported'],
+    ])('%j reads %s on the card', (sent, shown) => {
+        const { cards, select } = browser();
+        select({ name: 'SR-35 @ Wolf Creek Pass', sourceType: 'Station', precipitation: sent });
+        expect(cards.precipitation.value.textContent).toBe(shown);
+    });
+});

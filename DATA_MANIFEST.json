@@ -1,5 +1,5 @@
 {
-  "version": "2.7.1",
+  "version": "2.8.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-05",
   "dataTypes": {
@@ -663,7 +663,7 @@
           ]
         },
         "hrrr_waypoints": {
-          "description": "HRRR hourly forecast at named towns and passes along US-40, Daniels Summit to Dinosaur, and (once sent) at towns off the highway, each marked by `route`. Read by GET /api/weather-forecast/towns for the weather page's place picker, its town chart and table, and the Basin in profile. It reached both boxes from 2026-08-27 and was read from website 1.7.6, but had no entry here until 2.3.0.",
+          "description": "HRRR hourly forecast at named towns and passes along US-40, Daniels Summit to Dinosaur, and at four towns off the highway (Altamont, Neola, Tabiona, Bonanza; from the 17Z run of 2026-12-05, on both boxes), each marked by `route`. Read by GET /api/weather-forecast/towns for the weather page's place picker, its town chart and table, and the Basin in profile. It reached both boxes from 2026-08-27 and was read from website 1.7.6, but had no entry here until 2.3.0.",
           "schedule": {
             "frequency": "50 * * * *",
             "description": "Hourly. Measured 2026-11-20: each run lands 2 h 51 min after it starts, so 15 of its 18 forecast hours are still ahead on arrival.",
@@ -721,7 +721,7 @@
             "Ten of the fourteen `reference_stid` values are stations in the observation feed. COOPDSNU1 (Duchesne), LRFU1 (Little Red Fox), UTELP (East Lapoint) and SPMU1 (Split Mountain) are not, so those four towns have no readings to draw (producer ask P15).",
             "The website holds Vernal against KVEL, not the QV4 this file names, so that it agrees with the homepage's current conditions (server/observedSeries.js).",
             "Nine of these places are also in road-forecast, paired there with different stations and heights. Agreed for the producer's next change: one point product (producer ask P13).",
-            "`split_mountain` is named \"Jensen\" in the file from the 01Z run of 2026-12-05 (producer ask P30); its id is unchanged, and the website shows that name for older runs too (public/js/weatherPlaces.js). `little_red_fox` is to leave the file (John, 2026-12-05); the website names no fixed number of stations.",
+            "`split_mountain` is named \"Jensen\" in the file from the 01Z run of 2026-12-05 (producer ask P30); its id is unchanged, and the website shows that name for older runs too (public/js/weatherPlaces.js). `little_red_fox` left the file at the 02Z run of 2026-12-05 (John's call that day); the website names no fixed number of stations.",
             "For a point off the highway `elevation_m` is the place's own height, not the model's terrain there."
           ]
         },
@@ -729,7 +729,7 @@
           "description": "The same towns and passes as hrrr_waypoints, out to 48 hours, from the four HRRR runs a day that go that far (producer ask P13; the file name is John's, 2026-12-05). Read from website 2.1.0 by GET /api/weather-forecast/towns (server/pointRuns.js): the newest hourly run is served for as far as it reaches, then this run's later hours after it, and the page marks the join and names both runs. A run older than 15 hours is not used, and a box without the reader ignores the file. It never replaces the hourly file, which stays exactly as it is.",
           "schedule": {
             "frequency": "10 2,8,14,20 * * *",
-            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Not scheduled on 2026-12-05: the producer was waiting for the website's reader, which is in 2.1.0.",
+            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Scheduled by the producer on 2026-12-05, to both boxes, once website 2.1.0 was on both: the first file, the 18Z run of that day, reached both at 20:12Z (105 KB, 17 stations, 49 steps) and the page drew it. The producer notes that under MDT the line moves an hour with the clocks.",
             "timezone": "UTC"
           },
           "filename": {
@@ -965,6 +965,142 @@
               "weather": { "type": "object", "description": "snow, mslp, wind, solar, temp: one array each, index-aligned with forecast_times" }
             }
           }
+        },
+        "gefs_precip": {
+          "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. Nothing on the website reads it yet: a chart of the chance of rain or snow is new work, and an older site ignores the file.",
+          "schedule": {
+            "frequency": "ad-hoc",
+            "description": "Not scheduled on 2026-12-05: one file reached basinwx.dev by hand, and basinwx.com has none. It is to come from a Slurm job at CHPC, one file a GEFS run (00, 06, 12 and 18Z), about 6.5 hours after the run starts. `ad-hoc` until that job has a cron line, so the freshness check reports this product's age and does not judge it.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_gefs_precip_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_gefs_precip_20261204_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["model", "product", "init_time", "members", "members_missing", "area", "snow", "units", "six_hourly", "daily"],
+            "properties": {
+              "model": { "type": "string", "enum": ["gefs"] },
+              "product": { "type": "string", "enum": ["basin_precip"] },
+              "region": { "type": "string" },
+              "init_time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "The GEFS run: the same string as `metadata.init_datetime` in Clyfar's forecast_gefs_weather_* files, and the same stamp as the file name" },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "members": { "type": "array", "items": { "type": "string", "pattern": "^clyfar\\d{3}$" }, "description": "Every member asked for, `clyfar000` to `clyfar030` in that order: the ids gefs_weather_members uses. The keys of every member table below" },
+              "gefs_members": { "type": "array", "items": { "type": "string" }, "description": "The same members under NOAA's names (`c00`, `p01` to `p30`), index-aligned with `members`" },
+              "members_missing": { "type": "array", "items": { "type": "string" }, "description": "Ids of members that did not arrive. Each is null in every member table" },
+              "area": {
+                "type": "object",
+                "required": ["max_elevation_m", "grids"],
+                "properties": {
+                  "region": { "type": "string" },
+                  "rule": { "type": "string" },
+                  "max_elevation_m": { "type": "number", "description": "1850: a cell counts when its model terrain is below this" },
+                  "min_cells": { "type": "integer" },
+                  "grids": {
+                    "type": "object",
+                    "description": "One entry per GEFS grid, keyed `0p25` and `0p5`. The area changes with the grid at +240 h: nine cells (mean model height 1,682 m) to +240 h, three (1,726 m) after.",
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": ["forecast_hours", "count", "mean_elevation_m", "cells"],
+                      "properties": {
+                        "spacing_deg": { "type": "number" },
+                        "forecast_hours": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": ["integer", "null"] }, "description": "The first and last lead this grid serves; a null last lead is the end of the run" },
+                        "count": { "type": "integer", "minimum": 1 },
+                        "mean_elevation_m": { "type": "number" },
+                        "lowest_cells_instead": { "type": "boolean" },
+                        "cells": { "type": "array", "items": { "type": "object", "required": ["lat", "lon", "elevation_m"] } }
+                      }
+                    }
+                  }
+                }
+              },
+              "snow": {
+                "type": "object",
+                "required": ["ratio", "flag_min"],
+                "description": "How snowfall is made: GEFS has no snowfall message. A grid cell's precipitation in a six-hour window all counts as snow when the model's snow flag (CSNOW, averaged over the window, 0 to 1) is at least `flag_min`, and none of it otherwise; the area mean is taken after. Depth is that liquid times `ratio`.",
+                "properties": {
+                  "ratio": { "type": "number", "description": "10: a fixed ten to one" },
+                  "flag": { "type": "string" },
+                  "flag_min": { "type": "number", "description": "0.5" },
+                  "flag_comparison": { "type": "string", "enum": [">="] },
+                  "rule": { "type": "string" }
+                }
+              },
+              "units": {
+                "type": "object",
+                "description": "The unit of each series, by its key. A share is a fraction from 0 to 1 and has no entry. The website converts at its display layer and shows inches first (public/js/met.js).",
+                "required": ["precip_mm", "snow_liquid_mm", "snowfall_cm"],
+                "properties": {
+                  "precip_mm": { "type": "string", "enum": ["mm"] },
+                  "snow_liquid_mm": { "type": "string", "enum": ["mm"] },
+                  "snowfall_cm": { "type": "string", "enum": ["cm"] }
+                }
+              },
+              "six_hourly": {
+                "type": "object",
+                "required": ["valid_time_is", "forecast_hours", "valid_times", "precip_mm", "snow_liquid_mm"],
+                "properties": {
+                  "window_hours": { "type": "integer", "enum": [6] },
+                  "valid_time_is": { "type": "string", "enum": ["window_end"], "description": "Each amount fell in the six hours before its valid time" },
+                  "forecast_hours": { "type": "array", "items": { "type": "integer", "minimum": 6 }, "description": "6 to 384 in sixes: 64 windows in a whole run" },
+                  "valid_times": { "type": "array", "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" } },
+                  "precip_mm": { "type": "object", "description": "A member table: one key per entry of `members`, each an array index-aligned with `valid_times`, or null for a member that did not arrive. A member missing some leads keeps its array, with nulls there.", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } },
+                  "snow_liquid_mm": { "type": "object", "description": "A member table: the part of `precip_mm` that fell as snow, as liquid. Never more than `precip_mm`.", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } }
+                }
+              },
+              "daily": {
+                "type": "object",
+                "required": ["dates", "start", "end", "windows", "windows_in_whole_day", "precip_mm", "snowfall_cm", "percentiles", "exceedance"],
+                "properties": {
+                  "timezone": { "type": "string", "enum": ["America/Denver"] },
+                  "day_start_utc_hour": { "type": "integer", "enum": [6] },
+                  "windows_in_whole_day": { "type": "integer", "enum": [4] },
+                  "dates": { "type": "array", "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, "description": "The Mountain date of the middle of each day. Every array under `daily` is index-aligned with this one" },
+                  "start": { "type": "array", "items": { "type": "string" }, "description": "UTC instant each total starts at" },
+                  "end": { "type": "array", "items": { "type": "string" }, "description": "UTC instant each total ends at" },
+                  "windows": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 4 }, "description": "How many six-hour windows the day's total covers. Under `windows_in_whole_day` only for the first day, which holds what is left of the day the run starts in" },
+                  "precip_mm": { "type": "object", "description": "A member table of daily totals", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } },
+                  "snowfall_cm": { "type": "object", "description": "A member table of daily snowfall as a depth, at `snow.ratio`", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } },
+                  "percentiles": {
+                    "type": "object",
+                    "description": "For `precip_mm` and `snowfall_cm`: `p10`, `p50` and `p90` across the members that have the day, and `members`, how many that was",
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": ["p10", "p50", "p90", "members"],
+                      "additionalProperties": { "type": "array", "items": { "type": ["number", "null"] } }
+                    }
+                  },
+                  "exceedance": {
+                    "type": "array",
+                    "description": "One row per amount tested. Sent on 2026-12-05: precipitation at or over 0.01, 0.1 and 0.4 in; snowfall at or over 1 and 4 in (John's choices that day). The amounts are defined in inches, so the metric numbers compared are 0.254, 2.54 and 10.16 mm, and 2.54 and 10.16 cm.",
+                    "items": {
+                      "type": "object",
+                      "required": ["variable", "threshold", "unit", "comparison", "label", "share", "members"],
+                      "properties": {
+                        "variable": { "type": "string", "enum": ["precip_mm", "snowfall_cm"], "description": "The daily member table tested" },
+                        "threshold": { "type": "number", "description": "The number compared, in `unit`" },
+                        "unit": { "type": "string", "enum": ["mm", "cm"] },
+                        "comparison": { "type": "string", "enum": [">="] },
+                        "threshold_in": { "type": "number" },
+                        "label": { "type": "string", "description": "The amount in words, in inches: \"0.01 in\"" },
+                        "share": { "type": "array", "items": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }, "description": "The fraction of the members that have the day whose total meets the test. Null when no member has the day" },
+                        "members": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "How many members the share counts" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notes": [
+            "A share is a count of members, not a calibrated probability, and a page must not call it one. It is counted from the daily totals as the file carries them (rounded to 0.01), so a reader that counts again gets the same number: checked on the file of 2026-12-04 18Z, all five rows over all 16 days.",
+            "A day runs 06 to 06 UTC: 11 pm to 11 pm under MST, midnight to midnight under MDT. A six-hourly series cannot do better, so a page that names a day says so in winter.",
+            "The first day is what is left of the day the run starts in (1 to 4 windows; the 18Z run has 2, from 11 am to 11 pm MST). A page shows it as the rest of today, not as a whole day. A day the run does not finish is left out, so `six_hourly` can run up to three windows past the last day's end.",
+            "The run here is often one ahead of Clyfar's forecast_gefs_weather_* files: those land about 10.7 h after their run and this file about 6.5 h after, and Clyfar's stop out of ozone season. A reader must not require the two to be the same run: it shows each with its own run time.",
+            "The Basin value is a mean of model grid cells 25 to 50 km across, and its area changes at +240 h. It says nothing of one town against another.",
+            "About 36 KB a file."
+          ]
         }
       },
       "validation": {
@@ -980,7 +1116,8 @@
           "hrrr_kvel_crosswind": 1,
           "clustering_summary": 1,
           "gefs_weather_percentiles": 1,
-          "gefs_weather_members": 31
+          "gefs_weather_members": 31,
+          "gefs_precip": 1
         }
       },
       "ozoneCategories": {

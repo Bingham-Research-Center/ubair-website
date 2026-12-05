@@ -138,7 +138,10 @@ export class HRRRRoadForecastController {
         window.addEventListener('roads-map:layers-rendered', this.handleMapLayersRendered);
         await Promise.all([this.corridorTable.init(), this.load()]);
         document.getElementById('units-toggle')?.addEventListener('click', this.handleUnitsToggle);
-        this.refreshTimer = window.setInterval(() => this.load({ isRefresh: true }), this.refreshIntervalMs);
+        this.refreshTimer = window.setInterval(() => {
+            this.load({ isRefresh: true });
+            this.corridorTable.refresh({ refresh: true });
+        }, this.refreshIntervalMs);
         window.addEventListener('pagehide', () => this.destroy(), { once: true });
     }
 
@@ -458,10 +461,8 @@ export class HRRRRoadForecastController {
         card.setAttribute('role', 'listitem');
 
         const timeRow = createElement('div', 'hrrr-period-time');
-        const relativeTime = createElement('strong', '', `+${period.hour}h`);
-        const validTime = createElement('time', '', formatMountainHour(period.validTime));
-        validTime.dateTime = period.validTime || '';
-        timeRow.append(relativeTime, validTime);
+        // The clock time the hour is valid for. "+4h" counted from the model's start, not from now.
+        timeRow.append(createElement('strong', '', formatMountainHour(period.validTime)));
 
         const hazard = createElement('div', `hrrr-period-hazard is-${period.hazard.level}`);
         const icon = createElement('i', hazardIconClass(period.hazard.level));
