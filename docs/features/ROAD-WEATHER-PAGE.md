@@ -61,6 +61,14 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
   how readily a picture was called snow, or whether it was looked at. It now records the
   temperature as not known and judges the picture alone
   (`checkTemperatureConditions` in `server/snowDetectionService.js`).
+- **An offline camera has no snow level (#480).** In place of a camera that is down UDOT serves
+  a card (its logo and "This camera is offline") while the feed still calls the view enabled.
+  The check graded it: on 4 Dec 2026, 15 of 149 cameras were the card, 14 shown "Clear" and
+  one, at 19 °F, "Light Snow". The card is now known by its pixels above the corner label
+  (`UDOT_OFFLINE_CARDS` in `server/snowDetectionService.js`; the cards differ only in that
+  label, "Source: BDX" or "Source: ARCH") and reads "unknown", as does any response that is
+  not a JPEG, PNG or GIF. A redrawn card needs its signature added. A picture skipped as too
+  warm or dry is never fetched, so an offline camera can still read "Clear" from its station.
 - **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
   read and is no longer labelled. The map says "Showing cached road conditions" only when a
   request has failed and it is drawing the last roads it was sent.
