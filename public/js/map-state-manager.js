@@ -168,7 +168,7 @@ class MapStateManager {
         this.setRestoreIntent('webcam');
 
         // Navigate to webcam viewer
-        const url = `/webcam-viewer?id=${cameraId}&return=roads`;
+        const url = `/webcam-viewer?id=${cameraId}`;
         window.open(url, '_blank');
     }
 
@@ -177,15 +177,14 @@ class MapStateManager {
      */
     navigateBackToMap() {
         const savedState = this.getSavedState();
-        const urlParams = new URLSearchParams(window.location.search);
-        const returnPage = urlParams.get('return') || 'roads';
 
         if (savedState && window.opener && !window.opener.closed) {
             // If opened in popup/tab and parent window is still open, close this window
             window.close();
         } else {
-            // Navigate back to the specified return page (usually roads)
-            window.location.href = `/${returnPage}?returnFrom=webcam`;
+            // Always the roads page. The address was once built from a `return` parameter,
+            // and a crafted one could send the visitor to another site.
+            window.location.href = '/roads?returnFrom=webcam';
         }
     }
 
