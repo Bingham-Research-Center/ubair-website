@@ -1,14 +1,13 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 22:45Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 23:00Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The record of the v2.1.0 and
 v2.1.1 trains is in this file's history.
 
-**The Clyfar page is built and waits on John (§2): #515 is open, with a preview at
-theme.basinwx.dev. The next jobs, in order: his read of the preview and choice of colours,
-merge #513 and #515, deploy `.dev`, then the release (§3).**
+**The Clyfar page is drawn from JSON, merged (#515) and live on basinwx.dev (§2). The next job
+is the release that takes it to basinwx.com (§3), then the producers (§5).**
 
 ## 1. Where things stand
 
@@ -20,12 +19,14 @@ merge #513 and #515, deploy `.dev`, then the release (§3).**
 | `ops` | 2.1.1, tag `v2.1.1`, release published | `2401773` (#508, 5 Dec) |
 | www.basinwx.com | 2.1.1, manifest 2.8.0 (`probe.py`: `release matches newest tag v2.1.1`) | `2401773`, started 5 Dec 21:08Z |
 | `main` | v2.1.1 | `163f2a0` (#510, 5 Dec) |
-| `dev` | 2.1.2-dev (reopened by #511) | `374ddcd` (#512 and #509, 5 Dec), plus this handoff |
-| www.basinwx.dev | 2.1.2-dev, manifest 2.8.0 | `374ddcd`, started 5 Dec 21:46Z |
+| `dev` | 2.1.2-dev (reopened by #511), manifest 2.9.0 | `fa77928` (#515, 5 Dec), plus this handoff |
+| www.basinwx.dev | 2.1.2-dev, manifest 2.9.0 | `fa77928`, started 5 Dec 22:26Z |
 
-- **`.dev` carries everything on `dev` but this file.** It was deployed at 21:46Z on John's OK,
-  after #512 and #509, and checked: `probe.py` ok, the three weather views and the homepage at
-  390 px and 1366 px with no failed request, console error or sideways scroll.
+- **`.dev` carries everything on `dev` but this file.** It was deployed twice on 5 Dec on
+  John's OK: at 21:46Z after #512 and #509, and at 22:26Z after #513 and #515. Checked each
+  time: `probe.py` ok; the three weather views, the homepage and (the second time) the three
+  Clyfar views at 390 px and 1366 px with no failed request, console error or sideways scroll.
+- **basinwx.com is a release behind:** it has manifest 2.8.0 and the PNG Clyfar page until §3.
 - **v2.1.1 was checked on basinwx.com** at 21:10Z: `probe.py` ok, and the homepage, `/roads`
   and the three weather views loaded at 390 px and 1366 px with no failed request, console
   error or sideways scroll. It carried Michael's eight roads fixes (#477, #478, #491 to #496),
@@ -33,47 +34,36 @@ merge #513 and #515, deploy `.dev`, then the release (§3).**
 - The suite is 1,654 tests in 106 suites, green at `6de59b8`; CI green on every PR of the train.
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's call;
   `public/js/launchBanner.js` lists the five things to delete.
-- **#509 is merged** (the weather discussion hides once the GEFS chart is from a newer run
-  than the text describes). **#513 is its follow-up, open:** the rule applies only while a
-  chart is on show, so Public keeps its text whatever view was opened first.
+- **#509 and its follow-up #513 are merged:** the weather discussion hides once the GEFS chart
+  is from a newer run than the text describes, and only while a chart is on show, so Public
+  keeps its text whatever view was opened first.
 - **Michael opened #514 at about 22:20Z** (the roads map draws each road along its surveyed
-  centreline). CI green; not reviewed. It merges cleanly with #513 and #515.
+  centreline). CI green; not reviewed. If it merges before the promotion, it ships with it.
 
-## 2. The Clyfar page from JSON: built, waits on John
+## 2. The Clyfar page from JSON: merged and on basinwx.dev
 
-**#515** (`feat/clyfar-page-json`) redraws `/forecast_air_quality` from Clyfar's JSON.
-`docs/features/CLYFAR-FORECAST-PAGE.md` on that branch has each part, its cost and the code
-map; `CLAUDE.md` there has his calls as rules. In short:
+**#515** redrew `/forecast_air_quality` from Clyfar's JSON. `docs/features/CLYFAR-FORECAST-PAGE.md`
+has each part, its cost and the code map; `CLAUDE.md` has John's calls as rules. In short:
 
-- **His calls (5 Dec, by question):** three views that add a layer each (Public: all 31 runs
-  at once; Industry: plus the levels' definition, Clyfar's scenarios and the shares over 50,
-  60 and 75 ppb; Forecasters: plus any single run with its ppb). An all-runs cell is the
-  **mean** of the runs' possibilities. The legend is a shade scale, with the four overlapping
-  ranges drawn for Industry and Forecasters. Colours: "show me candidates on the preview".
+- **His calls (5 Dec):** three views that add a layer each (Public: all 31 runs at once;
+  Industry: plus the levels' definition, Clyfar's scenarios and the shares over 50, 60 and
+  75 ppb; Forecasters: plus any single run with its ppb). An all-runs cell is the **mean** of
+  the runs' possibilities. The legend is a shade scale, with the four overlapping ranges drawn
+  for Industry and Forecasters. **Colours: set A** (blue, gold, red, purple; he saw three on the
+  preview). **The dashed "coarser model grid from here" line stays.**
 - **Two new routes,** `/api/clyfar-forecast` (3.4 kB) and `/api/clyfar-forecast/members`
   (11.7 kB, Forecasters only), fold a run's 64 files into two answers. No PNG, no Plotly, no
   CDN, no full file list. Manifest 2.9.0 records the files as delivered.
-- **Preview:** https://theme.basinwx.dev/forecast_air_quality, port 3003, pm2 app
-  `basinwx-preview-theme`, worktree `/srv/ubair-website-preview-theme` (detached at the
-  branch). Two things there are on no branch: a colour-set switch (`?palette=figure`,
-  `?palette=ink`; files `public/js/preview-palette.js`, the end of `clyfar-forecast.css`, one
-  script tag in the view), and the preview's own `public/api/static/llm_forecasts/` holding a
-  Ffion test file with `clyfar.summary`. Every other data folder there is a link to `.dev`'s.
-  A side-by-side sheet of the three colour sets was made in that session's scratchpad.
-- **Waits on John:** which colour set (A is on the branch: blue, gold, red, purple, checked
-  for colour-blind readers; B is Clyfar's own figure colours; C is one ink); whether the dashed
-  "coarser model grid from here" line stays (kept from Clyfar's figure, not asked); then his OK
-  for #513 and #515 by number, and a `.dev` deploy.
+- **The preview is gone:** `theme.basinwx.dev` (port 3003) is idle and free again.
 - **Ffion's text for the page:** `brc-ffion` **#5** (draft) adds `clyfar.summary` to the tabs
   run, written only beside a current Clyfar run. One real run on the dev box (21:57Z, about
-  $0.07) made the file the preview shows; it was uploaded nowhere. It conflicts with brc-ffion
-  #4 on the version line only. Until a producer sends the placement, the block stays hidden
-  on `.dev` and `.com`.
-- **Take the preview down** once `.dev` carries #515: `docs/howto/preview-a-branch.md`, but
-  here `public/api/static` is a real folder of links, so remove it with `rm -r` (it holds only
-  links and the test file), not `rm` of one link.
+  $0.07) made a file that was shown on the preview and uploaded nowhere. It conflicts with
+  brc-ffion #4 on the version line only. Until a producer sends the placement, the block at
+  the top of the page stays hidden on both boxes. His to read and order with #4.
+- **Seen with one run only.** The page was checked on the 06Z run of 5 Dec, a quiet one (no
+  "extreme" anywhere, three scenarios). Look at it again on a run with a real episode.
 - **After the release is on both boxes,** the 62 heatmap PNGs a run sends are read by no page:
-  stopping them is a new producer ask, and only then.
+  stopping them is a new producer ask (§5), and only then.
 
 ## 3. The release
 
@@ -122,8 +112,9 @@ Once the Clyfar work is merged to `dev` and checked on `.dev` (a `.dev` deploy i
   to show is his.
 - **Merged branches:** the eleven named in the last handoff were deleted on 5 Dec on his OK,
   with their local copies and `preview/roads-all`. Left on GitHub, his OK by name:
-  `docs/handoff-clyfar-next` (#512) and `fix/ffion-chart-cycle` (#509). Michael's `fix/roads-*`
-  branches are his.
+  `docs/handoff-clyfar-next` (#512), `fix/ffion-chart-cycle` (#509),
+  `fix/llm-text-chart-on-screen` (#513), `feat/clyfar-page-json` (#515) and this file's
+  `docs/handoff-dec05-night` (#516). Michael's `fix/roads-*` branches are his.
 - **My readings, his to change:** liquid amounts keep hundredths of an inch; chart axes are in
   inches alone with both units in the readout; `/roads` keeps its own unit switch;
   `LONG_RUN_MAX_AGE_HOURS = 15` in `server/pointRuns.js`.
@@ -144,6 +135,8 @@ Merged since the last handoff: **brc-tools #101** (GEFS precipitation, 18:58Z) a
 | **brc-data-ops** | Pull brc-tools with #101; write the Slurm job for `scripts/export_gefs_basin_precip.py` (backlog O12; 12 to 15 minutes, about 4,000 byte-range requests, never on a login node); schedule it per GEFS cycle to both hosts; send the website the cron line so a patch can set the product's `frequency` (now `ad-hoc`) |
 | **brc-data-ops** | The 48-hour points cron "moves an hour with the clocks" under MDT. If that is an hour earlier by UTC, the job starts about 70 minutes after the run, before the 48th hour is on S3 (105 to 117 minutes): what does it send then? Fix before March |
 | **brc-data-ops #5** | The Ffion trial: what ran, which cycles were delivered, what blocks it; and how the 20:54Z file reached `.com` (§4) |
+| **brc-ffion** | Read #5 (`clyfar.summary`) with #4; whichever merges second takes the other's prompt paths and one version above both, then the suite and one model run with the two together. Once merged and pulled where the tabs run, the Clyfar page shows the text with no website change |
+| **clyfar**, only after the Clyfar release is on **both** boxes | Stop sending the 62 `heatmap_UB-dailymax_ozone_*` and `heatmap_UB-poss_ozone_*` PNGs a run: no page reads them. The JSON stays exactly as it is. Clyfar is frozen, so this is an export switch, not a model change; John decides whether it is worth touching |
 
 Not urgent, all in [`NWP-PRODUCER-HANDOFF-nov20.md`](NWP-PRODUCER-HANDOFF-nov20.md) §0: **P4**,
 the GEFS percentiles and member files year-round (before about March, or the weather page's
@@ -156,8 +149,6 @@ Keep the id `split_mountain` (its name is "Jensen"; `lookups.toml` has a separat
 
 | Where | PR or branch | What | State |
 |---|---|---|---|
-| ubair-website | #515 `feat/clyfar-page-json` | The Clyfar page drawn from JSON, in three views | Open; preview up; waits on his colours and OK |
-| ubair-website | #513 `fix/llm-text-chart-on-screen` | The LLM text is compared with the GEFS chart only while a chart is on show | Open, CI green; worktree `~/worktrees/llm-chart-on-screen` |
 | ubair-website | #514 `fix/roads-centrelines` | Michael: the map draws each road along its surveyed centreline | Open, CI green; not reviewed |
 | brc-ffion | #5 `feat/tabs-clyfar-summary` | `clyfar.summary` in the tabs run | Draft; worktree `~/worktrees/ffion-clyfar-tabs`; conflicts with #4 on the version line |
 | brc-ffion | #4 `fix/tabs-source-wording` | Ground the tabs text in dated ensemble and road steps | Open; not this session's |
@@ -168,10 +159,8 @@ Keep the id `split_mountain` (its name is "Jensen"; `lookups.toml` has a separat
 | brc-ffion | #2 `feat/bundle-1.2.0` | The outlook written from a digest | Open |
 
 Local-only branches kept on purpose: `preview/theme` (#355) and
-`rebased/feature/braxton-sports`. Worktrees in use: `~/worktrees/clyfar-page` (#515),
-`~/worktrees/llm-chart-on-screen` (#513), `~/worktrees/outlook-email` (#451),
-`~/worktrees/ffion-clyfar-tabs` (brc-ffion #5) and the preview's. **`theme.basinwx.dev` (port
-3003) is taken by the Clyfar preview** (§2).
+`rebased/feature/braxton-sports`. Worktrees in use: `~/worktrees/outlook-email` (#451) and
+`~/worktrees/ffion-clyfar-tabs` (brc-ffion #5). `theme.basinwx.dev` (port 3003) is idle.
 
 ## 7. Where outstanding work lives
 
