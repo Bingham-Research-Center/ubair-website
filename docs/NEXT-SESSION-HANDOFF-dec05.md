@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 00:20Z on 6 Dec 2026 (5:20 PM MST on 5 Dec), for John and for an agent starting cold. Check
+Where things stood at 23:20Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The record of the v2.1.0,
