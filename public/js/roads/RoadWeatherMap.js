@@ -691,9 +691,12 @@ class RoadWeatherMap {
             marker.on('popupopen', () => {
                 if (this.controlActions) {
                     const popup = marker.getPopup();
-                    const top = document.getElementById('roads-map-controls').offsetHeight + 24;
+                    // Keep clear of the controls and summary only where they cover the map: on a phone they sit outside it.
+                    const map = this.map.getContainer().getBoundingClientRect();
+                    const controls = document.getElementById('roads-map-controls').getBoundingClientRect();
                     const strip = document.querySelector('.conditions-overlay');
-                    const bottom = strip && !strip.hidden ? strip.offsetHeight + 42 : 30;
+                    const top = Math.max(0, controls.bottom - map.top) + 12;
+                    const bottom = strip && !strip.hidden ? Math.max(30, map.bottom - strip.getBoundingClientRect().top + 14) : 30;
                     popup.options.autoPanPaddingTopLeft = [12, top];
                     popup.options.autoPanPaddingBottomRight = [12, bottom];
                     popup.options.maxHeight = Math.max(100, this.map.getSize().y - top - bottom - 52);
