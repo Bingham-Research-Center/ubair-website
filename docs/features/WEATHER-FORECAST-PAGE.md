@@ -30,7 +30,12 @@ GEFS charts (in place of the producer's images) came in 2.1.0.
   hour; a run reaches this page two to six hours after it starts.
 - **Times are Mountain time.** A model run is also labelled with its UTC hour, "Thu 8 PM (03Z)",
   for readers who think in model time.
-- **Units are °F, mph and inches.**
+- **Units are °F, mph and inches.** A rain or snow amount gives inches first and the metric
+  amount after it in brackets, as in "4.6 in (11.7 cm)": in sentences, tables, the pointer
+  readouts and the map's legends. Snow is never given to more than one decimal place. Liquid
+  keeps hundredths of an inch, as the Weather Service reports it, because at one decimal
+  nearly every hourly amount would read 0.0. A chart's axis is in inches alone; its readout
+  gives both.
 - **If a part cannot load, it says so.** It never shows a stand-in number, and a failed alerts
   check reads "could not be checked", never "no alerts".
 
@@ -60,6 +65,12 @@ GEFS charts (in place of the producer's images) came in 2.1.0.
 - **The chart is three panels on one time axis:** temperature, wind and precipitation. Point
   at it, or tap it, and one line through all three reads that hour in words. There is no zoom:
   it always shows the whole run.
+  - **Two runs, one chart.** The newest run reaches 18 hours. Four runs a day reach 48, and
+    when one is in hand its later hours carry the chart on, after a dotted line labelled with
+    the run they are from ("from the 5 PM run"). That run is some hours older, so the pointer
+    says so for any hour past the line, and the note under the chart names both runs. Nothing
+    is blended: every hour the newest run covers comes from the newest run. The side view's
+    slider reaches the same hours and says the same.
   - **Temperature** is the model's line, with a dot for each reading the town's paired weather
     station has made since the model run began. A run reaches the page about three hours after
     it starts, so its first hours can already be checked. The sentence under the chart says how
@@ -183,7 +194,8 @@ Where the runs agree the forecast is firm; where they spread it is not.
 | SVG helpers | `public/js/svgKit.js` | A dozen lines: elements, a linear scale, round ticks, redraw on resize |
 | Reading the map file | `public/js/hrrrFields.js` | `sliceFieldForHour`, `runningTotalForHour` (pure, tested) |
 | Mountain time | `public/js/mountainTime.js` | Shared with the server's status lights |
-| Town data | `server/routes/weatherForecast.js` | `GET /api/weather-forecast/towns` (newest waypoints run), `GET /api/weather-forecast/precip` (bands, places and the snow line), `GET /api/weather-forecast/observed` (station readings since the run began) |
+| Two runs joined | `server/pointRuns.js`, `public/js/runSeam.js` | `joinRuns`: the newest hourly run, then the later hours of the newest 48-hour run, with where the join is (pure, tested). `runSeam`, `fromOlderRun`, `olderRunName`: the same join for the browser's line and wording |
+| Town data | `server/routes/weatherForecast.js` | `GET /api/weather-forecast/towns` (newest waypoints run, joined to the newest 48-hour run when there is one), `GET /api/weather-forecast/precip` (bands, places and the snow line), `GET /api/weather-forecast/observed` (station readings since the run began) |
 | GEFS data | `server/gefsWeather.js`, `server/routes/weatherForecast.js` | `GET /api/weather-forecast/gefs` (the newest percentiles file, if fresh) and `GET /api/weather-forecast/gefs/members` (its 31 member files as one answer). `gefsState`, `memberNames`, `bundleMembers` are pure and tested. The newest run is found in the upload index, never by listing the directory |
 | Station readings | `server/observedSeries.js` | Which station goes with which town, and its readings out of the ten-minute files. Pure, tested |
 | Alerts | `server/nwsAlerts.js` | `GET /api/weather-alerts` |
@@ -225,6 +237,11 @@ Where the runs agree the forecast is firm; where they spread it is not.
   Forecasters); the members only on Forecasters. Public asks for neither. The five-panel chart
   with its 155 member lines is about 250 SVG elements and redraws in about 50 ms, two
   animation frames included.
+- **The 48-hour run costs the box little.** It is found in the upload index and parsed once
+  per file (0.2 ms for a 25 kB stand-in; the producer's file is to be about 110 kB), then
+  joined on each request in 0.4 ms. The towns answer grows from 12.5 kB to about 23 kB, and
+  from 3.8 kB to about 4.5 kB gzipped. Measured on the dev box on 5 Dec 2026 with a stand-in
+  long run, since no real one had been sent.
 - **In the browser:** the three-panel chart draws in about 3.5 ms (some 55 SVG elements) and
   the picker in 1 to 2 ms, at phone and desktop widths alike. The five new files are 28 kB,
   under 9 kB gzipped.
@@ -315,8 +332,9 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
   field). The producers send them once this release is on both boxes.
 - **Colour for the worse hours on the charts:** not decided. No chart carries a threshold.
 - **Precipitation type on the map:** needs the field and a layer.
-- **"Tomorrow"** in the town views: needs a reader for the 48-hour point file the producers
-  have ready (`forecast_hrrr_points48_us40_dense_*`, P13).
+- **"Tomorrow"** in the town views: the page reads the 48-hour point file
+  (`forecast_hrrr_points48_us40_dense_*`, P13) and shows it the day the producers schedule it.
+  Until then the chart ends where the hourly run does.
 
 ## Related issues
 

@@ -19,7 +19,7 @@ the v2.0.0 and v2.0.1 trains is in this file's history (`NEXT-SESSION-HANDOFF-de
   start). The three views were checked on it at 390 px and 1366 px. It does not yet have the
   `route` reader (§2a): that is this PR, and needs another deploy.
 - No preview is running; `theme.basinwx.dev` (:3003) is free.
-- The suite on `dev` is 1,482 tests in 93 suites with this PR, green.
+- The suite on `dev` is 1,506 tests in 95 suites with this PR, green.
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's
   call; `public/js/launchBanner.js` lists the five things to delete.
 
@@ -85,13 +85,15 @@ push. Whether it is still switched on for the repo is worth a look in the GitHub
 - **The v2.1.0 release.** The producers send the off-highway towns only when a site that
   reads `route` is on **both** boxes, and stop the GEFS PNGs on the same condition. Both wait
   on 2.1.0 reaching basinwx.com.
-- **The 48-hour point run (P13).** Name agreed: `forecast_hrrr_points48_us40_dense_*`, 49
-  hourly steps from the 00/06/12/18Z runs. CHPC's wrapper is ready and not scheduled. The
-  website owes a manifest entry and a reader, and John has not yet said how the long run and
-  the newest hourly run should share the chart.
-- **A display rule, relayed by CHPC as John's, for every page:** inches first, metric in
-  brackets, as in "1 in (2.5 cm)". Not applied anywhere yet: confirm it and its scope with
-  him (sentences and readouts only, or chart axes and map legends too).
+- **The 48-hour point run (P13)** is read (this PR): one chart, the newest hourly run and
+  then the long run's later hours after a dotted line, on John's "draw one" of 5 Dec. Seen
+  only with a made-up long run. CHPC can schedule the file once this is on `.dev`. A long
+  run older than 15 hours is left off (`LONG_RUN_MAX_AGE_HOURS`): John's number to change.
+- **Inches first, metric in brackets** (John, 5 Dec, "all round"; never more than one decimal
+  for snow) is applied on the weather page, the homepage's new-snow line and the station
+  popups' snow depth. Liquid keeps hundredths of an inch: my reading, to confirm with him.
+  **Not applied:** `/roads`, which has its own unit switch, and chart axes, which are in
+  inches alone with both units in the readout.
 - **GEFS precipitation (P32):** CHPC's proposal is in the producer handoff §0; the website's
   comments went back through John on 5 Dec. Not to be declared until a real file arrives.
 - **LLM text on the page.** A file reached `.dev` on 5 Dec; `.com` has never had one, and

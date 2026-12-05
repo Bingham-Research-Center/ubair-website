@@ -1,11 +1,49 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { feelsLikeColdF, toFahrenheit, toHectopascals, toInches, toKilometres, toMiles, toMph, toWattsPerSquareMetre, windChillF } from '../met.js';
+import {
+    feelsLikeColdF, inchesToCentimetres, inchesToMillimetres, liquidLabel, oneDecimal, snowLabel, toFahrenheit, toHectopascals, toInches,
+    toKilometres, toMiles, toMph, toWattsPerSquareMetre, windChillF,
+} from '../met.js';
 import { mountainHour } from '../mountainTime.js';
 
 // Wind chill for the homepage forecast tile and the weather map. The numbers are the National
 // Weather Service's own chart (weather.gov/safety/cold-wind-chill-chart).
+
+// John's rule for every page (5 Dec 2026): inches first, the metric amount in brackets, and
+// never more than one decimal place for snow.
+describe('amounts as the site prints them', () => {
+    test('snow: inches, then centimetres, one decimal at most', () => {
+        expect(snowLabel(4.6)).toBe('4.6 in (11.7 cm)');
+        expect(snowLabel(1)).toBe('1 in (2.5 cm)');
+        expect(snowLabel(12.04)).toBe('12 in (30.6 cm)');
+        expect(snowLabel(0)).toBe('0 in (0 cm)');
+        expect(snowLabel(4.649)).not.toMatch(/\.\d\d/);
+    });
+
+    test('liquid keeps hundredths of an inch, then millimetres to one decimal at most', () => {
+        expect(liquidLabel(0.05)).toBe('0.05 in (1.3 mm)');
+        expect(liquidLabel(0.1)).toBe('0.10 in (2.5 mm)');
+        expect(liquidLabel(1)).toBe('1.00 in (25.4 mm)');
+        // At one decimal a hundredth of an inch, the least anyone calls precipitation, would read 0.0.
+        expect(liquidLabel(0.01)).toBe('0.01 in (0.3 mm)');
+    });
+
+    test('no number, no label', () => {
+        for (const none of [null, undefined, NaN, Infinity]) {
+            expect(snowLabel(none)).toBeNull();
+            expect(liquidLabel(none)).toBeNull();
+        }
+    });
+
+    test('one decimal, and never a trailing ".0" or a "-0"', () => {
+        expect(oneDecimal(2.54)).toBe('2.5');
+        expect(oneDecimal(12)).toBe('12');
+        expect(oneDecimal(-0.04)).toBe('0');
+        expect(inchesToMillimetres(1)).toBeCloseTo(25.4, 6);
+        expect(inchesToCentimetres(1)).toBeCloseTo(2.54, 6);
+    });
+});
 
 describe('windChillF', () => {
     test.each([

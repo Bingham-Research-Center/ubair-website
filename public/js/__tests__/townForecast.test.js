@@ -175,7 +175,7 @@ describe('summary and labels', () => {
         expect([windLabel(3.13, 'SW'), windLabel(0.3, 'N'), windLabel(8, null), windLabel(null, 'N')])
             .toEqual(['SW 3 mph', 'Calm', '8 mph', '--']);
         expect([precipLabel(0.0315), precipLabel(0.004), precipLabel(0), precipLabel(null)])
-            .toEqual(['0.03 in', '0', '0', '--']);
+            .toEqual(['0.03 in (0.8 mm)', '0', '0', '--']);
     });
 
     test('hourLabels names the day on the first row and where the day changes', () => {
@@ -186,5 +186,12 @@ describe('summary and labels', () => {
         expect(runLine(RUN, NOW)).toBe('HRRR model run from Thu 7 PM (02Z), 3 hours old. '
             + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
         expect(runLine({}, NOW)).toBe('HRRR model forecast.');
+    });
+
+    test('runLine names both runs when the later hours come from the older 48-hour run', () => {
+        const joined = { ...RUN, extended: { from: '2026-11-20T21:00:00Z', init_time: '2026-11-20T00:00:00Z', hours: 27 } };
+        expect(runLine(joined, NOW)).toBe('HRRR model run from Thu 7 PM (02Z), 3 hours old. '
+            + 'That run reaches Fri 1 PM; the hours from Fri 2 PM on are from the run of Thu 5 PM (00Z), the newest that reaches further. '
+            + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
     });
 });

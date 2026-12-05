@@ -18,7 +18,7 @@
 // Pure functions only.
 
 import { runningTotalForHour, sliceFieldForHour } from './hrrrFields.js';
-import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph } from './met.js';
+import { feelsLikeColdF, inchesToCentimetres, inchesToMillimetres, oneDecimal, toFahrenheit, toMillimetres, toMph } from './met.js';
 
 const MM_PER_INCH = 25.4;
 
@@ -32,11 +32,16 @@ const range = (from, to, step) => Array.from({ length: Math.round((to - from) / 
  * the last edge is in the last band. A colour is `{ ramp, t }` (a position from 0, lightest,
  * to 1, darkest), or null for a band that is left clear so the basemap shows through.
  */
-function magnitudeScale(unit, decimals, ramp, edges) {
+// `metric` is the unit a rain or snow scale also states, in brackets after the inches:
+// `{ unit, from }`, where `from` turns inches into it.
+function magnitudeScale(unit, decimals, ramp, edges, metric = null) {
     // Below the first edge is "too little to show"; the rest step from light to dark.
     const colours = [null, ...edges.map((_, i) => ({ ramp, t: edges.length === 1 ? 0.5 : i / (edges.length - 1) }))];
-    return Object.freeze({ unit, decimals, edges: Object.freeze(edges), colours: Object.freeze(colours) });
+    return Object.freeze({ unit, decimals, edges: Object.freeze(edges), colours: Object.freeze(colours), metric: metric && Object.freeze(metric) });
 }
+
+const MILLIMETRES = { unit: 'mm', from: inchesToMillimetres };
+const CENTIMETRES = { unit: 'cm', from: inchesToCentimetres };
 
 // Temperature diverges about freezing in bands of 5 °F: thirteen colder bands down to -35 °F
 // and one for anything colder, the band that holds 32 °F in neutral grey, thirteen warmer
@@ -69,10 +74,10 @@ export const SCALES = Object.freeze({
         colours: Object.freeze([{ ramp: 'cold', t: 0.5 }, null]),
     }),
     wind: magnitudeScale('mph', 0, 'wind', [5, 10, 15, 20, 25, 30, 40, 50, 60]),
-    rainRate: magnitudeScale('in/hr', 2, 'rain', [0.01, 0.05, 0.1, 0.25, 0.5]),
-    rainTotal: magnitudeScale('in', 2, 'rain', [0.01, 0.1, 0.25, 0.5, 1, 2]),
-    snowTotal: magnitudeScale('in', 1, 'snow', [0.1, 0.5, 1, 3, 6, 12]),
-    snowDepth: magnitudeScale('in', 0, 'snow', [1, 3, 6, 12, 24, 48]),
+    rainRate: magnitudeScale('in/hr', 2, 'rain', [0.01, 0.05, 0.1, 0.25, 0.5], { unit: 'mm/hr', from: inchesToMillimetres }),
+    rainTotal: magnitudeScale('in', 2, 'rain', [0.01, 0.1, 0.25, 0.5, 1, 2], MILLIMETRES),
+    snowTotal: magnitudeScale('in', 1, 'snow', [0.1, 0.5, 1, 3, 6, 12], CENTIMETRES),
+    snowDepth: magnitudeScale('in', 1, 'snow', [1, 3, 6, 12, 24, 48], CENTIMETRES),
     percent: magnitudeScale('%', 0, 'cloud', [10, 30, 50, 70, 90]),
     humidity: magnitudeScale('%', 0, 'rain', [20, 40, 60, 80, 95]),
 });
@@ -95,14 +100,24 @@ const tidy = (number, decimals) => {
     return (decimals > 0 ? text.replace(/\.?0+$/, '') : text).replace(/^-/, '−');
 };
 
-/** "30 to 35 °F", "below −35 °F", "100 °F or more". */
+/**
+ * "30 to 35 °F", "below −35 °F", "100 °F or more". A rain or snow scale gives inches first
+ * and the metric amount after, in brackets: "1 to 3 in (2.5 to 7.6 cm)".
+ */
 export function bandLabel(scale, index) {
-    const { edges, unit, decimals } = scale;
-    const low = index > 0 ? tidy(edges[index - 1], decimals) : null;
-    const high = index < edges.length ? tidy(edges[index], decimals) : null;
-    if (low === null) return `below ${high} ${unit}`;
-    if (high === null) return `${low} ${unit} or more`;
-    return `${low} to ${high} ${unit}`;
+    const { edges, unit, decimals, metric } = scale;
+    const words = (low, high, as) => {
+        if (low === null) return `below ${high} ${as}`;
+        if (high === null) return `${low} ${as} or more`;
+        return `${low} to ${high} ${as}`;
+    };
+    const low = index > 0 ? edges[index - 1] : null;
+    const high = index < edges.length ? edges[index] : null;
+    const tidied = (edge) => (edge === null ? null : tidy(edge, decimals));
+    const label = words(tidied(low), tidied(high), unit);
+    if (!metric) return label;
+    const inMetric = (edge) => (edge === null ? null : oneDecimal(metric.from(edge)));
+    return `${label} (${words(inMetric(low), inMetric(high), metric.unit)})`;
 }
 
 /**
@@ -540,7 +555,14 @@ export function rasterise(values, rows, cols, factor, scale, bandColours, edgeCo
     return { width, height, data };
 }
 
-/** "31 °F", "0.12 in/hr": a value in a scale's units, or "--" when there is none. */
+/**
+ * "31 °F", "0.12 in/hr (3 mm/hr)": a value in a scale's units, with the metric amount after
+ * a rain or snow value, or "--" when there is none.
+ */
 export function formatValue(scale, value) {
-    return Number.isFinite(value) ? `${value.toFixed(scale.decimals).replace(/^-/, '−')} ${scale.unit}` : '--';
+    if (!Number.isFinite(value)) return '--';
+    // A snow amount is given to one decimal at most: "12 in", not "12.0 in".
+    const number = scale.decimals === 1 ? oneDecimal(value) : value.toFixed(scale.decimals);
+    const shown = `${number.replace(/^-/, '−')} ${scale.unit}`;
+    return scale.metric ? `${shown} (${oneDecimal(scale.metric.from(value))} ${scale.metric.unit})` : shown;
 }
