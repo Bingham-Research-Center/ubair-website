@@ -26,6 +26,13 @@ Each stretch of road is coloured from up to four sources, blended:
 | Green | Clear and dry |
 | Grey | No data. Grey is honest: it is never filled in with a guess |
 
+**A closed road says "Closed"** (#481). Its popup reads "Status: Closed", and any road with a
+UDOT restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
+vehicles"). A closure is drawn only along a line UDOT sent: the closed stretch of the road
+report, as a heavier red line, and the line of a full-closure traffic event when UDOT gives
+one (on 4 Dec 2026 it gave none for the US-191 closure). Before, the popup said "Dangerous",
+and an alert that named a milepost was drawn along a straight line typed into the script.
+
 ## What the Basin summary speaks for
 
 The four cards above the map (road surface, visibility, precipitation, wind) summarise the

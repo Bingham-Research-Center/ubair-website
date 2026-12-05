@@ -42,6 +42,9 @@ export function isMajorBasinPoint(roadwayName, lat, lng) {
     return MAJOR_ROUTES.has(routeOf(roadwayName)) && inBox(lat, lng, BASIN_ROUTE_BOX);
 }
 
+// The status of a closed road. "Dangerous" told a driver less than UDOT had said.
+export const CLOSED_STATUS = 'Closed';
+
 // What kind of report it is, worst first. The homepage names the worst kind it finds.
 export const ROAD_KINDS = Object.freeze(['closed', 'ice', 'snow-covered', 'restriction', 'snow', 'wet', 'dry', 'unknown']);
 
@@ -59,7 +62,7 @@ export function classifyUdotRoad(roadCondition, weatherCondition, restriction, {
 
     // Red: closed or icy, on any road
     if (restrict.includes('closed') || restrict.includes('no travel')) {
-        return { condition: 'red', status: 'Dangerous', reason: `${roadCondition} - ${restriction}`, kind: 'closed' };
+        return { condition: 'red', status: CLOSED_STATUS, reason: `${roadCondition} - ${restriction}`, kind: 'closed' };
     }
     if (road.includes('icy') || road.includes('ice')) {
         return { condition: 'red', status: 'Dangerous', reason: `${roadCondition} - ${restriction}`, kind: 'ice' };
