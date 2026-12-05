@@ -26,6 +26,13 @@ Each stretch of road is coloured from up to four sources, blended:
 | Green | Clear and dry |
 | Grey | No data. Grey is honest: it is never filled in with a guess |
 
+**A closed road says "Closed"** (#481). Its popup reads "Status: Closed", and any road with a
+UDOT restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
+vehicles"). A closure is drawn only along a line UDOT sent: the closed stretch of the road
+report, as a heavier red line, and the line of a full-closure traffic event when UDOT gives
+one (on 4 Dec 2026 it gave none for the US-191 closure). Before, the popup said "Dangerous",
+and an alert that named a milepost was drawn along a straight line typed into the script.
+
 ## What the Basin summary speaks for
 
 The four cards above the map (road surface, visibility, precipitation, wind) summarise the
@@ -36,6 +43,31 @@ summary uses only those inside the box the homepage lights use (`FLOOR_BOX` in
 of its own. With no floor station the summary reads "Not reported": it never borrows a
 reading from outside. Before 1 Dec 2026 it used everything, and one camera on SR-150 at
 milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monument Peak.
+
+## The corridor table
+
+One row for each major Basin route UDOT reports on (US-40 and US-191, and SR-87 when UDOT sends
+a report for it), and one for each group of points in the forecast file ("Local Basin Roads" is
+the only one off the highways). No list of roads is written down: a road neither feed names has
+no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR-87 (#482).
+
+- **Now** is UDOT's road report through the shared rule (`server/roadConditionRules.js`): the
+  worst stretch of the route, in UDOT's own word, a closure first. These are the stretches the
+  homepage Roads tile counts, so the two agree. It is not the map's blend and it reads no
+  temperature. The server marks each stretch (`majorRoute`) and sends the rule's answer (`udot`).
+- **The four forecast columns** are the model hours still ahead that fall nearest 1, 3, 6 and 12
+  hours from now, each headed by its clock time. The file holds 12 hours and is served for 3,
+  so the last column is the end of the run, 9 to 11 hours out.
+- **Incidents** reach a row by the route the server read from the event (`majorRoute`). The
+  local roads row has none of its own: the advisories list under the table has them all.
+- **A feed that is down reads "No data"** in its own cells only. Road reports, incidents and
+  the forecast are three requests, and one failing leaves the other two on the page.
+- The table asks again every five minutes, with the forecast. One refresh is one
+  `/api/road-weather` (44 kB compressed, 15 ms on a laptop on 5 Dec 2026) and one
+  `/api/traffic-events` (0.9 kB).
+
+The code is `public/js/roads/CorridorTable.js`; the tests are
+`public/js/__tests__/corridorTable.test.js` and `server/__tests__/corridorRoutes.test.js`.
 
 ## What changed in November 2026
 
@@ -55,15 +87,37 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
   page and out of the camera snow check, which that June reading had switched off for cameras
   near Heber. The limit is `RWIS_MAX_AGE_MS`, the one the homepage lights use
   (`roadStationIsCurrent` in `server/statusLights.js`).
+- **A station reporting slush or damp pavement is yellow (#483).** The rule knew ice, snow, wet
+  and dry, so "Slushy" and "Damp" fell through to grey, "No Data": 5 of 32 stations on
+  4 Dec 2026, US-40 at Fruitland and at Myton among them. They now read "Slushy Surface" and
+  "Damp Surface", yellow at any pavement temperature, as the Road Surface card already read
+  them (`getSurfaceReport` in `public/js/roads/ConditionCards.js`); a test holds the two to
+  the same colour. The colour shows in the station's popup and counts in the road blend
+  (0 of 31 lines changed on the 4 Dec data). A pavement temperature of 0 °F counts as a
+  temperature. UDOT's precipitation field ("Yes", "0" or nothing) still does not colour a
+  station: what it should do is open in #483.
 - **The camera snow check no longer guesses a temperature (#419).** With no current station
   within 50 miles and no HRRR forecast, it used to take one from the month and the hour of the
   server's clock (20 °F on any winter night, 85 °F on a summer afternoon) and let that decide
   how readily a picture was called snow, or whether it was looked at. It now records the
   temperature as not known and judges the picture alone
   (`checkTemperatureConditions` in `server/snowDetectionService.js`).
+- **An offline camera has no snow level (#480).** In place of a camera that is down UDOT serves
+  a card (its logo and "This camera is offline") while the feed still calls the view enabled.
+  The check graded it: on 4 Dec 2026, 15 of 149 cameras were the card, 14 shown "Clear" and
+  one, at 19 °F, "Light Snow". The card is now known by its pixels above the corner label
+  (`UDOT_OFFLINE_CARDS` in `server/snowDetectionService.js`; the cards differ only in that
+  label, "Source: BDX" or "Source: ARCH") and reads "unknown", as does any response that is
+  not a JPEG, PNG or GIF. A redrawn card needs its signature added. A picture skipped as too
+  warm or dry is never fetched, so an offline camera can still read "Clear" from its station.
 - **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
   read and is no longer labelled. The map says "Showing cached road conditions" only when a
   request has failed and it is drawing the last roads it was sent.
+- **A skipped picture says so (#480).** A camera whose nearest station reads too warm or dry
+  is called "Clear" without its picture being read. Its popup now adds "Picture not read:"
+  and the check's own reason ("Using road surface temp. Too warm for snow (37°F)"). The
+  reason was made at the check and dropped on the way to the page. The rule itself is
+  unchanged; its thresholds are open in #480.
 - **Closures and advisories are asked for every five minutes (#419).** They were kept for two
   hours: the five-minute job read its own stored copy, so UDOT was asked 12 times a day (the
   app's log, 30 Nov) and a closure could take two hours to reach this page and the homepage's

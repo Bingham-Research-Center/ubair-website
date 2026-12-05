@@ -18,7 +18,7 @@ import { currentSeason, describeOutlook } from '../public/js/outlookSeasons.js';
 import { outlookRisk } from '../public/js/outlookTemplate.js';
 import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph, windChillF } from '../public/js/met.js';
 import { mountainHour, mountainTime } from '../public/js/mountainTime.js';
-import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute } from './roadConditionRules.js';
+import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute, routeOf } from './roadConditionRules.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -258,6 +258,18 @@ function headline(report) {
     return capitalise(surface || 'reported');
 }
 
+// A closure event is marked at one end of the closed stretch, a little outside its line.
+const SAME_CLOSURE_DEG = 0.05; // about 5 km
+
+/** True when a traffic event sits on a road report's stretch: same route, inside its extent. */
+function onStretch(event, report) {
+    if (routeOf(event.roadwayName) !== routeOf(report.name)) return false;
+    const lats = report.coordinates.map((point) => point[0]);
+    const lngs = report.coordinates.map((point) => point[1]);
+    return event.latitude >= Math.min(...lats) - SAME_CLOSURE_DEG && event.latitude <= Math.max(...lats) + SAME_CLOSURE_DEG
+        && event.longitude >= Math.min(...lngs) - SAME_CLOSURE_DEG && event.longitude <= Math.max(...lngs) + SAME_CLOSURE_DEG;
+}
+
 /**
  * Roads now, from what UDOT reports on the Basin's major routes (US-40, US-191, SR-87).
  * It reads UDOT's reports only: the roads page also blends in a forecast and camera
@@ -285,8 +297,12 @@ export function roadsLight({ roads, events, now }) {
         where: shortRoadName(segment.name),
     }));
 
+    // UDOT gives one closure twice: as a traffic event, and on the road report of the closed
+    // stretch. The report names the stretch, so an event on that stretch is left out.
+    const closedStretches = reports.filter((report) => report.kind === 'closed');
     const closures = (events || [])
         .filter((event) => event?.isFullClosure === true && isMajorBasinPoint(event.roadwayName, event.latitude, event.longitude))
+        .filter((event) => !closedStretches.some((report) => onStretch(event, report)))
         .map((event) => ({
             kind: 'closed', condition: 'red', where: String(event.roadwayName).replace(/^(US|SR)\s+/i, '$1-'),
             roadCondition: '', restriction: '', fromEvent: true,
