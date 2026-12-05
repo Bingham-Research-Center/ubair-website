@@ -725,6 +725,25 @@
             "For a point off the highway `elevation_m` is the place's own height, not the model's terrain there."
           ]
         },
+        "hrrr_points48": {
+          "description": "The same towns and passes as hrrr_waypoints, out to 48 hours, from the four HRRR runs a day that go that far (producer ask P13; the file name is John's, 2026-12-05). Declared in 2.7.0 so the producer can build to it. NOT YET READ: the website serves the newest hrrr_waypoints run only, so until a reader ships this file changes nothing on any page, and the producer has not scheduled it. It never replaces the hourly file, which stays exactly as it is.",
+          "schedule": {
+            "frequency": "10 2,8,14,20 * * *",
+            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Not scheduled on 2026-12-05: the producer waits for the website's reader.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_hrrr_points48_us40_dense_20261205_0000Z.json"
+          },
+          "schema": {
+            "description": "The schema of hrrr_waypoints, key for key and unit for unit, with 49 hourly steps (forecast hours 0 to 48) in place of 19. About 110 KB.",
+            "sameAs": "forecasts.products.hrrr_waypoints.schema"
+          },
+          "notes": [
+            "A long run is up to eight hours older than the newest hourly run when it is read. A page that shows both must say which hours come from which run."
+          ]
+        },
         "hrrr_kvel_crosswind": {
           "description": "HRRR sub-hourly runway head/crosswind forecast for KVEL (Vernal Regional). Runways 17/35 per FAA redesignation (true headings 179/359).",
           "schedule": {
@@ -956,6 +975,7 @@
           "percentile_scenarios": 31,
           "hrrr_surface_layers": 2,
           "hrrr_waypoints": 1,
+          "hrrr_points48": 1,
           "hrrr_kvel_crosswind": 1,
           "clustering_summary": 1,
           "gefs_weather_percentiles": 1,

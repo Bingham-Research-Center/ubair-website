@@ -2,7 +2,7 @@
 
 ## Version 2.7.0 (2026-12-05)
 
-### Type: Minor - A `route` on each town-forecast point; what the map file now carries
+### Type: Minor - A `route` on each town-forecast point; the 48-hour point file declared; what the map file now carries
 
 **Summary:** the town forecast file may mark each point with the route it is on, so towns off
 US-40 can be sent without being drawn into the side view's line along the highway. The rest
@@ -15,6 +15,10 @@ records what the producers changed on 5 Dec: hourly map runs, four more map fiel
   `off_highway`. A station with none is read as `us40`. The website offers an off-highway
   town in the place picker and draws its chart; the side view "Across the Basin" leaves it
   out (`public/js/weatherPlaces.js`, `basinProfile.js`, `routeStrip.js`).
+- **Added:** `forecasts.products.hrrr_points48`:
+  `forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json`, the town forecast out to 48 hours
+  from the 00, 06, 12 and 18Z runs, in the hourly file's own schema (ask P13). **Declared, not
+  yet read:** no page changes until a reader ships, and the producer has not scheduled it.
 - **Changed:** `reference_stid` may be null for a point with no station near it, as it already
   could by type; the description now says what the page does then.
 - **Changed:** `optionalFields.fields.wind_gust_10m_ms.meaning`: the gust at the valid time
@@ -29,13 +33,18 @@ records what the producers changed on 5 Dec: hourly map runs, four more map fiel
 
 ### Why MINOR
 
-One new optional field. Every file sent before it is still valid and reads as it did.
+One new optional field and one new product. Every file sent before them is still valid and
+reads as it did.
 
 ### For the producers
 
 The off-highway towns can go into the `us40_dense` file once a release that reads `route` is
 on **both** boxes: a box without it draws every station in the file into the line along
 US-40. `scripts/probe.py` says which version each box serves; the reader is in website 2.1.0.
+
+The 48-hour file can be built to this entry now. Do not schedule it until the website says
+its reader is live: until then nothing reads it, and the freshness check will list the
+product as `no_data`, which is not "late".
 
 ## Version 2.6.1 (2026-12-04)
 
