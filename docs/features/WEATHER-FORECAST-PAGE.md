@@ -10,13 +10,13 @@ opens on **Public**.
 | **Town forecasts** | Public, Industry | What will it be like in my town over the next 15 hours or so? Has the forecast been right so far? | The HRRR model at towns and passes along US-40; the town's paired weather station |
 | **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text, in the wording written for the view |
 | **Across the Basin** | Industry, Forecasters | How does it differ from the passes to the floor? | The run's 14 places, drawn in profile along US-40 |
-| **Where rain turns to snow** | Industry, Forecasters | At what height does it turn to snow, hour by hour? | The HRRR model's precipitation type at 15 points along the highways |
+| **Snow level, hour by hour** | Industry, Forecasters | At what height does it turn to snow, hour by hour? | The HRRR model's precipitation type at 15 points along the highways |
 | **Forecast map** | Industry, Forecasters | What does the whole Basin look like at a given hour? | The HRRR model on a grid |
 | **GEFS ensemble charts** | Forecasters | What do all 31 ensemble runs say for two weeks? | GEFS charts, as images |
 
 **Since:** version 1.7.6 (issue #407; the phone-width overflow in #101 was fixed with it). The
 banded map, its slider and derived layers, and the three drawn views came in 1.7.7. The three
-views, the place picker and the three-panel town chart came in 2.1.0.
+views, the place picker, the three-panel town chart and the snow-level chart came in 2.1.0.
 
 ## How to read it
 
@@ -88,17 +88,25 @@ the hours. The place chosen on the strip is ringed.
   not a survey of the road, and the page says so.
 - Not every place has room for its name. Point at a dot, or tap it, for any of them.
 
-### Where rain turns to snow
+### Snow level, hour by hour
 
-The forecast points laid out like a hillside, highest at the top, with what falls at each one
-hour by hour. The grey steps down the left are the heights, so the left edge is the slope.
+A chart of height against time: height up the side, the hours ahead across. In each hour a
+mark sits at the height of every forecast point where the model has snow (blue), rain (green)
+or a mix (orange), on a pale fill of the same colour from the lowest such point to the highest.
 
-- A snowflake is snow, a rain cloud is rain, both together is a mix, a dash is dry.
-- **The shaded cells are where rain turns to snow** in that hour. It is always a range between
+- **The grey band is where rain turns to snow** in that hour. It is always a range between
   two forecast points ("snow from about 6,700 ft up; rain at 5,750 ft and below"), never a
   single height: fifteen points cannot say more than that.
-- Often snow reaches lower at one end of the Basin than rain does at the other. The page then
-  says both fall between two heights, which is what the model shows.
+- Often snow reaches lower at one end of the Basin than rain does at the other. The fills then
+  overlap, the band covers the overlap, and the page says both fall between two heights.
+- **An hour with no precipitation is left blank.** A column that stops part-way down means the
+  points below it are dry in that hour, not that they are unknown.
+- Point at the chart, or tap it, for one hour in words. On a wide screen the better-known
+  points are named down the right-hand side.
+- **Show every forecast point** opens the same answer as a table, highest point first.
+- Until 2.1.0 this was a table titled "Where rain turns to snow" with grey bars down its left
+  edge to suggest a hillside. The bars carried nothing the printed height did not, and the
+  title did not say whether "where" meant a place or a time.
 
 ### Forecast map
 
@@ -143,7 +151,7 @@ images made by the producer. Click a chart to enlarge it.
 | Town chart | `public/js/townChart.js` | `chartSeries`, `stackHours`, `stackSentence`, `comparisonRows`, `verdictSentence` (pure, tested) and the three panels |
 | Stacked panels | `public/js/chartStack.js` | `stackLayout`, `labelEvery`, `nearestIndex`, `hourTicks` (pure, tested) and `drawStack`: panels on one time axis with one pointer |
 | Across the Basin | `public/js/basinProfile.js` | `profilePoints`, `profileHour`, `profileSummary`, `chooseLabels` (pure, tested), `setProfileHighlight` and the SVG |
-| Where rain turns to snow | `public/js/snowLine.js` | `hillsideView`, `snowLineSentence` (pure, tested) and the table. The range itself is the server's: `snowLineAt` in `server/statusLights.js` |
+| Snow level | `public/js/snowLine.js` | `snowLevelView`, `chooseHeightLabels`, `hillsideView`, `snowLineSentence` (pure, tested), the chart (through `chartStack.js`) and the table behind it. The range itself is the server's: `snowLineAt` in `server/statusLights.js` |
 | The map's layers | `public/js/mapLayers.js` | The scales, the layer list, `fitGrid` (where the model grid sits on the map) and `rasterise` (the banded picture). Pure, tested |
 | Map and charts | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the slider and Play, lazy loading, the expert drawer |
 | Colours from tokens | `public/js/themeColours.js` | Reads `--scale-*` from the theme for drawings a stylesheet cannot colour |
@@ -168,7 +176,7 @@ images made by the producer. Click a chart to enlarge it.
   for five minutes, and a rebuild reads only the observation files that have arrived since the
   last one (about 160 ms for a cold start over six hours of files). The answer is 2 to 3 kB.
 - **The drawn views fetch nothing of their own.** The picker, the chart and the side view take
-  the town run; the hillside takes the precipitation answer the hazards pane already asked for.
+  the town run; the snow level takes the precipitation answer the hazards pane already asked for.
 - **The three views cost the server nothing and save it work** (measured on the dev box,
   4 Dec 2026). The Public view makes five small requests (alerts, precipitation, the town run,
   the readings, the LLM text) and **never fetches the map's run**: its section is hidden, and
@@ -234,7 +242,7 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
   not an upright rectangle. `fitGrid` places it from the file's own coordinates and
   `mapLayers.test.js` holds the fit to 3 km on a real grid. Whether the wind components are
   measured from north or from the grid is not stated in the file (producer ask P17).
-- **Two HRRR point files overlap.** The town views read the waypoints file; the snow line and
+- **Two HRRR point files overlap.** The town views read the waypoints file; the snow level and
   the homepage tiles read the road forecast. They name different stations and heights for the
   same towns, and are not blended on purpose: John's call is to keep them apart until CHPC
   sends one point product (P13).
@@ -249,8 +257,7 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
 
 - **LLM forecast discussion** (#408): drawn whenever the producer's file is current, in the
   wording for the view. The first file arrived on 1 Dec 2026; it is not yet sent on a schedule.
-- **A redrawn "Where rain turns to snow"** as a chart of height against time, and **GEFS days
-  1–15 as bands** drawn by the site in place of the images (#409): the next two changes.
+- **GEFS days 1–15 as bands** drawn by the site in place of the images (#409): the next change.
 - **Towns off US-40** (Altamont, Neola, Tabiona, Bonanza): wait on the producers adding them to the town file.
 - **Colour for the worse hours on the charts:** not decided. No chart carries a threshold.
 - **Gusts, snow on the ground, cloud and humidity on the map:** the layers are written and

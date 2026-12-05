@@ -167,16 +167,29 @@
             <p class="town-source">The ground is a sketch: the forecast points' own heights joined by straight lines, not a survey of the road. Each temperature is the HRRR model's for a point near that place.</p>
         </section>
 
-        <!-- Where rain turns to snow: the road forecast's points as a hillside, highest first.
-             Drawn by snowLine.js from the answer weatherHazards.js has already fetched. -->
-        <section class="snow-hillside pane" id="snow-hillside" aria-labelledby="hillside-title" data-views="industry forecasters" hidden>
+        <!-- Snow level: height against time. A mark for each road-forecast point with snow, rain
+             or a mix in each hour, and a band where one turns to the other. Drawn by snowLine.js
+             from the answer weatherHazards.js has already fetched. -->
+        <section class="snow-level pane" id="snow-level" aria-labelledby="snow-level-title" data-views="industry forecasters" hidden>
             <div class="section-header">
-                <h2 id="hillside-title">Where rain turns to snow</h2>
+                <h2 id="snow-level-title">Snow level, hour by hour</h2>
             </div>
-            <p class="chart-verdict" id="hillside-now">Loading the forecast…</p>
-            <div class="precip-hours-wrap hillside-wrap" id="hillside-wrap" hidden></div>
-            <ul class="hillside-legend" id="hillside-legend" hidden></ul>
-            <p class="hazard-note" id="hillside-note"></p>
+            <p class="chart-lede">Height up the side, the hours ahead across. Each mark is a forecast point along the highways where the model has snow, rain or a mix in that hour.</p>
+            <p class="chart-verdict" id="snow-level-now">Loading the forecast…</p>
+            <ul class="chart-legend snow-level-legend" id="snow-level-legend" hidden>
+                <li><span class="snow-level-key" data-type="snow" aria-hidden="true"></span>Snow</li>
+                <li><span class="snow-level-key" data-type="rain" aria-hidden="true"></span>Rain</li>
+                <li><span class="snow-level-key" data-type="mix" aria-hidden="true"></span>Mix</li>
+                <li><span class="snow-level-key-band" aria-hidden="true"></span>Where rain turns to snow</li>
+            </ul>
+            <div class="snow-level-chart" id="snow-level-chart"></div>
+            <p class="chart-readout" id="snow-level-readout"></p>
+            <details class="hazard-more chart-table" id="snow-level-numbers" hidden>
+                <summary>Show every forecast point</summary>
+                <div class="precip-hours-wrap hillside-wrap" id="hillside-wrap"></div>
+                <ul class="hillside-legend" id="hillside-legend" hidden></ul>
+            </details>
+            <p class="hazard-note" id="snow-level-note"></p>
         </section>
 
         <!-- Forecast map: the 1.5 MB model run loads when the reader scrolls here, not before,

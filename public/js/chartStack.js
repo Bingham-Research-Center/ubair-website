@@ -19,11 +19,12 @@ export const NARROW_PX = 560;
 /**
  * Where each panel sits for a chart `width` pixels wide and panels of the given heights:
  * `{ left, right, panels: [{ top, bottom }], axisY, height }`. A panel's title goes in the gap
- * above it; the time labels go under the last panel.
+ * above it; the time labels go under the last panel. `margins` may widen the left or right
+ * margin, for a chart whose numbers or names need more room than the usual.
  */
-export function stackLayout(width, heights) {
+export function stackLayout(width, heights, margins = {}) {
     const narrow = width < NARROW_PX;
-    const pad = { top: 22, right: narrow ? 12 : 20, bottom: 30, left: narrow ? 38 : 46 };
+    const pad = { top: 22, right: margins.right ?? (narrow ? 12 : 20), bottom: 30, left: margins.left ?? (narrow ? 38 : 46) };
     const gap = 26;
     let top = pad.top;
     const panels = heights.map((height) => {
@@ -85,11 +86,17 @@ export function hourTicks(times, every) {
  *   ticks      the time labels: [{ t, text, anchor }]
  *   nowMs      where to draw the "now" line, or null
  *   onPoint    called with the index of the time under the pointer, or null when it leaves
+ *   xDomain    the times at the left and right edges, where they are not the first and last
+ *              of `times`: a chart of columns leaves half a column at each end
+ *   margins    passed to stackLayout
  */
-export function drawStack({ box, width, times, panels, ticks, nowMs = null, ariaLabel, className = '', onPoint = () => {} }) {
-    const layout = stackLayout(width, panels.map((panel) => panel.height));
+export function drawStack({
+    box, width, times, panels, ticks, nowMs = null, ariaLabel, className = '', onPoint = () => {},
+    xDomain = [times[0], times.at(-1)], margins = {},
+}) {
+    const layout = stackLayout(width, panels.map((panel) => panel.height), margins);
     const { left, right, axisY } = layout;
-    const x = linear(times[0], times.at(-1), left, right);
+    const x = linear(xDomain[0], xDomain[1], left, right);
     const chart = svg('svg', {
         class: `chart-stack ${className}`.trim(), width, height: layout.height, viewBox: `0 0 ${width} ${layout.height}`,
         role: 'img', 'aria-label': ariaLabel,
@@ -129,7 +136,7 @@ export function drawStack({ box, width, times, panels, ticks, nowMs = null, aria
     const hit = svg('rect', { class: 'chart-hit chart-stack-hit', x: left, y: firstTop, width: right - left, height: axisY - firstTop });
     const point = (event) => {
         const bounds = chart.getBoundingClientRect();
-        const t = times[0] + ((event.clientX - bounds.left - left) / (right - left)) * (times.at(-1) - times[0]);
+        const t = xDomain[0] + ((event.clientX - bounds.left - left) / (right - left)) * (xDomain[1] - xDomain[0]);
         const index = nearestIndex(times, t);
         if (index < 0) return;
         cursor.setAttribute('x1', x(times[index]));
