@@ -1,11 +1,49 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { feelsLikeColdF, toFahrenheit, toKilometres, toMiles, toMph, windChillF } from '../met.js';
+import {
+    feelsLikeColdF, inchesToCentimetres, inchesToMillimetres, liquidLabel, oneDecimal, snowLabel, toFahrenheit, toHectopascals, toInches,
+    toKilometres, toMiles, toMph, toWattsPerSquareMetre, windChillF,
+} from '../met.js';
 import { mountainHour } from '../mountainTime.js';
 
 // Wind chill for the homepage forecast tile and the weather map. The numbers are the National
 // Weather Service's own chart (weather.gov/safety/cold-wind-chill-chart).
+
+// John's rule for every page (5 Dec 2026): inches first, the metric amount in brackets, and
+// never more than one decimal place for snow.
+describe('amounts as the site prints them', () => {
+    test('snow: inches, then centimetres, one decimal at most', () => {
+        expect(snowLabel(4.6)).toBe('4.6 in (11.7 cm)');
+        expect(snowLabel(1)).toBe('1 in (2.5 cm)');
+        expect(snowLabel(12.04)).toBe('12 in (30.6 cm)');
+        expect(snowLabel(0)).toBe('0 in (0 cm)');
+        expect(snowLabel(4.649)).not.toMatch(/\.\d\d/);
+    });
+
+    test('liquid keeps hundredths of an inch, then millimetres to one decimal at most', () => {
+        expect(liquidLabel(0.05)).toBe('0.05 in (1.3 mm)');
+        expect(liquidLabel(0.1)).toBe('0.10 in (2.5 mm)');
+        expect(liquidLabel(1)).toBe('1.00 in (25.4 mm)');
+        // At one decimal a hundredth of an inch, the least anyone calls precipitation, would read 0.0.
+        expect(liquidLabel(0.01)).toBe('0.01 in (0.3 mm)');
+    });
+
+    test('no number, no label', () => {
+        for (const none of [null, undefined, NaN, Infinity]) {
+            expect(snowLabel(none)).toBeNull();
+            expect(liquidLabel(none)).toBeNull();
+        }
+    });
+
+    test('one decimal, and never a trailing ".0" or a "-0"', () => {
+        expect(oneDecimal(2.54)).toBe('2.5');
+        expect(oneDecimal(12)).toBe('12');
+        expect(oneDecimal(-0.04)).toBe('0');
+        expect(inchesToMillimetres(1)).toBeCloseTo(25.4, 6);
+        expect(inchesToCentimetres(1)).toBeCloseTo(2.54, 6);
+    });
+});
 
 describe('windChillF', () => {
     test.each([
@@ -74,6 +112,28 @@ describe('temperature and wind conversions live in met.js', () => {
         expect(toMph(10, 'mph')).toBe(10);
         expect(toFahrenheit(25, 'degrees')).toBeNull();
         expect(toMph(null, 'm/s')).toBeNull();
+    });
+
+    test('reads the GEFS files\' own spellings: °C, mm, hPa and W/m²', () => {
+        // The observation feed writes "Celsius"; Clyfar's GEFS files write the symbol. Until
+        // 2.1.0 the symbol was a unit met.js did not know, so every GEFS temperature was null.
+        expect(toFahrenheit(0, '°C')).toBe(32);
+        expect(toFahrenheit(-10, '°C')).toBeCloseTo(14, 6);
+        expect(toInches(25.4, 'mm')).toBeCloseTo(1, 6);
+        expect(toInches(10, 'cm')).toBeCloseTo(3.937, 3);
+        expect(toHectopascals(1011.1, 'hPa')).toBe(1011.1);
+        expect(toHectopascals(101110, 'Pa')).toBeCloseTo(1011.1, 6);
+        expect(toWattsPerSquareMetre(412, 'W/m²')).toBe(412);
+    });
+
+    test('and still gives null, never a number, for a unit or a value it does not know', () => {
+        expect(toFahrenheit(0, 'C')).toBeNull();
+        expect(toInches(10, 'furlongs')).toBeNull();
+        expect(toInches(null, 'mm')).toBeNull();
+        expect(toHectopascals(30.1, 'inHg')).toBeNull();
+        expect(toHectopascals(NaN, 'hPa')).toBeNull();
+        expect(toWattsPerSquareMetre(412, 'langleys')).toBeNull();
+        expect(toWattsPerSquareMetre(undefined, 'W/m²')).toBeNull();
     });
 
     // roads/UnitsSystem.js is the roads page's imperial and metric switch, fed by UDOT in °F.

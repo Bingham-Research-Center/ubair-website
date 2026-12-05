@@ -1,7 +1,9 @@
-// "Forecast and measured" on /forecast_weather: the chosen town's temperature forecast as a
-// line, with a dot for each reading its paired weather station has made since the model run
-// began. A run reaches the page some three hours after it starts, so its first hours can
-// already be checked against what happened: the plainest test of a forecast there is.
+// The town chart on /forecast_weather: the chosen place hour by hour, as three panels on one
+// time axis read by one pointer (chartStack.js). Temperature, with a dot for each reading the
+// place's paired weather station has made since the model run began; wind speed, with arrows
+// for its direction; and precipitation per hour. A run reaches the page some three hours
+// after it starts, so its first hours can already be checked against what happened: the
+// plainest test of a forecast there is.
 //
 // The forecast is the run the town table reads; the readings come from
 // /api/weather-forecast/observed, which gathers them from the ten-minute observation files.
@@ -10,9 +12,12 @@
 //
 // The functions above the "drawing" line are pure and tested.
 
-import { toFahrenheit } from './met.js';
-import { mountainClock, mountainTime, mountainWeekday, sameMountainDay } from './mountainTime.js';
-import { drawAtWidth, linear, svg, svgText, ticksBetween } from './svgKit.js';
+import { NARROW_PX, drawStack, hourTicks, labelEvery, stackLayout } from './chartStack.js';
+import { getCardinalDirection } from './mapUtils.js';
+import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
+import { mountainTime } from './mountainTime.js';
+import { fromOlderRun, olderRunName, runSeam } from './runSeam.js';
+import { drawAtWidth, svg, svgText, ticksBetween } from './svgKit.js';
 
 const MINUTE = 60 * 1000;
 // A reading counts for a forecast hour if it was made within this long of it.
@@ -20,6 +25,9 @@ const MATCH_WINDOW_MS = 20 * MINUTE;
 // An airport reports every five minutes and a road station every ten: drawn as they come, the
 // dots run into each other. One reading is drawn per quarter hour, the first made in it.
 const DOT_EVERY_MS = 15 * MINUTE;
+const MM_PER_INCH = 25.4;
+// A hundredth of an inch in the hour is the least anyone would call precipitation.
+const WET_INCHES = 0.01;
 
 /** The first reading made in each quarter hour. */
 export function thinReadings(readings) {
@@ -123,6 +131,58 @@ export function hourSentence(series, index) {
     return `${when}: forecast ${Math.round(hour.f)}°F${measured}.`;
 }
 
+/**
+ * Every hour of the run for one place, in display units, for the three panels:
+ * `[{ t, tempF, windMph, windDeg, precipIn }]`. A value the file does not carry, or states in
+ * a unit met.js does not know, is null, and the hour is kept: a gap is drawn as a gap.
+ * `windDeg` is where the wind blows from, and is given only when the file says the direction
+ * is measured from true north.
+ */
+export function stackHours(forecast, townId) {
+    const town = (forecast?.stations || []).find((candidate) => candidate?.id === townId);
+    const times = Array.isArray(forecast?.valid_times) ? forecast.valid_times : [];
+    if (!town?.forecasts) return [];
+    const unit = (variable) => forecast?.variables?.[variable]?.units;
+    const at = (variable, i) => town.forecasts[variable]?.[i];
+    const trueNorth = unit('wind_dir_10m_deg') === 'deg_true';
+    return times.map((time, i) => {
+        const mm = toMillimetres(at('rainfall_1h_mm', i), unit('rainfall_1h_mm'));
+        const degrees = at('wind_dir_10m_deg', i);
+        return {
+            t: Date.parse(time),
+            tempF: toFahrenheit(at('temp_2m_c', i), unit('temp_2m_c')),
+            windMph: toMph(at('wind_speed_10m_ms', i), unit('wind_speed_10m_ms')),
+            windDeg: trueNorth && Number.isFinite(degrees) ? degrees : null,
+            precipIn: mm === null ? null : mm / MM_PER_INCH,
+        };
+    }).filter((hour) => Number.isFinite(hour.t));
+}
+
+/**
+ * One hour in words, for the pointer: "3 AM: forecast 29°F, measured 27°F; wind W 6 mph; no
+ * precipitation." Whatever the run does not carry for the hour is left out. An hour that
+ * comes from the older, longer run (`seam`, runSeam.js) says so.
+ */
+export function stackSentence(series, hours, index, seam = null) {
+    const hour = hours[index];
+    if (!hour) return '';
+    const when = mountainTime(hour.t, series.nowMs);
+    const parts = [];
+    if (hour.tempF !== null) {
+        const match = comparisonRows({ ...series, forecast: [{ t: hour.t, f: hour.tempF }] })[0];
+        parts.push(`forecast ${Math.round(hour.tempF)}°F${match ? `, measured ${Math.round(match.measuredF)}°F` : ''}`);
+    }
+    if (hour.windMph !== null) {
+        const mph = Math.round(hour.windMph);
+        parts.push(mph === 0 ? 'calm' : `wind ${hour.windDeg === null ? '' : `${getCardinalDirection(hour.windDeg)} `}${mph} mph`);
+    }
+    if (hour.precipIn !== null) {
+        parts.push(hour.precipIn >= WET_INCHES ? `${liquidLabel(hour.precipIn)} of precipitation` : 'no precipitation');
+    }
+    const older = fromOlderRun(seam, hour.t) ? ` From ${olderRunName(seam, series.nowMs)}.` : '';
+    return parts.length ? `${when}: ${parts.join('; ')}.${older}` : `${when}: no forecast for this hour.`;
+}
+
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
 
 let state = null;   // { forecast, townId, townName, observed }
@@ -138,94 +198,119 @@ function draw(width) {
 
     const now = Date.now();
     const series = chartSeries(state.forecast, state.townId, state.observed, now);
-    if (series.forecast.length < 2) {
+    const hours = stackHours(state.forecast, state.townId);
+    if (series.forecast.length < 2 || hours.length < 2) {
         box.replaceChildren();
         if (verdict) verdict.textContent = 'The run has no temperatures to draw for this place.';
+        if (readout) readout.textContent = '';
         if (legend) legend.hidden = true;
         if (tableBox) tableBox.hidden = true;
         return;
     }
 
-    const narrow = width < 560;
-    const height = narrow ? 210 : 240;
-    const pad = { top: 16, right: narrow ? 12 : 20, bottom: 30, left: narrow ? 38 : 46 };
-    const all = [...series.forecast, ...series.measured].map((point) => point.f);
-    const ticks = ticksBetween(Math.min(...all) - 1, Math.max(...all) + 1, 5);
-    const x = linear(series.forecast[0].t, series.forecast.at(-1).t, pad.left, width - pad.right);
-    const y = linear(ticks[0], ticks.at(-1), height - pad.bottom, pad.top);
-    const base = height - pad.bottom;
+    const narrow = width < NARROW_PX;
+    const times = hours.map((hour) => hour.t);
+    // Where the newest run ends and the older, longer one carries on, if it does.
+    const seam = runSeam(state.forecast);
+    const frame = stackLayout(width, []);
+    const every = labelEvery(times.length, frame.right - frame.left);
 
-    const chart = svg('svg', {
-        class: 'town-chart-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
-        'aria-label': `${state.townName}: forecast temperature${series.station ? `, with readings from ${series.station.name}` : ''}`,
-    });
-
-    for (const tick of ticks) {
-        chart.append(
-            svg('line', { class: 'chart-grid', x1: pad.left, x2: width - pad.right, y1: y(tick), y2: y(tick) }),
-            svgText(`${tick}°`, { class: 'chart-tick', x: pad.left - 6, y: y(tick) + 4, 'text-anchor': 'end' }),
-        );
-    }
-    // The freezing line, where it is on the chart: the number most readers are looking for.
-    if (ticks[0] < 32 && ticks.at(-1) > 32) {
-        chart.append(
-            svg('line', { class: 'chart-freezing', x1: pad.left, x2: width - pad.right, y1: y(32), y2: y(32) }),
-            svgText('32°F', { class: 'chart-tick chart-freezing-label', x: width - pad.right, y: y(32) - 4, 'text-anchor': 'end' }),
-        );
-    }
-
-    // Time labels every three hours (six on a phone), with the day where it changes.
-    const every = narrow ? 6 : 3;
-    let lastLabelled = null;
-    series.forecast.forEach((hour, i) => {
-        if (i % every !== 0) return;
-        const newDay = lastLabelled === null || !sameMountainDay(hour.t, lastLabelled);
-        lastLabelled = hour.t;
-        const anchor = i === 0 ? 'start' : (i === series.forecast.length - 1 ? 'end' : 'middle');
-        chart.append(svgText(newDay ? `${mountainWeekday(hour.t)} ${mountainClock(hour.t)}` : mountainClock(hour.t),
-            { class: 'chart-tick', x: x(hour.t), y: base + 18, 'text-anchor': anchor }));
-    });
-    chart.append(svg('line', { class: 'chart-axis', x1: pad.left, x2: width - pad.right, y1: base, y2: base }));
-
-    // Now: what is left of it has been measured, what is right of it has not happened yet.
-    if (now > series.forecast[0].t && now < series.forecast.at(-1).t) {
-        chart.append(
-            svg('line', { class: 'chart-now', x1: x(now), x2: x(now), y1: pad.top, y2: base }),
-            svgText('now', { class: 'chart-tick', x: x(now) + 4, y: pad.top + 10, 'text-anchor': 'start' }),
-        );
-    }
-
-    chart.append(svg('polyline', {
-        class: 'town-chart-line',
-        points: series.forecast.map((point) => `${x(point.t).toFixed(1)},${y(point.f).toFixed(1)}`).join(' '),
-    }));
-    for (const reading of thinReadings(series.measured)) {
-        chart.append(svg('circle', { class: 'town-chart-dot', cx: x(reading.t), cy: y(reading.f), r: 4 }));
-    }
-
-    // The pointer: a line at the nearest forecast hour, and that hour in words under the chart.
-    const cursor = svg('line', { class: 'chart-cursor', y1: pad.top, y2: base, visibility: 'hidden' });
-    const hit = svg('rect', { class: 'chart-hit', x: pad.left, y: pad.top, width: width - pad.left - pad.right, height: base - pad.top });
-    const idle = 'Point at the chart, or tap it, for one hour.';
-    const point = (event) => {
-        const bounds = chart.getBoundingClientRect();
-        const t = series.forecast[0].t + ((event.clientX - bounds.left - pad.left) / (width - pad.left - pad.right))
-            * (series.forecast.at(-1).t - series.forecast[0].t);
-        const index = nearestHour(series, t);
-        if (index < 0) return;
-        cursor.setAttribute('x1', x(series.forecast[index].t));
-        cursor.setAttribute('x2', x(series.forecast[index].t));
-        cursor.setAttribute('visibility', 'visible');
-        if (readout) readout.textContent = hourSentence(series, index);
+    // Temperature: the forecast line, the readings as dots, and the freezing line where it
+    // is on the chart: the number most readers are looking for.
+    const temps = [...series.forecast, ...series.measured].map((point) => point.f);
+    const tempTicks = ticksBetween(Math.min(...temps) - 1, Math.max(...temps) + 1, 5);
+    const temperature = {
+        title: 'Temperature (°F)',
+        height: narrow ? 140 : 160,
+        domain: [tempTicks[0], tempTicks.at(-1)],
+        ticks: tempTicks,
+        tickLabel: (tick) => `${tick}°`,
+        draw({ group, x, y, left, right }) {
+            if (tempTicks[0] < 32 && tempTicks.at(-1) > 32) {
+                group.append(
+                    svg('line', { class: 'chart-freezing', x1: left, x2: right, y1: y(32), y2: y(32) }),
+                    svgText('32°F', { class: 'chart-tick chart-freezing-label', x: right, y: y(32) - 4, 'text-anchor': 'end' }),
+                );
+            }
+            group.append(svg('polyline', {
+                class: 'town-chart-line',
+                points: series.forecast.map((point) => `${x(point.t).toFixed(1)},${y(point.f).toFixed(1)}`).join(' '),
+            }));
+            for (const reading of thinReadings(series.measured)) {
+                group.append(svg('circle', { class: 'town-chart-dot', cx: x(reading.t), cy: y(reading.f), r: 4 }));
+            }
+        },
     };
-    hit.addEventListener('pointermove', point);
-    hit.addEventListener('pointerdown', point);
-    hit.addEventListener('pointerleave', () => {
-        cursor.setAttribute('visibility', 'hidden');
-        if (readout) readout.textContent = idle;
+
+    // Wind: speed as a line over a faint fill, and under it an arrow for each labelled hour
+    // pointing the way the air is moving. The arrows have their own row below zero.
+    const windy = hours.filter((hour) => hour.windMph !== null);
+    const windTop = Math.max(10, Math.ceil(Math.max(0, ...windy.map((hour) => hour.windMph)) / 10) * 10);
+    const wind = {
+        title: 'Wind (mph)',
+        height: narrow ? 84 : 92,
+        domain: [-windTop * 0.45, windTop],
+        ticks: [0, windTop / 2, windTop],
+        tickLabel: (tick) => String(tick),
+        draw({ group, x, y, bottom }) {
+            if (windy.length >= 2) {
+                const line = windy.map((hour) => `${x(hour.t).toFixed(1)},${y(hour.windMph).toFixed(1)}`).join(' ');
+                group.append(
+                    svg('polygon', { class: 'town-chart-area', points: `${x(windy[0].t).toFixed(1)},${y(0)} ${line} ${x(windy.at(-1).t).toFixed(1)},${y(0)}` }),
+                    svg('polyline', { class: 'town-chart-line', points: line }),
+                );
+            }
+            const row = (y(0) + bottom) / 2;
+            hours.forEach((hour, i) => {
+                if (i % every !== 0 || hour.windDeg === null || hour.windMph === null || Math.round(hour.windMph) === 0) return;
+                // Drawn pointing up, then turned to where the wind is going: the way it comes from, reversed.
+                group.append(svg('path', {
+                    class: 'town-chart-arrow', d: 'M0,6 L0,-6 M-3.5,-2 L0,-6 L3.5,-2',
+                    transform: `translate(${x(hour.t).toFixed(1)},${row.toFixed(1)}) rotate(${(hour.windDeg + 180) % 360})`,
+                }));
+            });
+        },
+    };
+
+    // Precipitation: a bar for each hour with any. The run does not say rain or snow.
+    const wet = hours.filter((hour) => hour.precipIn !== null && hour.precipIn >= WET_INCHES / 2);
+    const precipTop = Math.max(0.05, Math.ceil(Math.max(0, ...wet.map((hour) => hour.precipIn)) * 20) / 20);
+    const barWidth = Math.max(3, Math.min(14, ((frame.right - frame.left) / (times.length - 1)) * 0.7));
+    const precipitation = {
+        title: narrow ? 'Precipitation per hour (in)' : 'Precipitation per hour (inches, liquid equivalent)',
+        height: narrow ? 50 : 56,
+        domain: [0, precipTop],
+        ticks: [0, precipTop],
+        tickLabel: (tick) => (tick === 0 ? '0' : tick.toFixed(2)),
+        draw({ group, x, y, left, right, top, bottom }) {
+            if (wet.length === 0) {
+                const known = hours.some((hour) => hour.precipIn !== null);
+                group.append(svgText(known ? 'None in the model for these hours' : 'The run carries no precipitation for this place',
+                    { class: 'chart-tick', x: (left + right) / 2, y: (top + bottom) / 2 + 4, 'text-anchor': 'middle' }));
+                return;
+            }
+            for (const hour of wet) {
+                group.append(svg('rect', {
+                    class: 'town-chart-bar', x: x(hour.t) - barWidth / 2, y: y(hour.precipIn), width: barWidth, height: y(0) - y(hour.precipIn),
+                }));
+            }
+        },
+    };
+
+    const idle = 'Point at the chart, or tap it, for one hour.';
+    drawStack({
+        box,
+        width,
+        times,
+        panels: [temperature, wind, precipitation],
+        ticks: hourTicks(times, every),
+        nowMs: now,
+        className: 'town-chart-svg',
+        ariaLabel: `${state.townName}: forecast temperature, wind and precipitation hour by hour`
+            + `${series.station ? `, with temperature readings from ${series.station.name}` : ''}`,
+        marks: seam ? [{ t: seam.lineMs, label: narrow ? `${mountainTime(seam.initMs, now)} run` : `from ${olderRunName(seam, now)}` }] : [],
+        onPoint: (index) => { if (readout) readout.textContent = index === null ? idle : stackSentence(series, hours, index, seam); },
     });
-    chart.append(cursor, hit);
-    box.replaceChildren(chart);
     if (readout) readout.textContent = idle;
 
     const rows = comparisonRows(series);

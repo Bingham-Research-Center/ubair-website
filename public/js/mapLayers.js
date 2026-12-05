@@ -18,7 +18,7 @@
 // Pure functions only.
 
 import { runningTotalForHour, sliceFieldForHour } from './hrrrFields.js';
-import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph } from './met.js';
+import { feelsLikeColdF, inchesToCentimetres, inchesToMillimetres, oneDecimal, toFahrenheit, toMillimetres, toMph } from './met.js';
 
 const MM_PER_INCH = 25.4;
 
@@ -32,11 +32,16 @@ const range = (from, to, step) => Array.from({ length: Math.round((to - from) / 
  * the last edge is in the last band. A colour is `{ ramp, t }` (a position from 0, lightest,
  * to 1, darkest), or null for a band that is left clear so the basemap shows through.
  */
-function magnitudeScale(unit, decimals, ramp, edges) {
+// `metric` is the unit a rain or snow scale also states, in brackets after the inches:
+// `{ unit, from }`, where `from` turns inches into it.
+function magnitudeScale(unit, decimals, ramp, edges, metric = null) {
     // Below the first edge is "too little to show"; the rest step from light to dark.
     const colours = [null, ...edges.map((_, i) => ({ ramp, t: edges.length === 1 ? 0.5 : i / (edges.length - 1) }))];
-    return Object.freeze({ unit, decimals, edges: Object.freeze(edges), colours: Object.freeze(colours) });
+    return Object.freeze({ unit, decimals, edges: Object.freeze(edges), colours: Object.freeze(colours), metric: metric && Object.freeze(metric) });
 }
+
+const MILLIMETRES = { unit: 'mm', from: inchesToMillimetres };
+const CENTIMETRES = { unit: 'cm', from: inchesToCentimetres };
 
 // Temperature diverges about freezing in bands of 5 °F: thirteen colder bands down to -35 °F
 // and one for anything colder, the band that holds 32 °F in neutral grey, thirteen warmer
@@ -69,10 +74,10 @@ export const SCALES = Object.freeze({
         colours: Object.freeze([{ ramp: 'cold', t: 0.5 }, null]),
     }),
     wind: magnitudeScale('mph', 0, 'wind', [5, 10, 15, 20, 25, 30, 40, 50, 60]),
-    rainRate: magnitudeScale('in/hr', 2, 'rain', [0.01, 0.05, 0.1, 0.25, 0.5]),
-    rainTotal: magnitudeScale('in', 2, 'rain', [0.01, 0.1, 0.25, 0.5, 1, 2]),
-    snowTotal: magnitudeScale('in', 1, 'snow', [0.1, 0.5, 1, 3, 6, 12]),
-    snowDepth: magnitudeScale('in', 0, 'snow', [1, 3, 6, 12, 24, 48]),
+    rainRate: magnitudeScale('in/hr', 2, 'rain', [0.01, 0.05, 0.1, 0.25, 0.5], { unit: 'mm/hr', from: inchesToMillimetres }),
+    rainTotal: magnitudeScale('in', 2, 'rain', [0.01, 0.1, 0.25, 0.5, 1, 2], MILLIMETRES),
+    snowTotal: magnitudeScale('in', 1, 'snow', [0.1, 0.5, 1, 3, 6, 12], CENTIMETRES),
+    snowDepth: magnitudeScale('in', 1, 'snow', [1, 3, 6, 12, 24, 48], CENTIMETRES),
     percent: magnitudeScale('%', 0, 'cloud', [10, 30, 50, 70, 90]),
     humidity: magnitudeScale('%', 0, 'rain', [20, 40, 60, 80, 95]),
 });
@@ -95,14 +100,24 @@ const tidy = (number, decimals) => {
     return (decimals > 0 ? text.replace(/\.?0+$/, '') : text).replace(/^-/, '−');
 };
 
-/** "30 to 35 °F", "below −35 °F", "100 °F or more". */
+/**
+ * "30 to 35 °F", "below −35 °F", "100 °F or more". A rain or snow scale gives inches first
+ * and the metric amount after, in brackets: "1 to 3 in (2.5 to 7.6 cm)".
+ */
 export function bandLabel(scale, index) {
-    const { edges, unit, decimals } = scale;
-    const low = index > 0 ? tidy(edges[index - 1], decimals) : null;
-    const high = index < edges.length ? tidy(edges[index], decimals) : null;
-    if (low === null) return `below ${high} ${unit}`;
-    if (high === null) return `${low} ${unit} or more`;
-    return `${low} to ${high} ${unit}`;
+    const { edges, unit, decimals, metric } = scale;
+    const words = (low, high, as) => {
+        if (low === null) return `below ${high} ${as}`;
+        if (high === null) return `${low} ${as} or more`;
+        return `${low} to ${high} ${as}`;
+    };
+    const low = index > 0 ? edges[index - 1] : null;
+    const high = index < edges.length ? edges[index] : null;
+    const tidied = (edge) => (edge === null ? null : tidy(edge, decimals));
+    const label = words(tidied(low), tidied(high), unit);
+    if (!metric) return label;
+    const inMetric = (edge) => (edge === null ? null : oneDecimal(metric.from(edge)));
+    return `${label} (${words(inMetric(low), inMetric(high), metric.unit)})`;
 }
 
 /**
@@ -186,6 +201,8 @@ function windMph(payload, hour) {
 
 /**
  * The layers, in the order the picker lists them. Each has:
+ *   group      which button of the picker it sits under (LAYER_GROUPS)
+ *   short      its name under that button, where the group has more than one layer
  *   needs      the fields it reads, and the converter that must know each field's unit
  *   values     (payload, hourIndex, fromHour) -> one number per grid point, in display units
  *   wholeRun   true when the layer covers the hours from now to the end of the run, so it
@@ -196,6 +213,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'temperature',
         label: 'Temperature',
+        group: 'temperature',
+        short: 'Now',
         scale: 'temperature',
         needs: { temperature_2m_c: toFahrenheit },
         values: (payload, hour) => tempF(payload, hour),
@@ -204,6 +223,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'feels_like',
         label: 'Feels like (wind chill)',
+        group: 'temperature',
+        short: 'Feels like',
         scale: 'temperature',
         needs: { temperature_2m_c: toFahrenheit, wind_u_10m_ms: toMph, wind_v_10m_ms: toMph },
         values: (payload, hour) => {
@@ -216,6 +237,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'below_freezing',
         label: 'Below freezing',
+        group: 'temperature',
+        short: 'Below freezing',
         scale: 'freezing',
         needs: { temperature_2m_c: toFahrenheit },
         values: (payload, hour) => tempF(payload, hour),
@@ -224,6 +247,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'coldest',
         label: 'Coldest, now to the end of the run',
+        group: 'temperature',
+        short: 'Coldest ahead',
         scale: 'temperature',
         wholeRun: true,
         needs: { temperature_2m_c: toFahrenheit },
@@ -233,6 +258,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'warmest',
         label: 'Warmest, now to the end of the run',
+        group: 'temperature',
+        short: 'Warmest ahead',
         scale: 'temperature',
         wholeRun: true,
         needs: { temperature_2m_c: toFahrenheit },
@@ -242,6 +269,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'wind_speed',
         label: 'Wind speed',
+        group: 'wind',
+        short: 'Sustained',
         scale: 'wind',
         needs: { wind_u_10m_ms: toMph, wind_v_10m_ms: toMph },
         values: (payload, hour) => windMph(payload, hour),
@@ -250,14 +279,18 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'wind_gust',
         label: 'Wind gusts',
+        group: 'wind',
+        short: 'Gusts',
         scale: 'wind',
         needs: { wind_gust_10m_ms: toMph },
         values: (payload, hour) => converted(payload, 'wind_gust_10m_ms', hour, toMph),
-        note: 'The model\'s strongest gust in the hour.',
+        note: 'The gust the model has at this time, not the strongest of the hour before.',
     },
     {
         key: 'rain_rate',
         label: 'Rain in the hour',
+        group: 'rain',
+        short: 'In the hour',
         scale: 'rainRate',
         needs: { rainfall_1h_mm: inchesOf },
         values: (payload, hour) => converted(payload, 'rainfall_1h_mm', hour, inchesOf),
@@ -266,6 +299,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'rain_total',
         label: 'Rain, now to the end of the run',
+        group: 'rain',
+        short: 'Total ahead',
         scale: 'rainTotal',
         wholeRun: true,
         needs: { rainfall_1h_mm: inchesOf },
@@ -277,6 +312,8 @@ export const MAP_LAYERS = Object.freeze([
         // A running total since the run began, not an hourly amount: see hrrrFields.js.
         key: 'snowfall_1h_mm',
         label: 'Snow since the run began',
+        group: 'snow',
+        short: 'Since the run began',
         scale: 'snowTotal',
         runningTotal: true,
         needs: { snowfall_1h_mm: inchesOf },
@@ -289,6 +326,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'snow_depth',
         label: 'Snow on the ground',
+        group: 'snow',
+        short: 'On the ground',
         scale: 'snowDepth',
         needs: { snow_depth_mm: inchesOf },
         values: (payload, hour) => converted(payload, 'snow_depth_mm', hour, inchesOf),
@@ -297,6 +336,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'cloud_cover',
         label: 'Cloud cover',
+        group: 'sky',
+        short: 'Cloud',
         scale: 'percent',
         needs: { cloud_cover_pct: percentOf },
         values: (payload, hour) => converted(payload, 'cloud_cover_pct', hour, percentOf),
@@ -305,6 +346,8 @@ export const MAP_LAYERS = Object.freeze([
     {
         key: 'humidity',
         label: 'Relative humidity',
+        group: 'sky',
+        short: 'Humidity',
         scale: 'humidity',
         needs: { rh_2m_pct: percentOf },
         values: (payload, hour) => converted(payload, 'rh_2m_pct', hour, percentOf),
@@ -313,6 +356,22 @@ export const MAP_LAYERS = Object.freeze([
 ].map((layer) => Object.freeze(layer)));
 
 export const DEFAULT_LAYER = 'temperature';
+
+/** The picker's buttons, in order. A group shows only while the run can draw one of its layers. */
+export const LAYER_GROUPS = Object.freeze([
+    { key: 'temperature', label: 'Temperature' },
+    { key: 'wind', label: 'Wind' },
+    { key: 'rain', label: 'Rain' },
+    { key: 'snow', label: 'Snow' },
+    { key: 'sky', label: 'Sky' },
+].map((group) => Object.freeze(group)));
+
+/** `layers` sorted into the picker's buttons: `[{ key, label, layers }]`, empty groups left out. */
+export function layerGroups(layers) {
+    return LAYER_GROUPS
+        .map((group) => ({ ...group, layers: layers.filter((layer) => layer.group === group.key) }))
+        .filter((group) => group.layers.length > 0);
+}
 
 /** True when the run has every field the layer reads, each in a unit its converter knows. */
 export function layerAvailable(layer, payload) {
@@ -496,7 +555,14 @@ export function rasterise(values, rows, cols, factor, scale, bandColours, edgeCo
     return { width, height, data };
 }
 
-/** "31 °F", "0.12 in/hr": a value in a scale's units, or "--" when there is none. */
+/**
+ * "31 °F", "0.12 in/hr (3 mm/hr)": a value in a scale's units, with the metric amount after
+ * a rain or snow value, or "--" when there is none.
+ */
 export function formatValue(scale, value) {
-    return Number.isFinite(value) ? `${value.toFixed(scale.decimals).replace(/^-/, '−')} ${scale.unit}` : '--';
+    if (!Number.isFinite(value)) return '--';
+    // A snow amount is given to one decimal at most: "12 in", not "12.0 in".
+    const number = scale.decimals === 1 ? oneDecimal(value) : value.toFixed(scale.decimals);
+    const shown = `${number.replace(/^-/, '−')} ${scale.unit}`;
+    return scale.metric ? `${shown} (${oneDecimal(scale.metric.from(value))} ${scale.metric.unit})` : shown;
 }

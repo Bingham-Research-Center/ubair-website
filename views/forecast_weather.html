@@ -20,11 +20,11 @@
     <!-- CSS -->
     <link rel="stylesheet" href="/public/css/main.css">
     <link rel="stylesheet" href="/public/css/forecast_weather.css">
+    <link rel="stylesheet" href="/public/css/weather-views.css">
     <link rel="stylesheet" href="/public/css/weather-panes.css">
     <link rel="stylesheet" href="/public/css/weather-map.css">
     <link rel="stylesheet" href="/public/css/weather-charts.css">
     <link rel="stylesheet" href="/public/css/llm-text.css">
-    <link rel="stylesheet" href="/public/css/overlays.css">
 </head>
 <body data-page-type="forecast_weather">
     <!-- Colored Bar -->
@@ -39,47 +39,98 @@
     <main class="content">
         <h1>Weather Forecasts</h1>
 
-        <!-- LLM forecast discussion: drawn by llmText.js only while a current file exists. -->
-        <section class="llm-block pane" id="weather-llm" data-llm-placement="weather.discussion" aria-label="LLM forecast discussion" hidden></section>
-
-        <!-- Hazards: National Weather Service alerts, then rain or snow by elevation.
-             Filled by weatherHazards.js. A failed alerts check says so; it never reads as "none". -->
+        <!-- Hazards, above the views and on all of them: National Weather Service alerts, then
+             rain or snow by elevation. Filled by weatherHazards.js. A failed alerts check says
+             so; it never reads as "none". -->
         <section class="weather-hazards pane" id="weather-hazards" aria-labelledby="hazards-title">
             <div class="section-header">
                 <h2 id="hazards-title">Hazards</h2>
             </div>
-            <div id="hazard-alerts" data-state="loading">
-                <p class="hazard-note">Checking National Weather Service alerts…</p>
-            </div>
-            <h3 class="hazard-group">Rain or snow, by elevation</h3>
-            <div class="precip-hours-wrap" id="precip-hours-wrap" hidden></div>
-            <p class="hazard-note" id="precip-hours-note">Loading the forecast…</p>
-        </section>
-
-        <!-- Town forecasts: the HRRR waypoints run, hour by hour. Filled by townForecast.js. -->
-        <section class="town-forecast pane" id="town-forecast" aria-labelledby="towns-title">
-            <div class="section-header">
-                <h2 id="towns-title">Town forecasts</h2>
-                <div class="town-controls">
-                    <label for="town-select">Town or pass</label>
-                    <select id="town-select" class="control-select" disabled></select>
+            <div class="hazards-columns">
+                <div class="hazards-column">
+                    <div id="hazard-alerts" data-state="loading">
+                        <p class="hazard-note">Checking National Weather Service alerts…</p>
+                    </div>
+                </div>
+                <div class="hazards-column">
+                    <h3 class="hazard-group">Rain or snow, by elevation</h3>
+                    <div class="precip-hours-wrap" id="precip-hours-wrap" hidden></div>
+                    <p class="hazard-note" id="precip-hours-note">Loading the forecast…</p>
                 </div>
             </div>
+        </section>
+
+        <!-- The three views. Each section below says which views it belongs to (data-views);
+             weatherViews.js shows those of the view chosen and hides the rest. The page source
+             is the Public view, so a section of another view starts hidden. -->
+        <div class="dashboard-tabs weather-views" id="weather-view-tabs" role="tablist" aria-label="Who the page is written for">
+            <button type="button" class="tab-button active" role="tab" id="weather-view-public" data-view="public" aria-selected="true" aria-controls="weather-view-panel">Public</button>
+            <button type="button" class="tab-button" role="tab" id="weather-view-industry" data-view="industry" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Industry</button>
+            <button type="button" class="tab-button" role="tab" id="weather-view-forecasters" data-view="forecasters" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Forecasters</button>
+        </div>
+
+        <div class="weather-view-panel" id="weather-view-panel" role="tabpanel" aria-labelledby="weather-view-public" data-view="public">
+
+        <!-- Town forecasts: the HRRR waypoints run for one place, chosen on the strip.
+             Filled by townForecast.js. -->
+        <section class="town-forecast pane" id="town-forecast" aria-labelledby="towns-title" data-views="public industry">
+            <div class="section-header">
+                <h2 id="towns-title">Town forecasts</h2>
+            </div>
+
+            <!-- The place picker: the towns and passes along US-40 as dots at their own heights,
+                 and under them a button for each town the run marks as off the highway. That row
+                 stays hidden until a run carries one. Drawn by routeStrip.js from the run
+                 townForecast.js loads. -->
+            <div class="route-strip" id="route-strip">
+                <div class="route-strip-chart" id="route-strip-chart"></div>
+                <div class="route-strip-foot">
+                    <button type="button" class="strip-step" id="route-strip-west" disabled>West</button>
+                    <output class="route-strip-name" id="route-strip-name"></output>
+                    <button type="button" class="strip-step" id="route-strip-east" disabled>East</button>
+                </div>
+                <div class="route-strip-off" id="route-strip-off" hidden>
+                    <span class="route-strip-off-label" id="route-strip-off-label">Off US-40</span>
+                    <div class="route-strip-off-list" id="route-strip-off-list" role="group" aria-labelledby="route-strip-off-label"></div>
+                </div>
+            </div>
+
             <p class="town-summary" id="town-summary">Loading the town forecast…</p>
 
-            <!-- Forecast and measured: the run's temperature line, with a dot for each reading the
-                 town's paired station has made since the run began. Drawn by townChart.js. -->
+            <!-- Three panels on one time axis, read by one pointer: temperature (with a dot for
+                 each reading the place's paired station has made since the run began), wind and
+                 precipitation. Drawn by townChart.js. -->
             <figure class="town-chart-figure" id="town-chart-figure">
-                <figcaption class="chart-title">Temperature: forecast and measured</figcaption>
+                <figcaption class="chart-title">Hour by hour: forecast, and temperature as measured</figcaption>
                 <ul class="chart-legend" id="town-chart-legend" hidden>
                     <li data-series="forecast"><span class="chart-key chart-key-line" aria-hidden="true"></span><span class="town-chart-legend-text">Forecast (HRRR model)</span></li>
                     <li data-series="measured" hidden><span class="chart-key chart-key-dot" aria-hidden="true"></span><span class="town-chart-legend-text"></span></li>
+                    <li data-series="wind"><span class="chart-key chart-key-arrow" aria-hidden="true"></span><span class="town-chart-legend-text">The way the wind is blowing</span></li>
                 </ul>
                 <div class="town-chart" id="town-chart"></div>
                 <p class="chart-readout" id="town-chart-readout"></p>
                 <p class="chart-verdict" id="town-chart-verdict"></p>
-                <details class="hazard-more chart-table" id="town-chart-table" hidden>
-                    <summary>The hours already past, as a table</summary>
+            </figure>
+
+            <!-- The same hours as tables, for anyone who would rather read the numbers. -->
+            <details class="hazard-more chart-table" id="town-numbers" hidden>
+                <summary>Show the numbers</summary>
+                <div class="town-table-wrap">
+                    <table class="town-table" id="town-table" hidden>
+                        <thead>
+                            <tr>
+                                <th scope="col">Time</th>
+                                <th scope="col">Temp</th>
+                                <th scope="col">Wind</th>
+                                <th scope="col">Humidity</th>
+                                <th scope="col">Precip</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="chart-table-past" id="town-chart-table" hidden>
+                    <h3 class="hazard-group">The hours already past: forecast against measured</h3>
                     <div class="town-table-wrap">
                         <table class="town-table">
                             <thead>
@@ -93,33 +144,23 @@
                             <tbody></tbody>
                         </table>
                     </div>
-                </details>
-            </figure>
-            <div class="town-table-wrap">
-                <table class="town-table" id="town-table" hidden>
-                    <thead>
-                        <tr>
-                            <th scope="col">Time</th>
-                            <th scope="col">Temp</th>
-                            <th scope="col">Wind</th>
-                            <th scope="col">Humidity</th>
-                            <th scope="col">Precip</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
+                </div>
+            </details>
             <p class="town-source" id="town-source"></p>
         </section>
 
+        <!-- LLM forecast discussion: drawn by llmText.js only while a current file exists. It
+             shows the text written for the view chosen (weatherViews.js sets data-llm-tier). -->
+        <section class="llm-block pane" id="weather-llm" data-llm-placement="weather.discussion" data-llm-follows-view data-llm-tier="public" aria-label="LLM forecast discussion" hidden></section>
+
         <!-- Across the Basin: the same run in profile along US-40. Drawn by basinProfile.js from
              the forecast townForecast.js has already fetched. -->
-        <section class="basin-profile pane" id="basin-profile" aria-labelledby="profile-title">
+        <section class="basin-profile pane" id="basin-profile" aria-labelledby="profile-title" data-views="industry forecasters" hidden>
             <div class="section-header">
                 <h2 id="profile-title">Across the Basin</h2>
                 <div class="profile-controls">
                     <label class="map-time-label" for="profile-hour">Hour</label>
-                    <input type="range" id="profile-hour" class="map-time-slider" min="0" max="18" step="1" value="0" disabled>
+                    <input type="range" id="profile-hour" class="map-time-slider" min="0" max="0" step="1" value="0" disabled>
                     <output class="map-time-value" id="profile-hour-label" for="profile-hour"></output>
                 </div>
             </div>
@@ -131,51 +172,73 @@
             <p class="town-source">The ground is a sketch: the forecast points' own heights joined by straight lines, not a survey of the road. Each temperature is the HRRR model's for a point near that place.</p>
         </section>
 
-        <!-- Where rain turns to snow: the road forecast's points as a hillside, highest first.
-             Drawn by snowLine.js from the answer weatherHazards.js has already fetched. -->
-        <section class="snow-hillside pane" id="snow-hillside" aria-labelledby="hillside-title">
+        <!-- Snow level: height against time. A mark for each road-forecast point with snow, rain
+             or a mix in each hour, and a band where one turns to the other. Drawn by snowLine.js
+             from the answer weatherHazards.js has already fetched. -->
+        <section class="snow-level pane" id="snow-level" aria-labelledby="snow-level-title" data-views="industry forecasters" hidden>
             <div class="section-header">
-                <h2 id="hillside-title">Where rain turns to snow</h2>
+                <h2 id="snow-level-title">Snow level, hour by hour</h2>
             </div>
-            <p class="chart-verdict" id="hillside-now">Loading the forecast…</p>
-            <div class="precip-hours-wrap hillside-wrap" id="hillside-wrap" hidden></div>
-            <ul class="hillside-legend" id="hillside-legend" hidden></ul>
-            <p class="hazard-note" id="hillside-note"></p>
+            <p class="chart-lede">Height up the side, the hours ahead across. Each mark is a forecast point along the highways where the model has snow, rain or a mix in that hour.</p>
+            <p class="chart-verdict" id="snow-level-now">Loading the forecast…</p>
+            <ul class="chart-legend snow-level-legend" id="snow-level-legend" hidden>
+                <li><span class="snow-level-key" data-type="snow" aria-hidden="true"></span>Snow</li>
+                <li><span class="snow-level-key" data-type="rain" aria-hidden="true"></span>Rain</li>
+                <li><span class="snow-level-key" data-type="mix" aria-hidden="true"></span>Mix</li>
+                <li><span class="snow-level-key-band" aria-hidden="true"></span>Where rain turns to snow</li>
+            </ul>
+            <div class="snow-level-chart" id="snow-level-chart"></div>
+            <p class="chart-readout" id="snow-level-readout"></p>
+            <details class="hazard-more chart-table" id="snow-level-numbers" hidden>
+                <summary>Show every forecast point</summary>
+                <div class="precip-hours-wrap hillside-wrap" id="hillside-wrap"></div>
+                <ul class="hillside-legend" id="hillside-legend" hidden></ul>
+            </details>
+            <p class="hazard-note" id="snow-level-note"></p>
         </section>
 
-        <!-- Forecast map: the 1.5 MB model run loads when the reader scrolls here, not before.
-             forecast_weather.js fills the layer list from what the run carries. -->
-        <section class="control-panel pane" aria-label="Forecast map controls">
+        <!-- The next two weeks: the GEFS ensemble's range for temperature and snow on the ground,
+             for the Basin as a whole. Drawn by gefsCharts.js when the reader reaches it; with no
+             fresh run it says so and draws nothing. -->
+        <section class="gefs-charts pane" id="gefs-outlook" aria-labelledby="gefs-outlook-title" data-views="industry" hidden>
             <div class="section-header">
-                <h2>Forecast map</h2>
+                <h2 id="gefs-outlook-title">The next two weeks</h2>
             </div>
-            <div class="controls-row">
-                <div class="variable-selector">
-                    <label for="weather-variable">Show</label>
-                    <select id="weather-variable" class="control-select" disabled>
-                        <option value="temperature">Temperature</option>
-                    </select>
-                </div>
+            <p class="chart-lede">For the Basin as a whole, not the place chosen above: one point that represents the Basin, in the 31 model runs of the GEFS ensemble.</p>
+            <p class="chart-verdict" id="gefs-outlook-notice">Loading the ensemble forecast…</p>
+            <ul class="chart-legend" id="gefs-outlook-legend" hidden>
+                <li><span class="chart-key gefs-key-band" aria-hidden="true"></span>8 in 10 of the model runs fall in the band</li>
+                <li><span class="chart-key chart-key-line" aria-hidden="true"></span>The middle run</li>
+            </ul>
+            <div class="gefs-chart" id="gefs-outlook-chart"></div>
+            <p class="chart-readout" id="gefs-outlook-readout"></p>
+            <p class="town-source" id="gefs-outlook-source"></p>
+        </section>
 
-                <div class="run-selector">
+        <!-- Forecast map: the 1.5 MB model run loads when the reader scrolls here, not before,
+             and never on the Public view, where this section is not shown. forecast_weather.js
+             fills the layer buttons from what the run carries. -->
+        <section class="weather-map-section pane" id="weather-map-section" aria-labelledby="map-title" data-views="industry forecasters" hidden>
+            <div class="section-header">
+                <h2 id="map-title">Forecast map</h2>
+            </div>
+            <div class="map-controls">
+                <div class="layer-groups" id="weather-layer-groups" role="group" aria-label="Show on the map"></div>
+                <label class="toggle-label">
+                    <input type="checkbox" id="wind-toggle" checked>
+                    <span class="toggle-text">Wind arrows</span>
+                </label>
+                <div class="run-selector" data-views="forecasters" hidden>
                     <label for="forecast-run">Model run</label>
                     <select id="forecast-run" class="control-select">
-                        <option value="">Scroll here to load the map</option>
+                        <option value="">Newest run</option>
                     </select>
                 </div>
-
-                <div class="layer-toggles">
-                    <label class="toggle-label">
-                        <input type="checkbox" id="wind-toggle" checked>
-                        <span class="toggle-text">Wind arrows</span>
-                    </label>
-                </div>
             </div>
+            <div class="layer-variants" id="weather-layer-variants" role="group" hidden></div>
             <p class="layer-note" id="layer-note"></p>
             <p class="forecast-status" id="forecast-status">The map loads when you scroll to it.</p>
-        </section>
 
-        <section class="weather-map-section pane" id="weather-map-section" aria-label="Interactive weather map">
             <!-- One hour of the run at a time. Play steps through the hours ahead; for a wall
                  screen, ?kiosk=1 in the address starts it playing by itself. -->
             <div class="map-time">
@@ -183,7 +246,7 @@
                     <i class="fas fa-play" aria-hidden="true"></i><span class="play-label">Play</span>
                 </button>
                 <label class="map-time-label" for="forecast-hour">Forecast hour</label>
-                <input type="range" id="forecast-hour" class="map-time-slider" min="0" max="18" step="1" value="0">
+                <input type="range" id="forecast-hour" class="map-time-slider" min="0" max="0" step="1" value="0">
                 <output class="map-time-value" id="forecast-hour-label" for="forecast-hour"></output>
             </div>
             <div class="map-container">
@@ -206,55 +269,25 @@
             </div>
         </section>
 
-        <!-- Expert drawer: the 31-member GEFS charts. Closed by default; the charts load on opening. -->
-        <details class="expert-drawer pane" id="expert-drawer">
-            <summary>
-                <span class="expert-drawer-title">For forecasters: GEFS ensemble charts</span>
-                <span class="expert-drawer-hint">31 model runs, about 16 days, in °C and UTC</span>
-            </summary>
+        <!-- For forecasters: every GEFS variable, each of the 31 runs as a faint line behind the
+             band. Drawn by gefsCharts.js when the reader reaches it on the Forecasters view. -->
+        <section class="gefs-charts pane" id="gefs-ensemble" aria-labelledby="gefs-ensemble-title" data-views="forecasters" hidden>
+            <div class="section-header">
+                <h2 id="gefs-ensemble-title">GEFS ensemble</h2>
+            </div>
+            <p class="chart-lede">All 31 model runs for one point that represents the Basin, about 16 days ahead, in Mountain time.</p>
+            <p class="chart-verdict" id="gefs-ensemble-notice">Loading the ensemble forecast…</p>
+            <ul class="chart-legend" id="gefs-ensemble-legend" hidden>
+                <li><span class="chart-key gefs-key-member" aria-hidden="true"></span>Each model run</li>
+                <li><span class="chart-key gefs-key-band" aria-hidden="true"></span>10th to 90th percentile</li>
+                <li><span class="chart-key chart-key-line" aria-hidden="true"></span>Median</li>
+            </ul>
+            <div class="gefs-chart" id="gefs-ensemble-chart"></div>
+            <p class="chart-readout" id="gefs-ensemble-readout"></p>
+            <p class="town-source" id="gefs-ensemble-source"></p>
+        </section>
 
-            <section class="meteogram-section" aria-label="GEFS ensemble charts">
-                <div class="meteogram-controls">
-                    <div class="control-group">
-                        <label for="model-selector">Model:</label>
-                        <select id="model-selector" class="control-select">
-                            <option value="GEFS">GEFS</option>
-                        </select>
-                    </div>
-                    <div class="control-group">
-                        <label for="meteogram-inittime">Forecast run:</label>
-                        <select id="meteogram-inittime" class="control-select">
-                            <!-- Populated dynamically -->
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Variable Tabs -->
-                <div class="meteogram-tabs" id="meteogram-tabs">
-                    <button class="meteogram-tab active" data-variable="temp">Temperature</button>
-                    <button class="meteogram-tab" data-variable="wind">Wind</button>
-                    <button class="meteogram-tab" data-variable="mslp">Pressure</button>
-                    <button class="meteogram-tab" data-variable="snow">Snow</button>
-                    <button class="meteogram-tab" data-variable="solar">Solar</button>
-                </div>
-
-                <!-- Large Meteogram Display -->
-                <div class="meteogram-display" id="meteogram-display">
-                    <button class="fullscreen-btn" id="fullscreen-btn" title="View fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                    <div class="meteogram-image-large" id="meteogram-current"></div>
-                </div>
-
-                <!-- Fullscreen Modal -->
-                <div class="meteogram-fullscreen-modal" id="meteogram-modal">
-                    <button class="modal-close" id="modal-close">
-                        <i class="fas fa-times"></i>
-                    </button>
-                    <div class="modal-content" id="modal-content"></div>
-                </div>
-            </section>
-        </details>
+        </div>
     </main>
 
 
@@ -262,10 +295,12 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="module" src="/public/js/loadSidebar.js"></script>
     <script type="module" src="/public/js/loadFooter.js"></script>
+    <script type="module" src="/public/js/weatherViews.js"></script>
     <script type="module" src="/public/js/llmText.js"></script>
     <script type="module" src="/public/js/weatherHazards.js"></script>
     <script type="module" src="/public/js/townForecast.js"></script>
     <script type="module" src="/public/js/forecast_weather.js"></script>
+    <script type="module" src="/public/js/gefsCharts.js"></script>
 
 </body>
 </html>

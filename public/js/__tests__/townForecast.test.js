@@ -1,6 +1,7 @@
 import fs from 'fs';
 import {
     DEFAULT_TOWN,
+    chosenPlace,
     hourLabels,
     humidityLabel,
     precipLabel,
@@ -64,6 +65,43 @@ describe('townList', () => {
 
     test('is empty for a file with no stations', () => {
         for (const odd of [null, {}, { stations: 'x' }]) expect(townList(odd)).toEqual([]);
+    });
+
+    test('names a place as this site does: the point the file calls Split Mountain is Jensen', () => {
+        const run = { stations: [{ id: 'split_mountain', name: 'Split Mountain', elevation_m: 1475 }] };
+        expect(townList(run)).toEqual([{ id: 'split_mountain', name: 'Jensen', elevationFt: 4840 }]);
+    });
+});
+
+describe('chosenPlace', () => {
+    const towns = townList(RUN); // daniels_summit, duchesne, roosevelt, vernal
+
+    test('the place asked for, when the run has it', () => {
+        expect(chosenPlace('roosevelt', towns)).toBe('roosevelt');
+        expect(chosenPlace('Duchesne', towns)).toBe('duchesne');
+    });
+
+    test('Vernal when nothing is asked for, or the run does not have the place asked for', () => {
+        expect(chosenPlace(null, towns)).toBe('vernal');
+        expect(chosenPlace('altamont', towns)).toBe('vernal');
+        expect(chosenPlace('', towns)).toBe('vernal');
+    });
+
+    test('a town off the highway, once the run carries it', () => {
+        const withAltamont = [...towns, { id: 'altamont', name: 'Altamont', elevationFt: 6380 }];
+        expect(chosenPlace('altamont', withAltamont)).toBe('altamont');
+        expect(chosenPlace(null, withAltamont)).toBe('vernal');
+    });
+
+    test('Jensen from the address, whichever id the run uses for it', () => {
+        expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'split_mountain' }])).toBe('split_mountain');
+        expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'jensen' }])).toBe('jensen');
+    });
+
+    test('without Vernal, the first place the picker offers; without any of those, the run\'s first; with no run, none', () => {
+        expect(chosenPlace(null, [{ id: 'starvation' }, { id: 'myton' }, { id: 'dinosaur' }])).toBe('myton');
+        expect(chosenPlace(null, [{ id: 'starvation' }, { id: 'little_red_fox' }])).toBe('starvation');
+        expect(chosenPlace('vernal', [])).toBeNull();
     });
 });
 
@@ -137,7 +175,7 @@ describe('summary and labels', () => {
         expect([windLabel(3.13, 'SW'), windLabel(0.3, 'N'), windLabel(8, null), windLabel(null, 'N')])
             .toEqual(['SW 3 mph', 'Calm', '8 mph', '--']);
         expect([precipLabel(0.0315), precipLabel(0.004), precipLabel(0), precipLabel(null)])
-            .toEqual(['0.03 in', '0', '0', '--']);
+            .toEqual(['0.03 in (0.8 mm)', '0', '0', '--']);
     });
 
     test('hourLabels names the day on the first row and where the day changes', () => {
@@ -148,5 +186,12 @@ describe('summary and labels', () => {
         expect(runLine(RUN, NOW)).toBe('HRRR model run from Thu 7 PM (02Z), 3 hours old. '
             + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
         expect(runLine({}, NOW)).toBe('HRRR model forecast.');
+    });
+
+    test('runLine names both runs when the later hours come from the older 48-hour run', () => {
+        const joined = { ...RUN, extended: { from: '2026-11-20T21:00:00Z', init_time: '2026-11-20T00:00:00Z', hours: 27 } };
+        expect(runLine(joined, NOW)).toBe('HRRR model run from Thu 7 PM (02Z), 3 hours old. '
+            + 'That run reaches Fri 1 PM; the hours from Fri 2 PM on are from the run of Thu 5 PM (00Z), the newest that reaches further. '
+            + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
     });
 });

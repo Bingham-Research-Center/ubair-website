@@ -1,10 +1,11 @@
-// Weather forecast page: the HRRR forecast map, and the GEFS ensemble charts in the expert
-// drawer. The hazards pane and the town forecasts above them are weatherHazards.js and
-// townForecast.js.
+// Weather forecast page: the HRRR forecast map. The hazards pane and the town forecasts above
+// it are weatherHazards.js and townForecast.js, the GEFS charts are gefsCharts.js, and which
+// sections a view shows is weatherViews.js.
 //
 // Nothing here loads until it is wanted. The map's model run is 1.5 MB (about 145 KB on the
-// wire), so it is fetched when the reader scrolls to the map; the ensemble charts are fetched
-// when the drawer is opened. Times are Mountain time, with the model's own UTC hour beside a run.
+// wire), so it is fetched when the reader scrolls to the map, which is only on the Industry
+// and Forecasters views: a hidden section is never "near", so the Public view never asks for
+// it. Times are Mountain time, with the model's own UTC hour beside a run.
 //
 // The map draws one layer as colour bands, like a contour map, with a time slider under it.
 // What a layer is and how it is worked out is mapLayers.js; this file fetches, draws and
@@ -19,17 +20,17 @@ import {
     fitGrid,
     formatValue,
     layerByKey,
+    layerGroups,
     legendBands,
     rasterise,
     valueAt,
 } from './mapLayers.js';
-import { toMph } from './met.js';
+import { liquidLabel, snowLabel, toMph } from './met.js';
 import { bandRgb, cssRgb, tokenRgb } from './themeColours.js';
 import { firstHourFromNow, modelRunLabel, mountainTime } from './mountainTime.js';
+import { whenNear } from './whenNear.js';
 
-const API_IMAGES = '/api/static/images';
 const API_FORECASTS = '/api/static/forecasts';
-const GEFS_VARIABLES = ['temp', 'wind', 'mslp', 'snow', 'solar'];
 const HRRR_INDEX_FILE = 'forecast_hrrr_surface_layers_index.json';
 const HRRR_RUN_PREFIX = 'forecast_hrrr_surface_layers_';
 
@@ -52,11 +53,6 @@ let weatherMap;
 let fieldOverlay;
 let windLayerGroup;
 
-let allMeteograms = [];
-let currentModel = 'GEFS';
-let currentInitTime = null;
-let currentVariable = 'temp';
-
 const surfaceState = {
     cache: new Map(),
     runs: [],
@@ -64,6 +60,7 @@ const surfaceState = {
     payload: null,
     fit: null,          // where this run's grid sits on the map (mapLayers.fitGrid)
     layerKey: DEFAULT_LAYER,
+    lastOfGroup: {},    // the layer last shown under each of the picker's buttons
     values: [],         // the field on the map now, in the layer's display units
     hourIndex: 0,
     fromHour: 0,        // the hour under way: earlier hours of the run are history
@@ -71,22 +68,6 @@ const surfaceState = {
     playTimer: null,
     playMs: PLAY_MS
 };
-
-// Run `start` once, the first time `element` comes within a short scroll of the viewport.
-function whenNear(element, start) {
-    if (!element) return;
-    if (typeof IntersectionObserver === 'undefined') {
-        start();
-        return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-        if (entries.some(entry => entry.isIntersecting)) {
-            observer.disconnect();
-            start();
-        }
-    }, { rootMargin: '200px 0px' });
-    observer.observe(element);
-}
 
 let mapStarted = false;
 async function startMap() {
@@ -96,22 +77,25 @@ async function startMap() {
     await initializeSurfaceForecasts();
 }
 
-let meteogramsStarted = false;
-function startMeteograms() {
-    if (meteogramsStarted) return;
-    meteogramsStarted = true;
-    initializeMeteograms();
-    setupMeteogramTabs();
-    setupFullscreen();
-}
-
 document.addEventListener('DOMContentLoaded', function() {
     whenNear(document.getElementById('weather-map-section'), startMap);
+});
 
-    const drawer = document.getElementById('expert-drawer');
-    if (drawer) {
-        drawer.addEventListener('toggle', () => { if (drawer.open) startMeteograms(); });
-        if (drawer.open) startMeteograms();
+// A change of view (weatherViews.js) shows or hides the map's section.
+document.addEventListener('weatherview', (event) => {
+    const section = document.getElementById('weather-map-section');
+    if (!section || !weatherMap) return;
+    if (section.hidden) {
+        stopPlaying();
+        return;
+    }
+    // Leaflet measured its box while it was hidden, or not at all: measure it again.
+    weatherMap.invalidateSize();
+    // Only the Forecasters view offers older runs; anywhere else the map shows the newest.
+    if (event.detail?.view !== 'forecasters' && surfaceState.selectedRunIndex !== 0) {
+        const runSelect = document.getElementById('forecast-run');
+        if (runSelect) runSelect.value = '0';
+        selectSurfaceRun(0);
     }
 });
 
@@ -219,210 +203,6 @@ function createFieldOverlay() {
 }
 
 // ============================================
-// METEOGRAM SECTION
-// ============================================
-
-async function initializeMeteograms() {
-    try {
-        const response = await fetch('/api/filelist/images');
-        if (!response.ok) {
-            showMeteogramError('Unable to fetch image list');
-            return;
-        }
-
-        const files = await response.json();
-        const imageList = Array.isArray(files) ? files : (files.files || []);
-
-        allMeteograms = imageList.filter(f =>
-            f.includes('meteogram_UB-repr') && f.endsWith('_GEFS.png')
-        );
-
-        if (allMeteograms.length === 0) {
-            showMeteogramError('No GEFS meteogram data available yet');
-            return;
-        }
-
-        const initTimes = extractInitTimes(allMeteograms);
-        if (initTimes.length === 0) {
-            showMeteogramError('No valid init times found');
-            return;
-        }
-
-        populateInitTimeDropdown(initTimes);
-        currentInitTime = initTimes[0];
-        setupMeteogramControls();
-        renderCurrentMeteogram();
-    } catch (error) {
-        console.error('Error initializing meteograms:', error);
-        showMeteogramError('Error loading meteogram data');
-    }
-}
-
-function extractInitTime(filename) {
-    const match = filename.match(/(\d{8}-\d{4})/);
-    return match ? match[1] : null;
-}
-
-function extractInitTimes(files) {
-    const times = new Set();
-    files.forEach(f => {
-        const time = extractInitTime(f);
-        if (time) times.add(time);
-    });
-    return Array.from(times).sort().reverse();
-}
-
-function formatInitTime(initTime) {
-    if (!initTime) return 'Unknown';
-    const [date, time] = initTime.split('-');
-    const month = parseInt(date.slice(4, 6), 10) - 1;
-    const day = parseInt(date.slice(6, 8), 10);
-    const hour = time.slice(0, 2);
-    const minute = time.slice(2, 4);
-
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${monthNames[month]} ${day}, ${hour}:${minute} UTC`;
-}
-
-function populateInitTimeDropdown(initTimes) {
-    const dropdown = document.getElementById('meteogram-inittime');
-    if (!dropdown) return;
-
-    dropdown.innerHTML = '';
-    initTimes.forEach(time => {
-        const option = document.createElement('option');
-        option.value = time;
-        option.textContent = formatInitTime(time);
-        dropdown.appendChild(option);
-    });
-}
-
-function setupMeteogramControls() {
-    const modelDropdown = document.getElementById('model-selector');
-    if (modelDropdown) {
-        modelDropdown.addEventListener('change', (e) => {
-            currentModel = e.target.value;
-            renderCurrentMeteogram();
-        });
-    }
-
-    const initTimeDropdown = document.getElementById('meteogram-inittime');
-    if (initTimeDropdown) {
-        initTimeDropdown.addEventListener('change', (e) => {
-            currentInitTime = e.target.value;
-            renderCurrentMeteogram();
-        });
-    }
-}
-
-function renderCurrentMeteogram() {
-    const container = document.getElementById('meteogram-current');
-    if (!container) return;
-
-    const filtered = allMeteograms.filter(f =>
-        f.includes(currentInitTime) && f.includes(currentModel)
-    );
-    const img = filtered.find(f => f.includes(`_${currentVariable}_`));
-
-    if (img) {
-        container.innerHTML = `
-            <img
-                src="${API_IMAGES}/${img}"
-                alt="${currentVariable} meteogram"
-                class="meteogram-img"
-                loading="lazy"
-                onclick="openFullscreen(this.src)"
-                onerror="this.parentElement.innerHTML='<div class=\\'chart-error\\'><i class=\\'fas fa-exclamation-triangle\\'></i><p>Image failed to load</p></div>'"
-            />
-        `;
-    } else {
-        container.innerHTML = `
-            <div class="chart-no-data">
-                <i class="fas fa-cloud-sun"></i>
-                <p>No data available for ${currentVariable}</p>
-            </div>
-        `;
-    }
-}
-
-function showMeteogramError(message) {
-    const container = document.getElementById('meteogram-current');
-    if (container) {
-        container.innerHTML = `
-            <div class="chart-no-data">
-                <i class="fas fa-exclamation-circle"></i>
-                <p>${message}</p>
-            </div>
-        `;
-    }
-}
-
-function setupMeteogramTabs() {
-    const tabs = document.querySelectorAll('.meteogram-tab');
-    tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            tabs.forEach(t => t.classList.remove('active'));
-            tab.classList.add('active');
-            currentVariable = tab.dataset.variable;
-            renderCurrentMeteogram();
-        });
-    });
-}
-
-// ============================================
-// FULLSCREEN
-// ============================================
-
-function setupFullscreen() {
-    const fullscreenBtn = document.getElementById('fullscreen-btn');
-    const modal = document.getElementById('meteogram-modal');
-    const modalClose = document.getElementById('modal-close');
-
-    if (fullscreenBtn) {
-        fullscreenBtn.addEventListener('click', () => {
-            const img = document.querySelector('#meteogram-current .meteogram-img');
-            if (img) openFullscreen(img.src);
-        });
-    }
-
-    if (modalClose) {
-        modalClose.addEventListener('click', closeFullscreen);
-    }
-
-    if (modal) {
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) closeFullscreen();
-        });
-    }
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeFullscreen();
-    });
-}
-
-function openFullscreen(src) {
-    const modal = document.getElementById('meteogram-modal');
-    const content = document.getElementById('modal-content');
-
-    if (modal && content) {
-        content.innerHTML = `<img src="${src}" alt="Meteogram fullscreen" />`;
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
-    }
-}
-
-function closeFullscreen() {
-    const modal = document.getElementById('meteogram-modal');
-    if (modal) {
-        modal.classList.remove('active');
-        document.body.style.overflow = '';
-    }
-}
-
-window.openFullscreen = openFullscreen;
-window.closeFullscreen = closeFullscreen;
-
-// ============================================
 // HRRR SURFACE FORECASTS
 // ============================================
 
@@ -459,14 +239,6 @@ function setupSurfaceControls() {
         });
     }
 
-    const layerSelect = document.getElementById('weather-variable');
-    if (layerSelect) {
-        layerSelect.addEventListener('change', (event) => {
-            surfaceState.layerKey = event.target.value;
-            renderSurfaceForecast();
-        });
-    }
-
     const hourSlider = document.getElementById('forecast-hour');
     if (hourSlider) {
         // Dragging the slider is the reader taking over: stop playing.
@@ -498,16 +270,11 @@ async function fetchSurfaceRunIndex() {
         return Array.isArray(indexPayload.runs) ? indexPayload.runs : [];
     }
 
-    const fileListResponse = await fetch('/api/filelist/forecasts');
-    if (!fileListResponse.ok) return [];
-
-    const files = await fileListResponse.json();
-    return (Array.isArray(files) ? files : [])
-        .filter(name => name.startsWith(HRRR_RUN_PREFIX) && name.endsWith('.json') && name !== HRRR_INDEX_FILE)
-        .sort()
-        .reverse()
-        .slice(0, 3)
-        .map(name => ({ filename: name }));
+    // No index file: ask for the newest run by name, not for the whole directory's listing.
+    const latestResponse = await fetch(`/api/latest/forecasts?prefix=${HRRR_RUN_PREFIX}`);
+    if (!latestResponse.ok) return [];
+    const newest = (await latestResponse.json())?.filename;
+    return typeof newest === 'string' ? [{ filename: newest }] : [];
 }
 
 function populateRunSelector(runs) {
@@ -556,24 +323,45 @@ async function fetchSurfacePayload(filename) {
     return payload;
 }
 
-// The picker lists the layers this run can show. A layer whose field the producer has not
-// sent is simply not there; when the field arrives, so does the layer.
+// The picker: a button for each kind of layer this run can show (temperature, wind, rain,
+// snow), and under it the layers of the kind chosen, where there is more than one. A layer
+// whose field the producer has not sent is simply not there; when the field arrives, so does
+// the layer.
 function populateLayerSelector(payload) {
-    const layerSelect = document.getElementById('weather-variable');
-    if (!layerSelect) return;
+    const groupRow = document.getElementById('weather-layer-groups');
+    const variantRow = document.getElementById('weather-layer-variants');
+    if (!groupRow || !variantRow) return;
 
     const layers = availableLayers(payload);
     if (!layers.some(layer => layer.key === surfaceState.layerKey)) {
         surfaceState.layerKey = layers.some(layer => layer.key === DEFAULT_LAYER) ? DEFAULT_LAYER : layers[0]?.key;
     }
-    layerSelect.replaceChildren(...layers.map((layer) => {
-        const option = document.createElement('option');
-        option.value = layer.key;
-        option.textContent = layer.label;
-        return option;
+    const groups = layerGroups(layers);
+    const current = groups.find(group => group.layers.some(layer => layer.key === surfaceState.layerKey));
+    const button = (text, pressed, key) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'layer-button';
+        el.textContent = text;
+        el.setAttribute('aria-pressed', String(pressed));
+        el.addEventListener('click', () => {
+            if (surfaceState.layerKey === key) return;
+            surfaceState.layerKey = key;
+            populateLayerSelector(surfaceState.payload);
+            renderSurfaceForecast();
+        });
+        return el;
+    };
+    // A kind's button shows the layer last seen of that kind, or its first.
+    groupRow.replaceChildren(...groups.map((group) => {
+        const remembered = group.layers.find(layer => layer.key === surfaceState.lastOfGroup[group.key]);
+        return button(group.label, group === current, group === current ? surfaceState.layerKey : (remembered ?? group.layers[0]).key);
     }));
-    if (surfaceState.layerKey) layerSelect.value = surfaceState.layerKey;
-    layerSelect.disabled = layers.length === 0;
+    if (current) surfaceState.lastOfGroup[current.key] = surfaceState.layerKey;
+    const variants = current && current.layers.length > 1 ? current.layers : [];
+    variantRow.replaceChildren(...variants.map(layer => button(layer.short, layer.key === surfaceState.layerKey, layer.key)));
+    variantRow.hidden = variants.length === 0;
+    if (current) variantRow.setAttribute('aria-label', `Which ${current.label.toLowerCase()} layer`);
 }
 
 // The slider runs from the hour under way to the end of the run: a run's first hours are
@@ -832,7 +620,18 @@ function updateLegend(layer, scale, values) {
         swatch.className = 'map-legend-swatch';
         swatch.setAttribute('aria-hidden', 'true');
         swatch.style.backgroundColor = cssRgb(bandRgb(band.colour));
-        row.append(swatch, band.label);
+        // A rain or snow band reads "1 to 3 in (2.5 to 7.6 cm)": the metric part is set quieter.
+        const text = document.createElement('span');
+        const cut = scale.metric ? band.label.indexOf(' (') : -1;
+        if (cut > 0) {
+            const metric = document.createElement('span');
+            metric.className = 'map-legend-metric';
+            metric.textContent = band.label.slice(cut);
+            text.append(band.label.slice(0, cut), metric);
+        } else {
+            text.textContent = band.label;
+        }
+        row.append(swatch, text);
         return row;
     }));
     legend.replaceChildren(title, list);
@@ -861,10 +660,10 @@ function updateSpecialConditions(payload) {
         items.push(renderConditionBlock('alert', 'Freezing:', `${Math.round(freezingFraction * 100)}% of the map's grid points are at or below 32°F.`));
     }
     if (mmToIn(snowTotal) >= 1.0) {
-        items.push(renderConditionBlock('alert', 'Snow:', `up to ${mmToIn(snowTotal).toFixed(1)} in since this run began, somewhere on the map.`));
+        items.push(renderConditionBlock('alert', 'Snow:', `up to ${snowLabel(mmToIn(snowTotal))} since this run began, somewhere on the map.`));
     }
     if (maxRain >= 0.5) {
-        items.push(renderConditionBlock('note', 'Rain:', `up to ${mmToIn(maxRain).toFixed(2)} in/hr somewhere on the map.`));
+        items.push(renderConditionBlock('note', 'Rain:', `up to ${liquidLabel(mmToIn(maxRain))} in the hour, somewhere on the map.`));
     }
     if (maxWind >= 10.0) {
         items.push(renderConditionBlock('note', 'Wind:', `up to ${msToMph(maxWind).toFixed(0)} mph somewhere on the map.`));
