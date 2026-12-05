@@ -5,6 +5,10 @@
  * Extracted from roads.js as part of refactoring
  */
 
+// A stretch whose ends have moved further than this from where its centreline was cut keeps
+// UDOT's own line.
+const ROAD_LINE_END_LIMIT_M = 300;
+
 // Road Weather Map with UDOT, NWS, and Open-Meteo integration
 class RoadWeatherMap {
     constructor(mapElementId, options = {}) {
@@ -18,6 +22,7 @@ class RoadWeatherMap {
 
         this.map = null;
         this.roadLayers = new Map();
+        this.roadLines = undefined;
         this.lastGoodRoadData = null;
         this.roadFeedUnavailable = false;
         this.roadDataCached = false;
@@ -93,7 +98,7 @@ class RoadWeatherMap {
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 15,
             minZoom: 8,
-            attribution: '© OpenStreetMap | Road Data: UDOT, HRRR, NWS, Open-Meteo'
+            attribution: '© OpenStreetMap | Road Data: UDOT, UGRC, HRRR, NWS, Open-Meteo'
         }).addTo(this.map);
 
         // Create a custom pane for closures to ensure they're always on top
@@ -113,7 +118,7 @@ class RoadWeatherMap {
 
     async loadRoadWeatherData() {
         try {
-            const data = await roadWeatherDataCache.getData();
+            const [data] = await Promise.all([roadWeatherDataCache.getData(), this.loadRoadLines()]);
             const available = data.sources?.roads?.status !== 'unavailable' &&
                 data.status !== 'unavailable' && Array.isArray(data.segments) && data.segments.length > 0;
 
@@ -190,6 +195,37 @@ class RoadWeatherMap {
         return `${evidence}; ${cached ? 'Cached ' : ''}${source}; ${age}`;
     }
 
+    /**
+     * The surveyed centreline of each stretch (public/reference/road-lines.json, built by
+     * scripts/build-road-lines.py from the state's roads layer). Fetched once. A failure, or
+     * no answer within 5 s, leaves UDOT's own lines for this page view.
+     */
+    async loadRoadLines() {
+        if (this.roadLines !== undefined) return;
+        try {
+            const response = await fetch('/public/reference/road-lines.json', { signal: AbortSignal.timeout(5000) });
+            this.roadLines = response.ok ? (await response.json()).lines ?? null : null;
+        } catch (error) {
+            this.roadLines = null;
+        }
+    }
+
+    /**
+     * The line to draw for a stretch. UDOT sends some stretches as a point every few
+     * kilometres, so the centreline is drawn in its place, but only while the stretch still
+     * starts and ends where the centreline was cut: the map never draws a road UDOT is not
+     * reporting on.
+     */
+    lineFor(segment) {
+        const own = segment.coordinates;
+        const stored = this.roadLines?.[segment.name];
+        if (!stored || !Array.isArray(own) || own.length < 2) return own;
+        const sameEnd = (a, b) => Array.isArray(b) && calculateDistance(a[0], a[1], b[0], b[1]) * 1609.344 <= ROAD_LINE_END_LIMIT_M;
+        if (!sameEnd(own[0], stored.from) || !sameEnd(own[own.length - 1], stored.to)) return own;
+        const line = typeof stored.line === 'string' ? this.decodePolyline(stored.line) : [];
+        return line.length > 1 ? line : own;
+    }
+
     renderRoadSegments(segments) {
         if (!Array.isArray(segments)) return;
         segments.forEach(segment => {
@@ -233,8 +269,7 @@ class RoadWeatherMap {
             lineStyle.dashArray = '5, 10';
         }
 
-        // All roads now have proper multi-point coordinates
-        const roadLayer = L.polyline(segment.coordinates, lineStyle);
+        const roadLayer = L.polyline(this.lineFor(segment), lineStyle);
         const safeSegmentName = escapeHtml(segment.name || 'Road Segment');
         const safeConditionToken = sanitizeClassToken(segment.condition, 'gray');
         const safeStatus = escapeHtml(segment.status || 'No Data');
