@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 18:05Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 18:20Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The hour-by-hour record of
@@ -8,13 +8,13 @@ the v2.0.0 and v2.0.1 trains is in this file's history (`NEXT-SESSION-HANDOFF-de
 
 ## 1. Where things stand
 
-**v2.1.0 is merged into `ops` (#498), tagged and released. Prod still serves 2.0.1 until John
-deploys it; `main`, the reopen of `dev` and the note to CHPC follow that deploy.**
+**v2.1.0 is on basinwx.com: merged into `ops` (#498), tagged, released and deployed. Still to
+come: `ops` into `main`, the reopen of `dev` at 2.1.1-dev, and the note to CHPC.**
 
 | | Version | Commit |
 |---|---|---|
 | `ops` | 2.1.0, tag `v2.1.0`, release published | `05c565e` (#498, 5 Dec; its tree equals `dev`'s at `dcfeb80`) |
-| www.basinwx.com | 2.0.1 (`probe.py`: `serving 2.0.1, newest tag is v2.1.0: deploy pending`) | `404297c`, started 1 Dec 16:42Z |
+| www.basinwx.com | 2.1.0 (`probe.py`: `release matches newest tag v2.1.0`) | `05c565e`, started 5 Dec 18:02Z |
 | `main` | v2.0.1 | `2745391` |
 | `dev` | 2.1.0 (stripped by #476) | `dcfeb80`, plus this PR |
 | www.basinwx.dev | 2.1.0-dev: everything in 2.1.0 but the version line | `98eaf23`, started 5 Dec 17:17Z |
@@ -37,10 +37,9 @@ Each merge is John's OK by number; a deploy is its own OK.
 
 1. Done: #498 merged as `Merge dev into ops: v2.1.0` (`05c565e`).
 2. Done: `ops` tagged `v2.1.0`, release published.
-3. **John deploys prod, as root:**
-   `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install && pm2 restart ubair-site`.
-   Server code changed: `/api/weather-forecast/gefs` and `/gefs/members` 404 until the restart.
-   No new package and no new `.env` key. Then `probe.py`: `release matches newest tag v2.1.0`.
+3. Done: John deployed prod at 18:02Z. `probe.py` ok; both GEFS routes answer 200; the three
+   weather views and the homepage loaded at 390 px and 1366 px with no failed request,
+   console error or sideways scroll.
 4. A PR `Merge ops into main: v2.1.0 release`, after the deploy.
 5. A PR reopening `dev` at `2.1.1-dev` (squash), then deploy `.dev`. The roads PRs (§6) merge
    after it and ship as 2.1.1.
@@ -85,7 +84,7 @@ review every push. Whether it is still switched on is worth a look in the GitHub
 
 ## 4. What needs John
 
-- **The prod deploy of v2.1.0, and the rest of the train** (§1).
+- **The rest of the train** (§1): `ops` into `main`, then the reopen of `dev`.
 - **Three calls in Michael's roads PRs** (§6), best made looking at the preview: in #492 the
   0.05° (about 5 km) rule in `server/statusLights.js` that makes a closure event and a closed
   road report one closure; in #495 slush at or below 32 °F is yellow, as the card has it (red
