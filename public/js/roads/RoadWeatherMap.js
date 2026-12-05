@@ -598,12 +598,17 @@ class RoadWeatherMap {
                     ? this._buildExperimentalDetails(detection)
                     : '';
 
+                // A picture skipped as too warm or dry was never read: say so, in the check's words.
+                const skipReason = detection.temperatureOverride && typeof detection.reason === 'string'
+                    ? escapeHtml(detection.reason.trim()) : '';
+
                 analysisInfo = `
                     <div class="analysis-section">
                         ${mixedBadge}
                         <p><strong>Condition:</strong> ${safeConditionText}</p>
                         <p><strong>Confidence:</strong> ${confidencePercent}%</p>
                         ${!detection.temperatureOverride ? `<p><strong>Snow Level:</strong> ${safeSnowLevel}</p>` : ''}
+                        ${skipReason ? `<p><strong>Picture not read:</strong> ${skipReason}</p>` : ''}
                         ${rwisLine}
                         ${experimentalDetails}
                     </div>`;

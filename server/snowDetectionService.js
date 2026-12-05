@@ -1082,6 +1082,7 @@ class SnowDetectionService {
                 icon: confidenceLevel.icon
             },
             temperatureOverride: successfulViews.every((view) => view.temperatureOverride),
+            reason: worstCaseView.reason ?? null,
             temperature: worstCaseView.temperature,
             temperatureInfo: worstCaseView.temperatureInfo || null,
             contentType: worstCaseView.contentType || null,
@@ -1194,6 +1195,8 @@ class SnowDetectionService {
                                         snowLevel: viewResult.snowLevel,
                                         confidence: viewResult.confidence,
                                         temperatureOverride: viewResult.temperatureOverride || false,
+                                        // Why the picture was not read, when it was skipped.
+                                        reason: viewResult.reason ? String(viewResult.reason).trim() : null,
                                         temperature: viewResult.temperature ?? null,
                                         temperatureInfo: viewResult.temperatureInfo || null,
                                         whitePixelPercentage: viewResult.whitePixelPercentage || 0,
