@@ -61,4 +61,20 @@ describe('Map state restoration', () => {
         expect(values.has('ubair_map_restore_intent')).toBe(false);
         expect(context.window.history.replaceState).toHaveBeenCalledWith(null, 'Road Weather', '/roads');
     });
+
+    it.each(['', '?id=7&return=roads', '?id=7&return=/other.example/x', '?id=7&return=%5Cother.example'])(
+        'sends the webcam Back button to the roads page whatever the address says (%j)', search => {
+            const { manager, context } = browser({ search });
+            manager.navigateBackToMap();
+            expect(context.window.location.href).toBe('/roads?returnFrom=webcam');
+        });
+
+    it('opens the webcam viewer without a return address', () => {
+        const { manager, context } = browser();
+        context.window.open = jest.fn();
+        manager.saveMapState = jest.fn();
+        manager.setRestoreIntent = jest.fn();
+        manager.navigateToWebcam(7, {});
+        expect(context.window.open).toHaveBeenCalledWith('/webcam-viewer?id=7', '_blank');
+    });
 });

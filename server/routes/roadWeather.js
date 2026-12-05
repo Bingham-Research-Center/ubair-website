@@ -54,8 +54,7 @@ router.get('/road-weather/camera-scheduler-status', (req, res) => {
         console.error('Error fetching camera scheduler status:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to fetch camera scheduler status',
-            message: error.message
+            error: 'Failed to fetch camera scheduler status'
         });
     }
 });
@@ -82,8 +81,7 @@ router.get('/road-weather/forecast', async (req, res) => {
         console.error('Error fetching HRRR road forecast:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to fetch HRRR road forecast',
-            message: error.message
+            error: 'Failed to fetch HRRR road forecast'
         });
     }
 });
@@ -96,8 +94,7 @@ router.get('/road-weather/openmeteo/:lat/:lon', async (req, res) => {
     } catch (error) {
         console.error('Error fetching Open-Meteo data:', error);
         res.status(500).json({
-            error: 'Failed to fetch Open-Meteo data',
-            message: error.message
+            error: 'Failed to fetch Open-Meteo data'
         });
     }
 });
@@ -111,8 +108,7 @@ router.get('/road-weather/stations', async (req, res) => {
         res.status(500).json({
             status: 'unavailable',
             lastUpdated: null,
-            error: 'Failed to fetch weather stations',
-            message: error.message
+            error: 'Failed to fetch weather stations'
         });
     }
 });
@@ -133,8 +129,7 @@ router.get('/road-weather/snow-plows', async (req, res) => {
         console.error('Error fetching snow plows:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to fetch snow plow data',
-            message: error.message
+            error: 'Failed to fetch snow plow data'
         });
     }
 });
@@ -155,8 +150,7 @@ router.get('/road-weather/mountain-passes', async (req, res) => {
         console.error('Error fetching mountain passes:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to fetch mountain pass data',
-            message: error.message
+            error: 'Failed to fetch mountain pass data'
         });
     }
 });
@@ -174,8 +168,7 @@ router.get('/road-weather/rest-areas', async (req, res) => {
         console.error('Error fetching rest areas:', error);
         res.status(500).json({
             success: false,
-            error: 'Failed to fetch rest areas data',
-            message: error.message
+            error: 'Failed to fetch rest areas data'
         });
     }
 });
