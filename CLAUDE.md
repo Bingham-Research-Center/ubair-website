@@ -154,7 +154,8 @@ asking CHPC what it does.
 JRL's rule for every page (5 Dec 2026): **inches first, the metric amount after it in
 brackets**, as in "4.6 in (11.7 cm)", and **never more than one decimal place for snow**.
 Liquid keeps hundredths of an inch ("0.05 in (1.3 mm)"). The formatters are `snowLabel` and
-`liquidLabel` in `public/js/met.js`; files stay metric. `/roads` keeps its own unit switch.
+`liquidLabel` in `public/js/met.js`; files stay metric. A chart's axis is in inches alone and
+its readout gives both. `/roads` keeps its own unit switch.
 
 ## Homepage status lights
 Five tiles (Weather now, a forecast tile named for the part of the day it covers, Ozone, Roads
@@ -214,8 +215,8 @@ gets a terse PR comment saying what was verified (CI, `merge-tree`, tests). Run 
 its own command, and post the comment after it.
 
 **Read Copilot's review when there is one.** It is set to review every push, but posted
-nothing on #468 to #474 (4 and 5 Dec 2026): check about five minutes after the last push, and
-do not wait on it. Run each of its claims before acting on one: its confidence does not track
+nothing on any PR of 4 and 5 Dec 2026: look about five minutes after the last push, and do
+not wait on it. Run each of its claims before acting on one: its confidence does not track
 its accuracy, and it also catches real faults in the fix itself.
 
 ## Versioning & release train
@@ -226,6 +227,10 @@ commit `Merge dev into ops: vX.Y.Z`) → tag `ops`, `gh release create vX.Y.Z` �
 `Merge ops into main: vX.Y.Z release` → reopen `dev` at the next `-dev`
 (`docs/DEPLOYMENT.md` §7a). Prod deploys need root, so `ops` can run ahead of what prod serves:
 `probe.py` says `deploy pending`, and the `main` merge waits for the deploy.
+
+**The promotion PR's head is `dev` itself.** Whatever merges into `dev` while it is open
+ships with it, teammates' PRs included: re-read `git log origin/ops..origin/dev` before the
+merge. `.dev` is not deployed between the strip and the reopen.
 
 **Stacking trap.** Branch from `dev`, never from another PR's head: the strip and reopen PRs
 land as *squashes* (everything else as merge commits), so a stacked branch conflicts once the
@@ -247,7 +252,6 @@ Markdown only; code files follow their language's convention.
 ## Reference (read on demand)
 - `docs/AGENT-INDEX.md` — map of everything in `docs/`
 - `docs/DEPLOYMENT.md` — bring-up runbook and chronic gotchas
-- `DATA_MANIFEST.json` — forecast schemas
 - Issue #253 (pinned) — ops follow-ups that need a box, an account or a decision
 - Outstanding work: GitHub Issues on the open release milestone; unmilestoned ideas go in
   Discussions #342, not new issues
