@@ -11,7 +11,7 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
 | Where the session runs | What it can do | Read first |
 |---|---|---|
 | **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews; no sudo, no route to prod | the newest `docs/NEXT-SESSION-HANDOFF-*.md` |
-| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md`: §0 is every ask (P1–P29) and its state |
+| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md`: §0 is every ask (P1–P32) and its state |
 | Prod box (root) | JRL only: prod deploys | "Deploying" below |
 | Any laptop or VM copy | read and draft; never the source of truth | this file |
 
