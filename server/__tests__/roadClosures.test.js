@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 import { classifyUdotRoad } from '../roadConditionRules.js';
+import { roadsLight } from '../statusLights.js';
 
 // US-191 was closed through Indian Canyon on the evening of 4 Dec 2026 (#481). The fixtures
 // are what UDOT sent then: the 30 road reports, and the two traffic events (the closure, and
@@ -102,6 +103,35 @@ describe('the roads page data on 4 Dec', () => {
         ]);
         expect(result).toMatchObject({ condition: 'red', status: 'Closed' });
         expect(result.reason).toBe('Ensemble: udot closed, hrrr mountain road caution, camera light snow, station freezing wet');
+    });
+});
+
+describe('the homepage roads tile on 4 Dec', () => {
+    const roads = { status: 'ok', segments: ROADS, lastUpdated: '2026-12-04T17:04:28.000Z' };
+    const now = Date.parse('2026-12-05T04:30:00Z');
+
+    it('counts the Indian Canyon closure once, though UDOT sent it as a report and as an event', () => {
+        const result = roadsLight({ roads, events: EVENTS, now });
+        expect(result).toMatchObject({ level: 'red', line: 'Closed: US-191 Indian Canyon' });
+        expect(result.detail).toMatch(/^US-191 Indian Canyon: snow covered, road closed\. US-40 Daniels Canyon: snow covered, traction devices required for all vehicles\./);
+        expect(result.detail.match(/closed/g)).toHaveLength(1);
+    });
+
+    it('reads the same with the events feed down', () => {
+        expect(roadsLight({ roads, events: null, now }).line).toBe('Closed: US-191 Indian Canyon');
+    });
+
+    it('still counts a second closure elsewhere on the same route', () => {
+        // US-191 north of Vernal, 170 km from Indian Canyon; its road report says snow covered.
+        const second = { isFullClosure: true, roadwayName: 'US 191', latitude: 40.75, longitude: -109.47 };
+        const result = roadsLight({ roads, events: [...EVENTS, second], now });
+        expect(result.line).toBe('Closed: US-191, and 1 more');
+        expect(result.detail).toMatch(/^US-191: closed\. US-191 Indian Canyon: snow covered, road closed\./);
+    });
+
+    it('still counts a closure event on a stretch whose report does not say closed', () => {
+        const open = ROADS.map((road) => (road.name === INDIAN_CANYON ? { ...road, restriction: 'none' } : road));
+        expect(roadsLight({ roads: { ...roads, segments: open }, events: EVENTS, now }).line).toBe('Closed: US-191');
     });
 });
 
