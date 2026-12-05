@@ -1,0 +1,222 @@
+// The Clyfar ozone forecast for /forecast_air_quality: which run to show, whether it is fresh
+// enough to show at all, and its files folded into two answers.
+//
+// The producer (Clyfar v1, on CHPC) sends, four times a day in the winter ozone season:
+//   forecast_possibility_heatmap_clyfarNNN_<stamp>.json    31 files, NNN = 000 to 030: for each
+//       day, how possible each of four ozone categories is (0 to 1), in that member's run
+//   forecast_percentile_scenarios_clyfarNNN_<stamp>.json   31 files: that member's 10th, 50th
+//       and 90th percentile daily ozone, in ppb
+//   forecast_exceedance_probabilities_<stamp>.json         the share of the 31 members whose
+//       median is over 30, 50, 60 and 75 ppb, per day
+//   forecast_clustering_summary_<stamp>.json               the members grouped into scenarios
+//
+// A possibility is not a probability: one member's four values for a day need not add to 1
+// (a day can be fully possible as "background" and 0.8 possible as "moderate"). The site
+// never turns one into the other. What it works out itself is said on the page: the mean of
+// the members' possibilities, and how many members are above zero.
+//
+// Pure: nothing here reads a file. server/routes/clyfarForecast.js does the reading.
+
+export const CLYFAR_MEMBER_COUNT = 31;
+export const CLYFAR_CATEGORIES = Object.freeze(['background', 'moderate', 'elevated', 'extreme']);
+export const CLYFAR_PERCENTILES = Object.freeze(['p10', 'p50', 'p90']);
+/** One of these arrives per run, so the newest of them names the newest run. */
+export const EXCEEDANCE_PREFIX = 'forecast_exceedance_probabilities_';
+
+/**
+ * A run older than this is not shown. It is the page's rule from before this module
+ * (STALE_RUN_DAYS in public/js/clyfarRuns.js): in season a run arrives every six hours, so
+ * three days without one is not a late upload.
+ */
+export const CLYFAR_STALE_AFTER_HOURS = 72;
+
+const HOUR = 60 * 60 * 1000;
+// A clock a little ahead of ours is not a run from the future.
+const FUTURE_SLACK_MS = HOUR;
+const STAMP_RE = /^forecast_exceedance_probabilities_(\d{8}_\d{4}Z)\.json$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const CLYFAR_MESSAGES = Object.freeze({
+    none: 'No Clyfar ozone forecast has been received.',
+    stale: 'The newest Clyfar ozone forecast is too old to show.',
+    future: 'The newest Clyfar ozone forecast is dated in the future, so it is not shown.',
+    unreadable: 'The Clyfar ozone forecast could not be read.',
+});
+
+/** The time stamp in an exceedance file's name, "20261205_0600Z", or null. */
+export function runStamp(filename) {
+    return STAMP_RE.exec(String(filename ?? ''))?.[1] ?? null;
+}
+
+/**
+ * Whether a run that started at `initMs` may be shown at `now`:
+ * `{ status: 'ok' }` or `{ status: 'unavailable', reason: 'none' | 'stale' | 'future' }`.
+ */
+export function clyfarState(initMs, now) {
+    if (!Number.isFinite(initMs)) return { status: 'unavailable', reason: 'none' };
+    if (initMs > now + FUTURE_SLACK_MS) return { status: 'unavailable', reason: 'future' };
+    if (now - initMs > CLYFAR_STALE_AFTER_HOURS * HOUR) return { status: 'unavailable', reason: 'stale' };
+    return { status: 'ok' };
+}
+
+const memberTag = (i) => `clyfar${String(i).padStart(3, '0')}`;
+
+/** The two files of each member of the run stamped `stamp`: `[{ member, possibility, scenarios }]`. */
+export function memberFiles(stamp, count = CLYFAR_MEMBER_COUNT) {
+    return Array.from({ length: count }, (_, i) => ({
+        member: memberTag(i),
+        possibility: `forecast_possibility_heatmap_${memberTag(i)}_${stamp}.json`,
+        scenarios: `forecast_percentile_scenarios_${memberTag(i)}_${stamp}.json`,
+    }));
+}
+
+export const clusteringFile = (stamp) => `forecast_clustering_summary_${stamp}.json`;
+
+const validDates = (dates) => Array.isArray(dates) && dates.length > 0 && dates.every((date) => DATE_RE.test(date));
+const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, i) => value === b[i]);
+const numbers = (values, length) => Array.from({ length }, (_, i) => (Number.isFinite(values?.[i]) ? values[i] : null));
+/** A possibility or a share: a number from 0 to 1, or null. */
+const unit = (value) => (Number.isFinite(value) && value >= 0 && value <= 1 ? value : null);
+const units = (values, length) => Array.from({ length }, (_, i) => unit(values?.[i]));
+const round = (value, places) => Number(value.toFixed(places));
+
+/**
+ * The member files of one run as one object, or null when no member can be used:
+ * `{ dates, members, possibility: { <category>: [[...], ...] }, scenarios: { p10, p50, p90 } }`,
+ * one list per member in the order of `members`, one value per date.
+ *
+ * `possibilityDocs` and `scenarioDocs` are one parsed file per member, or null for a file that
+ * is missing or unreadable. A member is left out, never patched, when its possibility file is
+ * absent, is from another run than `init`, or does not share the first member's dates. A
+ * member whose percentile file cannot be used keeps its possibilities and has nulls for ppb.
+ * A value outside 0 to 1 is not a possibility and becomes null.
+ */
+export function bundleMembers(possibilityDocs, scenarioDocs, init) {
+    const usable = (doc) => doc?.metadata?.init_datetime === init && typeof doc.metadata.member === 'string' && validDates(doc.forecast_dates);
+    const kept = (Array.isArray(possibilityDocs) ? possibilityDocs : []).filter((doc) => usable(doc) && doc.heatmap && typeof doc.heatmap === 'object');
+    if (kept.length === 0) return null;
+    const dates = kept[0].forecast_dates;
+    const members = kept.filter((doc) => sameList(doc.forecast_dates, dates));
+    const scenarioOf = new Map((Array.isArray(scenarioDocs) ? scenarioDocs : [])
+        .filter((doc) => usable(doc) && sameList(doc.forecast_dates, dates) && doc.scenarios && typeof doc.scenarios === 'object')
+        .map((doc) => [doc.metadata.member, doc.scenarios]));
+    return {
+        dates,
+        members: members.map((doc) => doc.metadata.member),
+        possibility: Object.fromEntries(CLYFAR_CATEGORIES.map((category) => [category, members.map((doc) => units(doc.heatmap[category], dates.length))])),
+        scenarios: Object.fromEntries(CLYFAR_PERCENTILES.map((p) => [p, members.map((doc) => numbers(scenarioOf.get(doc.metadata.member)?.[p], dates.length))])),
+    };
+}
+
+/**
+ * All the members at once, per category and date: `{ mean, above, counted }`.
+ *
+ *   mean      the mean of the members' possibilities (three decimal places), null with no member
+ *   above     how many members give the category any possibility at all (above zero)
+ *   counted   how many members have a value for that date
+ *
+ * These are the site's own sums, not Clyfar's, and the page says so.
+ */
+export function ensembleOf(bundle) {
+    const mean = {};
+    const above = {};
+    let counted = bundle.dates.map(() => 0);
+    for (const category of CLYFAR_CATEGORIES) {
+        const rows = bundle.possibility[category];
+        const have = bundle.dates.map((_, d) => rows.map((row) => row[d]).filter((value) => value !== null));
+        mean[category] = have.map((values) => (values.length ? round(values.reduce((sum, value) => sum + value, 0) / values.length, 3) : null));
+        above[category] = have.map((values) => (values.length ? values.filter((value) => value > 0).length : null));
+        counted = counted.map((n, d) => Math.max(n, have[d].length));
+    }
+    return { mean, above, counted };
+}
+
+const text = (value) => (typeof value === 'string' && value.length <= 200 ? value : null);
+const finite = (value) => (Number.isFinite(value) ? value : null);
+
+/**
+ * Clyfar's scenarios, each with the possibilities and ppb of the member that stands for it
+ * (its medoid): `[{ id, kind, size, medoid, members, ozone, possibility, scenarios }]`, largest
+ * first. Empty when there is no clustering file, it is from another run, or it cannot be read
+ * against the members in hand. A cluster whose medoid is not among the members is left out.
+ */
+export function scenariosOf(clustering, bundle, stamp) {
+    if (!clustering || clustering.init !== stamp || !Array.isArray(clustering.clusters)) return [];
+    const scenarios = [];
+    for (const cluster of clustering.clusters) {
+        const at = bundle.members.indexOf(cluster?.medoid);
+        if (at < 0 || !Array.isArray(cluster.members)) continue;
+        scenarios.push({
+            id: finite(cluster.id),
+            kind: text(cluster.kind),
+            size: cluster.members.length,
+            medoid: cluster.medoid,
+            members: cluster.members.filter((member) => bundle.members.includes(member)),
+            ozone: { dominant: text(cluster.clyfar_ozone?.dominant_category), risk: text(cluster.clyfar_ozone?.risk_level) },
+            possibility: Object.fromEntries(CLYFAR_CATEGORIES.map((category) => [category, bundle.possibility[category][at]])),
+            scenarios: Object.fromEntries(CLYFAR_PERCENTILES.map((p) => [p, bundle.scenarios[p][at]])),
+        });
+    }
+    return scenarios.sort((a, b) => b.size - a.size || a.id - b.id);
+}
+
+/**
+ * The share of members over each of Clyfar's levels, per date, from its own file:
+ * `{ thresholds: [30, 50, 60, 75], shares: { 30: [...], ... }, members }`, or null when the
+ * file is from another run or does not share the members' dates.
+ */
+export function exceedanceOf(doc, dates, init) {
+    if (doc?.metadata?.init_datetime !== init || !sameList(doc.forecast_dates, dates)) return null;
+    const thresholds = (Array.isArray(doc.metadata.thresholds_ppb) ? doc.metadata.thresholds_ppb : []).filter(Number.isFinite);
+    const shares = {};
+    for (const threshold of thresholds) {
+        const sent = doc.exceedance_probabilities?.[`${threshold}ppb`];
+        if (Array.isArray(sent)) shares[threshold] = units(sent, dates.length);
+    }
+    const kept = thresholds.filter((threshold) => shares[threshold]);
+    return kept.length ? { thresholds: kept, shares, members: finite(doc.metadata.num_members) } : null;
+}
+
+/**
+ * The two answers for one run, from its parsed files (any of which may be null):
+ *
+ *   summary   for every view: the dates, all members at once (ensembleOf), Clyfar's exceedance
+ *             shares and its scenarios
+ *   members   for the Forecasters view only: every member's possibilities and ppb, which
+ *             scenario each is in, and the clustering's own notes
+ *
+ * `complete` is false while the run's files are still landing, so the caller keeps the answer
+ * only briefly. Null when no member file can be used.
+ */
+export function buildRun({ stamp, init, possibilityDocs, scenarioDocs, exceedance, clustering }) {
+    const bundle = bundleMembers(possibilityDocs, scenarioDocs, init);
+    if (!bundle) return null;
+    const scenarios = scenariosOf(clustering, bundle, stamp);
+    const source = text(possibilityDocs.find((doc) => doc?.metadata?.data_source)?.metadata.data_source);
+    const base = { run: init, source, dates: bundle.dates, memberCount: bundle.members.length };
+    const shares = exceedanceOf(exceedance, bundle.dates, init);
+    return {
+        complete: bundle.members.length === CLYFAR_MEMBER_COUNT && scenarios.length > 0 && shares !== null
+            && bundle.scenarios.p50.every((row) => row.some((value) => value !== null)),
+        summary: { ...base, ensemble: ensembleOf(bundle), exceedance: shares, scenarios },
+        members: {
+            ...base,
+            members: bundle.members,
+            possibility: bundle.possibility,
+            scenarios: bundle.scenarios,
+            assignment: Object.fromEntries(bundle.members.map((member) => [member, finite(clustering?.init === stamp ? clustering.member_assignment?.[member] : null)])),
+            clustering: clustering?.init === stamp ? {
+                schema: text(clustering.schema_version),
+                spread: text(clustering.spread_summary),
+                selectedK: finite(clustering.method?.stage_2?.selected_k),
+                fallbackUsed: clustering.method?.stage_2?.fallback_used === true,
+                activeDays: finite(clustering.method?.stage_1?.active_window?.active_days),
+                totalDays: finite(clustering.method?.stage_1?.active_window?.total_days),
+                weights: {
+                    possibility: finite(clustering.method?.stage_2?.distance_weights?.possibility),
+                    percentile: finite(clustering.method?.stage_2?.distance_weights?.percentile),
+                },
+            } : null,
+        },
+    };
+}

@@ -1,5 +1,5 @@
 {
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-05",
   "dataTypes": {
@@ -246,6 +246,12 @@
       "products": {
         "possibility_heatmap": {
           "description": "Per-member possibility values for ozone categories (31 files)",
+          "notes": [
+            "A possibility is not a probability: one day's four values need not add to 1, because the categories overlap. The site never converts one to the other.",
+            "A value is null where the run has none for that date (see missing_dates). Null is not zero: the site draws a dash, not an empty cell.",
+            "The categories are Clyfar v1's fuzzy sets of the day's peak ozone in ppb, as [starts, fully from, fully to, ends]: background [20, 30, 40, 50], moderate [40, 50, 60, 70], elevated [50, 60, 75, 90], extreme [60, 75, 90, 125] (clyfar fis/v0p9.py). No file carries them. The site holds a copy, CLYFAR_SETS in public/js/clyfarModel.js, to draw its legend diagram and for nothing else. If the model's sets change, that constant changes with them.",
+            "Read by GET /api/clyfar-forecast and /api/clyfar-forecast/members (server/clyfarForecast.js), which fold a run's files into two answers for /forecast_air_quality."
+          ],
           "schedule": {
             "frequency": "15 3,9,15,21 * * *",
             "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
@@ -300,7 +306,20 @@
                   "units": {
                     "type": "string",
                     "enum": ["possibility (0-1)"]
+                  },
+                  "num_missing": {
+                    "type": "integer",
+                    "description": "How many of forecast_dates have no value (null in every category). As delivered since Clyfar v1.0.7; declared in 2.9.0",
+                    "minimum": 0
                   }
+                }
+              },
+              "missing_dates": {
+                "type": "array",
+                "description": "The forecast_dates that have no value, usually the first: the day before the run, of which the run holds too few hours for a daily maximum. As delivered; declared in 2.9.0. The site reads the nulls, not this list",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "forecast_dates": {
@@ -318,19 +337,19 @@
                 "properties": {
                   "background": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   },
                   "moderate": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   },
                   "elevated": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   },
                   "extreme": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   }
                 }
               }
@@ -403,7 +422,7 @@
                 "patternProperties": {
                   "^\\d+ppb$": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   }
                 }
               }
@@ -472,17 +491,17 @@
                   "p10": {
                     "type": "array",
                     "description": "10th percentile (ppb)",
-                    "items": {"type": "number", "minimum": 0, "maximum": 200}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 200}
                   },
                   "p50": {
                     "type": "array",
                     "description": "50th percentile (ppb)",
-                    "items": {"type": "number", "minimum": 0, "maximum": 200}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 200}
                   },
                   "p90": {
                     "type": "array",
                     "description": "90th percentile (ppb)",
-                    "items": {"type": "number", "minimum": 0, "maximum": 200}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 200}
                   }
                 }
               }

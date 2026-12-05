@@ -16,6 +16,7 @@ import weatherAlertsRoutes from './routes/weatherAlerts.js';
 import statusLightsRoutes, { setStatusLightServices } from './routes/statusLights.js';
 import llmForecastRoutes from './routes/llmForecasts.js';
 import weatherForecastRoutes from './routes/weatherForecast.js';
+import clyfarForecastRoutes from './routes/clyfarForecast.js';
 import monitoringRoutes from './routes/monitoring.js';
 import BackgroundRefreshService from './backgroundRefresh.js';
 import analyticsMiddleware, {
@@ -92,6 +93,7 @@ app.use('/api', fireRestrictionsRoutes);
 app.use('/api', weatherAlertsRoutes);
 app.use('/api', statusLightsRoutes);
 app.use('/api', weatherForecastRoutes);
+app.use('/api', clyfarForecastRoutes);
 app.use('/api', llmForecastRoutes);
 // Pipeline freshness/health for CHPC operators verifying their cron jobs.
 app.use('/api', monitoringRoutes);
