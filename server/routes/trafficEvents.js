@@ -161,6 +161,9 @@ router.get('/traffic-events/map', async (req, res) => {
             longitude: event.longitude,
             eventType: event.eventType,
             isFullClosure: event.isFullClosure,
+            // The line the map draws a closure along. UDOT does not always send one.
+            encodedPolyline: (event.isFullClosure && event.encodedPolyline) || undefined,
+            location: event.location || undefined,
             priority: event.priority,
             displayIcon: event.displayIcon,
             displayColor: event.displayColor,

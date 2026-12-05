@@ -5,7 +5,7 @@ import { fetchJson } from './outboundFetch.js';
 import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
-import { classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
+import { CLOSED_STATUS, classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
 import { roadStationIsCurrent } from './statusLights.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
@@ -459,13 +459,14 @@ class RoadWeatherService {
         // UDOT's own report of a closure, ice, or snow covering a major route stands. It is what
         // someone saw on the road; a forecast and a camera estimate must not average it down
         // to "use caution".
-        const udotReportsRed = normalized.some(s => s.name === 'udot' && s.condition === 'red');
+        const udotRed = normalized.find(s => s.name === 'udot' && s.condition === 'red');
 
         // Threshold to final condition
         let condition, status;
-        if (udotReportsRed) {
+        if (udotRed) {
             condition = 'red';
-            status = 'Dangerous';
+            // A closure is said outright: "Dangerous" reads as a road one may still drive.
+            status = udotRed.status === CLOSED_STATUS ? CLOSED_STATUS : 'Dangerous';
         } else if (ensembleScore < 0.5) {
             condition = 'green';
             status = 'Clear';
@@ -541,6 +542,7 @@ class RoadWeatherService {
                     source: udotRoad.source,
                     cached: udotRoad.cached,
                     major: udotRoad.major === true,
+                    closed: udotRoad.condition?.status === CLOSED_STATUS,
                     lastUpdated: udotRoad.lastUpdated,
                     roadCondition: udotRoad.roadCondition,
                     weatherCondition: udotRoad.weatherCondition,
