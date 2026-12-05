@@ -14,8 +14,9 @@
 
 import { NARROW_PX, drawStack, hourTicks, labelEvery, stackLayout } from './chartStack.js';
 import { getCardinalDirection } from './mapUtils.js';
-import { toFahrenheit, toMillimetres, toMph } from './met.js';
+import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
 import { mountainTime } from './mountainTime.js';
+import { fromOlderRun, olderRunName, runSeam } from './runSeam.js';
 import { drawAtWidth, svg, svgText, ticksBetween } from './svgKit.js';
 
 const MINUTE = 60 * 1000;
@@ -159,9 +160,10 @@ export function stackHours(forecast, townId) {
 
 /**
  * One hour in words, for the pointer: "3 AM: forecast 29°F, measured 27°F; wind W 6 mph; no
- * precipitation." Whatever the run does not carry for the hour is left out.
+ * precipitation." Whatever the run does not carry for the hour is left out. An hour that
+ * comes from the older, longer run (`seam`, runSeam.js) says so.
  */
-export function stackSentence(series, hours, index) {
+export function stackSentence(series, hours, index, seam = null) {
     const hour = hours[index];
     if (!hour) return '';
     const when = mountainTime(hour.t, series.nowMs);
@@ -175,9 +177,10 @@ export function stackSentence(series, hours, index) {
         parts.push(mph === 0 ? 'calm' : `wind ${hour.windDeg === null ? '' : `${getCardinalDirection(hour.windDeg)} `}${mph} mph`);
     }
     if (hour.precipIn !== null) {
-        parts.push(hour.precipIn >= WET_INCHES ? `${hour.precipIn.toFixed(2)} in of precipitation` : 'no precipitation');
+        parts.push(hour.precipIn >= WET_INCHES ? `${liquidLabel(hour.precipIn)} of precipitation` : 'no precipitation');
     }
-    return parts.length ? `${when}: ${parts.join('; ')}.` : `${when}: no forecast for this hour.`;
+    const older = fromOlderRun(seam, hour.t) ? ` From ${olderRunName(seam, series.nowMs)}.` : '';
+    return parts.length ? `${when}: ${parts.join('; ')}.${older}` : `${when}: no forecast for this hour.`;
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
@@ -207,6 +210,8 @@ function draw(width) {
 
     const narrow = width < NARROW_PX;
     const times = hours.map((hour) => hour.t);
+    // Where the newest run ends and the older, longer one carries on, if it does.
+    const seam = runSeam(state.forecast);
     const frame = stackLayout(width, []);
     const every = labelEvery(times.length, frame.right - frame.left);
 
@@ -303,7 +308,8 @@ function draw(width) {
         className: 'town-chart-svg',
         ariaLabel: `${state.townName}: forecast temperature, wind and precipitation hour by hour`
             + `${series.station ? `, with temperature readings from ${series.station.name}` : ''}`,
-        onPoint: (index) => { if (readout) readout.textContent = index === null ? idle : stackSentence(series, hours, index); },
+        marks: seam ? [{ t: seam.lineMs, label: narrow ? `${mountainTime(seam.initMs, now)} run` : `from ${olderRunName(seam, now)}` }] : [],
+        onPoint: (index) => { if (readout) readout.textContent = index === null ? idle : stackSentence(series, hours, index, seam); },
     });
     if (readout) readout.textContent = idle;
 

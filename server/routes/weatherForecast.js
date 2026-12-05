@@ -3,12 +3,14 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { GEFS_MEMBER_COUNT, GEFS_MESSAGES, PERCENTILES_PREFIX, bundleMembers, gefsState, memberNames, runStamp } from '../gefsWeather.js';
 import { observedByTown, pairedStations, wantedRows, wantedStids } from '../observedSeries.js';
+import { LONG_RUN_PREFIX, joinRuns } from '../pointRuns.js';
 import { precipByHour } from '../statusLights.js';
 import { getUploadIndex } from '../uploadIndex.js';
 
 // Data for the weather forecast page that the browser should not have to hunt for.
 //
-//   GET /api/weather-forecast/towns      the newest HRRR waypoints run (towns and passes)
+//   GET /api/weather-forecast/towns      the newest HRRR waypoints run (towns and passes), with
+//                                        the later hours of the newest 48-hour run after it
 //   GET /api/weather-forecast/precip     snow, rain or dry by elevation band, hour by hour
 //   GET /api/weather-forecast/observed   what each town's paired station has measured since
 //                                        that run began, to draw against its forecast
@@ -37,14 +39,39 @@ async function newestWaypointsFile(now) {
     return newest.name;
 }
 
+// The newest 48-hour run (server/pointRuns.js), found in the upload index and parsed once per
+// file: a new one lands four times a day. Null when none has been received.
+let longRun = null; // { filename, doc }
+
+async function newestLongRun() {
+    const index = getUploadIndex(staticRoot());
+    await index.ready();
+    const filename = index.latest('forecasts', LONG_RUN_PREFIX)?.filename ?? null;
+    if (!filename) return null;
+    if (longRun?.filename !== filename) {
+        longRun = { filename, doc: JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', filename), 'utf8')) };
+    }
+    return longRun;
+}
+
 router.get('/weather-forecast/towns', async (req, res) => {
     try {
         const name = await newestWaypointsFile(Date.now());
         if (!name) {
             return res.status(404).json({ status: 'unavailable', message: 'No HRRR town forecast has been received yet' });
         }
-        const forecast = JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', name), 'utf8'));
-        res.set('Cache-Control', 'no-store').json({ status: 'ok', filename: name, forecast });
+        const hourly = JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', name), 'utf8'));
+        // The long run only ever adds hours. If it cannot be read, the hourly run is served alone.
+        let long = null;
+        try {
+            long = await newestLongRun();
+        } catch (error) {
+            console.error('weather forecast: the 48-hour run could not be read:', error.message);
+        }
+        const { forecast, extended } = joinRuns(hourly, long?.doc, Date.now());
+        const body = { status: 'ok', filename: name, forecast };
+        if (extended) body.longRun = long.filename;
+        res.set('Cache-Control', 'no-store').json(body);
     } catch (error) {
         // A missing directory is "nothing received yet", not a fault.
         const missing = error.code === 'ENOENT';
@@ -241,6 +268,7 @@ router.get('/weather-forecast/gefs/members', async (req, res) => {
 /** Test hook. */
 export function _resetWeatherForecastForTests() {
     newest = null;
+    longRun = null;
     observed = null;
     observedInFlight = null;
     observedFiles.clear();

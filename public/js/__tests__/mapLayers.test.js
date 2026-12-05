@@ -109,10 +109,17 @@ describe('scales', () => {
         expect(bandLabel(scale, bandIndex(scale, -7))).toBe('−10 to −5 °F');
         expect(bandLabel(scale, bandIndex(scale, 32))).toBe('30 to 35 °F');
         expect(bandLabel(scale, scale.edges.length)).toBe('100 °F or more');
-        expect(bandLabel(SCALES.rainRate, 2)).toBe('0.05 to 0.1 in/hr');
+        expect(bandLabel(SCALES.rainRate, 2)).toBe('0.05 to 0.1 in/hr (1.3 to 2.5 mm/hr)');
         expect(formatValue(scale, -3.4)).toBe('−3 °F');
-        expect(formatValue(SCALES.rainRate, 0.123)).toBe('0.12 in/hr');
+        expect(formatValue(SCALES.rainRate, 0.123)).toBe('0.12 in/hr (3.1 mm/hr)');
         expect(formatValue(scale, NaN)).toBe('--');
+        // Rain and snow: inches first, the metric amount in brackets, one decimal at most for snow.
+        expect(bandLabel(SCALES.snowDepth, 2)).toBe('3 to 6 in (7.6 to 15.2 cm)');
+        expect(bandLabel(SCALES.snowDepth, SCALES.snowDepth.edges.length)).toBe('48 in or more (121.9 cm or more)');
+        expect(bandLabel(SCALES.rainTotal, 1)).toBe('0.01 to 0.1 in (0.3 to 2.5 mm)');
+        expect(formatValue(SCALES.snowDepth, 4.63)).toBe('4.6 in (11.8 cm)');
+        expect(formatValue(SCALES.snowTotal, 12)).toBe('12 in (30.5 cm)');
+        expect(formatValue(SCALES.wind, 12.4)).toBe('12 mph');
     });
 
     test('the legend lists only the bands the field reaches, highest first', () => {

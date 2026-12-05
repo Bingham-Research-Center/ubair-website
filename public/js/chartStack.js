@@ -85,6 +85,7 @@ export function hourTicks(times, every) {
  *              is given `{ group, x, y, left, right, top, bottom }` and appends its marks
  *   ticks      the time labels: [{ t, text, anchor }]
  *   nowMs      where to draw the "now" line, or null
+ *   marks      other times to mark with a line through every panel: [{ t, label }]
  *   onPoint    called with the index of the time under the pointer, or null when it leaves
  *   xDomain    the times at the left and right edges, where they are not the first and last
  *              of `times`: a chart of columns leaves half a column at each end
@@ -92,7 +93,7 @@ export function hourTicks(times, every) {
  */
 export function drawStack({
     box, width, times, panels, ticks, nowMs = null, ariaLabel, className = '', onPoint = () => {},
-    xDomain = [times[0], times.at(-1)], margins = {},
+    xDomain = [times[0], times.at(-1)], margins = {}, marks = [],
 }) {
     const layout = stackLayout(width, panels.map((panel) => panel.height), margins);
     const { left, right, axisY } = layout;
@@ -128,6 +129,18 @@ export function drawStack({
         chart.append(
             svg('line', { class: 'chart-now', x1: x(nowMs), x2: x(nowMs), y1: firstTop, y2: axisY }),
             svgText('now', { class: 'chart-tick', x: x(nowMs) + 4, y: firstTop + 10, 'text-anchor': 'start' }),
+        );
+    }
+
+    // A marked time, such as where one model run gives way to another. Its label sits to the
+    // right of the line, or to the left where there is no room.
+    for (const mark of marks) {
+        if (!(mark.t > times[0] && mark.t < times.at(-1))) continue;
+        const at = x(mark.t);
+        const roomRight = right - at > String(mark.label).length * 6.4 + 8;
+        chart.append(
+            svg('line', { class: 'chart-seam', x1: at, x2: at, y1: firstTop, y2: axisY }),
+            svgText(mark.label, { class: 'chart-tick chart-seam-label', x: roomRight ? at + 4 : at - 4, y: firstTop + 10, 'text-anchor': roomRight ? 'start' : 'end' }),
         );
     }
 

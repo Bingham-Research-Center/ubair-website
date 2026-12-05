@@ -192,7 +192,7 @@ describe('stepSentence: one time in words', () => {
 
     test('the range most runs fall in, and the middle run, for each variable shown', () => {
         expect(stepSentence(view, ['temp', 'snow'], 3))
-            .toBe('Fri 4, 8 AM: temperature 21 to 36°F in most runs, middle 28°F; snow on the ground 1.0 to 3.0 in, middle 2.0 in.');
+            .toBe('Fri 4, 8 AM: temperature 21 to 36°F in most runs, middle 28°F; snow on the ground 1.0 to 3.0 in, middle 2.0 in (2.5 to 7.6 cm, middle 5.1 cm).');
     });
 
     test('one number, not a range, when the runs agree', () => {

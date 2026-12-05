@@ -72,7 +72,7 @@ describe('pointSentence', () => {
         expect(pointSentence(point, { tempF: 27.6, windMph: 6.2, windFrom: 'W', precipIn: 0 }))
             .toBe('Myton, 5,100 ft: 28°F, wind W 6 mph, no precipitation.');
         expect(pointSentence(point, { tempF: 31, windMph: 0.3, windFrom: 'N', precipIn: 0.052 }))
-            .toBe('Myton, 5,100 ft: 31°F, calm, 0.05 in of precipitation in the hour.');
+            .toBe('Myton, 5,100 ft: 31°F, calm, 0.05 in (1.3 mm) of precipitation in the hour.');
     });
 
     test('says less when the run says less', () => {

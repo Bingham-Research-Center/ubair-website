@@ -14,9 +14,10 @@
 
 import { setProfileHighlight, showProfile } from './basinProfile.js';
 import { getCardinalDirection } from './mapUtils.js';
-import { toFahrenheit, toMillimetres, toMph } from './met.js';
+import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
 import { modelRunLabel, mountainClock, mountainTime, mountainWeekday, sameMountainDay } from './mountainTime.js';
 import { showRouteStrip } from './routeStrip.js';
+import { runSeam } from './runSeam.js';
 import { showTownChart } from './townChart.js';
 import { DEFAULT_PLACE, STRIP_ROWS, displayName, placeSlug, resolvePlace } from './weatherPlaces.js';
 import { placeFromAddress, writePlace } from './weatherViews.js';
@@ -134,10 +135,10 @@ export function windLabel(mph, from) {
     return `${from ? `${from} ` : ''}${Math.round(mph)} mph`;
 }
 
-/** Liquid equivalent in inches: "0.05 in", "0" for less than a hundredth, "--" if unknown. */
+/** Liquid equivalent: "0.05 in (1.3 mm)", "0" for less than a hundredth, "--" if unknown. */
 export function precipLabel(inches) {
     if (inches === null) return '--';
-    return inches < 0.005 ? '0' : `${inches.toFixed(2)} in`;
+    return inches < 0.005 ? '0' : liquidLabel(inches);
 }
 
 /** "11 PM", with the day on the first row and wherever the day changes: "Fri 12 AM". */
@@ -149,12 +150,20 @@ export function hourLabels(rows) {
     });
 }
 
-/** "HRRR model run from Thu 7 PM (02Z), 3 hours old." */
+/**
+ * "HRRR model run from Thu 7 PM (02Z), 3 hours old." When the later hours come from the older
+ * 48-hour run, it says from which hour, and which run.
+ */
 export function runLine(forecast, now) {
     const init = Date.parse(forecast?.init_time);
     if (!Number.isFinite(init)) return 'HRRR model forecast.';
     const age = Math.max(0, Math.round((now - init) / HOUR));
-    return `HRRR model run from ${modelRunLabel(init)}, ${age} hour${age === 1 ? '' : 's'} old. `
+    const seam = runSeam(forecast);
+    const later = seam
+        ? `That run reaches ${mountainTime(seam.fromMs - HOUR, now)}; the hours from ${mountainTime(seam.fromMs, now)} on are from the run of `
+            + `${modelRunLabel(seam.initMs)}, the newest that reaches further. `
+        : '';
+    return `HRRR model run from ${modelRunLabel(init)}, ${age} hour${age === 1 ? '' : 's'} old. ${later}`
         + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.';
 }
 

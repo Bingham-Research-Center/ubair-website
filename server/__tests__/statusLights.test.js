@@ -599,8 +599,8 @@ describe('forecastLight', () => {
         );
         expect([NEW_SNOW_AMBER_IN, NEW_SNOW_RED_IN]).toEqual([1, 4]);
         expect(snowing(0.6).level).toBe('green');
-        expect(snowing(1.4)).toMatchObject({ level: 'amber', line: 'About 1.5 in of new snow near Duchesne' });
-        expect(snowing(5)).toMatchObject({ level: 'red', line: 'About 5 in of new snow near Duchesne' });
+        expect(snowing(1.4)).toMatchObject({ level: 'amber', line: 'About 1.5 in (4 cm) of new snow near Duchesne' });
+        expect(snowing(5)).toMatchObject({ level: 'red', line: 'About 5 in (13 cm) of new snow near Duchesne' });
         // The benches and passes are the roads light's and the precipitation tile's job.
         expect(snowing(5, 6500).level).toBe('green');
     });
@@ -628,12 +628,12 @@ describe('forecastLight', () => {
         const gust = lightFor(point('Myton', 5100, (i) => (i === 8 ? { wind_gust: 57.6 * MS_PER_MPH } : {})));
         expect(gust).toMatchObject({ level: 'amber', line: 'Gusts 57 mph near Myton' });
         const snow = lightFor(point('Duchesne', 5100, (i) => ({ snow_depth: Math.min(i, 6) * (3.8 * 25.4) / 6 })));
-        expect(snow).toMatchObject({ level: 'amber', line: 'About 3.5 in of new snow near Duchesne' });
+        expect(snow).toMatchObject({ level: 'amber', line: 'About 3.5 in (9 cm) of new snow near Duchesne' });
         const cold = lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(-19.6), wind_speed_10m: 0 })));
         expect(cold).toMatchObject({ level: 'amber', line: 'Temperature -19°F near Ouray' });
         // On the threshold, the number and the colour agree.
         expect(lightFor(point('Myton', 5100, (i) => (i === 8 ? { wind_gust: 58.2 * MS_PER_MPH } : {})))).toMatchObject({ level: 'red', line: 'Gusts 58 mph near Myton' });
-        expect(lightFor(point('Duchesne', 5100, (i) => ({ snow_depth: Math.min(i, 6) * (4.1 * 25.4) / 6 })))).toMatchObject({ level: 'red', line: 'About 4 in of new snow near Duchesne' });
+        expect(lightFor(point('Duchesne', 5100, (i) => ({ snow_depth: Math.min(i, 6) * (4.1 * 25.4) / 6 })))).toMatchObject({ level: 'red', line: 'About 4 in (10 cm) of new snow near Duchesne' });
         expect(lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(-20.3), wind_speed_10m: 0 })))).toMatchObject({ level: 'red', line: 'Temperature -20°F near Ouray' });
         // Nor does a quiet tile claim a number that would have lit it: 39.7 mph is "39", not "40".
         const quiet = lightFor(point('Myton', 5100, () => ({ wind_gust: 39.7 * MS_PER_MPH, temp_2m: fToC(0.4) })));
@@ -653,8 +653,8 @@ describe('forecastLight', () => {
             point('Myton', 5100, (i) => (i === 7 ? { wind_gust: 44 * MS_PER_MPH } : {})),
             point('Duchesne', 5500, (i) => ({ snow_depth: i * 12 })),
         );
-        expect(light).toMatchObject({ level: 'red', line: 'About 5 in of new snow near Duchesne, and strong gusts' });
-        expect(light.detail).toContain('about 5 in of new snow near Duchesne; gusts of 44 mph near Myton around 8 PM');
+        expect(light).toMatchObject({ level: 'red', line: 'About 5 in (13 cm) of new snow near Duchesne, and strong gusts' });
+        expect(light.detail).toContain('about 5 in (13 cm) of new snow near Duchesne; gusts of 44 mph near Myton around 8 PM');
     });
 
     test('only hours from now to the end of the named part of the day are weighed', () => {
@@ -698,8 +698,8 @@ describe('forecastLight', () => {
 
     test('the real night of 19 Nov 2026: about two inches of new snow on the floor by morning', () => {
         const light = forecastLight({ forecast: HAZARDS, now: Date.parse('2026-11-20T07:10:00Z') }); // 12:10 AM
-        expect(light).toMatchObject({ label: 'This morning', level: 'amber', line: 'About 2 in of new snow near Bluebell' });
-        expect(light.detail).toMatch(/^HRRR forecast run at Thu 10 PM, for 1 AM to 10 AM: about 2 in of new snow near Bluebell\./);
+        expect(light).toMatchObject({ label: 'This morning', level: 'amber', line: 'About 2 in (5 cm) of new snow near Bluebell' });
+        expect(light.detail).toMatch(/^HRRR forecast run at Thu 10 PM, for 1 AM to 10 AM: about 2 in \(5 cm\) of new snow near Bluebell\./);
     });
 });
 
