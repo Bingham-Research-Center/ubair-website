@@ -1,13 +1,14 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 23:55Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 00:20Z on 6 Dec 2026 (5:20 PM MST on 5 Dec), for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The record of the v2.1.0,
 v2.1.1 and v2.2.0 trains is in this file's history.
 
-**v2.2.0 is released and on basinwx.com. What is left of the train is `ops` into `main` (#521)
-and the reopen (#519), each his OK by number (§3). Then the producers (§5).**
+**The v2.2.0 train is complete: `ops`, basinwx.com and `main` carry it, and `dev` is reopened
+at 2.2.1-dev and deployed to basinwx.dev (§3). Next are the producers (§5) and what waits on
+John (§4).**
 
 ## 1. Where things stand
 
@@ -15,9 +16,9 @@ and the reopen (#519), each his OK by number (§3). Then the producers (§5).**
 |---|---|---|
 | `ops` | 2.2.0, tag `v2.2.0`, release published | `e047950` (#518, 5 Dec) |
 | www.basinwx.com | 2.2.0, manifest 2.9.0 (`probe.py`: `release matches newest tag v2.2.0`) | `e047950`, started 5 Dec 23:05Z |
-| `main` | v2.1.1 until #521 merges | `163f2a0` (#510, 5 Dec) |
-| `dev` | 2.2.0 until the reopen (#519, to 2.2.1-dev), manifest 2.9.0 | `cfcf9ff` (#517), plus this handoff |
-| www.basinwx.dev | 2.1.2-dev, manifest 2.9.0 | `4133c76`, started 5 Dec 22:57Z |
+| `main` | v2.2.0 | `68b6744` (#521, 5 Dec) |
+| `dev` | 2.2.1-dev (reopened by #519), manifest 2.9.0 | `5bd870e` (#519), plus this handoff |
+| www.basinwx.dev | 2.2.1-dev, manifest 2.9.0 | `5bd870e`, started 5 Dec 23:14Z |
 
 - **v2.2.0 is** the Clyfar page drawn from Clyfar's JSON in three views (#515, §2), Michael's
   road centrelines (#514), and the weather page's LLM text hidden once its GEFS chart is from a
@@ -31,8 +32,9 @@ and the reopen (#519), each his OK by number (§3). Then the producers (§5).**
   with no failed request, console error or sideways scroll: the three Clyfar views (LLM block
   hidden), `/roads` (26 of 30 stretches on a centreline), the homepage and the three weather
   views.
-- **`.dev` is not deployed between the strip and the reopen.** Once #519 is merged, a `.dev`
-  deploy (his OK) brings it to 2.2.1-dev; it changes nothing a visitor sees.
+- **`.dev` lags `dev` by this file only.** It was deployed after the reopen, at 23:14Z, on his
+  OK: `probe.py` ok, and the homepage, the Clyfar page, the weather page and `/roads` loaded at
+  390 px and 1366 px with no failed request, console error or sideways scroll.
 - The suite is 1,726 tests in 109 suites, green in CI at `cfcf9ff`.
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's call;
   `public/js/launchBanner.js` lists the five things to delete.
@@ -64,19 +66,19 @@ has each part, its cost and the code map; `CLAUDE.md` has John's calls as rules.
 - **After the release is on both boxes,** the 62 heatmap PNGs a run sends are read by no page:
   stopping them is a new producer ask (§5), and only then.
 
-## 3. The v2.2.0 train: what is left
+## 3. The v2.2.0 train: complete
 
-Done on 5 Dec, each on John's OK by number: the strip #517 (squash), the promotion #518
-(`Merge dev into ops: v2.2.0`, `e047950`), the lightweight tag `v2.2.0`, the published release,
-and his deploy of basinwx.com at 23:05Z, checked (§1). Left:
+All on 5 Dec, each merge on John's OK by number, each with its audit comment: the strip #517
+(squash); the promotion #518 (`Merge dev into ops: v2.2.0`, `e047950`); the lightweight tag
+`v2.2.0` and the published release; his deploy of basinwx.com at 23:05Z, checked (§1); `ops`
+into `main`, #521 (`68b6744`); the reopen #519 (squash, `5bd870e`); and `.dev` deployed at
+23:14Z. Nothing of the train is left.
 
-1. **`ops` into `main`, #521** (merge commit `Merge ops into main: v2.2.0 release`, no
-   `--delete-branch`): his OK by number, audit comment.
-2. **The reopen, #519** (`dev` to 2.2.1-dev, squash): his OK by number. Then a `.dev` deploy,
-   also his OK; it changes nothing a visitor sees.
-3. Then the producers (§5). basinwx.com serves 2.2.0, so the PNG ask may now be made.
+For the next one: a PR that joins after the last `.dev` deploy is deployed to `.dev` before the
+strip (as #514 was), because `.dev` is not deployed between the strip and the reopen. No CI runs
+on a PR into `main`; the same tree is green on `dev`.
 
-## 4. What needs John, besides the train
+## 4. What needs John
 
 - **Ffion's text is on basinwx.com.** `llm_forecast_ffion_20261205_2054Z.json` reached both
   boxes at 20:54Z on 5 Dec, the first such file on `.com`, so its homepage now shows the "LLM
@@ -110,9 +112,9 @@ and his deploy of basinwx.com at 23:05Z, checked (§1). Left:
   `fix/ffion-chart-cycle` (#509),
   `fix/llm-text-chart-on-screen` (#513), `feat/clyfar-page-json` (#515) and
   `docs/handoff-dec05-night` (#516) went the same day, and `chore/strip-dev-2.2.0` after #517.
-  Left on GitHub, his OK by name: `chore/reopen-dev-2.2.1` (#519) and this file's
-  `docs/handoff-v2.2.0`, once merged. Michael's `fix/roads-*` branches, `fix/roads-centrelines`
-  (#514) among them, are his.
+  `chore/reopen-dev-2.2.1` (#519) and this file's `docs/handoff-v2.2.0` (#520) went on his OK
+  once merged. Michael's `fix/roads-*` branches, `fix/roads-centrelines` (#514) among them,
+  are his.
 - **Three calls in #514 went in as built,** his to change: where UDOT's own line is off the road
   the map now draws the state's centreline (US-191 Vernal to Greendale Jct, up to 875 m from
   UDOT's points; US-40 Vernal to the state line, 840 m; US 6 Helper through Price, 570 m); a
@@ -151,8 +153,6 @@ Keep the id `split_mountain` (its name is "Jensen"; `lookups.toml` has a separat
 
 | Where | PR or branch | What | State |
 |---|---|---|---|
-| ubair-website | #521 `ops` into `main` | v2.2.0 into `main` | Staged, waits on his OK |
-| ubair-website | #519 `chore/reopen-dev-2.2.1` | `dev` reopened at 2.2.1-dev | Staged; worktree `~/worktrees/reopen-2.2.1` |
 | brc-ffion | #5 `feat/tabs-clyfar-summary` | `clyfar.summary` in the tabs run | Ready; holds #4, merge #4 first; worktree `~/worktrees/ffion-clyfar-tabs` |
 | brc-ffion | #4 `fix/tabs-source-wording` | Ground the tabs text in dated ensemble and road steps | Open; not this session's |
 | ubair-website | #451 `feat/outlook-email` | An outlook is emailed once, after a hold | Draft; worktree `~/worktrees/outlook-email` |
@@ -162,8 +162,8 @@ Keep the id `split_mountain` (its name is "Jensen"; `lookups.toml` has a separat
 | brc-ffion | #2 `feat/bundle-1.2.0` | The outlook written from a digest | Open |
 
 Local-only branches kept on purpose: `preview/theme` (#355) and
-`rebased/feature/braxton-sports`. Worktrees in use: `~/worktrees/outlook-email` (#451),
-`~/worktrees/reopen-2.2.1` (#519) and `~/worktrees/ffion-clyfar-tabs` (brc-ffion #5).
+`rebased/feature/braxton-sports`. Worktrees in use: `~/worktrees/outlook-email` (#451) and
+`~/worktrees/ffion-clyfar-tabs` (brc-ffion #5).
 `theme.basinwx.dev` (port 3003) is idle.
 
 ## 7. Where outstanding work lives
