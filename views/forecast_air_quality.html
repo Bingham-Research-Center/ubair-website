@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Air Quality Forecasts for Uintah Basin using Clyfar AI model">
+    <meta name="description" content="Clyfar's experimental ozone forecast for the Uinta Basin: how possible each ozone level is, day by day, for about two weeks">
     <title>BasinWx</title>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/public/images/favicons/favicon.svg" type="image/svg+xml">
@@ -14,11 +14,11 @@
 
     <!-- CSS -->
     <link rel="stylesheet" href="/public/css/main.css">
-    <link rel="stylesheet" href="/public/css/forecast_air_quality.css">
-    <link rel="stylesheet" href="/public/css/overlays.css">
-
-    <!-- Plotly.js for charts -->
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <link rel="stylesheet" href="/public/css/weather-views.css">
+    <link rel="stylesheet" href="/public/css/weather-panes.css">
+    <link rel="stylesheet" href="/public/css/weather-charts.css">
+    <link rel="stylesheet" href="/public/css/llm-text.css">
+    <link rel="stylesheet" href="/public/css/clyfar-forecast.css">
 </head>
 <body data-page-type="forecast_air_quality">
     <!-- Colored Bar -->
@@ -31,73 +31,128 @@
 
     <!-- Main Content -->
     <main class="content">
-        <h1><span style="font-variant: small-caps;">Clyfar</span>: AI Ozone Forecasts</h1>
+        <h1><span class="clyfar-name">Clyfar</span>: AI Ozone Forecasts</h1>
 
-        <!-- Clyfar: links, and when the newest run was. Filled in by forecast_air_quality.js. -->
-        <section class="clyfar-section clyfar-status-pane pane" aria-label="Clyfar AI Forecasting System">
-            <div class="section-header clyfar-header">
-                <h2><i class="fas fa-dragon"></i> Clyfar AI</h2>
-                <div class="clyfar-info">
-                    <a id="ffion-outlook-btn" href="#" target="_blank" rel="noopener" class="info-link ffion-btn clyfar-glow" style="display:none;" title="Experimental LLM-generated outlook using Clyfar + GEFS data">
-                        <i class="fas fa-robot"></i> Ffion AI Outlook<span id="ffion-outlook-date"></span>
+        <!-- Clyfar: links, and which run the page shows. Filled in by forecast_air_quality.js.
+             With no run fresh enough to show, the line says so and nothing is drawn below. -->
+        <section class="clyfar-status pane" aria-label="Clyfar AI forecasting system">
+            <div class="clyfar-header">
+                <h2><i class="fas fa-dragon" aria-hidden="true"></i> Clyfar AI</h2>
+                <div class="clyfar-links">
+                    <a id="ffion-outlook-btn" href="#" target="_blank" rel="noopener" class="clyfar-link clyfar-glow" title="Experimental LLM-generated outlook using Clyfar and GEFS data" hidden>
+                        <i class="fas fa-robot" aria-hidden="true"></i> Ffion AI Outlook<span id="ffion-outlook-date"></span>
                     </a>
-                    <a href="/about#clyfar" class="info-link clyfar-glow">
-                        <i class="fas fa-info"></i> About
+                    <a href="/about#clyfar" class="clyfar-link clyfar-glow">
+                        <i class="fas fa-info" aria-hidden="true"></i> About
                     </a>
                 </div>
             </div>
-            <p id="clyfar-run-status" class="clyfar-run-status" role="status" hidden></p>
+            <p id="clyfar-run-status" class="clyfar-run-status" role="status">Loading the ozone forecast…</p>
         </section>
 
-        <!-- Possibility Heatmap -->
-        <section class="heatmap-section" aria-label="15-Day Ozone Possibility Forecast">
-            <div class="heatmap-container pane">
-                    <div class="visualization-header">
-                        <h3><i class="fas fa-fire"></i> 15-Day Ozone Possibility Forecast</h3>
-                        <div class="info-icon" data-tooltip="Heatmap showing possibility of different ozone levels over the next 15 days">
-                            <i class="fas fa-info-circle"></i>
-                        </div>
-                    </div>
-                    <div class="heatmap-display">
-                        <div id="exceedance-heatmap" class="plotly-chart">
-                            <div class="chart-loading">
-                                <i class="fas fa-spinner fa-spin fa-2x"></i>
-                                <p>Loading forecast data...</p>
-                            </div>
-                        </div>
-                        <div class="heatmap-legend">
-                            <h4>Ozone Levels</h4>
-                            <div class="legend-items">
-                                <div class="legend-item background">
-                                    <span class="legend-color"></span>
-                                    <span class="legend-label">Background (&lt;50 ppb)</span>
-                                </div>
-                                <div class="legend-item moderate">
-                                    <span class="legend-color"></span>
-                                    <span class="legend-label">Moderate (50-70 ppb)</span>
-                                </div>
-                                <div class="legend-item elevated">
-                                    <span class="legend-color"></span>
-                                    <span class="legend-label">Elevated (70-100 ppb)</span>
-                                </div>
-                                <div class="legend-item extreme">
-                                    <span class="legend-color"></span>
-                                    <span class="legend-label">Extreme (&gt;100 ppb)</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        <!-- The three views, as on the weather page (weatherViews.js): each section below says
+             which views it belongs to (data-views). The page source is the Public view, so a
+             section of another view starts hidden, and a hidden section loads nothing. -->
+        <div class="dashboard-tabs weather-views" id="weather-view-tabs" role="tablist" aria-label="Who the page is written for">
+            <button type="button" class="tab-button active" role="tab" id="weather-view-public" data-view="public" aria-selected="true" aria-controls="weather-view-panel">Public</button>
+            <button type="button" class="tab-button" role="tab" id="weather-view-industry" data-view="industry" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Industry</button>
+            <button type="button" class="tab-button" role="tab" id="weather-view-forecasters" data-view="forecasters" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Forecasters</button>
+        </div>
+
+        <div class="weather-view-panel" id="weather-view-panel" role="tabpanel" aria-labelledby="weather-view-public" data-view="public">
+
+        <!-- LLM forecast text: drawn by llmText.js only while a current file has text for this
+             page. It shows the text written for the view chosen (weatherViews.js sets
+             data-llm-tier), and goes once it describes an older run than the grid below. -->
+        <section class="llm-block pane" id="clyfar-llm" data-llm-placement="clyfar.summary" data-llm-follows-view data-llm-tier="public" aria-label="LLM forecast summary" hidden></section>
+
+        <!-- All 31 runs at once: every view. -->
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-ensemble" aria-labelledby="clyfar-ensemble-title" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-ensemble-title">Ozone over the next two weeks</h2>
+            </div>
+            <p class="chart-lede">How possible each level of ozone is on each day, across the 31 runs of the model. The stronger the colour, the more possible that level; no colour means no run finds it possible. More than one level can be possible on the same day.</p>
+            <div class="clyfar-key" id="clyfar-key" aria-hidden="true"></div>
+            <div class="gefs-chart clyfar-chart" id="clyfar-ensemble-chart"></div>
+            <p class="chart-readout" id="clyfar-ensemble-readout"></p>
+            <details class="hazard-more chart-table" id="clyfar-ensemble-numbers">
+                <summary>Show the numbers</summary>
+                <div class="town-table-wrap" id="clyfar-ensemble-table"></div>
+            </details>
+            <p class="town-source" id="clyfar-ensemble-method">Shade is the mean of the runs' possibilities, worked out by this site from Clyfar's files, with the number of runs above zero. A possibility is not a chance: a day's four values need not add up to one.</p>
+            <p class="town-source" id="clyfar-ensemble-source"></p>
+        </section>
+
+        <!-- What the four names mean: Industry and Forecasters. -->
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-sets" aria-labelledby="clyfar-sets-title" data-views="industry forecasters" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-sets-title">What the four levels mean</h2>
+            </div>
+            <p class="chart-lede">Clyfar's levels are overlapping ranges of the day's peak ozone, not bins with hard edges. Each is fully possible across its flat top and less so toward its ends, so a day near 55 ppb is fully &ldquo;moderate&rdquo; and half &ldquo;elevated&rdquo;.</p>
+            <div class="gefs-chart clyfar-chart" id="clyfar-sets-chart"></div>
+            <p class="town-source">From the definition in Clyfar version 1; no forecast file carries it.</p>
+        </section>
+
+        <!-- Clyfar's scenarios: Industry and Forecasters. -->
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-scenarios" aria-labelledby="clyfar-scenarios-title" data-views="industry forecasters" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-scenarios-title">Scenarios</h2>
+            </div>
+            <p class="chart-lede">Clyfar sorts its runs into groups that tell a similar story. Each group is drawn from the one run nearest its middle, with the day's peak ozone in that run as a middle estimate and a range.</p>
+            <div class="clyfar-scenario-list" id="clyfar-scenario-list"></div>
+        </section>
+
+        <!-- The share of runs over each level: Industry and Forecasters. -->
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-shares" aria-labelledby="clyfar-shares-title" data-views="industry forecasters" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-shares-title">Runs over 50, 60 and 75 ppb</h2>
+            </div>
+            <p class="chart-lede">The share of the runs whose own middle estimate of the day's peak ozone is over each level. The stronger the shade, the larger the share.</p>
+            <div class="gefs-chart clyfar-chart" id="clyfar-shares-chart"></div>
+            <p class="chart-readout" id="clyfar-shares-readout"></p>
+            <details class="hazard-more chart-table" id="clyfar-shares-numbers">
+                <summary>Show the numbers</summary>
+                <div class="town-table-wrap" id="clyfar-shares-table"></div>
+            </details>
+            <p class="town-source">Shares are Clyfar's own, from each run's 50th percentile.</p>
+        </section>
+
+        <!-- One run at a time: Forecasters. Its 12 kB answer is asked for when the reader gets here. -->
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-members" aria-labelledby="clyfar-members-title" data-views="forecasters" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-members-title">Run by run</h2>
+                <div class="clyfar-picker" id="clyfar-picker" hidden>
+                    <button type="button" class="strip-step" id="clyfar-member-previous" aria-label="Previous run">Previous</button>
+                    <label class="clyfar-picker-label" for="clyfar-member">Run</label>
+                    <select id="clyfar-member" class="clyfar-select"></select>
+                    <button type="button" class="strip-step" id="clyfar-member-next" aria-label="Next run">Next</button>
                 </div>
+            </div>
+            <p class="chart-lede">Each run is Clyfar driven by one member of the GEFS weather ensemble. The grid is that run's possibilities; the chart under it is its daily peak ozone, as a band from its 10th to its 90th percentile and a line for its 50th.</p>
+            <p class="chart-verdict" id="clyfar-members-notice">Loading the runs…</p>
+            <div class="gefs-chart clyfar-chart" id="clyfar-member-grid"></div>
+            <div class="gefs-chart clyfar-chart" id="clyfar-member-ppb"></div>
+            <p class="chart-readout" id="clyfar-member-readout"></p>
+            <details class="hazard-more chart-table" id="clyfar-member-numbers" hidden>
+                <summary>Show this run's numbers</summary>
+                <div class="town-table-wrap" id="clyfar-member-table"></div>
+            </details>
+            <details class="hazard-more chart-table" id="clyfar-clustering" hidden>
+                <summary>How the runs were grouped</summary>
+                <dl class="clyfar-facts" id="clyfar-clustering-facts"></dl>
+                <div class="town-table-wrap" id="clyfar-clustering-table"></div>
+            </details>
         </section>
 
-        <!-- Tooltip Container -->
-        <div id="tooltip" class="tooltip" role="tooltip"></div>
+        </div>
     </main>
 
 
     <!-- Scripts -->
     <script type="module" src="/public/js/loadSidebar.js"></script>
     <script type="module" src="/public/js/loadFooter.js"></script>
+    <script type="module" src="/public/js/weatherViews.js"></script>
+    <script type="module" src="/public/js/llmText.js"></script>
     <script type="module" src="/public/js/forecast_air_quality.js"></script>
 
 </body>

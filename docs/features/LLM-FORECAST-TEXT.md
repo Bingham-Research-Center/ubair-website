@@ -28,7 +28,8 @@ Every block of text has three tabs and always opens on the first:
 | `home.summary` | Homepage, in the right-hand column above the air-quality outlook (wired in, hidden until a file arrives) | #406 |
 | `weather.discussion` | Top of the weather page (wired in, hidden until a file arrives) | #408 |
 | `outlook.model_guidance` and `outlook.observed_trends` | Under each ozone outlook, as an "AI technical discussion" | #410 |
-| `clyfar.summary`, `aviation.summary` | Clyfar and aviation pages | #411 |
+| `clyfar.summary` | Top of the Clyfar page, in the wording written for the view chosen (wired in, hidden until a file carries it) | #411 |
+| `aviation.summary` | Aviation page | #411 |
 
 ## Who writes it
 

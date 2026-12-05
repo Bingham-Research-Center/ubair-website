@@ -1,522 +1,457 @@
-// public/js/forecast_air_quality.js
-// Clyfar forecast page: static heatmap PNGs per run, chosen by cluster or by member.
+// The Clyfar ozone forecast page, drawn by the site from Clyfar's JSON.
+//
+//   Public        all 31 runs at once: one grid of the four ozone levels by day
+//   Industry      adds what the four levels mean, Clyfar's scenarios, and the share of runs
+//                 over 50, 60 and 75 ppb
+//   Forecasters   adds each run on its own, with its daily peak ozone in ppb
+//
+// The views are the weather page's (weatherViews.js); the LLM text above the grid follows
+// them (llmText.js). The numbers come from GET /api/clyfar-forecast (4 kB, every view) and
+// /api/clyfar-forecast/members (12 kB, asked for only when the Forecasters view is reached).
+// Clyfar runs in the winter ozone season: with no run fresh enough to show, the page says so
+// and draws nothing.
+//
+// The wording and the arithmetic are in clyfarModel.js and the grid in clyfarGrid.js, both
+// tested. This file fetches, fills the page and wires the pointer to the words.
+
+import { NARROW_PX, drawStack } from './chartStack.js';
+import { drawGrid, gridLayout } from './clyfarGrid.js';
 import {
-    extractInitTime, formatInitTime, formatInitDate, outlookFilenameToInit, describeLatestRun,
-} from './clyfarRuns.js';
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHOWN_THRESHOLDS,
+    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
+    labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
+} from './clyfarModel.js';
+import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
+import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
+import { whenNear } from './whenNear.js';
 
-// API endpoints
-const API_IMAGES = '/api/static/images';
-const API_FORECASTS = '/api/static/forecasts';
+const REFRESH_MS = 10 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const IDLE = 'Point at the grid, or tap it, for one day.';
+const COARSE_LABEL = 'coarser model grid from here';
 
-// Helper: Group heatmaps by init time
-function groupHeatmapsByInitTime(heatmaps) {
-    const groups = {};
-    heatmaps.forEach(f => {
-        const initTime = extractInitTime(f);
-        if (initTime) {
-            if (!groups[initTime]) groups[initTime] = [];
-            groups[initTime].push(f);
-        }
-    });
-    // Sort each group by member number
-    Object.keys(groups).forEach(key => {
-        groups[key].sort();
-    });
-    return groups;
+let summary = null;      // the answer from /api/clyfar-forecast, or null before it arrives
+let members = null;      // the answer from /api/clyfar-forecast/members, or null
+let days = [];           // the days drawn, as indexes into summary.dates
+let chosen = null;       // the run shown in "Run by run", "clyfar003"
+let drawnKey = null;     // the run and days the page last drew
+let membersWanted = false;
+const redraws = [];      // one per chart that is drawn at its own width
+
+const byId = (id) => document.getElementById(id);
+
+/** An HTML element with attributes and children. Text goes in as text, never as markup. */
+function el(tag, attributes = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) {
+        if (value !== null && value !== undefined && value !== false) node.setAttribute(name, String(value));
+    }
+    node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+    return node;
 }
 
-document.addEventListener('DOMContentLoaded', async function() {
-    initializeTooltips();
-    loadLatestFfionOutlook();
-    await initializeClyfar();
-});
+function table(head, rows) {
+    return el('table', { class: 'town-table' },
+        el('thead', {}, el('tr', {}, head.map((text) => el('th', { scope: 'col' }, text)))),
+        el('tbody', {}, rows.map(([first, ...rest]) => el('tr', {}, el('th', { scope: 'row' }, first), rest.map((text) => el('td', {}, text))))));
+}
 
+const shownDates = () => days.map((index) => summary.dates[index]);
+const pick = (values) => days.map((index) => (Array.isArray(values) ? values[index] : null));
+const number = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(digits) : '');
+
+/** The grid's rows for one set of possibilities, highest level at the top. */
+const categoryRows = (possibility) => GRID_ROWS.map((category) => ({
+    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, values: pick(possibility?.[category]),
+}));
+
+/** The drawn column that the coarser-grid line goes before, or -1. */
+function coarseColumn() {
+    const from = coarseFrom(summary.dates, Date.parse(summary.run));
+    return from < 0 ? -1 : days.findIndex((index) => index >= from);
+}
+
+// ── every view: all the runs at once ──────────────────────────────────────────────────────
+
+function drawEnsemble(width) {
+    if (!days.length) return;
+    drawGrid({
+        box: byId('clyfar-ensemble-chart'),
+        width,
+        dates: shownDates(),
+        rows: categoryRows(summary.ensemble.mean),
+        markBefore: coarseColumn(),
+        markLabel: COARSE_LABEL,
+        ariaLabel: `Clyfar ozone forecast for the Basin, ${summary.memberCount} runs together: the mean possibility of background, moderate, elevated `
+            + `and extreme ozone on each of the next ${days.length} days`,
+        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : ensembleSentence(summary, days[column]); },
+    });
+}
+
+/** The key: each level's colour from "not possible" to "fully possible", in the cells' own shades. */
+function drawKey() {
+    const steps = [0.2, 0.4, 0.6, 0.8, 1];
+    const cell = 18;
+    const row = 7;
+    const width = cell * (steps.length + 1);
+    const key = svg('svg', { class: 'clyfar-key-ramp', width, height: row * GRID_ROWS.length, viewBox: `0 0 ${width} ${row * GRID_ROWS.length}` });
+    GRID_ROWS.forEach((category, r) => {
+        steps.forEach((step, i) => {
+            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: r * row, width: cell - 1, height: row - 1, 'fill-opacity': cellOpacity(step) }));
+        });
+    });
+    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: 0.5, width: cell - 2, height: row * GRID_ROWS.length - 2 }));
+    byId('clyfar-key').replaceChildren(el('span', {}, 'Not possible'), key, el('span', {}, 'Fully possible'));
+}
+
+function fillEnsembleTable() {
+    const { mean, above } = summary.ensemble;
+    byId('clyfar-ensemble-table').replaceChildren(table(
+        ['Day', ...CATEGORIES.map((category) => `${CATEGORY_LABELS[category]}: mean possibility (runs above zero)`)],
+        days.map((index) => [dayLabel(summary.dates[index]), ...CATEGORIES.map((category) => (
+            Number.isFinite(mean[category][index]) ? `${number(mean[category][index])} (${above[category][index]})` : ''))]),
+    ));
+}
+
+// ── Industry and Forecasters ──────────────────────────────────────────────────────────────
+
+/** The four levels as overlapping ranges of ppb: no data in it, only Clyfar's definition. */
+function drawSets(width) {
+    const narrow = width < NARROW_PX;
+    const left = narrow ? 30 : 40;
+    const right = width - (narrow ? 8 : 16);
+    const top = 44;
+    const bottom = top + (narrow ? 90 : 110);
+    const all = Object.values(CLYFAR_SETS).flat();
+    const x = linear(Math.min(...all), Math.max(...all), left, right);
+    const y = linear(0, 1, bottom, top);
+    const chart = svg('svg', {
+        class: 'chart-stack clyfar-sets', width, height: bottom + 44, viewBox: `0 0 ${width} ${bottom + 44}`, role: 'img',
+        'aria-label': `Clyfar's four ozone levels as overlapping ranges of the day's peak ozone: ${CATEGORIES.map((category) => (
+            `${category} from ${CLYFAR_SETS[category][0]} to ${CLYFAR_SETS[category][3]} ppb, fully from ${CLYFAR_SETS[category][1]} to ${CLYFAR_SETS[category][2]}`)).join('; ')}`,
+    });
+    for (const level of [0, 0.5, 1]) {
+        chart.append(
+            svg('line', { class: 'chart-grid', x1: left, x2: right, y1: y(level), y2: y(level) }),
+            svgText(level === 0.5 ? '0.5' : String(level), { class: 'chart-tick', x: left - 6, y: y(level) + 4, 'text-anchor': 'end' }),
+        );
+    }
+    chart.append(svgText('Possibility', { class: 'chart-panel-title', x: left, y: 10, 'text-anchor': 'start' }));
+    CATEGORIES.forEach((category, i) => {
+        const [from, fullFrom, fullTo, to] = CLYFAR_SETS[category];
+        const points = [[from, 0], [fullFrom, 1], [fullTo, 1], [to, 0]].map(([ppb, level]) => `${x(ppb).toFixed(1)},${y(level).toFixed(1)}`).join(' ');
+        chart.append(
+            svg('polygon', { class: `clyfar-cell clyfar-cell-${category}`, points, 'fill-opacity': 0.22 }),
+            svg('polyline', { class: `clyfar-set-line clyfar-line-${category}`, points }),
+            // The names sit over their flat tops, on two lines so neighbours do not touch.
+            svgText(CATEGORY_LABELS[category], { class: 'chart-tick clyfar-set-name', x: x((fullFrom + fullTo) / 2), y: top - (i % 2 === 0 ? 20 : 6), 'text-anchor': 'middle' }),
+        );
+    });
+    chart.append(svg('line', { class: 'chart-axis', x1: left, x2: right, y1: bottom, y2: bottom }));
+    for (let ppb = 20; ppb <= 120; ppb += narrow ? 20 : 10) {
+        chart.append(svgText(String(ppb), { class: 'chart-tick', x: x(ppb), y: bottom + 16, 'text-anchor': 'middle' }));
+    }
+    chart.append(svgText('Peak ozone for the day (ppb)', { class: 'chart-tick', x: (left + right) / 2, y: bottom + 36, 'text-anchor': 'middle' }));
+    byId('clyfar-sets-chart').replaceChildren(chart);
+}
+
+function buildScenarios() {
+    const list = byId('clyfar-scenario-list');
+    const figures = summary.scenarios.map((scenario, position) => {
+        const box = el('div', { class: 'gefs-chart clyfar-chart' });
+        const readout = el('p', { class: 'chart-readout' }, IDLE);
+        drawAtWidth(box, (width) => drawGrid({
+            box,
+            width,
+            dates: shownDates(),
+            rows: categoryRows(scenario.possibility),
+            markBefore: coarseColumn(),
+            markLabel: COARSE_LABEL,
+            compact: true,
+            ariaLabel: `${scenarioTitle(scenario, position, summary.memberCount)}: the possibility of each ozone level by day in run ${scenario.medoid}`,
+            onPoint: (column) => { readout.textContent = column === null ? IDLE : runSentence(summary.dates, scenario.possibility, scenario.scenarios, days[column]); },
+        }));
+        return el('div', { class: 'clyfar-scenario' },
+            el('h3', { class: 'clyfar-scenario-title' }, scenarioTitle(scenario, position, summary.memberCount)),
+            el('p', { class: 'clyfar-scenario-note' }, `Drawn from run ${scenario.medoid}.`),
+            box, readout);
+    });
+    list.replaceChildren(...(figures.length ? figures : [el('p', { class: 'chart-verdict' }, 'Clyfar sent no scenarios with this run.')]));
+}
+
+const shownThresholds = () => SHOWN_THRESHOLDS.filter((threshold) => summary.exceedance?.shares?.[threshold]);
+
+function drawShares(width) {
+    const thresholds = shownThresholds();
+    if (!days.length || !thresholds.length) return;
+    drawGrid({
+        box: byId('clyfar-shares-chart'),
+        width,
+        dates: shownDates(),
+        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', values: pick(summary.exceedance.shares[threshold]) })),
+        markBefore: coarseColumn(),
+        markLabel: COARSE_LABEL,
+        ariaLabel: `The share of Clyfar's runs whose middle estimate of the day's peak ozone is over ${thresholds.join(', ')} ppb, by day`,
+        onPoint: (column) => { byId('clyfar-shares-readout').textContent = column === null ? IDLE : shareSentence(summary, thresholds, days[column]); },
+    });
+}
+
+function fillShares() {
+    const section = byId('clyfar-shares');
+    const has = shownThresholds().length > 0;
+    section.classList.toggle('clyfar-empty', !has);
+    if (!has) return;
+    const all = summary.exceedance.thresholds;
+    byId('clyfar-shares-table').replaceChildren(table(
+        ['Day', ...all.map((threshold) => `Over ${threshold} ppb`)],
+        days.map((index) => [dayLabel(summary.dates[index]), ...all.map((threshold) => {
+            const share = summary.exceedance.shares[threshold][index];
+            return Number.isFinite(share) ? `${Math.round(share * 100)}%` : '';
+        })]),
+    ));
+}
+
+// ── Forecasters: run by run ───────────────────────────────────────────────────────────────
+
+// A run by run answer from another run than the one drawn is not used: the days would not match.
+const membersOk = () => members?.status === 'ok' && members.run === summary?.run;
+const memberIndex = () => (membersOk() ? members.members.indexOf(chosen) : -1);
+const memberPossibility = (at) => Object.fromEntries(CATEGORIES.map((category) => [category, members.possibility[category][at]]));
+const memberPpb = (at) => Object.fromEntries(['p10', 'p50', 'p90'].map((p) => [p, members.scenarios[p][at]]));
+const memberReadout = (column) => {
+    const at = memberIndex();
+    byId('clyfar-member-readout').textContent = column === null || at < 0 ? IDLE : runSentence(members.dates, memberPossibility(at), memberPpb(at), days[column]);
+};
+
+function drawMemberGrid(width) {
+    const at = memberIndex();
+    if (at < 0 || !days.length) return;
+    drawGrid({
+        box: byId('clyfar-member-grid'),
+        width,
+        dates: shownDates(),
+        rows: categoryRows(memberPossibility(at)),
+        markBefore: coarseColumn(),
+        markLabel: COARSE_LABEL,
+        ariaLabel: `Run ${chosen}: the possibility of each ozone level by day`,
+        onPoint: memberReadout,
+    });
+}
+
+function drawMemberPpb(width) {
+    const at = memberIndex();
+    const box = byId('clyfar-member-ppb');
+    if (at < 0 || !days.length) return;
+    const ppb = Object.fromEntries(Object.entries(memberPpb(at)).map(([p, values]) => [p, pick(values)]));
+    if (!ppb.p50.some(Number.isFinite)) {
+        box.replaceChildren();
+        return;
+    }
+    const narrow = width < NARROW_PX;
+    const times = days.map((index) => dateMs(summary.dates[index]));
+    const grid = gridLayout(width, GRID_ROWS.length);
+    const [low, high, step] = ppbAxis(ppb.p10, ppb.p50, ppb.p90);
+    const ticks = [];
+    for (let tick = low; tick <= high; tick += step) ticks.push(tick);
+    const every = labelEveryDay(times.length, grid.right - grid.left, 44);
+    drawStack({
+        box,
+        width,
+        times,
+        // Half a day at each end, and the grid's own margins, so a day here sits under its column above.
+        xDomain: [times[0] - DAY_MS / 2, times.at(-1) + DAY_MS / 2],
+        margins: { left: grid.left, right: width - grid.right },
+        panels: [{
+            title: 'Peak ozone for the day (ppb)',
+            height: narrow ? 120 : 140,
+            domain: [low, high],
+            ticks,
+            tickLabel: String,
+            draw({ group, x, y }) {
+                const at2 = (i, value) => `${x(times[i]).toFixed(1)},${y(value).toFixed(1)}`;
+                for (const [first, last] of finiteRuns(ppb.p10, ppb.p90)) {
+                    if (last === first) continue;
+                    const upper = [];
+                    const lower = [];
+                    for (let i = first; i <= last; i += 1) {
+                        upper.push(at2(i, ppb.p90[i]));
+                        lower.unshift(at2(i, ppb.p10[i]));
+                    }
+                    group.append(svg('polygon', { class: 'gefs-band', points: [...upper, ...lower].join(' ') }));
+                }
+                for (const [first, last] of finiteRuns(ppb.p50)) {
+                    if (last === first) continue;
+                    const points = [];
+                    for (let i = first; i <= last; i += 1) points.push(at2(i, ppb.p50[i]));
+                    group.append(svg('polyline', { class: 'town-chart-line', points: points.join(' ') }));
+                }
+            },
+        }],
+        ticks: times.filter((_, i) => i % every === 0).map((t) => ({ t, text: dayLabel(summary.dates[days[times.indexOf(t)]]).split(' ').slice(0, 2).join(' '), anchor: 'middle' })),
+        className: 'gefs-svg',
+        ariaLabel: `Run ${chosen}: the day's peak ozone in ppb, as a band from the 10th to the 90th percentile and a line for the 50th`,
+        onPoint: memberReadout,
+    });
+}
+
+function fillMemberTable() {
+    const at = memberIndex();
+    if (at < 0) return;
+    const possibility = memberPossibility(at);
+    const ppb = memberPpb(at);
+    byId('clyfar-member-table').replaceChildren(table(
+        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)'],
+        days.map((index) => [dayLabel(members.dates[index]), ...CATEGORIES.map((category) => number(possibility[category][index])),
+            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0))]),
+    ));
+}
+
+function choose(member) {
+    if (!membersOk() || !members.members.includes(member)) return;
+    chosen = member;
+    byId('clyfar-member').value = member;
+    byId('clyfar-member-readout').textContent = IDLE;
+    fillMemberTable();
+    for (const entry of redraws.filter((candidate) => candidate.members)) entry.redraw();
+}
+
+function step(by) {
+    const at = memberIndex();
+    if (at < 0) return;
+    const count = members.members.length;
+    choose(members.members[(at + by + count) % count]);
+}
+
+function fillMembers() {
+    const ok = membersOk();
+    const notice = byId('clyfar-members-notice');
+    notice.hidden = ok;
+    if (!ok) notice.textContent = members === null ? 'Loading the runs…' : 'The runs are not available right now.';
+    for (const id of ['clyfar-picker', 'clyfar-member-numbers', 'clyfar-clustering']) byId(id).hidden = !ok;
+    if (!ok) {
+        for (const id of ['clyfar-member-grid', 'clyfar-member-ppb']) byId(id).replaceChildren();
+        byId('clyfar-member-readout').textContent = '';
+        return;
+    }
+    // The picker lists the runs scenario by scenario, largest first, as the page draws them.
+    const grouped = summary.scenarios.map((scenario, position) => el('optgroup', { label: scenarioTitle(scenario, position, summary.memberCount) },
+        scenario.members.map((member) => el('option', { value: member }, member === scenario.medoid ? `${member} (drawn above)` : member))));
+    const listed = new Set(summary.scenarios.flatMap((scenario) => scenario.members));
+    const rest = members.members.filter((member) => !listed.has(member)).map((member) => el('option', { value: member }, member));
+    byId('clyfar-member').replaceChildren(...grouped, ...rest);
+
+    const info = members.clustering;
+    const facts = info ? [
+        ['Clyfar\'s summary', info.spread],
+        ['Groups chosen', Number.isFinite(info.selectedK) ? `${info.selectedK} beside the background-only group${info.fallbackUsed ? ' (fallback used)' : ''}` : null],
+        ['Days with any signal above background', Number.isFinite(info.activeDays) ? `${info.activeDays} of ${info.totalDays}` : null],
+        ['Distance weights', Number.isFinite(info.weights.possibility) ? `possibility ${info.weights.possibility}, percentiles ${info.weights.percentile}` : null],
+    ].filter(([, value]) => value) : [];
+    byId('clyfar-clustering-facts').replaceChildren(...facts.flatMap(([term, value]) => [el('dt', {}, term), el('dd', {}, value)]));
+    byId('clyfar-clustering-table').replaceChildren(table(
+        ['Scenario', 'Kind', 'Runs', 'Drawn from', 'Its runs'],
+        summary.scenarios.map((scenario, position) => [`Scenario ${position + 1}`, scenario.kind === 'null' ? 'background only' : (scenario.kind ?? ''),
+            String(scenario.size), scenario.medoid, scenario.members.join(', ')]),
+    ));
+    choose(members.members.includes(chosen) ? chosen : members.members[0]);
+}
+
+// ── loading ───────────────────────────────────────────────────────────────────────────────
+
+async function ask(url) {
+    try {
+        const response = await fetch(url, { cache: 'no-store' });
+        return await response.json();
+    } catch (error) {
+        console.warn(`clyfar page: ${url} unavailable`, error);
+        return { status: 'unavailable', reason: 'unreadable' };
+    }
+}
+
+function showSummary() {
+    const notice = clyfarNotice(summary);
+    days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, Date.now()) : [];
+    const drawable = notice === null && days.length > 0;
+    const status = byId('clyfar-run-status');
+    // A run with no day left to show says so; it never leaves an empty grid.
+    status.textContent = drawable ? clyfarSource(summary, Date.now()) : (notice ?? CLYFAR_UNAVAILABLE);
+    status.classList.toggle('is-stale', !drawable);
+    document.querySelector('main.content').classList.toggle('clyfar-none', !drawable);
+    byId('clyfar-ensemble').hidden = !drawable;
+    // The LLM text is hidden once it describes an older run than the one drawn (llmText.js).
+    if (drawable) document.documentElement.dataset.chartGefs = summary.run;
+    else document.documentElement.removeAttribute('data-chart-gefs');
+    if (!drawable) return;
+
+    const key = `${summary.run}|${days.join(',')}`;
+    if (key === drawnKey) return;
+    drawnKey = key;
+    byId('clyfar-ensemble-readout').textContent = IDLE;
+    byId('clyfar-shares-readout').textContent = IDLE;
+    drawKey();
+    fillEnsembleTable();
+    fillShares();
+    buildScenarios();
+    for (const entry of redraws) entry.redraw();
+}
+
+async function loadSummary() {
+    summary = await ask('/api/clyfar-forecast');
+    showSummary();
+    if (membersWanted) loadMembers();
+}
+
+// The 31 runs, for the Forecasters view. Asked for again only when the run changes.
+async function loadMembers() {
+    if (summary?.status !== 'ok' || members?.run === summary.run) return;
+    members = await ask('/api/clyfar-forecast/members');
+    fillMembers();
+}
+
+// The newest Ffion outlook, as a link. It can be from last season, so the link says which.
 async function loadLatestFfionOutlook() {
     try {
-        const res = await fetch('/api/filelist/llm_outlooks');
-        if (!res.ok) return;
-        const files = await res.json();
-        const pdfs = (Array.isArray(files) ? files : [])
-            .filter(f => f.endsWith('.pdf'))
-            .sort();
-        if (pdfs.length === 0) return;
-        const latest = pdfs[pdfs.length - 1];
-        const btn = document.getElementById('ffion-outlook-btn');
-        if (btn) {
-            btn.href = `/api/static/llm_outlooks/${latest}`;
-            // The newest outlook can be from last season, so the button says which one it opens.
-            const issued = outlookFilenameToInit(latest);
-            const dateEl = document.getElementById('ffion-outlook-date');
-            if (issued && dateEl) dateEl.textContent = ` (${formatInitDate(issued)})`;
-            btn.style.display = '';
-        }
-    } catch { /* button stays hidden */ }
+        const response = await fetch('/api/filelist/llm_outlooks');
+        if (!response.ok) return;
+        const files = await response.json();
+        const latest = (Array.isArray(files) ? files : []).filter((file) => file.endsWith('.pdf')).sort().at(-1);
+        if (!latest) return;
+        const link = byId('ffion-outlook-btn');
+        link.href = `/api/static/llm_outlooks/${latest}`;
+        const issued = outlookFilenameToInit(latest);
+        if (issued) byId('ffion-outlook-date').textContent = ` (${formatInitDate(issued)})`;
+        link.hidden = false;
+    } catch { /* the link stays hidden */ }
 }
 
-function initializeTooltips() {
-    const tooltipTriggers = document.querySelectorAll('[data-tooltip]');
-    let tooltip = document.getElementById('tooltip');
+if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble')) {
+    const chart = (id, draw, forMembers = false) => {
+        // Each chart is drawn at the width it is shown, and again when a new run or another member is in hand.
+        redraws.push({ members: forMembers, redraw: drawAtWidth(byId(id), (width) => { if (summary?.status === 'ok') draw(width); }) });
+    };
+    chart('clyfar-ensemble-chart', drawEnsemble);
+    chart('clyfar-sets-chart', drawSets);
+    chart('clyfar-shares-chart', drawShares);
+    chart('clyfar-member-grid', drawMemberGrid, true);
+    chart('clyfar-member-ppb', drawMemberPpb, true);
 
-    if (!tooltip) {
-        tooltip = document.createElement('div');
-        tooltip.id = 'tooltip';
-        tooltip.className = 'tooltip';
-        tooltip.setAttribute('role', 'tooltip');
-        document.body.appendChild(tooltip);
-    }
-
-    tooltipTriggers.forEach(trigger => {
-        trigger.addEventListener('mouseenter', (e) => {
-            tooltip.textContent = e.target.getAttribute('data-tooltip');
-            tooltip.classList.add('show');
-
-            // Position tooltip
-            const rect = e.target.getBoundingClientRect();
-            const tooltipRect = tooltip.getBoundingClientRect();
-
-            let left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
-            let top = rect.top - tooltipRect.height - 10;
-
-            // Keep tooltip within viewport
-            if (left < 10) left = 10;
-            if (left + tooltipRect.width > window.innerWidth - 10) {
-                left = window.innerWidth - tooltipRect.width - 10;
-            }
-            if (top < 10) {
-                top = rect.bottom + 10;
-                tooltip.classList.add('bottom');
-            } else {
-                tooltip.classList.remove('bottom');
-            }
-
-            tooltip.style.left = left + 'px';
-            tooltip.style.top = top + 'px';
-        });
-
-        trigger.addEventListener('mouseleave', () => {
-            tooltip.classList.remove('show');
-        });
-    });
-}
-
-// Store heatmaps globally for dropdown switching
-let dailymaxHeatmaps = [];
-let currentInitTime = null;
-let heatmapsByInitTime = {};
-let clusteringByInit = {}; // heatmap init time → clustering data, once that run has been asked for
-let clusterFileByInit = {}; // heatmap init time → the clustering file that holds it
-let memberMode = false; // false = cluster view, true = member dropdown
-let shortcutsInitialized = false;
-
-// Parse init time from clustering filename:
-// "forecast_clustering_summary_20260204_0600Z.json" → "20260204-0600"
-function clusterFilenameToInit(filename) {
-    const match = filename.match(/(\d{8})_(\d{4})Z\.json$/);
-    return match ? `${match[1]}-${match[2]}` : null;
-}
-
-// Find clustering data matching the current init time
-function getClusteringForInit(initTime) {
-    return clusteringByInit[initTime] || null;
-}
-
-// Find heatmap filename for a given clyfar member ID (e.g., "clyfar000")
-function findHeatmapForMember(memberId) {
-    return dailymaxHeatmaps.find(f => f.includes(memberId));
-}
-
-// Which runs have a clustering summary. Only the names are fetched here: until 1.7.9 this
-// fetched every summary ever uploaded on each page view (341 files on .com on 2026-11-21) to
-// show one. The summary itself is fetched when its run is shown (loadClustering).
-async function fetchClusteringData() {
-    try {
-        const res = await fetch('/api/filelist/forecasts?prefix=forecast_clustering_summary_');
-        if (!res.ok) return;
-        const files = await res.json();
-        (Array.isArray(files) ? files : [])
-            .filter(f => f.startsWith('forecast_clustering_summary_') && f.endsWith('.json'))
-            .forEach((f) => {
-                const initTime = clusterFilenameToInit(f);
-                if (initTime) clusterFileByInit[initTime] = f;
-            });
-    } catch { /* clustering unavailable */ }
-}
-
-// Fetch one run's clustering summary, once. A run with none, or one that cannot be read, is
-// shown member by member, as before.
-async function loadClustering(initTime) {
-    if (initTime in clusteringByInit) return;
-    const file = clusterFileByInit[initTime];
-    if (!file) return;
-    try {
-        const r = await fetch(`${API_FORECASTS}/${file}`);
-        clusteringByInit[initTime] = r.ok ? await r.json() : null;
-    } catch {
-        clusteringByInit[initTime] = null;
-    }
-}
-
-async function initializeClyfar() {
-    try {
-        const [imageFiles] = await Promise.all([
-            fetchImageList(),
-            fetchClusteringData()
-        ]);
-
-        // Find dailymax heatmaps (filter out poss_ozone)
-        const allHeatmaps = findDailymaxHeatmaps(imageFiles);
-
-        if (allHeatmaps.length > 0) {
-            // Group by init time
-            heatmapsByInitTime = groupHeatmapsByInitTime(allHeatmaps);
-            const initTimes = Object.keys(heatmapsByInitTime).sort().reverse();
-
-            if (initTimes.length > 0) {
-                currentInitTime = initTimes[0];
-                dailymaxHeatmaps = heatmapsByInitTime[currentInitTime];
-                await loadClustering(currentInitTime);
-
-                showRunStatus(currentInitTime);
-                createDropdowns(initTimes);
-                showDefaultView();
-                initializeHeatmapShortcuts();
-            } else {
-                showNoDataMessage();
-            }
-        } else {
-            showNoDataMessage();
-        }
-
-    } catch (error) {
-        console.error('Error initializing Clyfar:', error);
-        showNoDataMessage();
-    }
-}
-
-// Says when the newest run was, and says so prominently once it is too old to be a forecast.
-function showRunStatus(latestInitTime) {
-    const el = document.getElementById('clyfar-run-status');
-    if (!el) return;
-    const status = describeLatestRun(latestInitTime);
-    if (!status) return;
-    el.textContent = status.text;
-    el.classList.toggle('is-stale', status.stale);
-    el.hidden = false;
-}
-
-function showDefaultView() {
-    const clustering = getClusteringForInit(currentInitTime);
-    if (clustering && !memberMode) {
-        showClusterView(clustering);
-    } else {
-        showMemberView();
-    }
-}
-
-function showClusterView(clustering) {
-    const clusterRow = document.getElementById('cluster-buttons');
-    const memberRow = document.getElementById('member-selector-group');
-    if (clusterRow) clusterRow.style.display = '';
-    if (memberRow) memberRow.style.display = 'none';
-
-    // Sort clusters by fraction descending
-    const sorted = [...clustering.clusters].sort((a, b) => b.fraction - a.fraction);
-
-    // Build cluster buttons
-    if (clusterRow) {
-        clusterRow.innerHTML = sorted.map((c, i) => {
-            const pct = Math.round(c.fraction * 100);
-            return `<button class="cluster-btn clyfar-glow${i === 0 ? ' active' : ''}" data-medoid="${c.medoid}" data-idx="${i}" title="${c.members.length} members, ${c.clyfar_ozone.risk_level} ozone risk">Cluster ${c.id} (${pct}%)</button>`;
-        }).join('');
-
-        // Bind click events
-        clusterRow.querySelectorAll('.cluster-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                clusterRow.querySelectorAll('.cluster-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                const medoid = btn.dataset.medoid;
-                const heatmap = findHeatmapForMember(medoid);
-                renderClusterImage(medoid, heatmap);
-            });
-        });
-
-        // Show first (highest-fraction) cluster's medoid
-        renderClusterImage(sorted[0].medoid, findHeatmapForMember(sorted[0].medoid));
-    }
-}
-
-function renderClusterImage(medoid, heatmapFile) {
-    const container = document.getElementById('heatmap-image-container');
-    if (!container) return;
-
-    const title = `Representative Member (${medoid})`;
-    const titleHtml = `<div class="cluster-image-title">${title}</div>`;
-
-    if (!heatmapFile) {
-        container.innerHTML = titleHtml + `
-            <div class="chart-no-data">
-                <i class="fas fa-cloud-sun fa-3x"></i>
-                <p>Heatmap not available for ${medoid}</p>
-            </div>`;
-        return;
-    }
-
-    container.innerHTML = titleHtml + `
-        <img src="${API_IMAGES}/${heatmapFile}" alt="Daily Max Ozone Heatmap - ${medoid}"
-             class="forecast-image" loading="lazy"
-             onerror="this.parentElement.innerHTML='<div class=\\'chart-error\\'><i class=\\'fas fa-exclamation-triangle\\'></i><p>Image failed to load</p></div>'" />`;
-}
-
-function showMemberView() {
-    const clusterRow = document.getElementById('cluster-buttons');
-    const memberRow = document.getElementById('member-selector-group');
-    if (clusterRow) clusterRow.style.display = 'none';
-    if (memberRow) memberRow.style.display = '';
-
-    updateMemberDropdown();
-
-    // Show first member
-    if (dailymaxHeatmaps.length > 0) {
-        renderStaticImage('heatmap-image-container', dailymaxHeatmaps[0], 'Daily Max Ozone Heatmap');
-    }
-}
-
-function createDropdowns(initTimes) {
-    const container = document.getElementById('exceedance-heatmap');
-    if (!container) return;
-
-    const clustering = getClusteringForInit(currentInitTime);
-    const hasCluster = !!clustering;
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'heatmap-with-dropdown';
-    wrapper.innerHTML = `
-        <div class="dropdown-row">
-            <div class="dropdown-group">
-                <label for="inittime-selector">Forecast Run:</label>
-                <select id="inittime-selector" class="member-dropdown"></select>
-            </div>
-            <div class="dropdown-group toggle-group">
-                <label class="toggle-label" for="member-mode-toggle">
-                    <input type="checkbox" id="member-mode-toggle" ${hasCluster ? '' : 'checked disabled'}>
-                    Choose by member
-                </label>
-            </div>
-        </div>
-        <div id="cluster-buttons" class="cluster-buttons" style="${hasCluster ? '' : 'display:none'}"></div>
-        <div id="member-selector-group" class="dropdown-group" style="${hasCluster ? 'display:none' : ''}">
-            <label for="member-selector">Ensemble Member:</label>
-            <select id="member-selector" class="member-dropdown"></select>
-        </div>
-        <div class="heatmap-shortcuts-hint">Shortcuts: m = toggle cluster/member, &lt; = previous, &gt; = next</div>
-        <div id="heatmap-image-container"></div>
-    `;
-
-    container.innerHTML = '';
-    container.appendChild(wrapper);
-
-    // Populate init time dropdown
-    const initTimeDropdown = document.getElementById('inittime-selector');
-    initTimes.forEach(time => {
-        const option = document.createElement('option');
-        option.value = time;
-        option.textContent = formatInitTime(time);
-        initTimeDropdown.appendChild(option);
+    byId('clyfar-member').addEventListener('change', (event) => choose(event.target.value));
+    byId('clyfar-member-previous').addEventListener('click', () => step(-1));
+    byId('clyfar-member-next').addEventListener('click', () => step(1));
+    // < and > step through the runs, as they always have on this page, while the runs are on show.
+    document.addEventListener('keydown', (event) => {
+        if (byId('clyfar-members').hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target?.tagName)) return;
+        if (event.key === '<' || event.key === ',') step(-1);
+        if (event.key === '>' || event.key === '.') step(1);
     });
 
-    // Populate member dropdown
-    updateMemberDropdown();
-
-    // Event: init time changed
-    initTimeDropdown.addEventListener('change', async (e) => {
-        const chosen = e.target.value;
-        currentInitTime = chosen;
-        dailymaxHeatmaps = heatmapsByInitTime[currentInitTime];
-        await loadClustering(chosen);
-        // Another run was picked while this one's clusters were on their way.
-        if (currentInitTime !== chosen) return;
-
-        const newClustering = getClusteringForInit(currentInitTime);
-        const toggle = document.getElementById('member-mode-toggle');
-        if (newClustering) {
-            toggle.disabled = false;
-            if (!memberMode) {
-                toggle.checked = false;
-            }
-        } else {
-            toggle.checked = true;
-            toggle.disabled = true;
-            memberMode = true;
-        }
-
-        updateMemberDropdown();
-        showDefaultView();
+    loadLatestFfionOutlook();
+    loadSummary();
+    setInterval(loadSummary, REFRESH_MS);
+    // Nothing is asked for the runs until the reader reaches them; a hidden section is never near.
+    whenNear(byId('clyfar-members'), () => {
+        membersWanted = true;
+        loadMembers();
     });
-
-    // Event: member changed
-    document.getElementById('member-selector').addEventListener('change', (e) => {
-        const idx = parseInt(e.target.value, 10);
-        renderStaticImage('heatmap-image-container', dailymaxHeatmaps[idx], 'Daily Max Ozone Heatmap');
-    });
-
-    // Event: toggle cluster/member mode
-    document.getElementById('member-mode-toggle').addEventListener('change', (e) => {
-        memberMode = e.target.checked;
-        showDefaultView();
-    });
-}
-
-function updateMemberDropdown() {
-    const dropdown = document.getElementById('member-selector');
-    if (!dropdown) return;
-
-    dropdown.innerHTML = '';
-    dailymaxHeatmaps.forEach((f, idx) => {
-        const match = f.match(/clyfar(\d{3})/);
-        if (!match) return;
-        const clyfarId = `clyfar${match[1]}`;
-        const memberNum = parseInt(match[1], 10) + 1;
-        const option = document.createElement('option');
-        option.value = idx;
-        option.textContent = `Member ${memberNum} (${clyfarId})`;
-        dropdown.appendChild(option);
-    });
-}
-
-function isInteractiveElement(el) {
-    if (!el) return false;
-    const tag = (el.tagName || '').toLowerCase();
-    return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
-}
-
-function stepMemberSelection(delta) {
-    const dropdown = document.getElementById('member-selector');
-    if (!dropdown || dropdown.options.length <= 1) return;
-
-    const currentIdx = dropdown.selectedIndex >= 0 ? dropdown.selectedIndex : 0;
-    const nextIdx = (currentIdx + delta + dropdown.options.length) % dropdown.options.length;
-    dropdown.selectedIndex = nextIdx;
-
-    const memberIdx = parseInt(dropdown.options[nextIdx].value, 10);
-    if (!Number.isNaN(memberIdx)) {
-        renderStaticImage('heatmap-image-container', dailymaxHeatmaps[memberIdx], 'Daily Max Ozone Heatmap');
-    }
-}
-
-function stepClusterSelection(delta) {
-    const clusterRow = document.getElementById('cluster-buttons');
-    if (!clusterRow || clusterRow.style.display === 'none') return;
-
-    const buttons = Array.from(clusterRow.querySelectorAll('.cluster-btn'));
-    if (buttons.length <= 1) return;
-
-    let currentIdx = buttons.findIndex(btn => btn.classList.contains('active'));
-    if (currentIdx < 0) currentIdx = 0;
-    const nextIdx = (currentIdx + delta + buttons.length) % buttons.length;
-
-    buttons.forEach(btn => btn.classList.remove('active'));
-    const target = buttons[nextIdx];
-    target.classList.add('active');
-
-    const medoid = target.dataset.medoid;
-    renderClusterImage(medoid, findHeatmapForMember(medoid));
-}
-
-function toggleViewModeWithShortcut() {
-    const toggle = document.getElementById('member-mode-toggle');
-    if (!toggle || toggle.disabled) return;
-    toggle.checked = !toggle.checked;
-    memberMode = toggle.checked;
-    showDefaultView();
-}
-
-function initializeHeatmapShortcuts() {
-    if (shortcutsInitialized) return;
-    shortcutsInitialized = true;
-
-    document.addEventListener('keydown', (e) => {
-        if (isInteractiveElement(e.target)) return;
-
-        if (e.key.toLowerCase() === 'm') {
-            e.preventDefault();
-            toggleViewModeWithShortcut();
-            return;
-        }
-
-        const prevPressed = e.key === '<' || (e.key === ',' && e.shiftKey);
-        const nextPressed = e.key === '>' || (e.key === '.' && e.shiftKey);
-        if (!prevPressed && !nextPressed) return;
-
-        e.preventDefault();
-        const delta = prevPressed ? -1 : 1;
-        const hasCluster = !!getClusteringForInit(currentInitTime);
-        if (!memberMode && hasCluster) {
-            stepClusterSelection(delta);
-        } else {
-            stepMemberSelection(delta);
-        }
-    });
-}
-
-async function fetchImageList() {
-    try {
-        const response = await fetch('/api/filelist/images');
-        if (!response.ok) return [];
-        const data = await response.json();
-        // Return array of image filenames
-        return Array.isArray(data) ? data : (data.files || []);
-    } catch {
-        return [];
-    }
-}
-
-function findDailymaxHeatmaps(files) {
-    // Filter for dailymax heatmaps only (not poss_ozone)
-    const matches = files.filter(f =>
-        f.includes('dailymax') && f.includes('heatmap') && f.endsWith('.png')
-    );
-    if (matches.length === 0) return [];
-    // Sort by filename
-    matches.sort();
-    return matches;
-}
-
-function renderStaticImage(containerId, filename, altText) {
-    const container = document.getElementById(containerId);
-    if (!container) return;
-
-    if (!filename) {
-        container.innerHTML = `
-            <div class="chart-no-data">
-                <i class="fas fa-cloud-sun fa-3x"></i>
-                <p>Forecast image not yet available</p>
-                <small>Forecasts are generated 4× daily</small>
-            </div>
-        `;
-        return;
-    }
-
-    container.innerHTML = `
-        <img
-            src="${API_IMAGES}/${filename}"
-            alt="${altText}"
-            class="forecast-image"
-            loading="lazy"
-            onerror="this.parentElement.innerHTML='<div class=\\'chart-error\\'><i class=\\'fas fa-exclamation-triangle\\'></i><p>Image failed to load</p></div>'"
-        />
-    `;
-}
-
-function showNoDataMessage() {
-    const heatmap = document.getElementById('exceedance-heatmap');
-
-    const msg = `
-        <div class="chart-no-data">
-            <i class="fas fa-cloud-sun fa-3x"></i>
-            <p>No Clyfar forecast is available</p>
-            <small>Clyfar runs during the winter ozone season</small>
-        </div>
-    `;
-
-    if (heatmap) heatmap.innerHTML = msg;
 }
