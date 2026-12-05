@@ -1,4 +1,4 @@
-import { DEFAULT_PLACE, DISPLAY_NAMES, STRIP_ROWS, displayName, placeSlug, resolvePlace } from '../weatherPlaces.js';
+import { DEFAULT_PLACE, DISPLAY_NAMES, ROUTE_US40, STRIP_ROWS, displayName, onHighway, placeSlug, resolvePlace, routeOf } from '../weatherPlaces.js';
 
 // What the weather page calls the forecast points, and which of them the picker offers.
 
@@ -13,6 +13,28 @@ describe('displayName', () => {
         expect(displayName({ id: 'altamont', name: 'Altamont' })).toBe('Altamont');
         expect(displayName({ id: 'toString', name: 'Odd' })).toBe('Odd');
         expect(displayName(undefined)).toBe('');
+    });
+});
+
+describe('routeOf', () => {
+    test('the route the file states', () => {
+        expect(routeOf({ id: 'vernal', route: 'us40' })).toBe('us40');
+        expect(routeOf({ id: 'altamont', route: 'off_highway' })).toBe('off_highway');
+    });
+
+    test('a point that states none is on US-40, as every run before the field was', () => {
+        expect(ROUTE_US40).toBe('us40');
+        for (const station of [{ id: 'vernal' }, { id: 'vernal', route: '' }, { id: 'vernal', route: null }, { id: 'vernal', route: 7 }, undefined]) {
+            expect(routeOf(station)).toBe('us40');
+        }
+    });
+
+    test('only "us40" is on the line; any other value is off it, known or not', () => {
+        expect(onHighway({ id: 'vernal' })).toBe(true);
+        expect(onHighway({ id: 'vernal', route: 'us40' })).toBe(true);
+        expect(onHighway({ id: 'altamont', route: 'off_highway' })).toBe(false);
+        expect(onHighway({ id: 'manila', route: 'us191' })).toBe(false);
+        expect(onHighway({ id: 'vernal', route: 'US40' })).toBe(false);
     });
 });
 

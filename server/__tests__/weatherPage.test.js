@@ -257,6 +257,9 @@ describe('weather forecast page', () => {
         expect(main).toMatch(/<output class="route-strip-name" id="route-strip-name"><\/output>/);
         expect(main).toMatch(/<button type="button" class="strip-step" id="route-strip-west" disabled>West<\/button>/);
         expect(main).toMatch(/<button type="button" class="strip-step" id="route-strip-east" disabled>East<\/button>/);
+        // Towns off the highway: a row that is hidden, and empty, until a run carries one.
+        expect(main).toMatch(/<div class="route-strip-off" id="route-strip-off" hidden>/);
+        expect(main).toMatch(/<div class="route-strip-off-list" id="route-strip-off-list" role="group" aria-labelledby="route-strip-off-label"><\/div>/);
         // No place is named in the page source: the names come with the run.
         expect(main).not.toMatch(/Vernal|Jensen|Roosevelt|Duchesne/);
         const towns = read('public/js/townForecast.js');

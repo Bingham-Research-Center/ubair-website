@@ -269,7 +269,7 @@ export const MAP_LAYERS = Object.freeze([
         scale: 'wind',
         needs: { wind_gust_10m_ms: toMph },
         values: (payload, hour) => converted(payload, 'wind_gust_10m_ms', hour, toMph),
-        note: 'The model\'s strongest gust in the hour.',
+        note: 'The gust the model has at this time, not the strongest of the hour before.',
     },
     {
         key: 'rain_rate',

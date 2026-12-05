@@ -78,14 +78,20 @@
                 <h2 id="towns-title">Town forecasts</h2>
             </div>
 
-            <!-- The place picker: the towns and passes along US-40 as dots at their own heights.
-                 Drawn by routeStrip.js from the run townForecast.js loads. -->
+            <!-- The place picker: the towns and passes along US-40 as dots at their own heights,
+                 and under them a button for each town the run marks as off the highway. That row
+                 stays hidden until a run carries one. Drawn by routeStrip.js from the run
+                 townForecast.js loads. -->
             <div class="route-strip" id="route-strip">
                 <div class="route-strip-chart" id="route-strip-chart"></div>
                 <div class="route-strip-foot">
                     <button type="button" class="strip-step" id="route-strip-west" disabled>West</button>
                     <output class="route-strip-name" id="route-strip-name"></output>
                     <button type="button" class="strip-step" id="route-strip-east" disabled>East</button>
+                </div>
+                <div class="route-strip-off" id="route-strip-off" hidden>
+                    <span class="route-strip-off-label" id="route-strip-off-label">Off US-40</span>
+                    <div class="route-strip-off-list" id="route-strip-off-list" role="group" aria-labelledby="route-strip-off-label"></div>
                 </div>
             </div>
 

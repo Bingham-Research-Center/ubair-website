@@ -12,16 +12,14 @@ the v2.0.0 and v2.0.1 trains is in this file's history (`NEXT-SESSION-HANDOFF-de
 |---|---|---|
 | `ops` → www.basinwx.com | 2.0.1, tag `v2.0.1` (`probe.py`: `release matches newest tag v2.0.1`) | `404297c`, started 1 Dec 16:42Z |
 | `main` | v2.0.1 | `2745391` |
-| `dev` | 2.1.0-dev | `c77b4ca`, plus this PR |
-| www.basinwx.dev | 2.1.0-dev, **still the old weather page** | `e60289e`, started 1 Dec 16:56Z |
-| theme.basinwx.dev (preview) | the redesigned weather page | `52cd0d9`: the same tree as #471's head |
+| `dev` | 2.1.0-dev | `eeb9741`, plus this PR |
+| www.basinwx.dev | 2.1.0-dev, the redesigned weather page | `eeb9741`, started 5 Dec 02:30Z |
 
-- **`.dev` has not been deployed since the redesign merged.** It is John's OK of its own
-  (§4). The redesign adds two routes, so the pull must be followed by the clean restart.
-- **The preview stays up until `.dev` is deployed**, so the new page can be seen somewhere;
-  then it comes down (`docs/howto/preview-a-branch.md`). pm2 app `basinwx-preview-theme`,
-  worktree `/srv/ubair-website-preview-theme`.
-- The suite on `dev` is 1,470 tests in 93 suites, green.
+- **`.dev` was deployed on 5 Dec at 02:30Z** on John's OK (pull, `npm install`, the clean pm2
+  start). The three views were checked on it at 390 px and 1366 px. It does not yet have the
+  `route` reader (§2a): that is this PR, and needs another deploy.
+- No preview is running; `theme.basinwx.dev` (:3003) is free.
+- The suite on `dev` is 1,482 tests in 93 suites with this PR, green.
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's
   call; `public/js/launchBanner.js` lists the five things to delete.
 
@@ -42,9 +40,29 @@ Checked in headless Chromium at 390 px and 1366 px on the preview: no failed req
 error or sideways scroll in any view. Public never asks for the map's run or for GEFS;
 Industry asks for `/gefs` only; Forecasters for both.
 
-**Not checked in a browser:**
-- The Public view's two-column layout (LLM text beside the chart): no LLM file was current.
-- A real 48-hour point file: only a made-up 49-step run, in tests.
+**Not checked in a browser:** a real 48-hour point file (only a made-up 49-step run, in
+tests). The Public view's two-column layout, with the LLM text beside the chart, was seen on
+`.dev` on 5 Dec once a current file arrived.
+
+## 2a. 5 Dec: what the producers changed, and the `route` reader
+
+From CHPC's note of 5 Dec (brc-tools `19d5c72`, brc-data-ops `ab05925`), each checked against
+the files on `.dev`:
+
+- **Map runs are hourly** since the send of 02:45Z, one run a send, and each carries gusts,
+  snow on the ground, cloud cover and humidity. The map drew all four with no release (a
+  "Sky" button; gusts under Wind; snow on the ground under Snow). A run is 2.8 MB (was 1.5),
+  about 245 kB on the wire, and the map files now add about 66 MB a day to each box (#168).
+- **`split_mountain` is named "Jensen" at source** from the 01Z run.
+- **An LLM file arrived on `.dev` at 02:40Z** (`llm_forecast_ffion_20261205_0240Z.json`) and
+  shows on all three views.
+- **`little_red_fox` is to leave the town file** (John): not yet in the files. The site names
+  no fixed number of stations, and a test now draws a 13-point run.
+
+This PR is the website's half of the off-highway towns: manifest 2.7.0 declares `route` on
+each town-forecast point, the place picker gains an "Off US-40" row of buttons (hidden while
+the file carries no such town), and the side view draws highway points only. Checked in a
+browser with a made-up run carrying the four towns; no real file has them yet.
 
 **Copilot posted no review on any of the four PRs**, though `CLAUDE.md` says it reviews every
 push. Whether it is still switched on for the repo is worth a look in the GitHub settings.
@@ -63,38 +81,41 @@ push. Whether it is still switched on for the repo is worth a look in the GitHub
 
 ## 4. What needs John
 
-- **Deploy `.dev`:** `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`,
-  then the clean pm2 restart in `CLAUDE.md`. Then `probe.py`, the three views at both widths,
-  and the preview comes down.
-- **Three answers the producers and the website both wait on** (asked 5 Dec):
-  1. A name for `little_red_fox` (between Duchesne and Myton), or leave it.
-  2. Whether 48-hour point runs come as a second file that the page joins after the hourly
-     run, and what the file is called. The website reads the newest `us40_dense` file only, so
-     a long run under that name would show for one hour.
-  3. The name of the route field that keeps off-highway towns out of the US-40 line.
-- **LLM text on the page.** The block is hidden on every view: the only file is the 1 Dec
-  test on `.dev`, and `.com` has never had one. On CHPC: the three calls on brc-ffion #1 (the
-  sensitive-groups threshold, whether Clyfar's ppb are 8-hour averages, the AQI ozone bands)
-  and the model; then send to both boxes; then four runs a day.
-- **Hourly map runs (P11):** one crontab line in brc-data-ops. The manifest already declares it.
+- **Deploy `.dev` again** once this PR is merged, so that it reads `route`.
+- **The v2.1.0 release.** The producers send the off-highway towns only when a site that
+  reads `route` is on **both** boxes, and stop the GEFS PNGs on the same condition. Both wait
+  on 2.1.0 reaching basinwx.com.
+- **The 48-hour point run (P13).** Name agreed: `forecast_hrrr_points48_us40_dense_*`, 49
+  hourly steps from the 00/06/12/18Z runs. CHPC's wrapper is ready and not scheduled. The
+  website owes a manifest entry and a reader, and John has not yet said how the long run and
+  the newest hourly run should share the chart.
+- **A display rule, relayed by CHPC as John's, for every page:** inches first, metric in
+  brackets, as in "1 in (2.5 cm)". Not applied anywhere yet: confirm it and its scope with
+  him (sentences and readouts only, or chart axes and map legends too).
+- **GEFS precipitation (P32):** CHPC's proposal is in the producer handoff §0; the website's
+  comments went back through John on 5 Dec. Not to be declared until a real file arrives.
+- **LLM text on the page.** A file reached `.dev` on 5 Dec; `.com` has never had one, and
+  whether the run is now scheduled is CHPC's to say. Still open on brc-ffion #1: the
+  sensitive-groups threshold, whether Clyfar's ppb are 8-hour averages, the AQI ozone bands,
+  and the model.
+- **The keep-window (#168)** matters more now: the map files add about 66 MB a day to each box.
 - **#451** (outlook email, draft): the SMTP values in `/srv/ubair-website/.env`.
-- **Deleting the four merged branches** (`feat/weather-tabs`, `feat/snow-level-chart`,
-  `feat/gefs-band-charts`, `docs/weather-asks`): his OK by name.
+- **Deleting `docs/handoff-dec05`** (merged as #472): his OK by name. The four redesign
+  branches were deleted on 5 Dec on his OK.
 - Still his from before: the 12 Nov test outlook on `.com` (#253); Rangely on the homepage
-  map (`home: true` on `K4V0`); #311 in the GitHub UI (the ruleset API answers 422); the
-  keep-window (#168); dark mode (#355); the funders list (#291); the colour proposal on #337;
+  map (`home: true` on `K4V0`); #311 in the GitHub UI (the ruleset API answers 422); dark
+  mode (#355); the funders list (#291); the colour proposal on #337;
   Derek's name on #317 and #291; #317's press assets.
 
 ## 5. Order that matters for the producers
 
-- **The website moves first on the off-highway towns.** The side view draws every station in
-  the `us40_dense` file, in file order, as one line along US-40, on both boxes. The towns go
-  into that file only after a release that reads the route field is on basinwx.com.
-- **A long point run needs its own file name, the manifest entry and a website reader** before
-  it is sent. Until then the hourly file stays exactly as it is.
-- **A `name` for `split_mountain` ("Jensen") is safe at source at any time.** Keep the id:
-  `lookups.toml` also has a separate `jensen` waypoint, and the two must never be in the same
-  sent group.
+- **The website moves first on the off-highway towns.** A site without the `route` reader
+  draws every station in the `us40_dense` file, in file order, as one line along US-40. The
+  towns go into that file only when 2.1.0 is on basinwx.com as well as `.dev`.
+- **The 48-hour run is not scheduled until a reader ships.** The hourly file stays exactly
+  as it is.
+- Keep the id `split_mountain`: `lookups.toml` also has a separate `jensen` waypoint, and the
+  two must never be in the same sent group.
 - The five GEFS PNGs can stop once 2.1.0 is on basinwx.com, not before.
 - The GEFS charts go dark when the Clyfar job stops in spring unless the percentiles and
   member files keep coming (P4, year-round).
@@ -130,7 +151,8 @@ Three places, and no others:
   box's `.env` (prod: John, as root).
 - **A chance of rain or snow.** Nothing sent carries one: GEFS has no precipitation (P32) and
   no job fetches RRFS. One hand-run RRFS file from 21 Nov sits on `.dev`; nothing reads it.
-- **More places on the picker, and a longer town chart:** §5.
+- **A longer town chart and side view:** the reader for the 48-hour file (§4).
+- **Rain or snow in the town chart:** the town file has no precipitation type.
 - `views/forecast_data.html` has no route and no link: delete it or route it.
 - `/api/latest` answers `filename: null` for products that are not JSON (outlooks).
 - The two 2024 sample outlooks say 2025 in their text.

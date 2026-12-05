@@ -1,7 +1,7 @@
 {
-  "version": "2.6.1",
+  "version": "2.7.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-01",
+  "lastUpdated": "2026-12-05",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -493,7 +493,7 @@
           "description": "Reduced HRRR surface-layer Basin subset for weather-map rendering",
           "schedule": {
             "frequency": "45 * * * *",
-            "description": "One run an hour, the newest only, and its index (producer ask P11, declared in 2.5.0). The minute is the producer's: only the interval is judged. Until the crontab line in brc-data-ops changes (O2), runs still arrive three at a time every six hours (`45 0,6,12,18`, Mountain time), so for those hours this product reads stale on a box that runs 2.5.0.",
+            "description": "One run an hour, the newest only, and its index (producer ask P11, declared in 2.5.0, live from the send of 2026-12-05 02:45Z). The minute is the producer's: only the interval is judged. Before that send, runs arrived three at a time every six hours.",
             "timezone": "America/Denver"
           },
           "filename": {
@@ -639,9 +639,9 @@
             }
           },
           "optionalFields": {
-            "description": "Fields the weather map already knows how to draw (public/js/mapLayers.js). None was being sent on 2026-11-20. When a run carries one under this exact name, the same length as the required fields, with this unit in its `variables` entry, the map offers the layer with no website release. A field under another name, or in another unit, is ignored rather than guessed at.",
+            "description": "Fields the weather map already knows how to draw (public/js/mapLayers.js). None was being sent on 2026-11-20; the first four have been in every run since 2026-12-05 02:45Z (producer ask P12), which took a run from 1.5 MB to 2.8 MB. A field whose GRIB message is missing is left out of that run, never sent as nulls. When a run carries one under this exact name, the same length as the required fields, with this unit in its `variables` entry, the map offers the layer with no website release. A field under another name, or in another unit, is ignored rather than guessed at.",
             "fields": {
-              "wind_gust_10m_ms": { "units": "m/s", "label": "Wind gusts", "meaning": "Strongest 10 m gust in the hour ending at the valid time" },
+              "wind_gust_10m_ms": { "units": "m/s", "label": "Wind gusts", "meaning": "The 10 m gust at the valid time (HRRR GUST:surface), not the strongest of the hour before" },
               "snow_depth_mm": { "units": "Millimeters", "label": "Snow on the ground", "meaning": "Depth of snow lying on the ground, not its water equivalent" },
               "cloud_cover_pct": { "units": "percent", "label": "Cloud cover", "meaning": "Total cloud cover, 0 to 100" },
               "rh_2m_pct": { "units": "percent", "label": "Relative humidity", "meaning": "2 m relative humidity, 0 to 100" }
@@ -658,12 +658,12 @@
           "notes": [
             "`snowfall_1h_mm` is a running total of snow depth since the run began (HRRR ASNOW), not an hourly amount. Since brc-tools #77 (live 2026-11-21 04:46Z) it no longer drops to zero in hours without snow; runs made before that do. The website shows it as a total and never as a rate.",
             "`rainfall_1h_mm` is a true hourly amount.",
-            "Until brc-data-ops O2, runs reach the site three at a time every six hours, each 2.8 to 4.8 h after it starts (measured 2026-11-20 and 21). From then (P11, declared in 2.5.0): one run an hour, the newest only, about 165 min after it starts, and about 105 min once P14 picks the newest run S3 has complete. The index then lists one run, and the page's run selector offers that one.",
+            "Until 2026-12-05, runs reached the site three at a time every six hours, each 2.8 to 4.8 h after it started (measured 2026-11-20 and 21). Since the send of 02:45Z that day (P11, declared in 2.5.0): one run an hour, the newest with its last forecast hour on S3, normally the run of the hour before. The index lists that one run, and the page's run selector offers that one.",
             "`wind_u_10m_ms` and `wind_v_10m_ms` are the east and north components, relative to true north, since brc-tools #78 (live 2026-11-21 04:46Z). Checked from the files: waypoint directions stepped -7.8 degrees at that run, and the two products agree within 0.5 degrees. Earlier runs are relative to the model grid, about 8 degrees off. From 2.5.0 the file may say so itself: `variables.wind_u_10m_ms.frame` and `wind_v_10m_ms.frame` are `earth` (P26)."
           ]
         },
         "hrrr_waypoints": {
-          "description": "HRRR hourly forecast at named towns and passes along US-40, Daniels Summit to Dinosaur. Read by GET /api/weather-forecast/towns for the weather page's town table, its forecast-and-measured chart and the Basin in profile. It reached both boxes from 2026-08-27 and was read from website 1.7.6, but had no entry here until 2.3.0.",
+          "description": "HRRR hourly forecast at named towns and passes along US-40, Daniels Summit to Dinosaur, and (once sent) at towns off the highway, each marked by `route`. Read by GET /api/weather-forecast/towns for the weather page's place picker, its town chart and table, and the Basin in profile. It reached both boxes from 2026-08-27 and was read from website 1.7.6, but had no entry here until 2.3.0.",
           "schedule": {
             "frequency": "50 * * * *",
             "description": "Hourly. Measured 2026-11-20: each run lands 2 h 51 min after it starts, so 15 of its 18 forecast hours are still ahead on arrival.",
@@ -691,7 +691,7 @@
               },
               "stations": {
                 "type": "array",
-                "description": "West to east. The website draws them in this order.",
+                "description": "The points on US-40 west to east, then any off the highway. The website draws the US-40 points in this order as one line, and offers the others in the place picker only.",
                 "items": {
                   "type": "object",
                   "required": ["id", "name", "lat", "lon", "elevation_m", "forecasts"],
@@ -701,7 +701,8 @@
                     "lat": { "type": "number" },
                     "lon": { "type": "number" },
                     "elevation_m": { "type": "number" },
-                    "reference_stid": { "type": ["string", "null"], "description": "The observing station this point is paired with. The website draws that station's readings against the forecast." },
+                    "reference_stid": { "type": ["string", "null"], "description": "The observing station this point is paired with. The website draws that station's readings against the forecast. Null for a point with no station near it: the chart then shows the forecast alone." },
+                    "route": { "type": "string", "enum": ["us40", "off_highway"], "description": "Optional, from 2.7.0. `us40`: a point on the line the side view draws. `off_highway`: a town away from US-40 (Altamont, Neola, Tabiona, Bonanza), offered in the place picker and its chart but never drawn into that line. A station with no `route` is read as `us40`, as every run before the field was. A value the website does not know is treated as off the highway." },
                     "forecasts": { "type": "object", "description": "One array per variable, one value per entry of valid_times" }
                   }
                 }
@@ -719,7 +720,28 @@
           "notes": [
             "Ten of the fourteen `reference_stid` values are stations in the observation feed. COOPDSNU1 (Duchesne), LRFU1 (Little Red Fox), UTELP (East Lapoint) and SPMU1 (Split Mountain) are not, so those four towns have no readings to draw (producer ask P15).",
             "The website holds Vernal against KVEL, not the QV4 this file names, so that it agrees with the homepage's current conditions (server/observedSeries.js).",
-            "Nine of these places are also in road-forecast, paired there with different stations and heights. Agreed for the producer's next change: one point product (producer ask P13)."
+            "Nine of these places are also in road-forecast, paired there with different stations and heights. Agreed for the producer's next change: one point product (producer ask P13).",
+            "`split_mountain` is named \"Jensen\" in the file from the 01Z run of 2026-12-05 (producer ask P30); its id is unchanged, and the website shows that name for older runs too (public/js/weatherPlaces.js). `little_red_fox` is to leave the file (John, 2026-12-05); the website names no fixed number of stations.",
+            "For a point off the highway `elevation_m` is the place's own height, not the model's terrain there."
+          ]
+        },
+        "hrrr_points48": {
+          "description": "The same towns and passes as hrrr_waypoints, out to 48 hours, from the four HRRR runs a day that go that far (producer ask P13; the file name is John's, 2026-12-05). Declared in 2.7.0 so the producer can build to it. NOT YET READ: the website serves the newest hrrr_waypoints run only, so until a reader ships this file changes nothing on any page, and the producer has not scheduled it. It never replaces the hourly file, which stays exactly as it is.",
+          "schedule": {
+            "frequency": "10 2,8,14,20 * * *",
+            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Not scheduled on 2026-12-05: the producer waits for the website's reader.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_hrrr_points48_us40_dense_20261205_0000Z.json"
+          },
+          "schema": {
+            "description": "The schema of hrrr_waypoints, key for key and unit for unit, with 49 hourly steps (forecast hours 0 to 48) in place of 19. About 110 KB.",
+            "sameAs": "forecasts.products.hrrr_waypoints.schema"
+          },
+          "notes": [
+            "A long run is up to eight hours older than the newest hourly run when it is read. A page that shows both must say which hours come from which run."
           ]
         },
         "hrrr_kvel_crosswind": {
@@ -953,6 +975,7 @@
           "percentile_scenarios": 31,
           "hrrr_surface_layers": 2,
           "hrrr_waypoints": 1,
+          "hrrr_points48": 1,
           "hrrr_kvel_crosswind": 1,
           "clustering_summary": 1,
           "gefs_weather_percentiles": 1,

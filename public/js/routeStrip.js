@@ -6,12 +6,17 @@
 // It names the places weatherPlaces.js lists; the run townForecast.js loaded supplies where
 // they are. Nothing is fetched here.
 //
+// A town the run marks as off the highway (`route`) is not a dot on the road: it is a button
+// in a short row under the strip, which is hidden while the run carries no such town.
+//
 // The functions above the "drawing" line are pure and tested.
 
 import { chooseLabels, profilePoints } from './basinProfile.js';
 import { NARROW_PX } from './chartStack.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
-import { STRIP_ROWS } from './weatherPlaces.js';
+import { STRIP_ROWS, displayName, onHighway } from './weatherPlaces.js';
+
+const FEET_PER_METRE = 3.28084;
 
 // Two dots closer than this cannot both be tapped with a finger.
 export const MIN_DOT_GAP = 36;
@@ -53,8 +58,24 @@ export function stepPlace(ids, chosen, step) {
     return ids[index + step] ?? null;
 }
 
-/** "Vernal, 5,320 ft" */
-export const placeLabel = (place) => `${place.name}, ${place.elevationFt.toLocaleString('en-US')} ft`;
+/**
+ * The towns the run marks as off US-40, in the order the file lists them:
+ * `[{ id, name, elevationFt }]`, the height null when the file gives none.
+ */
+export function offHighwayPlaces(forecast) {
+    return (Array.isArray(forecast?.stations) ? forecast.stations : [])
+        .filter((station) => typeof station?.id === 'string' && typeof station?.name === 'string' && !onHighway(station))
+        .map((station) => ({
+            id: station.id,
+            name: displayName(station),
+            elevationFt: Number.isFinite(station.elevation_m) ? Math.round((station.elevation_m * FEET_PER_METRE) / 10) * 10 : null,
+        }));
+}
+
+/** "Vernal, 5,320 ft", or the name alone for a place whose height the file does not give. */
+export const placeLabel = (place) => (Number.isFinite(place.elevationFt)
+    ? `${place.name}, ${place.elevationFt.toLocaleString('en-US')} ft`
+    : place.name);
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
 
@@ -67,10 +88,29 @@ function choose(id, focus = false) {
     state.onChoose(id);
 }
 
+// The towns off the highway: one button each, the chosen one pressed.
+function drawOffHighway(off) {
+    const row = document.getElementById('route-strip-off');
+    const list = document.getElementById('route-strip-off-list');
+    if (!row || !list) return;
+    row.hidden = off.length === 0;
+    list.replaceChildren(...off.map((place) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'strip-chip';
+        button.textContent = place.name;
+        button.setAttribute('aria-pressed', String(place.id === state.chosenId));
+        button.addEventListener('click', () => choose(place.id));
+        return button;
+    }));
+}
+
 function drawFoot(places, all) {
     const name = document.getElementById('route-strip-name');
     const ids = places.map((place) => place.id);
-    const chosen = all.find((place) => place.id === state.chosenId);
+    const off = offHighwayPlaces(state.forecast);
+    drawOffHighway(off);
+    const chosen = [...all, ...off].find((place) => place.id === state.chosenId);
     if (name) name.textContent = chosen ? placeLabel(chosen) : '';
     for (const [buttonId, step] of [['route-strip-west', -1], ['route-strip-east', 1]]) {
         const button = document.getElementById(buttonId);
@@ -187,6 +227,9 @@ export function showRouteStrip(forecast, chosenId, onChoose) {
         box.replaceChildren();
         const name = document.getElementById('route-strip-name');
         if (name) name.textContent = '';
+        const off = document.getElementById('route-strip-off');
+        if (off) off.hidden = true;
+        document.getElementById('route-strip-off-list')?.replaceChildren();
         for (const buttonId of ['route-strip-west', 'route-strip-east']) {
             const button = document.getElementById(buttonId);
             if (button) button.disabled = true;

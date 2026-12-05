@@ -49,8 +49,12 @@ GEFS charts (in place of the producer's images) came in 2.1.0.
 
 - **Pick a place on the strip:** nine towns and passes along US-40 as dots on a small sketch
   of the road, west to east, each at its own height. Tap a dot, or step **West** or **East**.
-  Vernal shows first. The point the model file calls Split Mountain (after the weather station
-  beside it) is at Jensen, and is called Jensen here.
+  Vernal shows first. The point at Jensen was named Split Mountain in the file until 5 Dec
+  2026, after the weather station beside it; it is called Jensen here whatever the file says.
+- **Towns off US-40** get a row of buttons under the strip ("Off US-40"), one for each town
+  the file marks with `route: "off_highway"`. The row is hidden while the file carries none,
+  as it does today. Such a town has its chart and its table like any other, but it is never
+  drawn into the side view, which is a line along the highway.
 - The sentence under the strip sums the hours up: the low and high, the strongest wind, and
   how many hours have precipitation.
 - **The chart is three panels on one time axis:** temperature, wind and precipitation. Point
@@ -66,8 +70,8 @@ GEFS charts (in place of the producer's images) came in 2.1.0.
     inch of water is very roughly ten inches of snow. This file does not say rain or snow.
 - **Show the numbers** opens the same hours as a table, and the hours already past beside what
   was measured. A value the model file does not carry shows as `--`.
-  - Ten of the fourteen places have a station in our feed. The other four show the line and
-    say there is nothing to hold it against. No dot is ever made up.
+  - Most places have a station in our feed. One that does not (the towns off US-40 among
+    them) shows the line and says there is nothing to hold it against. No dot is ever made up.
   - Vernal is held against Vernal Regional Airport, the station the homepage shows.
   - Dinosaur's model point is in Colorado, 0.4 km from the climate station `DNOC2`. Our feed
     does not carry that station yet (Synoptic refuses the token Colorado), so the town is held
@@ -86,7 +90,7 @@ the hours. The place chosen on the strip is ringed.
   what one is).
 - Three slanted strokes over a dot mean precipitation in that hour. This file does not say
   rain or snow; the next part of the page does.
-- **The ground is a sketch:** the fourteen places' own heights joined by straight lines. It is
+- **The ground is a sketch:** the places' own heights joined by straight lines. It is
   not a survey of the road, and the page says so.
 - Not every place has room for its name. Point at a dot, or tap it, for any of them.
 
@@ -117,10 +121,11 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
 - **The colours are bands, like a contour map:** every 5 °F for temperature, with a thin line
   along each band edge. Blue is colder than freezing, red is warmer, and the pale grey band
   holds 32 °F. The model's points are about 6 km apart, so nothing narrower than that shows.
-- **The buttons are what the run can show:** Temperature, Wind, Rain and Snow. Temperature
-  and Rain have a second row for their kinds: now, feels like (wind chill), below freezing,
-  the coldest and the warmest hour between now and the end of the run; rain in the hour, and a
-  total. The note under the buttons says how each is worked out. All of it is worked out in
+- **The buttons are what the run can show:** Temperature, Wind, Rain, Snow and Sky. Most
+  have a second row for their kinds: temperature now, feels like (wind chill), below freezing,
+  the coldest and the warmest hour between now and the end of the run; sustained wind and
+  gusts (the gust at that time, not the strongest of the hour before); rain in the hour and a
+  total; snow since the run began and snow on the ground; cloud cover and humidity. The note under the buttons says how each is worked out. All of it is worked out in
   your browser from the one file already downloaded.
 - **The Forecasters view adds a "Model run" picker** for the two runs before the newest. On
   Industry the map always shows the newest.
@@ -162,8 +167,8 @@ Where the runs agree the forecast is firm; where they spread it is not.
 | Piece | File | Job |
 |---|---|---|
 | The three views | `public/js/weatherViews.js` | `viewFromSearch`, `searchWith`, `sectionVisible` (pure, tested); shows the sections whose `data-views` names the view, keeps `?view=` and `?place=` in the address, and tells the LLM block which tier to show |
-| Place names | `public/js/weatherPlaces.js` | What a point is called here (`DISPLAY_NAMES`) and which points the picker offers (`STRIP_ROWS`). Pure, tested |
-| Place picker | `public/js/routeStrip.js` | `stripPlaces`, `stripLayout`, `stepPlace` (pure, tested) and the SVG |
+| Place names and routes | `public/js/weatherPlaces.js` | What a point is called here (`DISPLAY_NAMES`), which route it is on (`routeOf`, `onHighway`) and which points the strip offers (`STRIP_ROWS`). Pure, tested |
+| Place picker | `public/js/routeStrip.js` | `stripPlaces`, `stripLayout`, `stepPlace`, `offHighwayPlaces` (pure, tested), the SVG and the row of off-highway buttons |
 | Hazards pane | `public/js/weatherHazards.js` | `alertsView`, `alertTexts`, `precipTable` (pure, tested) and the drawing |
 | Town forecasts | `public/js/townForecast.js` | `townList`, `chosenPlace`, `townHours`, `townSummary` (pure, tested) and the drawing. Converts with `public/js/met.js`. Hands the run it loaded to the three drawings below |
 | Town chart | `public/js/townChart.js` | `chartSeries`, `stackHours`, `stackSentence`, `comparisonRows`, `verdictSentence` (pure, tested) and the three panels |
@@ -188,8 +193,12 @@ Where the runs agree the forecast is firm; where they spread it is not.
 
 - **The server does no more than before for the map.** Every layer, the banded picture and the
   value under the pointer are worked out in the browser from the run it already fetched. That
-  run is 1.5 MB on disk and about 145 kB on the wire; gzipping it takes the box about 95 ms of
-  CPU on a first load, and a repeat visit revalidates and is sent nothing.
+  run is 2.8 MB on disk and about 245 kB on the wire since it gained four fields on 5 Dec 2026
+  (it was 1.5 MB and 145 kB); gzipping it takes about 115 ms of CPU on a first load, and a
+  repeat visit revalidates and is sent nothing.
+- **Disk:** a run now arrives every hour, so the map files add about 66 MB a day to each box
+  (24 runs of 2.8 MB), where they added about 18 MB (12 runs of 1.5 MB). Nothing prunes them:
+  the keep-window is issue #168.
 - **In the browser** (measured on the dev box, 20 Nov 2026): parsing the run 16 ms; every
   derived layer for all 19 hours 26 ms; one picture of the field about 30 ms. That is lighter
   than the 1,368 markers the map drew before 1.7.7.
@@ -222,9 +231,10 @@ Where the runs agree the forecast is firm; where they spread it is not.
 
 **Adding a map layer.** Add one entry to `MAP_LAYERS` in `mapLayers.js`: the fields it needs
 (each with the `met.js` converter that must know its unit), a scale, and a `values` function.
-A layer appears only when the run carries its fields, so entries for fields CHPC has not sent
-yet are safe: gusts, snow on the ground, cloud cover and humidity are already listed, under
-the names pinned in `DATA_MANIFEST.json`, and will show the day the field arrives. A new
+A layer appears only when the run carries its fields, so an entry for a field CHPC has not
+sent yet is safe. Gusts, snow on the ground, cloud cover and humidity were written that way,
+under the names pinned in `DATA_MANIFEST.json`, and showed with no release the day the fields
+arrived (5 Dec 2026). A new
 colour ramp is five `--scale-<name>-N` tokens in `theme/tokens.css`, lightest first.
 
 **A derived layer must use a standard formula and say so** in its `note`, which the page shows
@@ -232,8 +242,7 @@ under the picker. Wind chill is the National Weather Service's and returns nothi
 range; a total is a plain sum of amounts that are truly hourly. Nothing is derived from the
 snow field, which is a running total with gaps.
 
-**Nothing loads before it is wanted.** The map's model run is 1.5 MB (about 150 kB gzipped
-since 1.7.6): it is fetched when the reader scrolls near the map (`whenNear`, an
+**Nothing loads before it is wanted.** The map's model run is 2.8 MB (about 245 kB gzipped): it is fetched when the reader scrolls near the map (`whenNear`, an
 `IntersectionObserver`), which can only happen on the Industry and Forecasters views. The
 GEFS charts ask for their data the same way.
 
@@ -242,9 +251,11 @@ GEFS charts ask for their data the same way.
 Public view. A section on two views is one element. Do not put `data-views` on an element
 whose own script also sets `hidden`; wrap it instead.
 
-**Adding a place to the picker.** Add its id to `STRIP_ROWS` in `weatherPlaces.js`. It shows
-once the town file carries a station with that id. Towns off US-40 would be a second row,
-once the producers add them to the town file.
+**Adding a place to the picker.** For a place on US-40, add its id to `STRIP_ROWS` in
+`weatherPlaces.js`; it shows once the town file carries a station with that id. A town off
+the highway needs no change here: the picker offers every station whose `route` is not
+`us40` (`offHighwayPlaces` in `routeStrip.js`), and `profilePoints` in `basinProfile.js`
+keeps it out of the side view. A station with no `route` is read as on the highway.
 
 **For a wall screen,** `?kiosk=1` on the address opens the Industry view (where the map is) and
 starts the map playing by itself, one hour every five seconds, once it has been scrolled to.
@@ -300,11 +311,12 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
   wording for the view. The first file arrived on 1 Dec 2026; it is not yet sent on a schedule.
 - **A chance of snow or rain** from the ensemble: the GEFS files carry no precipitation and no
   threshold probabilities (a producer ask). **GEFS charts outside the winter** wait on P4.
-- **Towns off US-40** (Altamont, Neola, Tabiona, Bonanza): wait on the producers adding them to the town file.
+- **Towns off US-40** (Altamont, Neola, Tabiona, Bonanza): the page reads them (the `route`
+  field). The producers send them once this release is on both boxes.
 - **Colour for the worse hours on the charts:** not decided. No chart carries a threshold.
-- **Gusts, snow on the ground, cloud and humidity on the map:** the layers are written and
-  wait for the fields (producer ask P12). Precipitation type on the map needs a layer too.
-- **"Tomorrow"** in the town views: needs the 48-hour point forecast (P13).
+- **Precipitation type on the map:** needs the field and a layer.
+- **"Tomorrow"** in the town views: needs a reader for the 48-hour point file the producers
+  have ready (`forecast_hrrr_points48_us40_dense_*`, P13).
 
 ## Related issues
 

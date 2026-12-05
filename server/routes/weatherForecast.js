@@ -8,7 +8,7 @@ import { getUploadIndex } from '../uploadIndex.js';
 
 // Data for the weather forecast page that the browser should not have to hunt for.
 //
-//   GET /api/weather-forecast/towns      the newest HRRR waypoints run (14 towns and passes)
+//   GET /api/weather-forecast/towns      the newest HRRR waypoints run (towns and passes)
 //   GET /api/weather-forecast/precip     snow, rain or dry by elevation band, hour by hour
 //   GET /api/weather-forecast/observed   what each town's paired station has measured since
 //                                        that run began, to draw against its forecast
