@@ -1,9 +1,10 @@
 // The places the weather page names, and what it calls them.
 //
-// The town forecast file lists fourteen points along US-40, some named after the weather
-// station beside them rather than the town a reader knows. This module holds the page's own
-// answers: what a point is called here, and which points the place picker offers. The side
-// view still draws every point in the file.
+// The town forecast file lists points along US-40, some named after the weather station beside
+// them rather than the town a reader knows, and (once the producer sends them) towns off the
+// highway. This module holds the page's own answers: what a point is called here, which route
+// it is on, and which points the place picker offers. The side view draws every point on the
+// highway and no other.
 //
 // Pure: nothing here touches the page.
 
@@ -18,10 +19,25 @@ export function displayName(station) {
     return own ?? String(station?.name ?? '');
 }
 
+/** The value of a station's `route` for a point on the line the side view draws. */
+export const ROUTE_US40 = 'us40';
+
 /**
- * The rows of the place picker. One today: the places along US-40, by the ids the file uses.
- * A row lists every id a place may arrive under, so a rename at the producer (split_mountain
- * to jensen) needs no change here. Towns off the highway would be a second row.
+ * The route a point is on, as the file states it in `route`. A point that states none is on
+ * US-40: every run made before the field existed was the highway and nothing else.
+ */
+export function routeOf(station) {
+    return typeof station?.route === 'string' && station.route !== '' ? station.route : ROUTE_US40;
+}
+
+/** Whether a point belongs on the line along US-40. Any other route, known or not, does not. */
+export const onHighway = (station) => routeOf(station) === ROUTE_US40;
+
+/**
+ * The rows of the place picker's strip. One: the places along US-40, by the ids the file
+ * uses. A row lists every id a place may arrive under, so a rename at the producer
+ * (split_mountain to jensen) needs no change here. Towns off the highway are not listed
+ * here: the picker offers every one the file marks with another route (routeStrip.js).
  */
 export const STRIP_ROWS = Object.freeze([
     Object.freeze({

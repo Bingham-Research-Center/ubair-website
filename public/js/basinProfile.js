@@ -1,10 +1,10 @@
-// "Across the Basin" on /forecast_weather: the 14 towns and passes of the HRRR waypoints run
-// drawn in profile along US-40, from Daniels Summit in the west to Dinosaur in the east, each
+// "Across the Basin" on /forecast_weather: the towns and passes of the HRRR waypoints run that
+// lie on US-40, drawn in profile, from Daniels Summit in the west to Dinosaur in the east, each
 // coloured by its forecast temperature, so a reader can compare the floor with the passes by eye.
 // The place chosen in the picker above (routeStrip.js) is ringed.
 //
 // It is the same run the town table reads (townForecast.js hands it over), so nothing more is
-// fetched. The ground is drawn from the 14 points' own heights, joined by straight lines: a
+// fetched. The ground is drawn from the points' own heights, joined by straight lines: a
 // sketch of the road's profile, and it says so.
 //
 // The functions above the "drawing" line are pure and tested.
@@ -15,7 +15,7 @@ import { toFahrenheit, toMillimetres, toMph } from './met.js';
 import { firstHourFromNow, mountainTime } from './mountainTime.js';
 import { drawAtWidth, linear, svg, svgText, ticksBetween } from './svgKit.js';
 import { bandRgb, cssRgb } from './themeColours.js';
-import { displayName } from './weatherPlaces.js';
+import { displayName, onHighway } from './weatherPlaces.js';
 
 const FEET_PER_METRE = 3.28084;
 const MM_PER_INCH = 25.4;
@@ -32,14 +32,15 @@ function milesBetween(a, b) {
 }
 
 /**
- * The places in the run, west to east as the file lists them, with how far along the line
- * each one is: `[{ id, name, elevationFt, miles }]`. Distance is point to point in a straight
- * line, so a little shorter than the road.
+ * The places along US-40 in the run, west to east as the file lists them, with how far along
+ * the line each one is: `[{ id, name, elevationFt, miles }]`. Distance is point to point in a
+ * straight line, so a little shorter than the road. A town the file marks as off the highway
+ * (`route`, weatherPlaces.js) is left out: it is not on this line.
  */
 export function profilePoints(forecast) {
     const stations = (Array.isArray(forecast?.stations) ? forecast.stations : []).filter((station) =>
         typeof station?.id === 'string' && typeof station?.name === 'string'
-        && [station.lat, station.lon, station.elevation_m].every(Number.isFinite));
+        && [station.lat, station.lon, station.elevation_m].every(Number.isFinite) && onHighway(station));
     let miles = 0;
     return stations.map((station, i) => {
         if (i > 0) miles += milesBetween(stations[i - 1], station);
@@ -92,7 +93,7 @@ export function profileSummary(points, hour) {
         : `Coldest: ${say(coldest)}. Warmest: ${say(warmest)}.`;
 }
 
-// The names that get a label first when there is not room for all fourteen.
+// The names that get a label first when there is not room for them all.
 const LABEL_ORDER = ['vernal', 'daniels_summit', 'roosevelt', 'dinosaur', 'duchesne', 'myton', 'strawberry', 'fruitland',
     'fort_duchesne', 'starvation', 'split_mountain', 'asphalt_ridge', 'east_lapoint', 'little_red_fox'];
 
@@ -165,7 +166,7 @@ function draw(width) {
         );
     }
 
-    // The ground: the fourteen heights joined up, filled down to the baseline.
+    // The ground: the heights joined up, filled down to the baseline.
     const outline = points.map((point) => `${xs[point.id].toFixed(1)},${y(point.elevationFt).toFixed(1)}`).join(' ');
     chart.append(svg('polygon', { class: 'profile-ground', points: `${pad.left},${base} ${outline} ${width - pad.right},${base}` }));
     chart.append(svg('line', { class: 'chart-axis', x1: pad.left, x2: width - pad.right, y1: base, y2: base }));

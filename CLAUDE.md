@@ -116,14 +116,14 @@ primary, the rest best-effort mirrors); files are served at `/api/static/*`.
   JRL's choice.
 - **Check the payload, not the manifest, before relying on a variable.** The manifest declares
   `relative_humidity`, yet no observation file has it: derive it with `met.js`. As delivered
-  (checked 21 Nov and 1 Dec 2026; `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0):
+  (checked 21 Nov, 1 Dec and 5 Dec 2026; `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0):
   - `visibility` is **in statute miles**, the one variable not in SI. A `wind_gust` row can be
     hours older than the station's other rows (sent only while gusting): read its `date_time`.
   - HRRR `wind_u/v` and the waypoint directions are relative to true north. Older runs are
     relative to the model grid, about 7.5° off, and no file says which.
   - Surface layers: `snowfall_1h_mm` is a running total of snow depth since the run began
     (`runningTotalForHour` in `public/js/hrrrFields.js` guards older runs); `rainfall_1h_mm`
-    is hourly.
+    is hourly; `wind_gust_10m_ms` is the gust at the valid time, not the hour's strongest.
   - `road-forecast` `precip_1hr` is hourly in runs since 21 Nov 2026 and a running total in
     every older file, so never sum or threshold it across that date. `/roads` reads it as
     hourly. The homepage precip tile and the weather page's elevation table show `precip_type`
@@ -133,9 +133,11 @@ primary, the rest best-effort mirrors); files are served at `/api/static/*`.
   states**, and say so on the page (`public/js/mapLayers.js`: wind chill, totals, extremes).
   Anything that needs a field we are not sent belongs at CHPC. JRL asks what a feature costs
   the box before agreeing to it: measure, and put the numbers in the feature page.
-- **Two HRRR point files overlap and are not blended:** waypoints (14 towns, 18 h) feed the
-  town views; `road-forecast` (17 points, 12 h) feeds `/roads`, the snow line and the homepage
-  tiles. Nine towns are in both, with different heights (ask P13).
+- **Two HRRR point files overlap and are not blended:** waypoints (towns along US-40, 18 h)
+  feed the town views; `road-forecast` (17 points, 12 h) feeds `/roads`, the snow line and the
+  homepage tiles. Nine towns are in both, with different heights (ask P13). A waypoint may
+  carry `route`: only `us40`, or none, is drawn into the side view's line along the highway
+  (`public/js/weatherPlaces.js`).
 - **Never invent data.** A failed or missing fetch shows nothing, or says it is unavailable; it
   never falls back to a plausible value. That includes "none": a failed alerts fetch is
   `unavailable`, not an empty list. The homepage once said "No significant snow expected" for

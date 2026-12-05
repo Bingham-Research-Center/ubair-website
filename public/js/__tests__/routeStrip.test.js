@@ -1,9 +1,10 @@
 import fs from 'fs';
 import { profilePoints } from '../basinProfile.js';
-import { MIN_DOT_GAP, placeLabel, stepPlace, stripLayout, stripPlaces } from '../routeStrip.js';
+import { MIN_DOT_GAP, offHighwayPlaces, placeLabel, stepPlace, stripLayout, stripPlaces } from '../routeStrip.js';
 import { STRIP_ROWS } from '../weatherPlaces.js';
 
-// The place picker: nine of the run's fourteen points as dots along US-40.
+// The place picker: nine of the run's points as dots along US-40, and a button for each town
+// the run marks as off the highway.
 // The stations are the real ones of the 19Z run of 4 Dec 2026 (id, name, lat, lon, metres).
 
 const STATIONS = [
@@ -33,6 +34,59 @@ describe('stripPlaces', () => {
     test('says where a place is and how high', () => {
         expect(placeLabel(PLACES.find((place) => place.id === 'vernal'))).toBe('Vernal, 5,320 ft');
         expect(placeLabel(PLACES.find((place) => place.id === 'split_mountain'))).toBe('Jensen, 4,840 ft');
+    });
+});
+
+// The four towns the producer is to add (CHPC, 5 Dec 2026): last in the file, marked with
+// `route`, with the place's own height and no station.
+const OFF_HIGHWAY = [
+    ['altamont', 'Altamont', 40.3594, -110.28627, 1946], ['neola', 'Neola', 40.43329, -110.02988, 1836],
+    ['tabiona', 'Tabiona', 40.35444, -110.71008, 1989], ['bonanza', 'Bonanza', 40.017, -109.179, 1596],
+].map(([id, name, lat, lon, elevation_m]) => ({ id, name, lat, lon, elevation_m, reference_stid: null, route: 'off_highway' }));
+const WITH_ROUTES = { stations: [...STATIONS.map((station) => ({ ...station, route: 'us40' })), ...OFF_HIGHWAY] };
+
+describe('towns off the highway', () => {
+    test('a run that marks no route has none: every run before the field was the highway', () => {
+        expect(offHighwayPlaces({ stations: STATIONS })).toEqual([]);
+        expect(offHighwayPlaces(null)).toEqual([]);
+    });
+
+    test('they are offered in the order the file lists them, each with its height', () => {
+        expect(offHighwayPlaces(WITH_ROUTES)).toEqual([
+            { id: 'altamont', name: 'Altamont', elevationFt: 6380 }, { id: 'neola', name: 'Neola', elevationFt: 6020 },
+            { id: 'tabiona', name: 'Tabiona', elevationFt: 6530 }, { id: 'bonanza', name: 'Bonanza', elevationFt: 5240 },
+        ]);
+    });
+
+    test('the dots along the road are the same with them in the file as without', () => {
+        expect(stripPlaces(profilePoints(WITH_ROUTES), STRIP_ROWS[0])).toEqual(PLACES);
+    });
+
+    test('a route the site does not know is off the highway too, never a dot on the road', () => {
+        const odd = { stations: [...STATIONS, { ...OFF_HIGHWAY[0], route: 'us191' }] };
+        expect(offHighwayPlaces(odd).map((place) => place.id)).toEqual(['altamont']);
+        expect(profilePoints(odd)).toHaveLength(STATIONS.length);
+    });
+
+    test('a town with no height in the file is named without one', () => {
+        const [town] = offHighwayPlaces({ stations: [{ id: 'neola', name: 'Neola', route: 'off_highway' }] });
+        expect(town).toEqual({ id: 'neola', name: 'Neola', elevationFt: null });
+        expect(placeLabel(town)).toBe('Neola');
+    });
+});
+
+describe('a run without Little Red Fox', () => {
+    // The producer drops it from the file (John, 5 Dec 2026): thirteen points, Duchesne then Myton.
+    const thirteen = { stations: STATIONS.filter((station) => station.id !== 'little_red_fox') };
+
+    test('the picker offers the same nine places', () => {
+        expect(stripPlaces(profilePoints(thirteen), STRIP_ROWS[0]).map((place) => place.id)).toEqual(PLACES.map((place) => place.id));
+    });
+
+    test('the line along the road runs straight from Duchesne to Myton', () => {
+        const ids = profilePoints(thirteen).map((point) => point.id);
+        expect(ids).toHaveLength(13);
+        expect(ids[ids.indexOf('duchesne') + 1]).toBe('myton');
     });
 });
 

@@ -2,7 +2,7 @@ import fs from 'fs';
 import { chooseLabels, pointSentence, profileHour, profilePoints, profileSummary, tempBand } from '../basinProfile.js';
 
 // "Across the Basin": the HRRR waypoints run in profile along US-40. The fixture is the real
-// 02Z run of 20 Nov 2026, cut down to four of its fourteen places.
+// 02Z run of 20 Nov 2026, cut down to four of its places.
 
 const RUN = JSON.parse(fs.readFileSync(new URL('./fixtures/hrrr_waypoints_20261120_0200Z.json', import.meta.url), 'utf8'));
 const fToC = (f) => ((f - 32) * 5) / 9;
@@ -34,6 +34,13 @@ describe('profilePoints', () => {
         expect(profilePoints({ stations: [{ id: 'a', name: 'A', lat: 40, lon: -110 }, { id: 'b', name: 'B', lat: 40, lon: -110, elevation_m: 1500 }] }))
             .toEqual([{ id: 'b', name: 'B', elevationFt: 4920, miles: 0 }]);
         expect(profilePoints(null)).toEqual([]);
+    });
+
+    test('a town the file marks as off the highway is not drawn into the line, wherever it sits in the file', () => {
+        const altamont = { id: 'altamont', name: 'Altamont', lat: 40.3594, lon: -110.28627, elevation_m: 1946, route: 'off_highway' };
+        const marked = RUN.stations.map((station) => ({ ...station, route: 'us40' }));
+        expect(profilePoints({ ...RUN, stations: [...marked, altamont] })).toEqual(points);
+        expect(profilePoints({ ...RUN, stations: [marked[0], altamont, ...marked.slice(1)] })).toEqual(points);
     });
 });
 

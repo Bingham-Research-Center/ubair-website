@@ -87,6 +87,12 @@ describe('chosenPlace', () => {
         expect(chosenPlace('', towns)).toBe('vernal');
     });
 
+    test('a town off the highway, once the run carries it', () => {
+        const withAltamont = [...towns, { id: 'altamont', name: 'Altamont', elevationFt: 6380 }];
+        expect(chosenPlace('altamont', withAltamont)).toBe('altamont');
+        expect(chosenPlace(null, withAltamont)).toBe('vernal');
+    });
+
     test('Jensen from the address, whichever id the run uses for it', () => {
         expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'split_mountain' }])).toBe('split_mountain');
         expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'jensen' }])).toBe('jensen');
