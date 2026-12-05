@@ -1,6 +1,7 @@
 import fs from 'fs';
 import {
     DEFAULT_LAYER,
+    LAYER_GROUPS,
     MAP_LAYERS,
     SCALES,
     availableLayers,
@@ -10,6 +11,7 @@ import {
     formatValue,
     layerAvailable,
     layerByKey,
+    layerGroups,
     legendBands,
     rampColour,
     rasterise,
@@ -107,10 +109,17 @@ describe('scales', () => {
         expect(bandLabel(scale, bandIndex(scale, -7))).toBe('−10 to −5 °F');
         expect(bandLabel(scale, bandIndex(scale, 32))).toBe('30 to 35 °F');
         expect(bandLabel(scale, scale.edges.length)).toBe('100 °F or more');
-        expect(bandLabel(SCALES.rainRate, 2)).toBe('0.05 to 0.1 in/hr');
+        expect(bandLabel(SCALES.rainRate, 2)).toBe('0.05 to 0.1 in/hr (1.3 to 2.5 mm/hr)');
         expect(formatValue(scale, -3.4)).toBe('−3 °F');
-        expect(formatValue(SCALES.rainRate, 0.123)).toBe('0.12 in/hr');
+        expect(formatValue(SCALES.rainRate, 0.123)).toBe('0.12 in/hr (3.1 mm/hr)');
         expect(formatValue(scale, NaN)).toBe('--');
+        // Rain and snow: inches first, the metric amount in brackets, one decimal at most for snow.
+        expect(bandLabel(SCALES.snowDepth, 2)).toBe('3 to 6 in (7.6 to 15.2 cm)');
+        expect(bandLabel(SCALES.snowDepth, SCALES.snowDepth.edges.length)).toBe('48 in or more (121.9 cm or more)');
+        expect(bandLabel(SCALES.rainTotal, 1)).toBe('0.01 to 0.1 in (0.3 to 2.5 mm)');
+        expect(formatValue(SCALES.snowDepth, 4.63)).toBe('4.6 in (11.8 cm)');
+        expect(formatValue(SCALES.snowTotal, 12)).toBe('12 in (30.5 cm)');
+        expect(formatValue(SCALES.wind, 12.4)).toBe('12 mph');
     });
 
     test('the legend lists only the bands the field reaches, highest first', () => {
@@ -132,6 +141,42 @@ describe('scales', () => {
         expect(rampColour(steps, 7)).toEqual([200, 100, 20]);
         expect(rampColour([[9, 8, 7]], 0.3)).toEqual([9, 8, 7]);
         expect(rampColour([], 0.3)).toBeNull();
+    });
+});
+
+describe('the picker\'s buttons', () => {
+    test('today\'s run gives four buttons: temperature, wind, rain, snow', () => {
+        const groups = layerGroups(availableLayers(run()));
+        expect(groups.map((group) => group.label)).toEqual(['Temperature', 'Wind', 'Rain', 'Snow']);
+        expect(groups.map((group) => group.layers.map((layer) => layer.key))).toEqual([
+            ['temperature', 'feels_like', 'below_freezing', 'coldest', 'warmest'],
+            ['wind_speed'],
+            ['rain_rate', 'rain_total'],
+            ['snowfall_1h_mm'],
+        ]);
+    });
+
+    test('under a button, each layer has a short name of its own', () => {
+        for (const group of layerGroups(MAP_LAYERS)) {
+            const names = group.layers.map((layer) => layer.short);
+            expect(names.every((name) => typeof name === 'string' && name.length > 0 && name.length <= 20)).toBe(true);
+            expect(new Set(names).size).toBe(names.length);
+        }
+        expect(layerByKey('temperature').short).toBe('Now');
+    });
+
+    test('every layer sits under a button, and the default layer is the first button\'s first', () => {
+        const keys = LAYER_GROUPS.map((group) => group.key);
+        for (const layer of MAP_LAYERS) expect(keys).toContain(layer.group);
+        expect(layerGroups(MAP_LAYERS).flatMap((group) => group.layers)).toHaveLength(MAP_LAYERS.length);
+        expect(layerGroups(MAP_LAYERS)[0].layers[0].key).toBe(DEFAULT_LAYER);
+    });
+
+    test('a button whose layers the run cannot draw is not there; nor is one for no layers at all', () => {
+        // Cloud and humidity wait on fields the producer does not send yet (ask P12).
+        expect(layerGroups(availableLayers(run())).map((group) => group.key)).not.toContain('sky');
+        expect(layerGroups(MAP_LAYERS).map((group) => group.key)).toContain('sky');
+        expect(layerGroups([])).toEqual([]);
     });
 });
 

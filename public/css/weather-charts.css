@@ -1,5 +1,5 @@
-/* The drawn views on /forecast_weather: forecast and measured for a town, the Basin in profile
-   along US-40, and where rain turns to snow.
+/* The drawn views on /forecast_weather: a town hour by hour, the Basin in profile along US-40,
+   and the snow level.
 
    They are plain SVG and one table, coloured here from the theme tokens. Ink (text, axes,
    gridlines) is the page's text colours; a mark's colour is a data token: --color-accent for
@@ -9,14 +9,16 @@
    Tokens only: this file's style-ratchet ceiling is zero. */
 
 .basin-profile,
-.snow-hillside {
+.snow-level,
+.gefs-charts {
     margin-bottom: 2rem;
     padding: 1.5rem;
     --pane-tab-inset: 1.5rem;
 }
 
 .basin-profile .section-header,
-.snow-hillside .section-header {
+.snow-level .section-header,
+.gefs-charts .section-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -26,7 +28,8 @@
 }
 
 .basin-profile h2,
-.snow-hillside h2 {
+.snow-level h2,
+.gefs-charts h2 {
     margin: 0;
     color: var(--color-text);
     font-size: 1.35rem;
@@ -40,7 +43,7 @@
     min-height: 32rem;
 }
 
-.snow-hillside {
+.snow-level {
     min-height: 34rem;
 }
 
@@ -112,6 +115,13 @@
     stroke-dasharray: 3 3;
 }
 
+/* Where one model run gives way to another. */
+.chart-seam {
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 1 4;
+}
+
 .chart-cursor {
     stroke: var(--color-text);
     stroke-width: 1;
@@ -130,9 +140,43 @@
     margin: 1.25rem 0 1.5rem;
 }
 
-/* Holds its height while the run loads, so the table below does not jump. */
+/* Holds its height while the run loads, so what is below does not jump. */
 .town-chart {
-    min-height: 15rem;
+    min-height: 27rem;
+}
+
+/* Each panel of the stack is titled in the gap above it. */
+.chart-panel-title {
+    fill: var(--color-text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.03rem;
+    text-transform: uppercase;
+}
+
+/* A finger moving across the chart reads the hours; moving down it still scrolls the page. */
+.chart-stack-hit {
+    touch-action: pan-y;
+}
+
+/* Under the wind line: the same colour, mostly see-through. */
+.town-chart-area {
+    fill: var(--color-accent);
+    fill-opacity: 0.12;
+    stroke: none;
+}
+
+.town-chart-arrow {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Precipitation of a kind the run does not state: ink, as on the side view, not a --precip-* colour. */
+.town-chart-bar {
+    fill: var(--color-neutral);
 }
 
 .town-chart-line {
@@ -190,6 +234,30 @@
     background: var(--color-text);
 }
 
+/* An arrow like the ones under the wind line: a shaft with a head, pointing right. */
+.chart-key-arrow {
+    position: relative;
+    width: 0.9rem;
+    height: 0;
+    border-top: 1.5px solid var(--color-text);
+}
+
+.chart-key-arrow::after {
+    content: "";
+    position: absolute;
+    top: -0.28rem;
+    right: 0;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-top: 1.5px solid var(--color-text);
+    border-right: 1.5px solid var(--color-text);
+    transform: rotate(45deg);
+}
+
+.chart-table-past {
+    margin-top: 1rem;
+}
+
 .chart-table {
     margin-top: 0.75rem;
 }
@@ -231,6 +299,13 @@
 .profile-point {
     cursor: pointer;
     outline: none;
+}
+
+/* The place chosen in the picker. */
+.profile-ring {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 2;
 }
 
 .profile-point:hover .profile-dot,
@@ -279,7 +354,132 @@
     letter-spacing: 0.1rem;
 }
 
-/* ── Where rain turns to snow ────────────────────────────────────────────────────────── */
+/* ── The GEFS ensemble ───────────────────────────────────────────────────────────────── */
+
+.gefs-chart svg {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+}
+
+/* The range of the model runs: the forecast colour, mostly see-through, under the median line. */
+.gefs-band {
+    fill: var(--color-accent);
+    fill-opacity: 0.2;
+    stroke: none;
+}
+
+/* One model run: thin and faint, so thirty-one of them read as a spread, not as thirty-one lines. */
+.gefs-member {
+    fill: none;
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-opacity: 0.3;
+    stroke-linejoin: round;
+}
+
+.gefs-key-band {
+    position: relative;
+    width: 1.5rem;
+    height: 0.7rem;
+}
+
+.gefs-key-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-accent);
+    opacity: 0.2;
+}
+
+.gefs-key-member {
+    width: 1.5rem;
+    height: 0;
+    border-top: 1px solid var(--color-text-muted);
+    opacity: 0.6;
+}
+
+/* ── Snow level, hour by hour ────────────────────────────────────────────────────────── */
+
+/* Holds its height while the forecast loads. */
+.snow-level-chart {
+    min-height: 21rem;
+}
+
+.snow-level-chart svg {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+}
+
+/* Between the lowest and highest point of each kind: its --precip-* colour, mostly see-through,
+   so the marks on it and the band across it stay readable. */
+.snow-level-snow {
+    fill: var(--precip-snow);
+    fill-opacity: 0.16;
+}
+
+.snow-level-rain {
+    fill: var(--precip-rain);
+    fill-opacity: 0.16;
+}
+
+/* Where rain turns to snow: ink, not a precipitation colour, because it is neither. */
+.snow-level-band {
+    fill: var(--color-neutral-soft);
+    fill-opacity: 0.45;
+    stroke: var(--color-text-muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 2;
+}
+
+
+.snow-level-mark,
+.snow-level-key {
+    stroke: var(--color-surface);
+    stroke-width: 1;
+}
+
+.snow-level-mark[data-type="snow"] {
+    fill: var(--precip-snow);
+}
+
+.snow-level-mark[data-type="rain"] {
+    fill: var(--precip-rain);
+}
+
+.snow-level-mark[data-type="mix"] {
+    fill: var(--precip-mix);
+}
+
+.snow-level-legend {
+    margin-top: 0.5rem;
+}
+
+.snow-level-key {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+}
+
+.snow-level-key[data-type="snow"] {
+    background: var(--precip-snow);
+}
+
+.snow-level-key[data-type="rain"] {
+    background: var(--precip-rain);
+}
+
+.snow-level-key[data-type="mix"] {
+    background: var(--precip-mix);
+}
+
+.snow-level-key-band {
+    width: 1.1rem;
+    height: 0.7rem;
+    border: 1px dashed var(--color-text-muted);
+    background: var(--color-neutral-faint);
+}
 
 .hillside-wrap {
     margin-top: 0.75rem;
@@ -313,19 +513,6 @@
 
 .hillside .hillside-place {
     font-weight: 500;
-}
-
-/* The step of the hillside: a block that reaches further right the higher the point is, so
-   the left edge of the table is the slope in profile. --slope is 0 at the lowest point and 1
-   at the highest, set by snowLine.js. */
-.hillside-step {
-    display: inline-block;
-    width: calc(0.75rem + var(--slope, 0) * 7rem);
-    height: 1.35rem;
-    margin-right: 0.6rem;
-    border-right: 2px solid var(--color-neutral-soft);
-    background: var(--color-neutral-faint);
-    vertical-align: middle;
 }
 
 .hillside-elevation {
@@ -371,7 +558,7 @@
     margin: 0.75rem 0 0;
 }
 
-.snow-hillside .visually-hidden {
+.snow-level .visually-hidden {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -382,14 +569,10 @@
 
 @media screen and (max-width: 480px) {
     .basin-profile,
-    .snow-hillside {
+    .snow-level,
+    .gefs-charts {
         padding: 1rem;
         --pane-tab-inset: 1rem;
-    }
-
-    .hillside-step {
-        width: calc(0.4rem + var(--slope, 0) * 3rem);
-        margin-right: 0.4rem;
     }
 
     .hillside th,

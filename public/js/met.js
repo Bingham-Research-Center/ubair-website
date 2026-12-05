@@ -8,7 +8,8 @@
 
 export function toCelsius(value, unit) {
     if (!Number.isFinite(value)) return null;
-    if (unit === 'Celsius') return value;
+    // The observation feed spells it out; the GEFS files write the symbol.
+    if (unit === 'Celsius' || unit === '°C') return value;
     if (unit === 'Fahrenheit') return ((value - 32) * 5) / 9;
     if (unit === 'Kelvin') return value - 273.15;
     return null;
@@ -39,6 +40,48 @@ export function toMillimetres(value, unit) {
     if (unit === 'Meters' || unit === 'm') return value * 1000;
     if (unit === 'Inches' || unit === 'in') return value * 25.4;
     return null;
+}
+
+// ── Amounts as the site prints them ───────────────────────────────────────────────────────
+// John's rule (5 Dec 2026), for every page: inches first, the metric amount in brackets, and
+// never more than one decimal place for snow. Liquid keeps hundredths of an inch, as the
+// Weather Service reports it: at one decimal nearly every hourly amount would read "0.0".
+
+const MM_PER_INCH = 25.4;
+/** A number to at most one decimal place: "4.6", "12", never "12.0". */
+export const oneDecimal = (value) => value.toFixed(1).replace(/\.0$/, '').replace(/^-0$/, '0');
+
+/** Rain, or snow as melted water, from inches: "0.05 in (1.3 mm)". Null for no number. */
+export function liquidLabel(inches) {
+    return Number.isFinite(inches) ? `${inches.toFixed(2)} in (${oneDecimal(inches * MM_PER_INCH)} mm)` : null;
+}
+
+/** Snow depth or snowfall, from inches: "4.6 in (11.7 cm)". Null for no number. */
+export function snowLabel(inches) {
+    return Number.isFinite(inches) ? `${oneDecimal(inches)} in (${oneDecimal((inches * MM_PER_INCH) / 10)} cm)` : null;
+}
+
+export const inchesToMillimetres = (inches) => inches * MM_PER_INCH;
+export const inchesToCentimetres = (inches) => (inches * MM_PER_INCH) / 10;
+
+/** A depth or an amount in inches, from any length toMillimetres knows. */
+export function toInches(value, unit) {
+    const mm = toMillimetres(value, unit);
+    return mm === null ? null : mm / 25.4;
+}
+
+/** Pressure in hectopascals (the same number as millibars). */
+export function toHectopascals(value, unit) {
+    if (!Number.isFinite(value)) return null;
+    if (unit === 'hPa' || unit === 'mb' || unit === 'Millibars') return value;
+    if (unit === 'Pa' || unit === 'Pascals') return value / 100;
+    return null;
+}
+
+/** Sunshine reaching the ground, in watts per square metre: accepted as stated, never converted. */
+export function toWattsPerSquareMetre(value, unit) {
+    if (!Number.isFinite(value)) return null;
+    return unit === 'W/m²' || unit === 'W/m2' || unit === 'W/m**2' ? value : null;
 }
 
 // Visibility. The observation feed states it in statute miles (brc-tools #76, 2026-11-21), the

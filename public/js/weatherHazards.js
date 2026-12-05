@@ -8,7 +8,7 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { mountainClock, mountainTime, mountainWeekday, sameMountainDay } from './mountainTime.js';
-import { drawHillside } from './snowLine.js';
+import { showSnowLevel } from './snowLine.js';
 
 export const ALERTS_UNAVAILABLE = 'National Weather Service alerts could not be checked just now. '
     + 'See weather.gov for current alerts.';
@@ -46,6 +46,16 @@ export function alertsView(result, now) {
         })),
     })).filter((group) => group.alerts.length > 0);
     return { state: 'alerts', message: `From the National Weather Service.${checked}`, groups };
+}
+
+/**
+ * The NWS's own wording for every alert that has any, in the order the alerts are listed:
+ * `[{ title, text }]`. One disclosure holds them all.
+ */
+export function alertTexts(view) {
+    return view.groups.flatMap((group) => group.alerts)
+        .filter((alert) => alert.text)
+        .map((alert) => ({ title: [alert.event, alert.where ? `for ${alert.where}` : ''].filter(Boolean).join(' '), text: alert.text }));
 }
 
 export const PRECIP_WORDS = { snow: 'Snow', rain: 'Rain', mix: 'Mix', dry: 'Dry' };
@@ -103,15 +113,24 @@ function drawAlerts(result) {
             const head = element('p', 'hazard-head');
             const rest = [alert.where ? `for ${alert.where}` : '', alert.until].filter(Boolean).join(', ');
             head.append(element('strong', '', alert.event), rest ? ` ${rest}` : '');
+            head.title = [alert.event, rest].filter(Boolean).join(' ');
             item.append(head);
-            if (alert.text) {
-                const more = element('details', 'hazard-more');
-                more.append(element('summary', '', 'What the NWS says'), element('p', 'hazard-text', alert.text));
-                item.append(more);
-            }
             list.append(item);
         }
         parts.push(list);
+    }
+    // One line an alert; the NWS's full wording for all of them opens together, below.
+    const texts = alertTexts(view);
+    if (texts.length > 0) {
+        const more = element('details', 'hazard-more hazard-texts');
+        more.id = 'hazard-texts';
+        // A refresh redraws the pane: a reader part-way through the text keeps it open.
+        more.open = Boolean(box.querySelector('#hazard-texts')?.open);
+        more.append(element('summary', '', 'Show NWS text'));
+        for (const entry of texts) {
+            more.append(element('h4', 'hazard-text-title', entry.title), element('p', 'hazard-text', entry.text));
+        }
+        parts.push(more);
     }
     parts.push(element('p', 'hazard-note', view.message));
     box.replaceChildren(...parts);
@@ -178,8 +197,8 @@ async function loadHazards() {
     ]);
     drawAlerts(alerts);
     drawPrecip(precip);
-    // The same answer, point by point: "Where rain turns to snow", further down the page.
-    drawHillside(precip);
+    // The same answer, point by point: "Snow level, hour by hour", on the Industry view.
+    showSnowLevel(precip);
 }
 
 if (typeof document !== 'undefined' && document.getElementById('weather-hazards')) {

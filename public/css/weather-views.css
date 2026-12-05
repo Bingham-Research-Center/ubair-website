@@ -1,0 +1,220 @@
+/* The three views of /forecast_weather (Public, Industry, Forecasters) and the place picker.
+
+   The tab row is the site's one tab style (.dashboard-tabs in main.css); the rules here only
+   place it and keep it one straight row on a phone. A section that belongs to another view is
+   hidden by its `hidden` attribute, which weatherViews.js sets.
+
+   Tokens only: this file's style-ratchet ceiling is zero. */
+
+/* ── The view tabs ───────────────────────────────────────────────────────────────────── */
+
+.dashboard-tabs.weather-views {
+    flex: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.dashboard-tabs.weather-views .tab-button {
+    padding: 0.7rem 1.1rem;
+    font-size: 1rem;
+    white-space: nowrap;
+}
+
+.dashboard-tabs.weather-views .tab-button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+}
+
+/* A section of another view. Stated here because several of these sections set a display of
+   their own, which would otherwise win over the attribute. */
+.weather-view-panel [data-views][hidden],
+.weather-view-panel[hidden] {
+    display: none;
+}
+
+/* On a wide screen the Public view puts the LLM text beside the chart, while there is any. */
+@media screen and (min-width: 1200px) {
+    .weather-view-panel[data-view="public"]:has(> #weather-llm:not([hidden])) {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        column-gap: 2rem;
+        align-items: start;
+    }
+}
+
+/* ── The place picker ────────────────────────────────────────────────────────────────── */
+
+.route-strip {
+    margin: 0 0 1.25rem;
+}
+
+/* Holds its height while the run loads, so the chart below does not jump. */
+.route-strip-chart {
+    min-height: 4rem;
+}
+
+.route-strip-svg {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+}
+
+.strip-place {
+    cursor: pointer;
+    outline: none;
+}
+
+.strip-dot {
+    fill: var(--color-surface);
+    stroke: var(--color-text);
+    stroke-width: 1.5;
+}
+
+.strip-place[aria-checked="true"] .strip-dot {
+    fill: var(--page-accent);
+    stroke-width: 2;
+}
+
+.strip-place:hover .strip-dot,
+.strip-place:focus-visible .strip-dot {
+    stroke-width: 3;
+}
+
+.strip-name {
+    fill: var(--color-text-muted);
+    font-size: 0.78rem;
+    pointer-events: none;
+}
+
+.strip-name-chosen {
+    fill: var(--color-text);
+    font-weight: 600;
+}
+
+.route-strip-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.route-strip-name {
+    flex: 1 1 auto;
+    color: var(--color-text);
+    font-size: 1.1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.strip-step {
+    flex: none;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color var(--motion-fast);
+}
+
+#route-strip-west::before {
+    content: "\2039\00a0";
+}
+
+#route-strip-east::after {
+    content: "\00a0\203a";
+}
+
+.strip-step:hover,
+.strip-step:focus-visible {
+    border-color: var(--color-text);
+}
+
+.strip-step:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.strip-step:disabled {
+    border-color: var(--color-border);
+    color: var(--color-text-muted);
+    cursor: default;
+}
+
+/* Towns off the highway: a short row of buttons under the strip, the chosen one filled as the
+   map's layer buttons are. */
+.route-strip-off {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.route-strip-off[hidden] {
+    display: none;
+}
+
+.route-strip-off-label {
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.route-strip-off-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.strip-chip {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color var(--motion-fast);
+}
+
+.strip-chip:hover,
+.strip-chip:focus-visible {
+    border-color: var(--color-text);
+}
+
+.strip-chip:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.strip-chip[aria-pressed="true"] {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-surface);
+}
+
+@media screen and (max-width: 480px) {
+    .dashboard-tabs.weather-views {
+        margin-bottom: 1rem;
+    }
+
+    .dashboard-tabs.weather-views .tab-button {
+        flex: 1 1 0;
+        padding: 0.65rem 0.4rem;
+        font-size: 0.95rem;
+    }
+
+    .route-strip-name {
+        font-size: 1rem;
+    }
+}

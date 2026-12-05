@@ -1,15 +1,21 @@
 import express from 'express';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { GEFS_MEMBER_COUNT, GEFS_MESSAGES, PERCENTILES_PREFIX, bundleMembers, gefsState, memberNames, runStamp } from '../gefsWeather.js';
 import { observedByTown, pairedStations, wantedRows, wantedStids } from '../observedSeries.js';
+import { LONG_RUN_PREFIX, joinRuns } from '../pointRuns.js';
 import { precipByHour } from '../statusLights.js';
+import { getUploadIndex } from '../uploadIndex.js';
 
 // Data for the weather forecast page that the browser should not have to hunt for.
 //
-//   GET /api/weather-forecast/towns      the newest HRRR waypoints run (14 towns and passes)
+//   GET /api/weather-forecast/towns      the newest HRRR waypoints run (towns and passes), with
+//                                        the later hours of the newest 48-hour run after it
 //   GET /api/weather-forecast/precip     snow, rain or dry by elevation band, hour by hour
 //   GET /api/weather-forecast/observed   what each town's paired station has measured since
 //                                        that run began, to draw against its forecast
+//   GET /api/weather-forecast/gefs       the newest GEFS percentiles (p10, p50, p90), if fresh
+//   GET /api/weather-forecast/gefs/members   that run's 31 member files as one answer
 //
 // The waypoints run is passed through as the producer sent it, in SI units: the page converts
 // at display with public/js/met.js, like every other page. The route exists because finding the
@@ -33,14 +39,39 @@ async function newestWaypointsFile(now) {
     return newest.name;
 }
 
+// The newest 48-hour run (server/pointRuns.js), found in the upload index and parsed once per
+// file: a new one lands four times a day. Null when none has been received.
+let longRun = null; // { filename, doc }
+
+async function newestLongRun() {
+    const index = getUploadIndex(staticRoot());
+    await index.ready();
+    const filename = index.latest('forecasts', LONG_RUN_PREFIX)?.filename ?? null;
+    if (!filename) return null;
+    if (longRun?.filename !== filename) {
+        longRun = { filename, doc: JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', filename), 'utf8')) };
+    }
+    return longRun;
+}
+
 router.get('/weather-forecast/towns', async (req, res) => {
     try {
         const name = await newestWaypointsFile(Date.now());
         if (!name) {
             return res.status(404).json({ status: 'unavailable', message: 'No HRRR town forecast has been received yet' });
         }
-        const forecast = JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', name), 'utf8'));
-        res.set('Cache-Control', 'no-store').json({ status: 'ok', filename: name, forecast });
+        const hourly = JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', name), 'utf8'));
+        // The long run only ever adds hours. If it cannot be read, the hourly run is served alone.
+        let long = null;
+        try {
+            long = await newestLongRun();
+        } catch (error) {
+            console.error('weather forecast: the 48-hour run could not be read:', error.message);
+        }
+        const { forecast, extended } = joinRuns(hourly, long?.doc, Date.now());
+        const body = { status: 'ok', filename: name, forecast };
+        if (extended) body.longRun = long.filename;
+        res.set('Cache-Control', 'no-store').json(body);
     } catch (error) {
         // A missing directory is "nothing received yet", not a fault.
         const missing = error.code === 'ENOENT';
@@ -158,12 +189,92 @@ router.get('/weather-forecast/observed', async (req, res) => {
     res.status(observed.body.status === 'ok' ? 200 : 503).set('Cache-Control', 'no-store').json(observed.body);
 });
 
+// ── GEFS: the ensemble's percentiles, and its members ─────────────────────────────────────
+
+// The newest run is found in the upload index (server/uploadIndex.js), never by listing a
+// directory of 11,000 files. Each answer is kept in memory for as long as its run is the
+// newest: a run arrives every six hours, and the two answers together are under 400 kB.
+// A member bundle built while the run's files were still landing is kept for a minute only.
+const INCOMPLETE_BUNDLE_MS = 60 * 1000;
+let gefsPercentiles = null;   // { filename, doc }
+let gefsMembers = null;       // { stamp, atMs, complete, body }
+let gefsMembersInFlight = null;
+
+const gefsUnavailable = (reason, run = null) => ({ status: 'unavailable', reason, run, message: GEFS_MESSAGES[reason] });
+
+/** The newest percentiles file, parsed, with whether its run may be shown: `{ state, filename, doc }`. */
+async function newestGefs(now) {
+    const index = getUploadIndex(staticRoot());
+    await index.ready();
+    const filename = index.latest('forecasts', PERCENTILES_PREFIX)?.filename ?? null;
+    if (!filename || !runStamp(filename)) return { state: { status: 'unavailable', reason: 'none' }, filename: null, doc: null };
+    if (gefsPercentiles?.filename !== filename) {
+        const doc = JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', filename), 'utf8'));
+        gefsPercentiles = { filename, doc };
+    }
+    const { doc } = gefsPercentiles;
+    return { state: gefsState(Date.parse(doc?.metadata?.init_datetime), now), filename, doc };
+}
+
+// An unavailable answer is a 200 that says so, like /api/llm-forecasts/latest: out of season
+// there is no GEFS file for months, and that must not put an error in every visitor's console.
+router.get('/weather-forecast/gefs', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const { state, filename, doc } = await newestGefs(Date.now());
+        if (state.status !== 'ok') return res.json(gefsUnavailable(state.reason, doc?.metadata?.init_datetime ?? null));
+        res.json({ status: 'ok', run: doc.metadata.init_datetime, filename, forecast: doc });
+    } catch (error) {
+        if (error.code === 'ENOENT') return res.json(gefsUnavailable('none'));
+        console.error('weather forecast: GEFS percentiles failed:', error);
+        res.status(500).json(gefsUnavailable('unreadable'));
+    }
+});
+
+async function buildGefsMembers(stamp, init) {
+    const dir = path.join(staticRoot(), 'forecasts');
+    // A member whose file is missing or unreadable is left out of the bundle, not guessed.
+    const docs = await Promise.all(memberNames(stamp).map((name) => fs.readFile(path.join(dir, name), 'utf8').then(JSON.parse).catch(() => null)));
+    const bundle = bundleMembers(docs, init);
+    return {
+        complete: bundle?.members.length === GEFS_MEMBER_COUNT,
+        body: bundle ? { status: 'ok', run: init, ...bundle } : gefsUnavailable('none', init),
+    };
+}
+
+router.get('/weather-forecast/gefs/members', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const now = Date.now();
+        const { state, filename, doc } = await newestGefs(now);
+        if (state.status !== 'ok') return res.json(gefsUnavailable(state.reason, doc?.metadata?.init_datetime ?? null));
+        const stamp = runStamp(filename);
+        const usable = gefsMembers?.stamp === stamp && (gefsMembers.complete || now - gefsMembers.atMs < INCOMPLETE_BUNDLE_MS);
+        if (!usable) {
+            // Visitors who arrive while one bundle is being built share it.
+            gefsMembersInFlight ??= buildGefsMembers(stamp, doc.metadata.init_datetime)
+                .then((built) => { gefsMembers = { stamp, atMs: Date.now(), ...built }; })
+                .finally(() => { gefsMembersInFlight = null; });
+            await gefsMembersInFlight;
+        }
+        res.json(gefsMembers.body);
+    } catch (error) {
+        if (error.code === 'ENOENT') return res.json(gefsUnavailable('none'));
+        console.error('weather forecast: GEFS members failed:', error);
+        res.status(500).json(gefsUnavailable('unreadable'));
+    }
+});
+
 /** Test hook. */
 export function _resetWeatherForecastForTests() {
     newest = null;
+    longRun = null;
     observed = null;
     observedInFlight = null;
     observedFiles.clear();
+    gefsPercentiles = null;
+    gefsMembers = null;
+    gefsMembersInFlight = null;
 }
 
 export default router;
