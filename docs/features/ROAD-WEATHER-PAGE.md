@@ -28,10 +28,48 @@ Each stretch of road is coloured from up to four sources, blended:
 
 **A closed road says "Closed"** (#481). Its popup reads "Status: Closed", and any road with a
 UDOT restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
-vehicles"). A closure is drawn only along a line UDOT sent: the closed stretch of the road
-report, as a heavier red line, and the line of a full-closure traffic event when UDOT gives
-one (on 4 Dec 2026 it gave none for the US-191 closure). Before, the popup said "Dangerous",
-and an alert that named a milepost was drawn along a straight line typed into the script.
+vehicles"). A closure is drawn only where UDOT reports one: the closed stretch of the road
+report, as a heavier red line along that stretch's own line (below), and the line of a
+full-closure traffic event when UDOT gives one (on 4 Dec 2026 it gave none for the US-191
+closure). Before, the popup said "Dangerous", and an alert that named a milepost was drawn
+along a straight line typed into the script.
+
+## Where the lines come from
+
+UDOT sends each stretch of its road report with a line, and some of those lines are a handful
+of points. US-191 through Indian Canyon is 38 points for 67 km, so the map cut every curve.
+On 5 Dec 2026 seven of the 30 stretches had a point only about every kilometre or more.
+
+The map draws the state's surveyed centreline in their place:
+`public/reference/road-lines.json`, from the Utah Roads layer of the Utah Geospatial Resource
+Center (UGRC, CC BY 4.0, credited on the map).
+
+- **26 of the 30 stretches have a centreline.** `scripts/build-road-lines.py` takes the route
+  in a stretch's name, cuts it between the two ends of UDOT's line, and thins it to within
+  10 m. It keeps the result only if the route passes within 300 m of both ends, is 0.95 to 1.5
+  times as long as UDOT's line, and has every point UDOT sent within 300 m.
+- **Four stretches keep UDOT's line.** Two on I-80 (Silver Creek to Wanship, Wanship to Echo),
+  where UDOT's line runs out and back; SR-224 to Empire Pass, which ends 1.3 km off the
+  numbered route; and US-6/191 Price to Green River, which starts 1.1 km off US-6 in Price.
+  That last one is still 21 points for 93 km.
+- **On three stretches UDOT's own line is off the road**, so its points are not held against
+  the route (the ends and the length still are). North of Vernal it follows the old US-191
+  past the phosphate mine: UDOT's cameras at MP 366.12 and 367.20 are 21 m and 4 m from the
+  state's line, and 928 m and 227 m from UDOT's. West of Vernal the US-40 line has one stray
+  point 840 m off the highway. Through Helper the US-6 line runs up to 570 m to the west. The
+  script names all three, with the reason.
+- **The browser draws a centreline only while the stretch still starts and ends within 300 m
+  of where it was cut** (`lineFor` in `RoadWeatherMap.js`). If UDOT moves, renames or adds a
+  stretch, that one goes back to UDOT's line: the map never draws a road UDOT is not
+  reporting on. The same if the file does not load within 5 s.
+- **The server does not read the file.** Colours, the blend, the distance from a stretch to a
+  station or a camera, and the major-route box all use UDOT's line, as before.
+- **What it costs:** one static file of 14 kB (9 kB compressed), fetched once per page view.
+  Nothing new runs on the box.
+- **To rebuild** (UDOT changes a stretch, or the state realigns a road):
+  `python3 scripts/build-road-lines.py`. It needs python3 only, takes about half a minute, reads
+  the stretches from basinwx.dev, and prints each one with the reason for any it skips.
+  `roadLines.test.js` holds the file to the 4 Dec 2026 stretches.
 
 ## What the Basin summary speaks for
 
