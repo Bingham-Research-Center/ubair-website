@@ -270,64 +270,6 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
-    async getRoadSegments() {
-        const majorRoads = [
-            {
-                id: 'us40-vernal-roosevelt',
-                name: 'US-40: Vernal to Roosevelt',
-                route: 'US-40',
-                coordinates: [
-                    [40.4555, -109.5287],
-                    [40.4500, -109.6000],
-                    [40.4200, -109.7000],
-                    [40.3800, -109.8000],
-                    [40.3200, -109.9000],
-                    [40.2999, -109.9890]
-                ],
-                nearestStations: []
-            },
-            {
-                id: 'us191-vernal-duchesne',
-                name: 'US-191: Vernal to Duchesne',
-                route: 'US-191',
-                coordinates: [
-                    [40.4555, -109.5287],
-                    [40.4000, -109.6500],
-                    [40.3500, -109.8000],
-                    [40.3000, -110.0000],
-                    [40.2500, -110.2000],
-                    [40.1632, -110.4026]
-                ],
-                nearestStations: []
-            },
-            {
-                id: 'sr87-duchesne-roosevelt',
-                name: 'SR-87: Duchesne to Roosevelt',
-                route: 'SR-87',
-                coordinates: [
-                    [40.1632, -110.4026],
-                    [40.2000, -110.3000],
-                    [40.2500, -110.1500],
-                    [40.2999, -109.9890]
-                ],
-                nearestStations: []
-            },
-            {
-                id: 'sr121-vernal-manila',
-                name: 'SR-121: Vernal to Manila',
-                route: 'SR-121',
-                coordinates: [
-                    [40.4555, -109.5287],
-                    [40.5500, -109.4500],
-                    [40.6500, -109.4000]
-                ],
-                nearestStations: []
-            }
-        ];
-
-        return majorRoads;
-    }
-
     loadHRRRForecast() {
         const cacheKey = 'hrrr_road_forecast';
         const cached = cache.get(cacheKey);
@@ -548,58 +490,6 @@ class RoadWeatherService {
         };
     }
 
-    buildAdditionalRoadSegmentsFromHRRR(hrrrForecast) {
-        if (!hrrrForecast) return [];
-
-        // Road definitions for segments not covered by UDOT
-        const additionalRoads = [
-            {
-                id: 'sr121',
-                name: 'SR-121 (Vernal to Manila)',
-                route: 'SR-121',
-                waypoints: [
-                    [40.4555, -109.5287],
-                    [40.4900, -109.4600],
-                    [40.5200, -109.4200],
-                    [40.5500, -109.3900],
-                    [40.5800, -109.3600],
-                    [40.6100, -109.3300]
-                ]
-            }
-        ];
-
-        return additionalRoads.map(road => {
-            // Sample HRRR at every waypoint, take worst-case
-            const waypointConditions = road.waypoints
-                .map(wp => {
-                    const weather = this.getHRRRConditionAtPoint(wp[0], wp[1], hrrrForecast);
-                    if (!weather) return null;
-                    return this.estimateRoadCondition(road, weather);
-                })
-                .filter(Boolean);
-
-            const worstCondition = waypointConditions.length > 0
-                ? this.getWorstCondition(waypointConditions)
-                : { condition: 'gray', status: 'No Data', reason: 'HRRR data unavailable' };
-
-            // Build ensemble with only HRRR source (weight redistributes to 100%)
-            const ensembleResult = this.computeEnsembleCondition([
-                { name: 'hrrr', condition: worstCondition.condition, status: worstCondition.status, reason: worstCondition.reason, weight: 0.25 }
-            ]);
-
-            return {
-                id: `hrrr-${road.id}`,
-                name: road.name,
-                route: road.route,
-                coordinates: road.waypoints,
-                overallCondition: ensembleResult,
-                type: 'hrrr_estimated',
-                source: 'HRRR',
-                lastUpdated: hrrrForecast.init_time || null
-            };
-        });
-    }
-
     async getCompleteRoadData() {
         try {
             // 1. Load HRRR forecast (sync, from disk cache)
@@ -664,16 +554,10 @@ class RoadWeatherService {
                 return segment;
             });
 
-            // 5. Build additional road segments from HRRR (roads not covered by UDOT)
-            // HRRR has its own forecast layer. Do not fill an unavailable observed feed with it.
-            const additionalSegments = udotRoads.length > 0 ? this.buildAdditionalRoadSegmentsFromHRRR(hrrrForecast) : [];
-
-            const allRoadSegments = [...roadSegments, ...additionalSegments];
-
             return {
                 status: sources.roads.status,
                 sources,
-                segments: allRoadSegments,
+                segments: roadSegments,
                 cameras: cameras,
                 // Everything is still sent, for the map. `basinFloor` marks what the Basin
                 // summary may use: a camera on SR-150 at milepost 50 once made it say "Snow".
@@ -682,12 +566,11 @@ class RoadWeatherService {
                 cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(detection => (
                     { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
                 hrrrAvailable: hrrrForecast !== null,
-                totalRoads: allRoadSegments.length,
+                totalRoads: roadSegments.length,
                 totalCameras: cameras.length,
                 totalStations: weatherStations.length,
                 cameraAnalyzedLocations: Array.isArray(cameraSnowDetections) ? cameraSnowDetections.length : 0,
                 monitoredRoads: roadSegments.length,
-                additionalRoads: additionalSegments.length,
                 lastUpdated: sources.roads.lastUpdated
             };
         } catch (error) {
@@ -1111,7 +994,7 @@ class RoadWeatherService {
                     id: plow.Id,
                     name: plow.Name || `Plow ${plow.Owner}`,
                     fleetId: plow.Owner,
-                    bearing: plow.Bearing,
+                    bearing: this.bearingLabel(plow.Bearing),
                     bearingAngle: this.bearingToAngle(plow.Bearing),
                     latitude: plow.Latitude,
                     longitude: plow.Longitude,
@@ -1143,7 +1026,17 @@ class RoadWeatherService {
             'West': 270,
             'North West': 315
         };
-        return bearingMap[bearing] || 0;
+        if (Object.hasOwn(bearingMap, bearing)) return bearingMap[bearing];
+        // UDOT's docs give compass words, but the feed sends degrees ("332"). Unknown is null, not north.
+        const degrees = bearing == null || String(bearing).trim() === '' ? NaN : Number(bearing);
+        return Number.isFinite(degrees) ? ((degrees % 360) + 360) % 360 : null;
+    }
+
+    bearingLabel(bearing) {
+        const angle = this.bearingToAngle(bearing);
+        if (angle === null) return 'Unknown';
+        const points = ['North', 'North East', 'East', 'South East', 'South', 'South West', 'West', 'North West'];
+        return `${points[Math.round(angle / 45) % 8]} (${Math.round(angle)}°)`;
     }
 
     isPlowActive(lastUpdatedUnix) {
