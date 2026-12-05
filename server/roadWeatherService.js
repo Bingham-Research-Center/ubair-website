@@ -884,6 +884,8 @@ class RoadWeatherService {
         const airTemp = parseFloat(station.AirTemperature);
         const precipitation = (station.Precipitation || '').toLowerCase();
         const windSpeed = parseFloat(station.WindSpeedAvg);
+        // 0 °F is a temperature: a bare `surfaceTemp &&` read it as no reading.
+        const freezing = Number.isFinite(surfaceTemp) && surfaceTemp <= 32;
 
         let condition = 'gray';
         let status = 'No Data';
@@ -895,7 +897,7 @@ class RoadWeatherService {
             status = 'Icy Surface';
             reason = 'Icy road surface detected';
         } else if (surfaceStatus.includes('snow') || precipitation.includes('snow')) {
-            if (surfaceTemp && surfaceTemp <= 32) {
+            if (freezing) {
                 condition = 'red';
                 status = 'Snow/Ice Risk';
                 reason = 'Snow with freezing surface temperature';
@@ -904,7 +906,7 @@ class RoadWeatherService {
                 status = 'Snow Present';
                 reason = 'Snow on road surface';
             }
-        } else if (surfaceStatus.includes('wet') && surfaceTemp && surfaceTemp <= 32) {
+        } else if (surfaceStatus.includes('wet') && freezing) {
             condition = 'red';
             status = 'Freezing Wet';
             reason = 'Wet surface at freezing temperature';
@@ -912,6 +914,13 @@ class RoadWeatherService {
             condition = 'yellow';
             status = 'Wet Surface';
             reason = 'Wet road conditions';
+        } else if (surfaceStatus.includes('slush') || surfaceStatus.includes('damp')) {
+            // UDOT also sends "Slushy" and "Damp". Caution at any temperature, as the page's Road
+            // Surface card already reads them (getSurfaceReport in ConditionCards.js).
+            const slush = surfaceStatus.includes('slush');
+            condition = 'yellow';
+            status = slush ? 'Slushy Surface' : 'Damp Surface';
+            reason = slush ? 'Slush on road surface' : 'Damp road surface';
         } else if (windSpeed && windSpeed > 25) {
             condition = 'yellow';
             status = 'High Winds';

@@ -129,7 +129,8 @@ function updateConditionCardsWithLocation(locationData, { refresh = false } = {}
         const precip = locationData.precipitation;
         if (precip !== null && precip !== undefined && precip !== '') {
             if (typeof precip === 'string') {
-                precipCard.textContent = precip === 'none' ? 'Dry' : precip;
+                // A UDOT station says only whether any is falling: "Yes", "0" or "None".
+                precipCard.textContent = /^(0|none|no)$/i.test(precip.trim()) ? 'None' : precip;
             } else {
                 precipCard.textContent = precip > 0 ? unitsSystem.formatPrecipitationRateFromMm(precip) : 'None';
             }
