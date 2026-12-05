@@ -22,33 +22,46 @@ describe('preview-mode background job gating', () => {
         process.env.PREVIEW_MODE = 'true';
         const backgroundRefresh = { start: jest.fn() };
         const reportEmailService = { start: jest.fn() };
+        const outlookMailer = { start: jest.fn() };
         const generateOutlooksList = jest.fn();
         const setIntervalFn = jest.fn();
 
-        expect(startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService })).toBe(false);
+        expect(startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService, outlookMailer })).toBe(false);
         await expect(initializeOutlookRefresh({ generateOutlooksList, setIntervalFn })).resolves.toBe(false);
 
         expect(backgroundRefresh.start).not.toHaveBeenCalled();
         expect(reportEmailService.start).not.toHaveBeenCalled();
+        // A preview carries a copy of the box's .env: it must never start the outlook email.
+        expect(outlookMailer.start).not.toHaveBeenCalled();
         expect(generateOutlooksList).not.toHaveBeenCalled();
         expect(setIntervalFn).not.toHaveBeenCalled();
         expect(getPreviewSkipLog()).toBe(
-            'PREVIEW_MODE=true — skipped background refresh, report emails, and outlook list refresh.'
+            'PREVIEW_MODE=true — skipped background refresh, report emails, the outlook email and outlook list refresh.'
         );
     });
 
-    test('default startup behavior is unchanged', async () => {
+    test('a caller that passes no outlook mailer still starts the rest', () => {
         delete process.env.PREVIEW_MODE;
         const backgroundRefresh = { start: jest.fn() };
         const reportEmailService = { start: jest.fn() };
+        expect(startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService })).toBe(true);
+        expect(backgroundRefresh.start).toHaveBeenCalledTimes(1);
+    });
+
+    test('default startup starts every background job', async () => {
+        delete process.env.PREVIEW_MODE;
+        const backgroundRefresh = { start: jest.fn() };
+        const reportEmailService = { start: jest.fn() };
+        const outlookMailer = { start: jest.fn() };
         const generateOutlooksList = jest.fn().mockResolvedValue([]);
         const setIntervalFn = jest.fn();
 
-        expect(startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService })).toBe(true);
+        expect(startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService, outlookMailer })).toBe(true);
         await expect(initializeOutlookRefresh({ generateOutlooksList, setIntervalFn })).resolves.toBe(true);
 
         expect(backgroundRefresh.start).toHaveBeenCalledTimes(1);
         expect(reportEmailService.start).toHaveBeenCalledTimes(1);
+        expect(outlookMailer.start).toHaveBeenCalledTimes(1);
         expect(generateOutlooksList).toHaveBeenCalledTimes(1);
         expect(setIntervalFn).toHaveBeenCalledWith(generateOutlooksList, OUTLOOKS_REFRESH_INTERVAL_MS);
     });
