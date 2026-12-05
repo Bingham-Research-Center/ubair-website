@@ -1,21 +1,21 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 23:40Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 23:55Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The record of the v2.1.0,
 v2.1.1 and v2.2.0 trains is in this file's history.
 
-**v2.2.0 is on `ops`, tagged and released. It is not on basinwx.com yet: that is John's deploy
-as root (§3). After it: `ops` into `main`, then the producers (§5).**
+**v2.2.0 is released and on basinwx.com. What is left of the train is `ops` into `main` (#521)
+and the reopen (#519), each his OK by number (§3). Then the producers (§5).**
 
 ## 1. Where things stand
 
 | | Version | Commit |
 |---|---|---|
 | `ops` | 2.2.0, tag `v2.2.0`, release published | `e047950` (#518, 5 Dec) |
-| www.basinwx.com | **2.1.1**, manifest 2.8.0 (`probe.py`: `serving 2.1.1, newest tag is v2.2.0: deploy pending`) | `2401773`, started 5 Dec 21:08Z |
-| `main` | v2.1.1 | `163f2a0` (#510, 5 Dec) |
+| www.basinwx.com | 2.2.0, manifest 2.9.0 (`probe.py`: `release matches newest tag v2.2.0`) | `e047950`, started 5 Dec 23:05Z |
+| `main` | v2.1.1 until #521 merges | `163f2a0` (#510, 5 Dec) |
 | `dev` | 2.2.0 until the reopen (#519, to 2.2.1-dev), manifest 2.9.0 | `cfcf9ff` (#517), plus this handoff |
 | www.basinwx.dev | 2.1.2-dev, manifest 2.9.0 | `4133c76`, started 5 Dec 22:57Z |
 
@@ -26,6 +26,11 @@ as root (§3). After it: `ops` into `main`, then the producers (§5).**
   on 5 Dec on John's OK (21:46Z, 22:26Z, and 22:57Z with #514) and checked each time:
   `probe.py` ok; the homepage, the three weather views, the three Clyfar views and `/roads` at
   390 px and 1366 px with no failed request, console error or sideways scroll.
+- **v2.2.0 was checked on basinwx.com** at 23:10Z, after John's deploy: `probe.py` ok,
+  `/api/clyfar-forecast` answering with the 06Z run and 31 members, and at 390 px and 1366 px
+  with no failed request, console error or sideways scroll: the three Clyfar views (LLM block
+  hidden), `/roads` (26 of 30 stretches on a centreline), the homepage and the three weather
+  views.
 - **`.dev` is not deployed between the strip and the reopen.** Once #519 is merged, a `.dev`
   deploy (his OK) brings it to 2.2.1-dev; it changes nothing a visitor sees.
 - The suite is 1,726 tests in 109 suites, green in CI at `cfcf9ff`.
@@ -62,21 +67,14 @@ has each part, its cost and the code map; `CLAUDE.md` has John's calls as rules.
 ## 3. The v2.2.0 train: what is left
 
 Done on 5 Dec, each on John's OK by number: the strip #517 (squash), the promotion #518
-(`Merge dev into ops: v2.2.0`, `e047950`), the lightweight tag `v2.2.0` and the published
-release. Left, in order:
+(`Merge dev into ops: v2.2.0`, `e047950`), the lightweight tag `v2.2.0`, the published release,
+and his deploy of basinwx.com at 23:05Z, checked (§1). Left:
 
-1. **John deploys basinwx.com, as root:**
-   `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install && pm2 restart ubair-site`
-2. **Check it:** `scripts/probe.py www.basinwx.com` says `release matches newest tag v2.2.0`,
-   manifest 2.9.0, `ingest.ready`. In a browser at 390 px and 1366 px, list failed requests,
-   console errors and sideways scroll on `/forecast_air_quality` (three views), `/roads`,
-   `/forecast_weather` (three views) and the homepage. `GET /api/clyfar-forecast` answers
-   `status: ok` with the newest run. The Clyfar page's LLM block is hidden there, as on `.dev`.
-3. **`ops` into `main`:** open the PR (head `ops`, base `main`, merge commit
-   `Merge ops into main: v2.2.0 release`, no `--delete-branch`), his OK by number, audit comment.
-4. **The reopen, #519** (`dev` to 2.2.1-dev, squash) is staged and does not wait on the deploy:
-   his OK by number. Then a `.dev` deploy, also his OK.
-5. Then the producers (§5), and the PNG ask only once basinwx.com serves 2.2.0.
+1. **`ops` into `main`, #521** (merge commit `Merge ops into main: v2.2.0 release`, no
+   `--delete-branch`): his OK by number, audit comment.
+2. **The reopen, #519** (`dev` to 2.2.1-dev, squash): his OK by number. Then a `.dev` deploy,
+   also his OK; it changes nothing a visitor sees.
+3. Then the producers (§5). basinwx.com serves 2.2.0, so the PNG ask may now be made.
 
 ## 4. What needs John, besides the train
 
@@ -140,7 +138,7 @@ Merged since the last handoff: **brc-tools #101** (GEFS precipitation, 18:58Z) a
 | **brc-data-ops** | The 48-hour points cron "moves an hour with the clocks" under MDT. If that is an hour earlier by UTC, the job starts about 70 minutes after the run, before the 48th hour is on S3 (105 to 117 minutes): what does it send then? Fix before March |
 | **brc-data-ops #5** | The Ffion trial: what ran, which cycles were delivered, what blocks it; and how the 20:54Z file reached `.com` (§4) |
 | **brc-ffion** | Merge #4, then #5 (`clyfar.summary`; it already holds #4, tested together). Pull the checkout the tabs run uses. From the next cycle with a Clyfar run under 18 h old, the file carries the third placement and the Clyfar page shows the text, on whichever hosts Ffion is sent to, with no website change. Website 2.2.0 should be on basinwx.com first if the file goes there |
-| **clyfar**, only after the Clyfar release is on **both** boxes | Stop sending the 62 `heatmap_UB-dailymax_ozone_*` and `heatmap_UB-poss_ozone_*` PNGs a run: no page reads them. The JSON stays exactly as it is. Clyfar is frozen, so this is an export switch, not a model change; John decides whether it is worth touching |
+| **clyfar** (the release is on both boxes since 23:05Z on 5 Dec) | Stop sending the 62 `heatmap_UB-dailymax_ozone_*` and `heatmap_UB-poss_ozone_*` PNGs a run: no page reads them. The JSON stays exactly as it is. Clyfar is frozen, so this is an export switch, not a model change; John decides whether it is worth touching |
 
 Not urgent, all in [`NWP-PRODUCER-HANDOFF-nov20.md`](NWP-PRODUCER-HANDOFF-nov20.md) §0: **P4**,
 the GEFS percentiles and member files year-round (before about March, or the weather page's
@@ -153,6 +151,7 @@ Keep the id `split_mountain` (its name is "Jensen"; `lookups.toml` has a separat
 
 | Where | PR or branch | What | State |
 |---|---|---|---|
+| ubair-website | #521 `ops` into `main` | v2.2.0 into `main` | Staged, waits on his OK |
 | ubair-website | #519 `chore/reopen-dev-2.2.1` | `dev` reopened at 2.2.1-dev | Staged; worktree `~/worktrees/reopen-2.2.1` |
 | brc-ffion | #5 `feat/tabs-clyfar-summary` | `clyfar.summary` in the tabs run | Ready; holds #4, merge #4 first; worktree `~/worktrees/ffion-clyfar-tabs` |
 | brc-ffion | #4 `fix/tabs-source-wording` | Ground the tabs text in dated ensemble and road steps | Open; not this session's |
