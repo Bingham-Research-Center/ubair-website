@@ -46,7 +46,6 @@ class RoadWeatherMap {
         this.addLegend();
         this.loadRoadWeatherData();
         this.loadTrafficEvents();
-        this.loadTrafficAlerts();
         this.loadSnowPlows();
         this.loadMountainPasses();
         this.loadRestAreas();
@@ -219,7 +218,10 @@ class RoadWeatherMap {
         let badgeClass = 'monitored-badge';
 
         // Adjust styling based on monitoring type
-        if (isCameraMonitored) {
+        if (segment.closed === true) {
+            lineStyle.weight = 12;
+            lineStyle.opacity = 1;
+        } else if (isCameraMonitored) {
             badgeClass = 'camera-monitored-badge';
             lineStyle.weight = 8;
             lineStyle.opacity = 0.9;
@@ -236,6 +238,9 @@ class RoadWeatherMap {
         const safeSegmentName = escapeHtml(segment.name || 'Road Segment');
         const safeConditionToken = sanitizeClassToken(segment.condition, 'gray');
         const safeStatus = escapeHtml(segment.status || 'No Data');
+        // UDOT sends "none" for a road with no restriction.
+        const restriction = String(segment.restriction ?? '').trim();
+        const safeRestriction = restriction && restriction.toLowerCase() !== 'none' ? escapeHtml(restriction) : '';
         const safeBadgeClass = sanitizeClassToken(badgeClass, 'monitored-badge');
 
         // Build popup content with additional info for camera-monitored segments
@@ -245,6 +250,7 @@ class RoadWeatherMap {
                 <div class="road-status ${safeConditionToken}">
                     Status: ${safeStatus}
                 </div>
+                ${safeRestriction ? `<p class="road-restriction"><strong>UDOT restriction:</strong> ${safeRestriction}</p>` : ''}
                 <div class="${safeBadgeClass}">
                     ${isCameraMonitored ? 'Camera Monitored' : (isEstimated ? 'Estimated' : (segment.source === 'UDOT' ? 'UDOT' : 'Source unavailable'))}
                 </div>`;
@@ -880,7 +886,7 @@ class RoadWeatherMap {
                             </div>
                             <div class="legend-item">
                                 <span class="color-box" style="background: #dc3545;"></span>
-                                <span>Dangerous</span>
+                                <span>Dangerous or closed</span>
                             </div>
                             <div class="legend-item">
                                 <span class="color-box" style="background: #6c757d;"></span>
@@ -988,7 +994,7 @@ class RoadWeatherMap {
         this.restAreaMarkers.clear();
 
         // Note: Traffic event markers and closure overlays are intentionally NOT cleared here
-        // They have their own lifecycle managed by loadTrafficEvents() and loadTrafficAlerts()
+        // They have their own lifecycle managed by loadTrafficEvents()
     }
 
     startAutoRefresh() {
@@ -1081,7 +1087,6 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
             const safeEventType = escapeHtml((event.eventType || 'Unknown').replace(/([A-Z])/g, ' $1').trim());
             const safeDescription = escapeHtml(event.shortDescription || event.description || 'No details available');
             const safeSeverity = escapeHtml(event.severity || '');
-            const safePriority = Number.isFinite(Number(event.priority)) ? Number(event.priority) : 0;
 
             // Create custom icon based on event type
             const iconHtml = `
@@ -1134,10 +1139,7 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
                             ${safeDescription}
                         </div>
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: #666;">
-                        <span><strong>Priority:</strong> ${safePriority}/10</span>
-                        ${event.severity ? `<span><strong>Severity:</strong> ${safeSeverity}</span>` : ''}
-                    </div>
+                    ${event.severity ? `<div style="margin-top: 10px; font-size: 12px; color: #666;"><strong>Severity:</strong> ${safeSeverity}</div>` : ''}
                     <div style="margin-top: 8px; font-size: 11px; color: #999;">
                         <strong>Start:</strong> ${new Date(event.startDate).toLocaleString()}<br>
                         ${event.plannedEndDate ? `<strong>End:</strong> ${new Date(event.plannedEndDate).toLocaleString()}` : ''}
@@ -1164,13 +1166,8 @@ RoadWeatherMap.prototype.addRoadClosureOverlays = function(events) {
         this.closureOverlays.clear();
 
         events.forEach(event => {
-            // Only show closures for full closures or high-priority disruptions
-            const shouldShowClosure = event.isFullClosure ||
-                                    event.priority >= 15 ||
-                                    event.eventType === 'closures' ||
-                                    (event.description && event.description.toLowerCase().includes('closed'));
-
-            if (!shouldShowClosure || !event.encodedPolyline) {
+            // A line is drawn only for a full closure, and only along the line UDOT sent for it.
+            if (!event.isFullClosure || !event.encodedPolyline) {
                 return;
             }
 
@@ -1188,7 +1185,7 @@ RoadWeatherMap.prototype.addRoadClosureOverlays = function(events) {
                         pane: 'closurePane'
                     });
                     const safeRoadwayName = escapeHtml(event.roadwayName || 'Unknown road');
-                    const safeLocation = escapeHtml(event.location || 'Location unavailable');
+                    const safeLocation = escapeHtml(event.location || '');
 
                     // Add popup with closure information
                     const popupContent = `
@@ -1198,7 +1195,7 @@ RoadWeatherMap.prototype.addRoadClosureOverlays = function(events) {
                                 Road Closure
                             </h4>
                             <p style="margin: 0 0 4px 0;"><strong>${safeRoadwayName}</strong></p>
-                            <p style="margin: 0 0 8px 0; font-size: 12px;">${safeLocation}</p>
+                            ${safeLocation ? `<p style="margin: 0 0 8px 0; font-size: 12px;">${safeLocation}</p>` : ''}
                             <p style="margin: 0; font-size: 11px; color: #666;">
                                 Click marker for full details
                             </p>
@@ -1254,77 +1251,6 @@ RoadWeatherMap.prototype.decodePolyline = function(encoded) {
         }
 
         return coordinates;
-    }
-
-RoadWeatherMap.prototype.loadTrafficAlerts = async function() {
-        try {
-            const response = await fetch('/api/alerts');
-            if (!response.ok) throw new Error('Failed to fetch alerts');
-
-            const data = await response.json();
-            if (data.success && data.alerts) {
-                this.addAlertBasedClosures(data.alerts);
-            }
-        } catch (error) {
-            console.error('Error loading traffic alerts for map:', error);
-        }
-    }
-
-RoadWeatherMap.prototype.addAlertBasedClosures = function(alerts) {
-        alerts.forEach(alert => {
-            // Check if alert indicates a road closure
-            const rawMessage = typeof alert.message === 'string' ? alert.message : '';
-            const message = rawMessage.toLowerCase();
-            const isClosure = message.includes('closed') || message.includes('closure');
-
-            if (!isClosure) return;
-
-            // Extract highway information
-            const highwayMatch = rawMessage.match(/(US-\d+|I-\d+|SR-\d+)/gi);
-            const milepointMatch = rawMessage.match(/MP\s*(\d+)(?:-(\d+))?/i);
-
-            if (highwayMatch && milepointMatch) {
-                const highway = highwayMatch[0];
-                const mpStart = parseInt(milepointMatch[1]);
-                const mpEnd = milepointMatch[2] ? parseInt(milepointMatch[2]) : mpStart;
-
-                // Create approximate coordinates based on highway and milepoints
-                const closureCoords = this.approximateHighwayCoordinates(highway, mpStart, mpEnd);
-
-                if (closureCoords.length > 0) {
-                    const safeHighway = escapeHtml(highway);
-                    const safeMessage = escapeHtml(rawMessage);
-                    const safeSeverity = escapeHtml(alert.severity || 'Unknown');
-                    const alertOverlay = L.polyline(closureCoords, {
-                        color: '#dc2626',
-                        weight: 15,
-                        opacity: 1.0,
-                        dashArray: '15, 10',
-                        className: 'alert-closure-overlay',
-                        pane: 'closurePane'
-                    });
-
-                    const popupContent = `
-                        <div class="alert-closure-popup">
-                            <p class="data-source">${escapeHtml(formatUDOTReportAge(alert))}. Approximate closure location.</p>
-                            <h4 style="margin: 0 0 8px 0; color: #dc2626;">
-                                UDOT Alert: Road Closure
-                            </h4>
-                            <p style="margin: 0 0 8px 0; font-weight: bold;">${safeHighway}</p>
-                            <p style="margin: 0 0 8px 0; font-size: 12px;">${safeMessage}</p>
-                            <p style="margin: 0; font-size: 10px; color: #666;">
-                                Severity: ${safeSeverity} | Until: ${alert.endTime ? new Date(alert.endTime).toLocaleString() : 'Unknown'}
-                            </p>
-                        </div>
-                    `;
-
-                    alertOverlay.bindPopup(popupContent);
-                    alertOverlay.addTo(this.map);
-
-                    this.closureOverlays.set(`alert-${alert.id}`, alertOverlay);
-                }
-            }
-        });
     }
 
 RoadWeatherMap.prototype.loadSnowPlows = async function() {
@@ -1810,112 +1736,6 @@ RoadWeatherMap.prototype.renderRestAreas = function(restAreas) {
         this.restAreaMarkers.set(restArea.id, marker);
     });
 }
-
-RoadWeatherMap.prototype.approximateHighwayCoordinates = function(highway, mpStart, mpEnd) {
-        // Approximate coordinates for major Uintah Basin highways
-        // These are rough approximations based on known highway routes
-        const highwayRoutes = {
-            'US-40': {
-                // US-40 runs east-west through Uintah Basin
-                startLat: 40.2999, startLng: -109.9890, // Roosevelt area
-                endLat: 40.4555, endLng: -109.5287,     // Vernal area
-                direction: 'ew'
-            },
-            'US-191': {
-                // US-191 calibrated using actual UDOT traffic event coordinates
-                // MP 272: Lat 39.926392, Lng -110.680996
-                // MP 285: Lat 40.060614, Lng -110.520283
-                // MP 364-368: Lat 40.609466, Lng -109.470841
-                // Helper/US-6 intersection is around MP 252-253 area
-                startLat: 39.9, startLng: -110.75,       // Closer to Helper/US-6 intersection
-                endLat: 40.6095, endLng: -109.4708,      // North of Vernal (MP ~370)
-                direction: 'ns',
-                mpRange: { start: 250, end: 370 },       // Milepost range
-                knownPoints: [
-                    { mp: 252, lat: 39.9, lng: -110.75 },    // Estimated Helper/US-6 area
-                    { mp: 272, lat: 39.926392, lng: -110.680996 },
-                    { mp: 285, lat: 40.060614, lng: -110.520283 },
-                    { mp: 365, lat: 40.609466, lng: -109.470841 }
-                ]
-            }
-        };
-
-        const route = highwayRoutes[highway];
-        if (!route) return [];
-
-        // Create coordinates based on milepost positioning if available
-        const coords = [];
-
-        if (route.mpRange) {
-            let startLat, startLng, endLat, endLng;
-
-            if (route.knownPoints && route.knownPoints.length >= 2) {
-                // Use interpolation between known points for better accuracy
-                startLat = this.interpolateLatLng(mpStart, route.knownPoints, 'lat');
-                startLng = this.interpolateLatLng(mpStart, route.knownPoints, 'lng');
-                endLat = this.interpolateLatLng(mpEnd, route.knownPoints, 'lat');
-                endLng = this.interpolateLatLng(mpEnd, route.knownPoints, 'lng');
-            } else {
-                // Fallback to simple linear interpolation
-                const totalMpRange = route.mpRange.end - route.mpRange.start;
-                const startRatio = (mpStart - route.mpRange.start) / totalMpRange;
-                const endRatio = (mpEnd - route.mpRange.start) / totalMpRange;
-
-                startLat = route.startLat + (route.endLat - route.startLat) * startRatio;
-                startLng = route.startLng + (route.endLng - route.startLng) * startRatio;
-                endLat = route.startLat + (route.endLat - route.startLat) * endRatio;
-                endLng = route.startLng + (route.endLng - route.startLng) * endRatio;
-            }
-
-            // Create multiple points for smooth line
-            const steps = Math.max(2, Math.abs(mpEnd - mpStart));
-            for (let i = 0; i <= steps; i++) {
-                const ratio = i / steps;
-                const lat = startLat + (endLat - startLat) * ratio;
-                const lng = startLng + (endLng - startLng) * ratio;
-                coords.push([lat, lng]);
-            }
-        } else {
-            // Fallback to simple interpolation
-            const steps = Math.max(2, Math.abs(mpEnd - mpStart));
-            for (let i = 0; i <= steps; i++) {
-                const ratio = i / steps;
-                const lat = route.startLat + (route.endLat - route.startLat) * ratio;
-                const lng = route.startLng + (route.endLng - route.startLng) * ratio;
-                coords.push([lat, lng]);
-            }
-        }
-
-        return coords;
-    }
-
-RoadWeatherMap.prototype.interpolateLatLng = function(targetMp, knownPoints, coordType) {
-        // Sort points by milepost
-        const sortedPoints = knownPoints.sort((a, b) => a.mp - b.mp);
-
-        // If target is outside the range, extrapolate
-        if (targetMp <= sortedPoints[0].mp) {
-            return sortedPoints[0][coordType];
-        }
-        if (targetMp >= sortedPoints[sortedPoints.length - 1].mp) {
-            return sortedPoints[sortedPoints.length - 1][coordType];
-        }
-
-        // Find the two points to interpolate between
-        for (let i = 0; i < sortedPoints.length - 1; i++) {
-            const point1 = sortedPoints[i];
-            const point2 = sortedPoints[i + 1];
-
-            if (targetMp >= point1.mp && targetMp <= point2.mp) {
-                // Linear interpolation
-                const ratio = (targetMp - point1.mp) / (point2.mp - point1.mp);
-                return point1[coordType] + (point2[coordType] - point1[coordType]) * ratio;
-            }
-        }
-
-        // Fallback (should not reach here)
-        return sortedPoints[0][coordType];
-    }
 
 // Removed duplicate clearLayers method - using instance method instead
 
