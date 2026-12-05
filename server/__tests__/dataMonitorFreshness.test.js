@@ -335,6 +335,11 @@ describe('the real manifest', () => {
         expect(claims('forecast_gefs_weather_percentiles_20261120_1800Z.json')).toEqual(['gefs_weather_percentiles']);
         expect(claims('forecast_gefs_weather_clyfar000_20261120_1800Z.json')).toEqual(['gefs_weather_members']);
         expect(claims('forecast_gefs_weather_clyfar030_20261120_1800Z.json')).toEqual(['gefs_weather_members']);
+        // The GEFS precipitation file, declared in 2.8.0 (P32). Clyfar's member pattern must
+        // not claim it, and it is ad-hoc until CHPC's job has a cron line: a hand-sent file
+        // that ages must not read as "stale".
+        expect(claims('forecast_gefs_precip_20261204_1800Z.json')).toEqual(['gefs_precip']);
+        expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('ad-hoc');
         // The hand-run RRFS draft on .dev (2026-11-21) is not a product.
         expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual([]);
     });
