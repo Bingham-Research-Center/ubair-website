@@ -74,10 +74,11 @@ const roadWeatherDataCache = {
     lastUpdated: 0,
     pending: null,
 
-    async getData() {
+    /** `refresh: true` asks the server even when a recent answer is held: the page's timer. */
+    async getData({ refresh = false } = {}) {
         // Reusing a five-minute-old answer is a normal read, not a fallback: it is not marked
         // `cached`. The map says "cached" only when a request has failed (issue 419).
-        if (this.data && Date.now() - this.lastUpdated < 300000) return this.data;
+        if (!refresh && this.data && Date.now() - this.lastUpdated < 300000) return this.data;
         if (!this.pending) {
             this.pending = (async () => {
                 const response = await fetch('/api/road-weather');
