@@ -184,7 +184,7 @@ export async function loadLlmFiles() {
  * Keep every `[data-llm-placement]` element on the page up to date: drawn while its text is
  * current, gone when it is not. `getChartGefs` may return the GEFS cycle a page is charting.
  */
-export function mountLlmBlocks({ getChartGefs = () => null } = {}) {
+export function mountLlmBlocks({ getChartGefs = () => document.documentElement.dataset.chartGefs || null } = {}) {
     const containers = [...document.querySelectorAll('[data-llm-placement]')];
     if (containers.length === 0) return;
     const shown = new Map();
@@ -209,6 +209,7 @@ export function mountLlmBlocks({ getChartGefs = () => null } = {}) {
     // A page that names the tier on the block may change it: draw again from the files in hand.
     if (typeof MutationObserver !== 'undefined') {
         const observer = new MutationObserver(draw);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs'] });
         for (const container of containers) observer.observe(container, { attributes: true, attributeFilter: ['data-llm-tier'] });
     }
     refresh();

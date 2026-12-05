@@ -254,6 +254,11 @@ function drawChart(chart, width) {
 function showAll() {
     const notice = percentiles === null ? '' : gefsNotice(percentiles);
     const view = notice === null ? gefsView(percentiles) : null;
+    // The text may have arrived first. Publish the same init used for the chart label.
+    const root = document.documentElement;
+    const run = view && Number.isFinite(view.initMs) ? new Date(view.initMs).toISOString().replace('.000Z', 'Z') : null;
+    if (run && root.dataset.chartGefs !== run) root.dataset.chartGefs = run;
+    if (!run && root.hasAttribute('data-chart-gefs')) root.removeAttribute('data-chart-gefs');
     for (const chart of charts) {
         const drawable = Boolean(view);
         if (chart.notice) {
