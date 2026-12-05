@@ -194,4 +194,9 @@ describe('summary and labels', () => {
             + 'That run reaches Fri 1 PM; the hours from Fri 2 PM on are from the run of Thu 5 PM (00Z), the newest that reaches further. '
             + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
     });
+
+    test('runLine names one run once when the later hours are from a file of that same run', () => {
+        const oneRun = { ...RUN, extended: { from: '2026-11-20T21:00:00Z', init_time: RUN.init_time, hours: 27 } };
+        expect(runLine(oneRun, NOW)).toBe(runLine(RUN, NOW));
+    });
 });

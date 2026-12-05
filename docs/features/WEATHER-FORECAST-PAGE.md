@@ -70,7 +70,9 @@ GEFS charts (in place of the producer's images) came in 2.1.0.
     the run they are from ("from the 5 PM run"). That run is some hours older, so the pointer
     says so for any hour past the line, and the note under the chart names both runs. Nothing
     is blended: every hour the newest run covers comes from the newest run. The side view's
-    slider reaches the same hours and says the same.
+    slider reaches the same hours and says the same. From when a 48-hour file lands until the
+    next hourly file does (about 40 minutes), the two are the same run: the chart then has no
+    line, and the note names that one run once.
   - **Temperature** is the model's line, with a dot for each reading the town's paired weather
     station has made since the model run began. A run reaches the page about three hours after
     it starts, so its first hours can already be checked. The sentence under the chart says how
