@@ -136,7 +136,7 @@ const finite = (value) => (Number.isFinite(value) ? value : null);
 
 /**
  * Clyfar's scenarios, each with the possibilities and ppb of the member that stands for it
- * (its medoid): `[{ id, kind, size, medoid, ozone, weather, possibility, scenarios }]`, largest
+ * (its medoid): `[{ id, kind, size, medoid, members, ozone, possibility, scenarios }]`, largest
  * first. Empty when there is no clustering file, it is from another run, or it cannot be read
  * against the members in hand. A cluster whose medoid is not among the members is left out.
  */
@@ -153,7 +153,6 @@ export function scenariosOf(clustering, bundle, stamp) {
             medoid: cluster.medoid,
             members: cluster.members.filter((member) => bundle.members.includes(member)),
             ozone: { dominant: text(cluster.clyfar_ozone?.dominant_category), risk: text(cluster.clyfar_ozone?.risk_level) },
-            weather: { pattern: text(cluster.gefs_weather?.pattern), snow: text(cluster.gefs_weather?.snow_tendency), wind: text(cluster.gefs_weather?.wind_tendency) },
             possibility: Object.fromEntries(CLYFAR_CATEGORIES.map((category) => [category, bundle.possibility[category][at]])),
             scenarios: Object.fromEntries(CLYFAR_PERCENTILES.map((p) => [p, bundle.scenarios[p][at]])),
         });

@@ -181,6 +181,20 @@ code map. JRL's calls (4 and 5 Dec 2026):
 - **No mention of inversions on this page** (About explains them), and **no colour bands for
   "worse" hours or new thresholds** on its charts: both are JRL's to open.
 
+## Clyfar forecast page
+`/forecast_air_quality`: `docs/features/CLYFAR-FORECAST-PAGE.md` has each part, its cost and the
+code map. It is drawn from Clyfar's JSON (`/api/clyfar-forecast`), with the weather page's three
+views and chart style. JRL's calls (5 Dec 2026):
+- **A possibility is never called a probability, a chance or a percentage.** A day's four
+  values need not add to 1. Only the share of runs over a ppb level is a percentage.
+- **No hard ppb range for a level.** The levels are Clyfar's overlapping fuzzy sets; the legend
+  is a shade scale, and Industry and Forecasters get the sets drawn (`CLYFAR_SETS` in
+  `public/js/clyfarModel.js`, a copy of the model's definition that no file carries).
+- **All 31 runs at once is the mean of their possibilities**, with the count of runs above
+  zero in the readout, both said on the page as the site's own sums. Public sees that grid
+  alone; Industry adds Clyfar's scenarios and the shares; Forecasters adds each run.
+- Clyfar is frozen: the page uses the files already sent and asks CHPC for nothing.
+
 ## Styling
 Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
 - **Raw colours, radii, shadows, gradients and fonts live only in

@@ -213,7 +213,9 @@ function fillShares() {
 
 // ── Forecasters: run by run ───────────────────────────────────────────────────────────────
 
-const memberIndex = () => (members?.status === 'ok' ? members.members.indexOf(chosen) : -1);
+// A run by run answer from another run than the one drawn is not used: the days would not match.
+const membersOk = () => members?.status === 'ok' && members.run === summary?.run;
+const memberIndex = () => (membersOk() ? members.members.indexOf(chosen) : -1);
 const memberPossibility = (at) => Object.fromEntries(CATEGORIES.map((category) => [category, members.possibility[category][at]]));
 const memberPpb = (at) => Object.fromEntries(['p10', 'p50', 'p90'].map((p) => [p, members.scenarios[p][at]]));
 const memberReadout = (column) => {
@@ -305,12 +307,12 @@ function fillMemberTable() {
 }
 
 function choose(member) {
-    if (members?.status !== 'ok' || !members.members.includes(member)) return;
+    if (!membersOk() || !members.members.includes(member)) return;
     chosen = member;
     byId('clyfar-member').value = member;
     byId('clyfar-member-readout').textContent = IDLE;
     fillMemberTable();
-    for (const redraw of redraws.filter((entry) => entry.members)) entry.redraw();
+    for (const entry of redraws.filter((candidate) => candidate.members)) entry.redraw();
 }
 
 function step(by) {
@@ -321,7 +323,7 @@ function step(by) {
 }
 
 function fillMembers() {
-    const ok = members?.status === 'ok' && members.run === summary?.run;
+    const ok = membersOk();
     const notice = byId('clyfar-members-notice');
     notice.hidden = ok;
     if (!ok) notice.textContent = members === null ? 'Loading the runs…' : 'The runs are not available right now.';
