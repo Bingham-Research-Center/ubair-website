@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 05
 
-Where things stood at 17:45Z on 5 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 18:05Z on 5 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py`, `gh pr list` and
 `gh pr list -R Bingham-Research-Center/brc-ffion` before acting. Rules that last are in
 `CLAUDE.md`; this file is replaced by the next `*-HANDOFF-*.md`. The hour-by-hour record of
@@ -8,12 +8,13 @@ the v2.0.0 and v2.0.1 trains is in this file's history (`NEXT-SESSION-HANDOFF-de
 
 ## 1. Where things stand
 
-**The v2.1.0 release is half way: `dev` is stripped and the promotion PR, #498, is open and
-waits for John's OK by number.**
+**v2.1.0 is merged into `ops` (#498), tagged and released. Prod still serves 2.0.1 until John
+deploys it; `main`, the reopen of `dev` and the note to CHPC follow that deploy.**
 
 | | Version | Commit |
 |---|---|---|
-| `ops` → www.basinwx.com | 2.0.1, tag `v2.0.1` (`probe.py`: `release matches newest tag v2.0.1`) | `404297c`, started 1 Dec 16:42Z |
+| `ops` | 2.1.0, tag `v2.1.0`, release published | `05c565e` (#498, 5 Dec; its tree equals `dev`'s at `dcfeb80`) |
+| www.basinwx.com | 2.0.1 (`probe.py`: `serving 2.0.1, newest tag is v2.1.0: deploy pending`) | `404297c`, started 1 Dec 16:42Z |
 | `main` | v2.0.1 | `2745391` |
 | `dev` | 2.1.0 (stripped by #476) | `dcfeb80`, plus this PR |
 | www.basinwx.dev | 2.1.0-dev: everything in 2.1.0 but the version line | `98eaf23`, started 5 Dec 17:17Z |
@@ -22,7 +23,11 @@ waits for John's OK by number.**
   start). `probe.py` ok; the three weather views and the homepage loaded at 390 px and
   1366 px with no failed request, console error or sideways scroll. It is left at `98eaf23`
   until `dev` reopens, so the two boxes never report the same version.
-- No preview is running; `theme.basinwx.dev` (:3003) is free.
+- **A preview is running on `theme.basinwx.dev` (:3003):** Michael's eight roads PRs merged
+  together on the local branch `preview/roads-all` (never pushed; worktree
+  `/srv/ubair-website-preview-theme`, pm2 app `basinwx-preview-theme`, `8cb2f84`). Its page
+  views call UDOT on the shared key (#479), so take it down once `.dev` carries the fixes
+  (`docs/howto/preview-a-branch.md`).
 - The suite on `dev` is 1,506 tests in 95 suites, green.
 - The launch sash ("Version 2!") is still up on both boxes. When it comes down is John's
   call; `public/js/launchBanner.js` lists the five things to delete.
@@ -30,16 +35,15 @@ waits for John's OK by number.**
 ### The rest of the train, in order
 Each merge is John's OK by number; a deploy is its own OK.
 
-1. **Merge #498** as a merge commit titled `Merge dev into ops: v2.1.0`. Its head is `dev`
-   itself, so re-read `git log origin/ops..origin/dev` first: anything merged into `dev`
-   since it was opened ships with it (see the roads PRs in §6).
-2. Tag the new `ops` tip `v2.1.0` and `gh release create v2.1.0`.
+1. Done: #498 merged as `Merge dev into ops: v2.1.0` (`05c565e`).
+2. Done: `ops` tagged `v2.1.0`, release published.
 3. **John deploys prod, as root:**
    `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install && pm2 restart ubair-site`.
    Server code changed: `/api/weather-forecast/gefs` and `/gefs/members` 404 until the restart.
    No new package and no new `.env` key. Then `probe.py`: `release matches newest tag v2.1.0`.
 4. A PR `Merge ops into main: v2.1.0 release`, after the deploy.
-5. A PR reopening `dev` at `2.1.1-dev` (squash), then deploy `.dev`.
+5. A PR reopening `dev` at `2.1.1-dev` (squash), then deploy `.dev`. The roads PRs (§6) merge
+   after it and ship as 2.1.1.
 6. **Tell CHPC that 2.1.0 is on both boxes** (§5): the off-highway towns, the 48-hour file
    and the end of the GEFS PNGs all wait on that.
 
@@ -81,7 +85,20 @@ review every push. Whether it is still switched on is worth a look in the GitHub
 
 ## 4. What needs John
 
-- **#498 and the rest of the train** (§1).
+- **The prod deploy of v2.1.0, and the rest of the train** (§1).
+- **Three calls in Michael's roads PRs** (§6), best made looking at the preview: in #492 the
+  0.05° (about 5 km) rule in `server/statusLights.js` that makes a closure event and a closed
+  road report one closure; in #495 slush at or below 32 °F is yellow, as the card has it (red
+  is one line); in #496 the corridor table has three rows drawn from the feeds and none for
+  SR-87, for which UDOT sends no report.
+- **The UDOT key can reach a public response on prod until 2.1.1 is there.** The road-weather
+  and traffic routes send `error.message`, and a network error from `node-fetch` quotes the
+  request's URL, key included. It needs UDOT to be unreachable at the moment of a request.
+  #491 ends it. Changing the key once 2.1.1 is on prod is John's call.
+- **The camera passwords.** #497's description held the RTSP logins of the four site cameras
+  on a public page for about two hours on 5 Dec. The text is replaced and Seth is asked to
+  change the passwords; the old revision stays readable in the PR's edit history until John
+  deletes it in the GitHub UI (the API cannot).
 - **Three readings of the units rule that are mine, not his,** and stand until he says
   otherwise: liquid keeps hundredths of an inch (at one decimal nearly every hourly amount
   reads 0.0); chart axes are in inches alone, with both units in the readout; `/roads` is
@@ -90,11 +107,10 @@ review every push. Whether it is still switched on is worth a look in the GitHub
   left off the chart. My number, his to change.
 - **Deleting four merged branches on GitHub**, his OK by name: `feat/weather-route-field`,
   `feat/weather-long-run`, `docs/claude-md-tidy`, `chore/strip-dev-2.1.0`.
-- **The v2.1.0 milestone still holds 29 open issues** (§7). The release leaves them behind:
-  move them to a new milestone, or keep the name for the work and not the tag?
-- **#497 is Seth's request, filed as a PR** from `main` into `dev` with no changed file: the
-  webcams link is dead (ubair.usu.edu is gone) and he asks for a page that shows four cameras.
-  It wants to be an issue; merging it would do nothing. John's to answer.
+- **#500, Seth's request for a webcams page** (it was PR #497, which changed no file): the
+  sidebar's webcams link is dead (ubair.usu.edu is gone) and he asks for a page that shows
+  four cameras. Where the job that takes the stills runs, and how old a still may be, are
+  open in the issue.
 - **GEFS precipitation (P32):** one file reached `.dev` only, at 04:05Z on 5 Dec
   (`forecast_gefs_precip_20261204_1800Z.json`, 36 kB), from brc-tools PR #101, still open.
   Nothing reads it and the manifest does not declare it (`probe.py` lists it as "not in the
@@ -138,9 +154,7 @@ brc-data-ops at `ee1af9f`):
 
 | Where | PR or branch | What | State |
 |---|---|---|---|
-| ubair-website | #498 `dev` → `ops` | The v2.1.0 promotion | Open; John's OK by number |
-| ubair-website | #477, #478, #491 to #496 | Michael's eight roads fixes, each into `dev` (issues #479 to #490) | Open, CI green, not reviewed in this session. One merged before #498 ships in 2.1.0 |
-| ubair-website | #497 `main` → `dev` | Seth's webcams request (§4) | A request, not a change |
+| ubair-website | #477, #478, #491 to #496 | Michael's eight roads fixes, each into `dev` (issues #479 to #490) | Open, CI green. Every diff read on 5 Dec and found sound; all eight merged together pass on the dev box (106 suites, 1,652 tests) and load clean on the preview at 390 px and 1366 px. For 2.1.1, each on John's OK by number, in this order: #491, #477, #478, #492, #493, #494, #495, #496 |
 | ubair-website | #451 `feat/outlook-email` | An outlook is emailed once, after a hold | Draft; worktree `~/worktrees/outlook-email` |
 | ubair-website | #419 (issue) | Roads: three data-honesty follow-ups of 20 Nov | Mostly done in v2.0.0 (#452, #455); its last comment says what is left |
 | ubair-website | #401 `quinten-changes` | Quinten's draft | Untouched; conflicts with `dev`. Keep the branch and his authorship |
@@ -155,9 +169,11 @@ Local-only branches kept on purpose: `preview/theme` (the look switcher, #355) a
 
 Three places, and no others:
 
-- **GitHub milestones.** `v2.1.0` holds #71, #144, #168, #238, #241, #291, #301, #302, #303,
-  #306, #311, #355, #410 to #413, #419, and the roads issues opened on 5 Dec, #479 to #490.
-  `v2.0.0 Ozone season open` still holds #253 and #317.
+- **GitHub milestones.** `v2.2.0` (opened 5 Dec) holds #71, #144, #168, #238, #241, #291,
+  #301, #302, #303, #306, #311, #355, #410 to #413, #419, the roads issues opened on 5 Dec,
+  #479 to #490, and #500; patch releases close issues out of it as they ship. `v2.1.0` has
+  nothing open and closes once the release is on prod. `v2.0.0 Ozone season open` still
+  holds #253 and #317.
 - **Asks to the producers:** [`NWP-PRODUCER-HANDOFF-nov20.md`](NWP-PRODUCER-HANDOFF-nov20.md)
   §0 (P1 to P32), with §11 for the weather page.
 - **Ideas:** Discussion #342.
