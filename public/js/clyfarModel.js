@@ -43,7 +43,6 @@ export function membership(category, ppb) {
 /** The levels whose shares are drawn. Clyfar's file also has 30 ppb, which every run is over. */
 export const SHOWN_THRESHOLDS = Object.freeze([50, 60, 75]);
 
-const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
