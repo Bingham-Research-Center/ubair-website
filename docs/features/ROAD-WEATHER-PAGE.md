@@ -55,6 +55,15 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
   page and out of the camera snow check, which that June reading had switched off for cameras
   near Heber. The limit is `RWIS_MAX_AGE_MS`, the one the homepage lights use
   (`roadStationIsCurrent` in `server/statusLights.js`).
+- **A station reporting slush or damp pavement is yellow (#483).** The rule knew ice, snow, wet
+  and dry, so "Slushy" and "Damp" fell through to grey, "No Data": 5 of 32 stations on
+  4 Dec 2026, US-40 at Fruitland and at Myton among them. They now read "Slushy Surface" and
+  "Damp Surface", yellow at any pavement temperature, as the Road Surface card already read
+  them (`getSurfaceReport` in `public/js/roads/ConditionCards.js`); a test holds the two to
+  the same colour. The colour shows in the station's popup and counts in the road blend
+  (0 of 31 lines changed on the 4 Dec data). A pavement temperature of 0 °F counts as a
+  temperature. UDOT's precipitation field ("Yes", "0" or nothing) still does not colour a
+  station: what it should do is open in #483.
 - **The camera snow check no longer guesses a temperature (#419).** With no current station
   within 50 miles and no HRRR forecast, it used to take one from the month and the hour of the
   server's clock (20 °F on any winter night, 85 °F on a summer afternoon) and let that decide
