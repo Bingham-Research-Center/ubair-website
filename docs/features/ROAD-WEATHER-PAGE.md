@@ -37,6 +37,31 @@ of its own. With no floor station the summary reads "Not reported": it never bor
 reading from outside. Before 1 Dec 2026 it used everything, and one camera on SR-150 at
 milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monument Peak.
 
+## The corridor table
+
+One row for each major Basin route UDOT reports on (US-40 and US-191, and SR-87 when UDOT sends
+a report for it), and one for each group of points in the forecast file ("Local Basin Roads" is
+the only one off the highways). No list of roads is written down: a road neither feed names has
+no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR-87 (#482).
+
+- **Now** is UDOT's road report through the shared rule (`server/roadConditionRules.js`): the
+  worst stretch of the route, in UDOT's own word, a closure first. These are the stretches the
+  homepage Roads tile counts, so the two agree. It is not the map's blend and it reads no
+  temperature. The server marks each stretch (`majorRoute`) and sends the rule's answer (`udot`).
+- **The four forecast columns** are the model hours still ahead that fall nearest 1, 3, 6 and 12
+  hours from now, each headed by its clock time. The file holds 12 hours and is served for 3,
+  so the last column is the end of the run, 9 to 11 hours out.
+- **Incidents** reach a row by the route the server read from the event (`majorRoute`). The
+  local roads row has none of its own: the advisories list under the table has them all.
+- **A feed that is down reads "No data"** in its own cells only. Road reports, incidents and
+  the forecast are three requests, and one failing leaves the other two on the page.
+- The table asks again every five minutes, with the forecast. One refresh is one
+  `/api/road-weather` (44 kB compressed, 15 ms on a laptop on 5 Dec 2026) and one
+  `/api/traffic-events` (0.9 kB).
+
+The code is `public/js/roads/CorridorTable.js`; the tests are
+`public/js/__tests__/corridorTable.test.js` and `server/__tests__/corridorRoutes.test.js`.
+
 ## What changed in November 2026
 
 - **It stopped inventing roads (#336, v1.7.2).** When UDOT's feed failed, the page used to draw
