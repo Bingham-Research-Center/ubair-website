@@ -86,11 +86,19 @@ describe('road weather availability', () => {
         else roads.mockResolvedValue([]);
         // Even a real forecast must not fill an unavailable observed road layer.
         service.loadHRRRForecast.mockReturnValue({ init_time: updated });
-        jest.spyOn(service, 'buildAdditionalRoadSegmentsFromHRRR').mockReturnValue([{ id: 'hrrr-road' }]);
         const data = await service.getCompleteRoadData();
         expect(data).toMatchObject({ status: 'unavailable', lastUpdated: null, segments: [],
             cameras: [{ id: 'camera' }], stations: [{ id: 'station' }], sources: { roads: { status: 'unavailable' } } });
-        expect(service.buildAdditionalRoadSegmentsFromHRRR).not.toHaveBeenCalled();
+    });
+
+    it('draws only the roads UDOT reports, even with a forecast loaded', async () => {
+        // A hand-drawn "SR-121 (Vernal to Manila)" once ran north-east from Vernal where no road goes.
+        otherFeeds();
+        jest.spyOn(service, 'fetchUDOTRoadConditions').mockResolvedValue([road]);
+        service.loadHRRRForecast.mockReturnValue({ init_time: updated, points: [] });
+        const data = await service.getCompleteRoadData();
+        expect(data.segments.map(segment => segment.id)).toEqual(['udot-real-road']);
+        expect(data.totalRoads).toBe(1);
     });
 
     it('keeps the original road timestamp after a failed refresh', async () => {
@@ -253,18 +261,6 @@ describe('missing readings', () => {
         expect(service.getWorstCondition(conditions).condition).toBe(expected);
     });
 
-    it('does not let a gray HRRR waypoint hide a known reading on the same road', () => {
-        // Every road's first waypoint lacks an input; the rest are clear.
-        jest.spyOn(service, 'getHRRRConditionAtPoint').mockImplementation((lat, lon) => ({ lat, lon }));
-        jest.spyOn(service, 'estimateRoadCondition').mockImplementation((hrrrRoad, weather) =>
-            weather.lat === hrrrRoad.waypoints[0][0] && weather.lon === hrrrRoad.waypoints[0][1]
-                ? { condition: 'gray', status: 'No Data', reason: 'missing input' }
-                : { condition: 'green', status: 'Clear', reason: 'clear' });
-        const segments = service.buildAdditionalRoadSegmentsFromHRRR({ points: [] });
-        expect(segments.length).toBeGreaterThan(0);
-        for (const segment of segments) expect(segment.overallCondition.condition).toBe('green');
-    });
-
     it.each([
         [['unknown', 'none'], 'green'], [['none', 'unknown'], 'green'],
         [['unknown', 'heavy'], 'red'], [['unknown', 'light'], 'yellow'], [['unknown'], undefined]
@@ -338,4 +334,15 @@ describe('missing readings', () => {
         forecast.points[0].visibility = 0;
         expect(service.getHRRRConditionAtPoint(40, -110, forecast).visibility).toBe(0);
     });
+});
+
+describe('snow plows', () => {
+    it.each([['332', 'North West (332°)', 332], ['90', 'East (90°)', 90], ['North East', 'North East (45°)', 45], ['', 'Unknown', null]])(
+        'reads the bearing %j as %j', async (bearing, label, angle) => {
+            // The docs promise compass words; the feed sends degrees as a string.
+            fetch.mockResolvedValueOnce({ ok: true, json: async () => [{ Id: 1, Name: 'VIN', Owner: 'UDOT', Bearing: bearing,
+                Latitude: 40.46, Longitude: -109.55, LastUpdated: Date.now() / 1000, EncodedPolyline: '' }] });
+            const [plow] = await service.fetchSnowPlows();
+            expect(plow).toMatchObject({ bearing: label, bearingAngle: angle });
+        });
 });

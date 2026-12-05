@@ -1471,25 +1471,24 @@ RoadWeatherMap.prototype.renderSnowPlows = function(plows) {
         marker.addTo(this.map);
         this.snowPlowMarkers.set(plow.id, marker);
 
-        // Draw the plow's route if available
+        // UDOT sends a few recent positions, kilometres apart, with no times and in no fixed order.
+        // Joined up they cut across fields and double back, so each is a dot and no path is drawn.
         if (plow.route && plow.route.length > 1) {
-            const routeLine = L.polyline(plow.route, {
+            const trail = L.layerGroup(plow.route.map(point => L.circleMarker(point, {
+                radius: 3,
                 color: iconColor,
-                weight: 3,
-                opacity: 0.5,
-                dashArray: '5, 10',
+                weight: 1,
+                fillOpacity: 0.6,
                 className: 'snow-plow-route'
-            });
-
-            routeLine.bindPopup(`
+            }).bindPopup(`
                 <div style="font-size: 12px;">
-                    <strong>Plow ${safeFleetId} Route</strong><br>
-                    Recent path traveled
+                    <strong>Snow Plow ${safeFleetId}</strong><br>
+                    A recent position; UDOT gives no time for it
                 </div>
-            `);
+            `)));
 
-            routeLine.addTo(this.map);
-            this.snowPlowRoutes.set(plow.id, routeLine);
+            trail.addTo(this.map);
+            this.snowPlowRoutes.set(plow.id, trail);
         }
     });
 }
