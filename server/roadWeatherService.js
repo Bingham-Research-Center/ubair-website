@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
+import { fetchJson } from './outboundFetch.js';
 import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
@@ -75,17 +75,11 @@ class RoadWeatherService {
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/roadconditions?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter for Uintah Basin roads using geographic coordinates
             const basinRoads = data.filter(road => {
@@ -195,13 +189,7 @@ class RoadWeatherService {
                 `&hourly=temperature_2m,precipitation,snowfall,visibility` +
                 `&timezone=America/Denver`;
 
-            const response = await fetch(url);
-
-            if (!response.ok) {
-                throw new Error(`Open-Meteo API error: ${response.status}`);
-            }
-
-            const data = await response.json();
+            const data = await fetchJson(url);
 
             const processedData = {
                 current: {
@@ -847,17 +835,11 @@ class RoadWeatherService {
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/cameras?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Cameras API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter cameras for Uintah Basin area
             const basinCameras = data.filter(camera => {
@@ -904,17 +886,11 @@ class RoadWeatherService {
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/weatherstations?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Weather Stations API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter weather stations for Uintah Basin area
             const basinStations = data.filter(station => {
@@ -966,17 +942,11 @@ class RoadWeatherService {
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/restareas?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Rest Areas API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter rest areas for Uintah Basin area
             const basinRestAreas = data.filter(restArea => {
@@ -1116,18 +1086,12 @@ class RoadWeatherService {
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/servicevehicles?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const plows = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json',
                     'User-Agent': this.nwsUserAgent
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Snow Plows API error: ${response.status}`);
-            }
-
-            const plows = await response.json();
 
             // Filter for Uintah Basin area
             const basinPlows = plows.filter(plow => {
@@ -1207,18 +1171,12 @@ class RoadWeatherService {
 
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/mountainpasses?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const passes = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json',
                     'User-Agent': this.nwsUserAgent
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Mountain Passes API error: ${response.status}`);
-            }
-
-            const passes = await response.json();
 
             // Filter for passes near or relevant to Uintah Basin
             // Include passes that affect access to the region

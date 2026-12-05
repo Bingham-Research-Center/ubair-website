@@ -1,5 +1,5 @@
-import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
+import { fetchJson } from './outboundFetch.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { alertLocation, filterBasinAlerts, isAlertRelevantToBasin } from './basinAlertFilter.js';
@@ -92,17 +92,11 @@ class TrafficEventsService {
             this.lastApiCalls.set(apiCallKey, Date.now());
 
             const url = `https://www.udottraffic.utah.gov/api/v2/get/alerts?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Alerts API error: ${response.status}`);
-            }
-
-            const data = await response.json();
             
             // Process alerts
             const processedAlerts = data.map(alert => ({
@@ -181,17 +175,11 @@ class TrafficEventsService {
             this.lastApiCalls.set(apiCallKey, Date.now());
 
             const url = `https://www.udottraffic.utah.gov/api/v2/get/event?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Events API error: ${response.status}`);
-            }
-
-            const data = await response.json();
             
             // Filter events for Uintah Basin region
             const basinEvents = data.filter(event => this.isInUintahBasin(event));
