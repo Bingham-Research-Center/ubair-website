@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 
 const fetch = jest.fn();
@@ -149,6 +150,22 @@ describe('road weather availability', () => {
         await router.stack.find(layer => layer.route?.path === '/road-weather').route.stack[0].handle({}, response);
         expect(response.status).toHaveBeenCalledWith(503);
         expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'unavailable', lastUpdated: updated, segments: [] }));
+    });
+
+    it('keeps the UDOT key out of the error, the log and the 500 when a request fails', async () => {
+        service.udotApiKey = 'SECRET123';
+        // node-fetch names the whole URL in a network error.
+        fetch.mockImplementation(async url => { throw new Error(`request to ${url} failed, reason: getaddrinfo ENOTFOUND www.udottraffic.utah.gov`); });
+        const { default: router, setRoadWeatherService } = await import('../routes/roadWeather.js');
+        setRoadWeatherService(service);
+        const response = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+        await router.stack.find(layer => layer.route?.path === '/road-weather/stations').route.stack[0].handle({}, response);
+        expect(fetch.mock.calls[0][0]).toContain('key=SECRET123');
+        expect(response.status).toHaveBeenCalledWith(500);
+        const body = response.json.mock.calls[0][0];
+        expect(body).toEqual({ status: 'unavailable', lastUpdated: null, error: 'Failed to fetch weather stations' });
+        expect(inspect(console.error.mock.calls, { depth: 6 })).toContain('ENOTFOUND');
+        expect(inspect(console.error.mock.calls, { depth: 6 })).not.toContain('SECRET123');
     });
 });
 

@@ -1,4 +1,4 @@
-import fetch from 'node-fetch';
+import { fetchBytes } from './outboundFetch.js';
 import NodeCache from 'node-cache';
 import jpegjs from 'jpeg-js';
 import pngjs from 'pngjs';
@@ -85,19 +85,11 @@ class SnowDetectionService {
             }
 
             // Fetch the image
-            const response = await fetch(imageUrl, {
-                timeout: 10000,
+            const { buffer: imageBuffer, contentType: responseContentType } = await fetchBytes(imageUrl, {
                 headers: {
                     'User-Agent': 'BasinWX-SnowDetection/1.0'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`Failed to fetch image: ${response.status}`);
-            }
-
-            const imageBuffer = await response.buffer();
-            const responseContentType = response.headers.get('content-type');
             
             // Analyze the image for snow
             const analysisResult = await this.processImageForSnow(

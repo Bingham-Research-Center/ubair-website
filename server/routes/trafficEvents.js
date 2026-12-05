@@ -24,8 +24,7 @@ router.get('/traffic-events', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch traffic events',
-            message: error.message
+            error: 'Failed to fetch traffic events'
         });
     }
 });
@@ -46,8 +45,7 @@ router.get('/traffic-events/active', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch active traffic events',
-            message: error.message
+            error: 'Failed to fetch active traffic events'
         });
     }
 });
@@ -70,8 +68,7 @@ router.get('/traffic-events/upcoming', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch upcoming traffic events',
-            message: error.message
+            error: 'Failed to fetch upcoming traffic events'
         });
     }
 });
@@ -104,8 +101,7 @@ router.get('/traffic-events/type/:eventType', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch traffic events by type',
-            message: error.message
+            error: 'Failed to fetch traffic events by type'
         });
     }
 });
@@ -126,8 +122,7 @@ router.get('/alerts', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch UDOT alerts',
-            message: error.message
+            error: 'Failed to fetch UDOT alerts'
         });
     }
 });
@@ -145,8 +140,7 @@ router.get('/traffic-events/summary', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch traffic events summary',
-            message: error.message
+            error: 'Failed to fetch traffic events summary'
         });
     }
 });
@@ -189,8 +183,7 @@ router.get('/traffic-events/map', async (req, res) => {
         res.status(error.statusCode || 500).json({
             success: false,
             status: 'unavailable',
-            error: 'Failed to fetch traffic events for map',
-            message: error.message
+            error: 'Failed to fetch traffic events for map'
         });
     }
 });
