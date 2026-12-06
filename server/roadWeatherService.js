@@ -52,6 +52,20 @@ export function onBasinFloor(lat, lng) {
         lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east;
 }
 
+/**
+ * The forecast hour in progress: the first whose valid time is not yet past. An hour's
+ * precipitation is the amount up to its valid time, so this is the hour that covers `now`.
+ * None is returned when the run holds no such hour, or the next one is more than an hour off.
+ */
+export function forecastHourNow(hours, now = Date.now()) {
+    if (!Array.isArray(hours)) return null;
+    const ahead = hours
+        .map(hour => ({ hour, wait: Date.parse(hour?.valid_time) - now }))
+        .filter(({ wait }) => wait >= 0 && wait <= 60 * 60 * 1000)
+        .sort((a, b) => a.wait - b.wait);
+    return ahead[0]?.hour ?? null;
+}
+
 class RoadWeatherService {
     constructor(cameraAnalysisScheduler = null) {
         this.udotApiKey = process.env.UDOT_API_KEY || '';
@@ -271,30 +285,39 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
+    /**
+     * The newest road forecast, or null when there is none or its run began over three hours
+     * ago. The file is read again whenever it has changed on disk, so a new run is used by the
+     * next request, and the age is checked on every call. A parsed run used to be kept for an
+     * hour, whatever had arrived and however old it had grown (#484).
+     */
     loadHRRRForecast() {
-        const cacheKey = 'hrrr_road_forecast';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
-
         try {
             const filePath = path.join(process.cwd(), 'public', 'api', 'static', 'road-forecast', 'latest.json');
             if (!fs.existsSync(filePath)) {
                 return null;
             }
 
-            const raw = fs.readFileSync(filePath, 'utf8');
-            const forecast = JSON.parse(raw);
+            // An upload replaces the file in one step (replaceWithCopy in routes/dataUpload.js),
+            // so a changed time or size is a whole new file.
+            const { mtimeMs, size } = fs.statSync(filePath);
+            if (this.hrrrFile?.mtimeMs !== mtimeMs || this.hrrrFile?.size !== size) {
+                this.hrrrFile = { mtimeMs, size, forecast: JSON.parse(fs.readFileSync(filePath, 'utf8')) };
+            }
+            const { forecast } = this.hrrrFile;
 
-            // Reject if init_time is more than 3 hours old
-            if (forecast.init_time) {
-                const initAge = Date.now() - new Date(forecast.init_time).getTime();
-                if (initAge > 3 * 60 * 60 * 1000) {
-                    console.log('HRRR forecast too old, skipping');
-                    return null;
-                }
+            // A run that began over 3 hours ago is not used, nor is a file that does not say
+            // when its run began: its age cannot be known.
+            const initAge = Date.now() - Date.parse(forecast?.init_time);
+            if (!Number.isFinite(initAge)) {
+                console.log('HRRR forecast has no readable init_time, skipping');
+                return null;
+            }
+            if (initAge > 3 * 60 * 60 * 1000) {
+                console.log('HRRR forecast too old, skipping');
+                return null;
             }
 
-            cache.set(cacheKey, forecast, 3600);
             return forecast;
         } catch (error) {
             console.warn('Could not load HRRR forecast:', error.message);
@@ -302,7 +325,7 @@ class RoadWeatherService {
         }
     }
 
-    getHRRRConditionAtPoint(lat, lon, hrrrForecast) {
+    getHRRRConditionAtPoint(lat, lon, hrrrForecast, now = Date.now()) {
         if (!hrrrForecast || !hrrrForecast.points || hrrrForecast.points.length === 0) {
             return null;
         }
@@ -322,8 +345,11 @@ class RoadWeatherService {
 
         if (!nearest) return null;
 
-        // Extract first forecast hour
-        const fc = nearest.forecasts?.[0] || nearest;
+        // The hour in progress, not the file's first: that one is valid an hour after the run
+        // began and a run arrives about 80 minutes after it began, so it was always in the past
+        // (#484). A run with no hour for now gives this point no forecast.
+        const fc = Array.isArray(nearest.forecasts) ? forecastHourNow(nearest.forecasts, now) : nearest;
+        if (!fc) return null;
 
         return {
             temperature: fc.temp_2m,

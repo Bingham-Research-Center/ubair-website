@@ -15,9 +15,18 @@ Each stretch of road is coloured from up to four sources, blended:
 | Source | What it is | Weight |
 |---|---|---|
 | **UDOT road report** | What UDOT's crews report: dry, wet, slushy, snow covered, icy, closed, traction devices required | half |
-| **HRRR forecast** | A weather model's estimate at the middle of the stretch | a quarter |
+| **HRRR forecast** | A weather model's estimate for the hour in progress, at the forecast point nearest the middle of the stretch | a quarter |
 | **Cameras** | A program's guess at snow in UDOT camera images | less |
 | **Road weather stations** | Sensors in and beside the pavement | least |
+
+**The forecast is read at the hour in progress** (#484): the first hour of the newest run
+whose valid time is not yet past, since an hour's precipitation is the amount up to that
+time. It used to be the run's first hour, and a run arrives about 80 minutes after it began,
+so that hour was always 20 to 80 minutes behind the clock. A run with no hour for now gives
+the stretch no forecast. A new run is used by the next request (the file is read again when
+it changes on disk; a parsed run used to be kept for an hour), and a run that began over
+three hours ago, or does not say when it began, is not used. The cost is one check of the
+file's time and size per request, about 4 microseconds on a laptop, and one parse per run.
 
 | Colour | Means |
 |---|---|
