@@ -78,6 +78,26 @@ describe('placementText', () => {
         expect(placementText('not.a.placement', files, { now: NOW })).toBeNull();
     });
 
+    test('ozone text follows the displayed Clyfar run when GEFS is a cycle ahead', () => {
+        const clyfar = '2026-12-03T00:00Z';
+        const gefs = '2026-12-03T06:00:00Z';
+        const ffion = {
+            ...FFION,
+            describes: { ...FFION.describes, gefs, clyfar },
+            placements: { ...FFION.placements, 'clyfar.summary': { public: 'Ozone could rise later this week.' } },
+        };
+        const current = { ffion };
+        const ozone = (chartClyfar) => blockModel('clyfar.summary', current, { now: NOW, chartClyfar });
+
+        expect(ozone('2026-12-03T00:00:00Z').tabs[0].meta).toBe('Issued 5:10 AM. Describes the Clyfar 00Z run.');
+        expect(ozone(gefs)).toBeNull();
+        expect(ozone('2026-12-02T18:00Z')).toBeNull();
+        expect(ozone(null)).toBeNull();
+        expect(blockModel('clyfar.summary', { ffion: { ...ffion, describes: { gefs } } },
+            { now: NOW, chartClyfar: clyfar })).toBeNull();
+        expect(blockModel('weather.discussion', current, { now: NOW, chartGefs: gefs })).not.toBeNull();
+    });
+
     test('null when the file is stale: old text is not shown with a warning, it is not shown', () => {
         expect(placementText('home.summary', files, { now: at('2026-12-04T00:11:00Z') })).toBeNull();
     });

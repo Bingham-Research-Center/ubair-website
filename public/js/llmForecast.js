@@ -254,14 +254,18 @@ export function fileState(doc, { now, chartGefs = null } = {}) {
  * `{ tier, text, persona, issued, describes, sources }`. Returns null when no tier has any, in
  * which case the page draws nothing.
  */
-export function placementText(placementKey, files, { now, chartGefs = null } = {}) {
+export function placementText(placementKey, files, { now, chartGefs = null, chartClyfar = null } = {}) {
     if (!Object.hasOwn(PLACEMENTS, placementKey)) return null;
+    const isClyfar = placementKey === 'clyfar.summary';
+    const clyfarRun = parseUtc(chartClyfar);
+    if (isClyfar && clyfarRun === null) return null;
     const tiers = [];
     for (const tier of TIERS) {
         const spec = PLACEMENTS[placementKey].tiers[tier];
         if (!spec) continue;
         const doc = files?.[spec.persona];
-        if (!fileState(doc, { now, chartGefs }).show) continue;
+        if (!fileState(doc, { now, chartGefs: isClyfar ? null : chartGefs }).show) continue;
+        if (isClyfar && parseUtc(doc.describes?.clyfar) !== clyfarRun) continue;
         const text = doc.placements?.[placementKey]?.[tier];
         if (typeof text !== 'string' || text.trim() === '') continue;
         // A file that somehow got past the upload check with an overlong text is not shown:

@@ -28,8 +28,12 @@ const REFRESH_MS = 5 * 60 * 1000;
 const utcHour = (ms) => `${String(new Date(ms).getUTCHours()).padStart(2, '0')}Z`;
 
 /** "the GEFS 06Z run and the HRRR 09Z run, with observations to 4:50 AM", from a describes block. */
-export function describesLine(describes, now) {
+export function describesLine(describes, now, placementKey) {
     const at = (key) => parseUtc(describes?.[key]);
+    if (placementKey === 'clyfar.summary') {
+        const run = at('clyfar');
+        return run === null ? '' : `Describes the Clyfar ${utcHour(run)} run.`;
+    }
     const runs = [];
     if (at('gefs') !== null) runs.push(`the GEFS ${utcHour(at('gefs'))} run`);
     if (at('hrrr') !== null) runs.push(`the HRRR ${utcHour(at('hrrr'))} run`);
@@ -44,8 +48,8 @@ export function describesLine(describes, now) {
  * Everything one block shows, or null when it shows nothing.
  * `{ label, disclaimer, tabs }`, each tab `{ tier, label, paragraphs, meta, sources }`.
  */
-export function blockModel(placementKey, files, { now, chartGefs = null } = {}) {
-    const text = placementText(placementKey, files, { now, chartGefs });
+export function blockModel(placementKey, files, { now, chartGefs = null, chartClyfar = null } = {}) {
+    const text = placementText(placementKey, files, { now, chartGefs, chartClyfar });
     if (!text) return null;
     return {
         label: LLM_LABEL,
@@ -54,7 +58,7 @@ export function blockModel(placementKey, files, { now, chartGefs = null } = {}) 
             tier: entry.tier,
             label: TIER_LABELS[entry.tier],
             paragraphs: entry.text.split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean),
-            meta: [`Issued ${mountainTime(Date.parse(entry.issued), now)}.`, describesLine(entry.describes, now)].filter(Boolean).join(' '),
+            meta: [`Issued ${mountainTime(Date.parse(entry.issued), now)}.`, describesLine(entry.describes, now, placementKey)].filter(Boolean).join(' '),
             // What it was built from is shown to forecasters, on the Expert tab only.
             sources: entry.tier === 'expert' ? entry.sources : [],
         })),
@@ -182,7 +186,7 @@ export async function loadLlmFiles() {
 
 /**
  * Keep every `[data-llm-placement]` element on the page up to date: drawn while its text is
- * current, gone when it is not. `getChartGefs` may return the GEFS cycle a page is charting.
+ * current, gone when it is not. Each chart exposes its displayed run on the document.
  */
 export function mountLlmBlocks({ getChartGefs = () => document.documentElement.dataset.chartGefs || null } = {}) {
     const containers = [...document.querySelectorAll('[data-llm-placement]')];
@@ -192,8 +196,10 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
     const draw = () => {
         if (!files) return;
         const now = Date.now();
+        const chartGefs = getChartGefs();
+        const chartClyfar = document.documentElement.dataset.chartClyfar;
         for (const container of containers) {
-            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs: getChartGefs() });
+            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs, chartClyfar });
             const model = modelForTier(whole, container.dataset.llmTier);
             // Redraw only when the words change, so a reader's chosen tab survives a refresh.
             const signature = model ? JSON.stringify(model.tabs.map((tab) => [tab.tier, tab.paragraphs, tab.meta])) : '';
@@ -209,7 +215,7 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
     // A page that names the tier on the block may change it: draw again from the files in hand.
     if (typeof MutationObserver !== 'undefined') {
         const observer = new MutationObserver(draw);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs'] });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs', 'data-chart-clyfar'] });
         for (const container of containers) observer.observe(container, { attributes: true, attributeFilter: ['data-llm-tier'] });
     }
     refresh();
