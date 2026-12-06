@@ -9,6 +9,29 @@
 // UDOT's own line.
 const ROAD_LINE_END_LIMIT_M = 300;
 
+// How a stretch is drawn: a flat band in the colour the map gives it, white-edged, with a ring
+// at each end. A closed stretch carries a row of white squares and one with no condition is
+// hollow, so neither is told from the rest by colour alone. The colours are the status tokens
+// (public/css/roads-map.css): Leaflet writes a path's stroke as attributes, which a
+// stylesheet rule outranks.
+const ROAD_LINE_LEVELS = { red: 'danger', yellow: 'warning', green: 'good' };
+const ROAD_LEVEL_WORDS = { closed: 'Closed', danger: 'Dangerous', warning: 'Caution', good: 'Clear', nodata: 'No data' };
+const ROAD_LINE_INNER = { closed: { weight: 4, dashArray: '5 5' }, nodata: { weight: 4 } };
+
+function roadLineLevel(segment) {
+    if (segment.closed === true) return 'closed';
+    return ROAD_LINE_LEVELS[segment.condition] ?? 'nodata';
+}
+
+// A key swatch for a level, drawn with the classes the lines on the map have.
+function roadSwatch(level) {
+    const stroke = (className, style) => `<line class="${className}" x1="0" y1="4" x2="30" y2="4" stroke-width="${style.weight}"` +
+        `${style.dashArray ? ` stroke-dasharray="${style.dashArray}"` : ''}/>`;
+    const inner = ROAD_LINE_INNER[level];
+    return `<svg class="road-swatch" viewBox="0 0 30 8" aria-hidden="true">${stroke(`road-line is-${level}`, { weight: 8 })}` +
+        `${inner ? stroke('road-line-inner', inner) : ''}</svg>`;
+}
+
 // Road Weather Map with UDOT, NWS, and Open-Meteo integration
 class RoadWeatherMap {
     constructor(mapElementId, options = {}) {
@@ -22,6 +45,8 @@ class RoadWeatherMap {
 
         this.map = null;
         this.roadLayers = new Map();
+        this.roadStretches = new Map();
+        this.selectedRoadId = null;
         this.roadLines = undefined;
         this.lastGoodRoadData = null;
         this.roadFeedUnavailable = false;
@@ -105,6 +130,10 @@ class RoadWeatherMap {
         this.map.createPane('closurePane');
         this.map.getPane('closurePane').style.zIndex = 10000;
         this.map.getPane('closurePane').style.pointerEvents = 'auto';
+
+        // The rings at the ends of the road stretches sit above every road line.
+        this.map.createPane('roadRingPane');
+        this.map.getPane('roadRingPane').style.zIndex = 450;
     }
 
     resetView() {
@@ -158,6 +187,7 @@ class RoadWeatherMap {
         this.roadDataCached = true;
         this.clearRoadLayers();
         if (this.lastGoodRoadData) this.renderRoadSegments(this.lastGoodRoadData.segments);
+        else if (this.selectedRoadId !== null) this.selectRoad(null);
         this.updateRoadFeedStatus();
     }
 
@@ -177,7 +207,7 @@ class RoadWeatherMap {
             notice.textContent = text;
         }
         const legend = document.getElementById('road-legend-source');
-        if (legend) legend.textContent = `${text} See each road popup for its source and age.`;
+        if (legend) legend.textContent = `${text} Select a road for its source and age.`;
     }
 
     getRoadSourceLabel(segment) {
@@ -235,151 +265,151 @@ class RoadWeatherMap {
                 status: segment.overallCondition?.status || 'No Data'
             });
         });
+        // A stretch the reader chose stays open through a refresh, while it is still reported.
+        if (this.selectedRoadId !== null) this.selectRoad(this.selectedRoadId);
     }
 
     renderRoadSegment(segment) {
-        const color = this.getSegmentColor(segment.condition);
-        const isEstimated = segment.type === 'estimated' || segment.type === 'hrrr_estimated';
-        const isCameraMonitored = segment.type === 'camera_monitored';
+        const line = this.lineFor(segment);
+        if (!Array.isArray(line) || line.length < 2) return;
 
-        let lineStyle = {
-            color: color,
-            weight: 6,
-            opacity: 0.8,
-            smoothFactor: 1,
-            dashArray: null
+        const level = roadLineLevel(segment);
+        const dashArray = segment.type === 'camera_monitored' ? '15, 8'
+            : (segment.type === 'estimated' || segment.type === 'hrrr_estimated') ? '5, 10' : null;
+        const part = (className, style) => L.polyline(line, {
+            className, opacity: 1, smoothFactor: 1, lineCap: 'butt', interactive: false, ...style
+        });
+        const ring = (point) => L.circleMarker(point, {
+            className: 'road-ring', radius: 5, weight: 2, fillOpacity: 1, interactive: false, pane: 'roadRingPane'
+        });
+
+        const casing = part('road-casing', { weight: 12 });
+        // The piece to press: wider than the band, so a finger finds it.
+        const hit = part('road-hit', { weight: 24, lineCap: 'round', interactive: true });
+        const parts = [casing, part(`road-line is-${level}`, { weight: 8, dashArray })];
+        if (ROAD_LINE_INNER[level]) parts.push(part('road-line-inner', ROAD_LINE_INNER[level]));
+        parts.push(ring(line[0]), ring(line[line.length - 1]), hit);
+
+        const choose = (point) => {
+            this.selectRoad(segment.id);
+            this.showRoadReadings(segment, point);
         };
+        hit.on('click', (event) => choose(event.latlng));
+        hit.on('keydown', (event) => {
+            const key = event.originalEvent?.key;
+            if (key !== 'Enter' && key !== ' ') return;
+            event.originalEvent.preventDefault();
+            const [lat, lng] = line[Math.floor(line.length / 2)];
+            choose({ lat, lng });
+        });
+        // Leaflet makes the path anew each time the layer goes onto the map.
+        hit.on('add', () => {
+            const path = hit.getElement?.();
+            if (!path) return;
+            path.setAttribute('tabindex', '0');
+            path.setAttribute('role', 'button');
+            path.setAttribute('aria-label', `${segment.name || 'Road segment'}: ${segment.status || 'No Data'}`);
+            path.setAttribute('aria-pressed', String(segment.id === this.selectedRoadId));
+        });
 
-        const dataSource = this.getRoadSourceLabel(segment);
-        let badgeClass = 'monitored-badge';
+        this.roadStretches.set(segment.id, { segment, casing, hit });
+        this.roadLayers.set(segment.id, L.layerGroup(parts).addTo(this.map));
+    }
 
-        // Adjust styling based on monitoring type
-        if (segment.closed === true) {
-            lineStyle.weight = 12;
-            lineStyle.opacity = 1;
-        } else if (isCameraMonitored) {
-            badgeClass = 'camera-monitored-badge';
-            lineStyle.weight = 8;
-            lineStyle.opacity = 0.9;
-            lineStyle.dashArray = '15, 8'; // Distinctive dash pattern for camera monitoring
-        } else if (isEstimated) {
-            badgeClass = 'estimated-badge';
-            lineStyle.weight = 4;
-            lineStyle.opacity = 0.6;
-            lineStyle.dashArray = '5, 10';
+    /** Opens the box for one stretch and marks its line; `null` closes it. */
+    selectRoad(id) {
+        const chosen = this.roadStretches.get(id) ?? null;
+        this.selectedRoadId = chosen ? id : null;
+        this.roadStretches.forEach((stretch, key) => {
+            stretch.casing.getElement?.()?.classList.toggle('is-selected', key === this.selectedRoadId);
+            stretch.hit.getElement?.()?.setAttribute('aria-pressed', String(key === this.selectedRoadId));
+        });
+
+        const box = document.getElementById('road-stretch-box');
+        if (!box) return;
+        // On a phone the map's controls stand above the map, and while a box is open it takes
+        // their place (roads-map.css), so it covers none of the map. The panel keeps the height
+        // it had, so the map does not move under the finger that chose the stretch.
+        const controls = document.getElementById('roads-map-controls');
+        if (controls) {
+            if (chosen && box.hidden) controls.style.minHeight = `${controls.getBoundingClientRect().height}px`;
+            if (!chosen) controls.style.minHeight = '';
+            controls.classList.toggle('is-showing-stretch', Boolean(chosen));
         }
+        box.hidden = !chosen;
+        box.replaceChildren(...(chosen ? this.roadBoxContent(chosen.segment) : []));
+    }
 
-        const roadLayer = L.polyline(this.lineFor(segment), lineStyle);
-        const safeSegmentName = escapeHtml(segment.name || 'Road Segment');
-        const safeConditionToken = sanitizeClassToken(segment.condition, 'gray');
-        const safeStatus = escapeHtml(segment.status || 'No Data');
+    /** Closes the box from its button, and puts the keyboard back on the stretch it was about. */
+    closeRoadBox() {
+        const stretch = this.roadStretches.get(this.selectedRoadId);
+        this.selectRoad(null);
+        stretch?.hit.getElement?.()?.focus?.({ preventScroll: true });
+    }
+
+    // What the box says for a stretch. UDOT's words are set as text, never as markup.
+    roadBoxContent(segment) {
+        const make = (tag, className, text) => {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            if (text !== undefined) element.textContent = text;
+            return element;
+        };
+        const level = roadLineLevel(segment);
+
+        const close = make('button', 'road-stretch-close', 'Close');
+        close.type = 'button';
+        close.addEventListener('click', () => this.closeRoadBox());
+        const heading = make('div', 'road-stretch-heading');
+        heading.append(make('h4', '', segment.name || 'Road segment'), close);
+
+        const swatch = make('span', 'road-stretch-swatch');
+        swatch.innerHTML = roadSwatch(level);
+        const status = make('p', 'road-stretch-status');
+        status.append(swatch, make('strong', '', segment.status || 'No Data'));
+
+        const facts = make('dl', 'road-stretch-facts');
         // UDOT sends "none" for a road with no restriction.
-        const restriction = String(segment.restriction ?? '').trim();
-        const safeRestriction = restriction && restriction.toLowerCase() !== 'none' ? escapeHtml(restriction) : '';
-        const safeBadgeClass = sanitizeClassToken(badgeClass, 'monitored-badge');
-
-        // Build popup content with additional info for camera-monitored segments
-        let popupContent = `
-            <div class="road-popup">
-                <h4>${safeSegmentName}</h4>
-                <div class="road-status ${safeConditionToken}">
-                    Status: ${safeStatus}
-                </div>
-                ${safeRestriction ? `<p class="road-restriction"><strong>UDOT restriction:</strong> ${safeRestriction}</p>` : ''}
-                <div class="${safeBadgeClass}">
-                    ${isCameraMonitored ? 'Camera Monitored' : (isEstimated ? 'Estimated' : (segment.source === 'UDOT' ? 'UDOT' : 'Source unavailable'))}
-                </div>`;
-
-        // Add camera-specific information with confidence taxonomy
-        if (isCameraMonitored && segment.detectionData) {
-            const detection = segment.detectionData;
-
-            // Get confidence level info (if available from API, otherwise fallback)
-            let confidenceBadge = '';
-            if (detection.confidenceLevel) {
-                const level = detection.confidenceLevel;
-                const safeLevelBadge = sanitizeClassToken(level.badge, 'unknown');
-                const safeLevelColor = sanitizeHexColor(level.color, '#6c757d');
-                const safeLevelName = escapeHtml(level.name || 'Confidence');
-                const safeLevelDisplay = escapeHtml(level.displayText || 'Unknown');
-                confidenceBadge = `<span class="confidence-badge confidence-${safeLevelBadge}"
-                                         style="background-color: ${safeLevelColor}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.85em;"
-                                         title="${safeLevelName}: Based on camera analysis and temperature data">
-                                        ${safeLevelDisplay}
-                                    </span>`;
-            } else {
-                // Fallback to simple percentage display
-                const confidencePercent = Number.isFinite(Number(detection.confidence)) ? Math.round(Number(detection.confidence) * 100) : 0;
-                confidenceBadge = `${confidencePercent}%`;
-            }
-
-            const safeSnowLevel = escapeHtml(detection.snowLevel || 'Unknown');
-            const safeAnalysisTime = detection.timestamp ? new Date(detection.timestamp).toLocaleTimeString() : 'Unknown';
-            popupContent += `
-                <div class="camera-detection-info">
-                    <p><strong>Snow Level:</strong> ${safeSnowLevel}</p>
-                    <p><strong>Confidence:</strong> ${confidenceBadge}</p>
-                    <p><strong>Last Analysis:</strong> ${safeAnalysisTime}</p>
-                </div>`;
+        const restriction = String(segment.restriction ?? '').trim().replace(/^none$/i, '');
+        for (const [label, value] of [['Road', segment.roadCondition], ['Weather', segment.weatherCondition], ['UDOT restriction', restriction]]) {
+            const text = String(value ?? '').trim();
+            if (text) facts.append(make('dt', '', label), make('dd', '', text));
         }
 
-        const safeDataSource = escapeHtml(dataSource);
-        popupContent += `
-                <p class="data-source">${safeDataSource}</p>
-            </div>`;
+        return [heading, status, facts, make('p', 'data-source', this.getRoadSourceLabel(segment))];
+    }
 
-        roadLayer.bindPopup(popupContent);
+    // The summary cards under the map, for the stretch chosen and the weather at the point.
+    async showRoadReadings(segment, point) {
+        const locationData = {
+            name: segment.name,
+            sourceType: 'Road',
+            roadCondition: segment.roadCondition,
+            snowLevel: segment.detectionData?.snowLevel,
+            lastUpdated: segment.lastUpdated
+        };
+        updateConditionCardsWithLocation(locationData);
 
-        // Add click event to update condition cards
-        roadLayer.on('click', async function(e) {
-            const locationData = {
-                name: segment.name,
-                sourceType: 'Road',
-                roadCondition: segment.roadCondition,
-                snowLevel: segment.detectionData?.snowLevel,
-                lastUpdated: segment.lastUpdated
-            };
-            updateConditionCardsWithLocation(locationData);
-
-            // Try to fetch weather data for the clicked point
-            const clickLat = e.latlng.lat;
-            const clickLng = e.latlng.lng;
-
-            try {
-                const weatherResponse = await fetch(`/api/road-weather/openmeteo/${clickLat}/${clickLng}`);
-                if (weatherResponse.ok) {
-                    const weatherData = await weatherResponse.json();
-                    if (weatherData && weatherData.current) {
-                        locationData.windSpeed = weatherData.current.windSpeed;
-                        locationData.windSpeedUnit = 'km/h';
-                        locationData.precipitation = weatherData.current.precipitation;
-                        if (weatherData.current.visibility !== null && weatherData.current.visibility !== undefined) {
-                            locationData.visibility = weatherData.current.visibility;
-                            locationData.visibilityUnit = 'm';
-                        }
-                        locationData.temperature = weatherData.current.temperature;
+        try {
+            const weatherResponse = await fetch(`/api/road-weather/openmeteo/${point.lat}/${point.lng}`);
+            if (weatherResponse.ok) {
+                const weatherData = await weatherResponse.json();
+                if (weatherData && weatherData.current) {
+                    locationData.windSpeed = weatherData.current.windSpeed;
+                    locationData.windSpeedUnit = 'km/h';
+                    locationData.precipitation = weatherData.current.precipitation;
+                    if (weatherData.current.visibility !== null && weatherData.current.visibility !== undefined) {
+                        locationData.visibility = weatherData.current.visibility;
+                        locationData.visibilityUnit = 'm';
                     }
+                    locationData.temperature = weatherData.current.temperature;
                 }
-            } catch (error) {
-                console.error('Error fetching road weather:', error);
             }
+        } catch (error) {
+            console.error('Error fetching road weather:', error);
+        }
 
-            updateConditionCardsWithLocation(locationData, { refresh: true });
-        });
-
-        roadLayer.on('mouseover', function(e) {
-            const hoverWeight = isCameraMonitored ? 10 : 8;
-            this.setStyle({ weight: hoverWeight, opacity: 1 });
-        });
-
-        roadLayer.on('mouseout', function(e) {
-            const normalWeight = isCameraMonitored ? 8 : 6;
-            const normalOpacity = isCameraMonitored ? 0.9 : 0.8;
-            this.setStyle({ weight: normalWeight, opacity: normalOpacity });
-        });
-
-        roadLayer.addTo(this.map);
-        this.roadLayers.set(segment.id, roadLayer);
+        updateConditionCardsWithLocation(locationData, { refresh: true });
     }
 
     renderWeatherStations(stations) {
@@ -786,15 +816,6 @@ class RoadWeatherMap {
         return surfaceStatus.includes('dry') ? 'good' : 'unknown';
     }
 
-    getSegmentColor(condition) {
-        switch(condition) {
-            case 'red': return '#dc3545';
-            case 'yellow': return '#ffc107';
-            case 'green': return '#28a745';
-            default: return '#6c757d';
-        }
-    }
-
     getConditionColor(condition) {
         switch(condition) {
             case 'danger': return '#dc3545';
@@ -918,23 +939,12 @@ class RoadWeatherMap {
                     <div class="legend-items">
                         <div class="legend-section road-legend-current">
                             <h5>Road Conditions</h5>
-                            <p id="road-legend-source">See each road popup for its source and age.</p>
+                            <p id="road-legend-source">Select a road for its source and age.</p>
+                            ${Object.entries(ROAD_LEVEL_WORDS).map(([level, words]) => `
                             <div class="legend-item">
-                                <span class="color-box" style="background: #28a745;"></span>
-                                <span>Clear</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="color-box" style="background: #ffc107;"></span>
-                                <span>Caution</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="color-box" style="background: #dc3545;"></span>
-                                <span>Dangerous or closed</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="color-box" style="background: #6c757d;"></span>
-                                <span>No Data</span>
-                            </div>
+                                ${roadSwatch(level)}
+                                <span>${words}</span>
+                            </div>`).join('')}
                         </div>
                         <div class="legend-section">
                             <h5>Map Icons</h5>
@@ -1016,6 +1026,7 @@ class RoadWeatherMap {
     clearRoadLayers() {
         this.roadLayers.forEach(layer => this.map.removeLayer(layer));
         this.roadLayers.clear();
+        this.roadStretches.clear();
     }
 
     clearCameraLayers() {
@@ -1219,12 +1230,21 @@ RoadWeatherMap.prototype.addRoadClosureOverlays = function(events) {
                 const coordinates = this.decodePolyline(event.encodedPolyline);
 
                 if (coordinates.length > 1) {
-                    // Create a red polyline overlay for the closure
+                    // The closure is drawn as a closed stretch is, heavier.
                     const closureOverlay = L.polyline(coordinates, {
-                        color: '#dc2626',
                         weight: 12,
                         opacity: 1.0,
-                        className: 'road-closure-overlay',
+                        lineCap: 'butt',
+                        className: 'road-closure-overlay road-line is-closed',
+                        pane: 'closurePane'
+                    });
+                    const squares = L.polyline(coordinates, {
+                        weight: 6,
+                        dashArray: '7 7',
+                        opacity: 1.0,
+                        lineCap: 'butt',
+                        interactive: false,
+                        className: 'road-line-inner',
                         pane: 'closurePane'
                     });
                     const safeRoadwayName = escapeHtml(event.roadwayName || 'Unknown road');
@@ -1246,9 +1266,7 @@ RoadWeatherMap.prototype.addRoadClosureOverlays = function(events) {
                     `;
 
                     closureOverlay.bindPopup(popupContent);
-                    closureOverlay.addTo(this.map);
-
-                    this.closureOverlays.set(event.id, closureOverlay);
+                    this.closureOverlays.set(event.id, L.layerGroup([closureOverlay, squares]).addTo(this.map));
                 }
             } catch (error) {
                 console.error('Error creating closure overlay for event', event.id, error);

@@ -13,12 +13,15 @@ function browser() {
         document: { getElementById: id => id === 'road-feed-status' ? notice : id === 'road-legend-source' ? legend : {} },
         window: { dispatchEvent: jest.fn() },
         CustomEvent: class { constructor(type) { this.type = type; } },
-        L: { polyline: jest.fn((coordinates, style) => {
-            const line = { coordinates, style, bindPopup(html) { this.popup = html; }, on() {},
-                addTo(map) { map.layers.add(this); } };
-            lines.push(line);
-            return line;
-        }) }
+        L: {
+            polyline: jest.fn((coordinates, style) => {
+                const line = { coordinates, style, on() {} };
+                lines.push(line);
+                return line;
+            }),
+            circleMarker: (position) => ({ position }),
+            layerGroup: (layers) => ({ layers, addTo(map) { map.layers.add(this); return this; } }),
+        }
     });
     for (const name of ['utils', 'DataCache', 'RoadWeatherMap']) {
         vm.runInContext(readFileSync(new URL(`../roads/${name}.js`, import.meta.url), 'utf8'), context);
@@ -28,7 +31,9 @@ function browser() {
     map.renderWeatherStations = jest.fn();
     map.renderTrafficCameras = jest.fn();
     const cache = vm.runInContext('roadWeatherDataCache', context);
-    return { map, notice, legend, lines, fetch, cache };
+    // What the box for a road says of its source and age (roadLineLook.test.js has the box).
+    const sourceOf = (id) => map.getRoadSourceLabel(map.roadStretches.get(id).segment);
+    return { map, notice, legend, lines, fetch, cache, sourceOf };
 }
 
 const updated = '2026-11-03T18:00:00.000Z';
@@ -40,12 +45,12 @@ const reply = data => ({ ok: true, json: async () => data });
 
 describe('road map feed fallback', () => {
     it('names actual condition contributors separately from the UDOT road record', async () => {
-        const { map, fetch } = browser();
+        const { map, fetch, sourceOf } = browser();
         fetch.mockResolvedValue(reply({ ...good, segments: [{ ...road, overallCondition: {
             condition: 'red', status: 'Freezing Wet', sources: [{ name: 'station', condition: 'red', weight: 1 }]
         } }] }));
         await map.loadRoadWeatherData();
-        const html = map.roadLayers.get(road.id).popup;
+        const html = sourceOf(road.id);
         expect(html).toContain('Condition: weather stations');
         expect(html).toContain('UDOT road record');
         expect(html).not.toContain('Real-time UDOT data');
@@ -76,18 +81,17 @@ describe('road map feed fallback', () => {
     );
 
     it.each(['HTTP failure', 'empty segments'])('retains real roads with age and cached source on %s', async mode => {
-        const { map, fetch, cache, notice } = browser();
+        const { map, fetch, cache, notice, sourceOf } = browser();
         fetch.mockResolvedValueOnce(reply(good));
         await map.loadRoadWeatherData();
-        expect(map.roadLayers.get(road.id).popup).toContain('UDOT road record');
+        expect(sourceOf(road.id)).toContain('UDOT road record');
         cache.lastUpdated -= 300001;
         fetch.mockResolvedValueOnce(mode === 'HTTP failure' ? { ok: false, status: 503 } : reply({ ...good, segments: [] }));
         await map.loadRoadWeatherData();
         expect(map.roadLayers.size).toBe(1);
-        const retained = map.roadLayers.get(road.id);
-        expect(retained.coordinates).toEqual(road.coordinates);
-        expect(retained.popup).toContain('Cached UDOT road record');
-        expect(retained.popup).not.toContain('Real-time');
+        expect(map.roadStretches.get(road.id).hit.coordinates).toEqual(road.coordinates);
+        expect(sourceOf(road.id)).toContain('Cached UDOT road record');
+        expect(sourceOf(road.id)).not.toContain('Real-time');
         expect(notice.textContent).toContain('Road conditions last updated Nov 3, 2026, 11:00 AM MST');
         expect(notice.textContent).toContain('feed unavailable');
         cache.lastUpdated -= 300001;
@@ -113,7 +117,7 @@ describe('road map feed fallback', () => {
     });
 
     it('says "cached" only after a failed request, never for a read inside the cache (#419)', async () => {
-        const { map, fetch, cache, notice, legend } = browser();
+        const { map, fetch, cache, notice, legend, sourceOf } = browser();
         fetch.mockResolvedValue(reply(good));
         await map.loadRoadWeatherData();
         await map.loadRoadWeatherData();
@@ -121,7 +125,7 @@ describe('road map feed fallback', () => {
         expect(map.roadDataCached).toBe(false);
         expect(notice.textContent).toBe('Road conditions last updated Nov 3, 2026, 11:00 AM MST.');
         expect(legend.textContent).not.toMatch(/cached/i);
-        expect(map.roadLayers.get(road.id).popup).not.toMatch(/cached/i);
+        expect(sourceOf(road.id)).not.toMatch(/cached/i);
         // The server no longer reports a cache hit as status "cached" either; if a real store
         // fallback ever does, the page still says so.
         cache.lastUpdated -= 300001;
@@ -133,11 +137,11 @@ describe('road map feed fallback', () => {
         fetch.mockRejectedValueOnce(new Error('offline'));
         await map.loadRoadWeatherData();
         expect(notice.textContent).toContain('Showing cached road conditions.');
-        expect(map.roadLayers.get(road.id).popup).toContain('Cached UDOT road record');
+        expect(sourceOf(road.id)).toContain('Cached UDOT road record');
     });
 
     it('labels roads with their age and never guesses UDOT provenance', async () => {
-        const { map, fetch } = browser();
+        const { map, fetch, sourceOf } = browser();
         fetch.mockResolvedValue(reply(good));
         await map.loadRoadWeatherData();
         map.roadDataCached = false;
@@ -148,8 +152,8 @@ describe('road map feed fallback', () => {
             { ...road, source: undefined, type: 'estimated' }
         ]) {
             map.renderRoadSegment(segment);
-            expect(map.roadLayers.get(road.id).popup).not.toContain('Real-time UDOT');
-            expect(map.roadLayers.get(road.id).popup).toContain('last updated Nov 3, 2026, 11:00 AM MST');
+            expect(sourceOf(road.id)).not.toContain('Real-time UDOT');
+            expect(sourceOf(road.id)).toContain('last updated Nov 3, 2026, 11:00 AM MST');
         }
         expect(map.getRoadSourceLabel({ type: 'hrrr_estimated' })).toContain('HRRR model estimate; update time unavailable');
     });

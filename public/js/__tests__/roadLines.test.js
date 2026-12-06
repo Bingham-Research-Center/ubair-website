@@ -30,6 +30,8 @@ function browser(fetch) {
                 lines.push(line);
                 return line;
             },
+            circleMarker: (position) => ({ position }),
+            layerGroup: (layers) => ({ layers, addTo() { return this; } }),
         },
     });
     for (const name of ['utils', 'DataCache']) {
@@ -111,12 +113,13 @@ describe('the line drawn for a stretch of road', () => {
         expect(lines[0].coordinates).toEqual(road(INDIAN_CANYON).coordinates);
     });
 
-    it('draws a closed road along the same line, heavier', () => {
+    it('draws a closed road along the same line, every part of it', () => {
         const { map, lines } = browser();
         map.roadLines = FILE.lines;
         map.renderRoadSegments([segment(INDIAN_CANYON, { closed: true })]);
+        expect(lines.map((line) => line.style.className)).toEqual(['road-casing', 'road-hit', 'road-line is-closed', 'road-line-inner']);
+        for (const line of lines) expect(line.coordinates).toBe(lines[0].coordinates);
         expect(lines[0].coordinates.length).toBeGreaterThan(200);
-        expect(lines[0].style).toMatchObject({ weight: 12, opacity: 1 });
     });
 });
 

@@ -15,9 +15,18 @@ Each stretch of road is coloured from up to four sources, blended:
 | Source | What it is | Weight |
 |---|---|---|
 | **UDOT road report** | What UDOT's crews report: dry, wet, slushy, snow covered, icy, closed, traction devices required | half |
-| **HRRR forecast** | A weather model's estimate at the middle of the stretch | a quarter |
+| **HRRR forecast** | A weather model's estimate for the hour in progress, at the forecast point nearest the middle of the stretch | a quarter |
 | **Cameras** | A program's guess at snow in UDOT camera images | less |
 | **Road weather stations** | Sensors in and beside the pavement | least |
+
+**The forecast is read at the hour in progress** (#484): the first hour of the newest run
+whose valid time is not yet past, since an hour's precipitation is the amount up to that
+time. It used to be the run's first hour, and a run arrives about 80 minutes after it began,
+so that hour was always 20 to 80 minutes behind the clock. A run with no hour for now gives
+the stretch no forecast. A new run is used by the next request (the file is read again when
+it changes on disk; a parsed run used to be kept for an hour), and a run that began over
+three hours ago, or does not say when it began, is not used. The cost is one check of the
+file's time and size per request, about 4 microseconds on a laptop, and one parse per run.
 
 | Colour | Means |
 |---|---|
@@ -26,13 +35,49 @@ Each stretch of road is coloured from up to four sources, blended:
 | Green | Clear and dry |
 | Grey | No data. Grey is honest: it is never filled in with a guess |
 
-**A closed road says "Closed"** (#481). Its popup reads "Status: Closed", and any road with a
-UDOT restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
+**A closed road says "Closed"** (#481). Its box reads "Closed", and any road with a UDOT
+restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
 vehicles"). A closure is drawn only where UDOT reports one: the closed stretch of the road
-report, as a heavier red line along that stretch's own line (below), and the line of a
-full-closure traffic event when UDOT gives one (on 4 Dec 2026 it gave none for the US-191
-closure). Before, the popup said "Dangerous", and an alert that named a milepost was drawn
-along a straight line typed into the script.
+report, as a red band with a row of white squares along that stretch's own line (below), and
+the line of a full-closure traffic event, drawn the same way but heavier, when UDOT gives one
+(on 4 Dec 2026 it gave none for the US-191 closure). Before, the popup said "Dangerous", and
+an alert that named a milepost was drawn along a straight line typed into the script.
+
+## How a stretch is drawn
+
+Each stretch UDOT reports on is its own piece of the map (#238), drawn in the manner of a
+transit diagram but along the real road:
+
+| Part | What it is |
+|---|---|
+| The band | 8 px, flat, in the colour above, with a white edge so it reads over the map |
+| A ring at each end | Where one stretch of the report stops and the next starts |
+| **Closed** | The red band with a row of white squares along it |
+| **No data** | A hollow grey line |
+| The piece to press | An unseen band 24 px wide over the line, for a finger; it darkens under a pointer |
+
+- **Closed and no data are told apart by shape, not by colour alone.** The key in the Legend
+  is drawn with the lines' own classes, so it cannot drift from the map.
+- **Choosing a stretch opens its box** under the map's controls, in place of a popup: the
+  name, the map's word for it, UDOT's road, weather and restriction as UDOT wrote them, and
+  the source and age. The stretch chosen gets a dark edge, the summary cards under the map
+  still fill for it, and the box stays open through a refresh while UDOT still reports the
+  stretch. Turning the map to the HRRR forecast closes it, and Close puts the keyboard back on
+  the stretch.
+- **On a phone the box takes the controls' place** above the map while it is open, so it
+  covers none of the map (hung below them, it covered the top 162 of 506 px at 390 px). The
+  panel keeps its height, so the map does not move under the finger, and Close brings the
+  controls back.
+- **A stretch can be reached without a pointer:** each is a button to Tab to, named with its
+  status, and Enter or Space opens it.
+- **The look changed, the colours did not.** They are still the blend above, so a road can be
+  one colour here and another in the corridor table, which reads UDOT's report alone.
+- **The colours are the status tokens** (`public/css/roads-map.css`). Leaflet writes a path's
+  stroke as attributes, which a stylesheet rule outranks, so the script holds no colour for a
+  road line: it gives each part a class (`road-line is-danger`) and its width.
+- **What it costs:** nothing is fetched for it. A stretch is five shapes in the map's own
+  drawing where it was one, six when it is closed or has no data: 150 for the 30 stretches of
+  5 Dec 2026.
 
 ## Where the lines come from
 
@@ -90,9 +135,12 @@ the only one off the highways). No list of roads is written down: a road neither
 no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR-87 (#482).
 
 - **Now** is UDOT's road report through the shared rule (`server/roadConditionRules.js`): the
-  worst stretch of the route, in UDOT's own word, a closure first. These are the stretches the
-  homepage Roads tile counts, so the two agree. It is not the map's blend and it reads no
-  temperature. The server marks each stretch (`majorRoute`) and sends the rule's answer (`udot`).
+  worst stretch of the route, in UDOT's own word. Worst is by kind, in the rule's order: a
+  closure, then ice, then snow cover, then a traction rule, snow or slush, wet, dry. These are
+  the stretches the homepage Roads tile counts and the order it ranks them in, so the two name
+  the same stretch. It is not the map's blend and it reads no temperature. The server marks
+  each stretch (`majorRoute`) and sends the rule's answer (`udot`); the table keeps a copy of
+  the order (`KIND_ORDER`), held to the server's `ROAD_KINDS` by `corridorTable.test.js`.
 - **The four forecast columns** are the model hours still ahead that fall nearest 1, 3, 6 and 12
   hours from now, each headed by its clock time. The file holds 12 hours and is served for 3,
   so the last column is the end of the run, 9 to 11 hours out.
@@ -106,6 +154,51 @@ no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR
 
 The code is `public/js/roads/CorridorTable.js`; the tests are
 `public/js/__tests__/corridorTable.test.js` and `server/__tests__/corridorRoutes.test.js`.
+
+## Who asks UDOT
+
+The timed jobs ask UDOT, and a page request reads the copy the last run left (#479).
+
+| Job | Runs | Feeds | Copy held |
+|---|---|---|---|
+| Essential | every 5 minutes | roads, cameras, weather stations | 6 minutes |
+| Frequent | every 5 minutes, at :02 | plows, alerts, closures and incidents | 6 minutes |
+| Infrequent | every 15 minutes, with up to a minute of jitter | rest areas, mountain passes | 17 minutes |
+
+- **Every run is a request to UDOT** (`refresh: true`), whatever is held. Each copy is held a
+  minute longer than the longest wait for its job's next run (`HELD_SECONDS` in
+  `server/roadWeatherService.js`, `REFRESH_CRON` in `server/backgroundRefresh.js`; a test
+  holds the two together), so while the jobs run a page request always finds a copy.
+- **A page request asks UDOT only when no copy is held:** just after a start, after a missed
+  run, or on a preview, which runs no jobs. Requests that arrive together share one request,
+  and a feed is not asked again within a minute of the last attempt (`RETRY_SECONDS`). A UDOT
+  that is down is asked once a minute, not once for every page view; until then the request
+  is answered as unavailable.
+- **Before #479 the jobs read the same five-minute copy the pages did.** The essential job was
+  written as every minute, but four runs in five asked UDOT nothing, and whichever request
+  came first after the copy lapsed was the one that asked. Plows were kept 60 seconds against
+  a five-minute job and passes 5 minutes against a 15-minute one, so those two were mostly
+  asked for by page views.
+- **A plow's position can be five minutes old,** where a page view used to fetch one at most a
+  minute old, and a pass's readings 15 minutes where they were 5. How long ago UDOT heard
+  from a plow ("6 minutes ago", active, recent, idle) is worked out when the page asks, not
+  when the list was fetched.
+- **A failed plow, pass or rest-area request is a failure** (`success: false`), never an empty
+  list: no answer is not "no plows".
+
+The cost, counted over a simulated hour against a made-up UDOT (5 Dec 2026). These are the six
+road feeds; alerts and incidents add 24 an hour to every figure.
+
+| Page views | Before: requests an hour (set off by a page view) | Now |
+|---|---|---|
+| none | 45 (0) | 56 |
+| one every 5 minutes | 60 (16) | 56 |
+| one a minute | 70 (34) | 56 |
+| one every 20 seconds | 105 (93) | 56 |
+
+With alerts and incidents that is 80 an hour, 1.33 a minute against UDOT's limit of 10, and it
+no longer moves with traffic. The status email states the same figure
+(`calculateApiCallRate`). The tests are `server/__tests__/roadFeedsHeldCopy.test.js`.
 
 ## What changed in November 2026
 
@@ -148,8 +241,8 @@ The code is `public/js/roads/CorridorTable.js`; the tests are
   label, "Source: BDX" or "Source: ARCH") and reads "unknown", as does any response that is
   not a JPEG, PNG or GIF. A redrawn card needs its signature added. A picture skipped as too
   warm or dry is never fetched, so an offline camera can still read "Clear" from its station.
-- **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
-  read and is no longer labelled. The map says "Showing cached road conditions" only when a
+- **"Cached" means a failed request (#419).** A read of the copy held between the jobs' runs
+  is a normal read and is no longer labelled. The map says "Showing cached road conditions" only when a
   request has failed and it is drawing the last roads it was sent.
 - **A skipped picture says so (#480).** A camera whose nearest station reads too warm or dry
   is called "Clear" without its picture being read. Its popup now adds "Picture not read:"
@@ -191,9 +284,10 @@ the same files, each needs `dev` merged into it first.
 |---|---|
 | Server: UDOT feeds, the blend, cameras | `server/roadWeatherService.js` (`getCompleteRoadData`, `computeEnsembleCondition`) |
 | The rule for one UDOT report | `server/roadConditionRules.js` |
-| Background refresh (the only place that calls UDOT) | `server/backgroundRefresh.js` |
+| Background refresh (the jobs that ask UDOT; see "Who asks UDOT") | `server/backgroundRefresh.js` |
 | Traffic events and alerts | `server/trafficEventsService.js` |
 | The page | `views/roads.html`, `public/js/roads/` (the map is `RoadWeatherMap.js`) |
+| How a stretch is drawn, and its box | `renderRoadSegment`, `selectRoad` and `roadBoxContent` in `RoadWeatherMap.js`; the look in `public/css/roads-map.css`; tests `roadLineLook.test.js` |
 | How confidence levels work | `docs/HOW_IT_WORKS.md`, `docs/CONFIDENCE_TAXONOMY.md` |
 | Every fallback path and why it stays or went | `docs/ROADS-FALLBACK-AUDIT-sep29.md` |
 | Tests | `server/__tests__/roadWeatherFallback.test.js`, `roadMajorRoutes.test.js`, and `public/js/__tests__/road*.test.js` |
@@ -206,8 +300,9 @@ print(d['status'], d['sources']['roads'])
 for s in d['segments'][:8]: print(s['name'], '|', s['roadCondition'], '|', s['overallCondition']['condition'])"
 ```
 
-**UDOT allows 600 requests an hour.** Page views never call UDOT: they read what the
-background refresh fetched. Keep it that way when adding anything.
+**UDOT allows 600 requests an hour.** While the jobs run, page views never call UDOT: they
+read what the background refresh fetched (`udotFeed` in `server/roadWeatherService.js`). Keep
+it that way when adding anything: a new feed goes through `udotFeed` and into a job.
 
 ## Related issues
 
