@@ -26,13 +26,44 @@ Each stretch of road is coloured from up to four sources, blended:
 | Green | Clear and dry |
 | Grey | No data. Grey is honest: it is never filled in with a guess |
 
-**A closed road says "Closed"** (#481). Its popup reads "Status: Closed", and any road with a
-UDOT restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
+**A closed road says "Closed"** (#481). Its box reads "Closed", and any road with a UDOT
+restriction shows it as UDOT wrote it ("road closed", "Traction devices required for all
 vehicles"). A closure is drawn only where UDOT reports one: the closed stretch of the road
-report, as a heavier red line along that stretch's own line (below), and the line of a
-full-closure traffic event when UDOT gives one (on 4 Dec 2026 it gave none for the US-191
-closure). Before, the popup said "Dangerous", and an alert that named a milepost was drawn
-along a straight line typed into the script.
+report, as a red band with a row of white squares along that stretch's own line (below), and
+the line of a full-closure traffic event, drawn the same way but heavier, when UDOT gives one
+(on 4 Dec 2026 it gave none for the US-191 closure). Before, the popup said "Dangerous", and
+an alert that named a milepost was drawn along a straight line typed into the script.
+
+## How a stretch is drawn
+
+Each stretch UDOT reports on is its own piece of the map (#238), drawn in the manner of a
+transit diagram but along the real road:
+
+| Part | What it is |
+|---|---|
+| The band | 8 px, flat, in the colour above, with a white edge so it reads over the map |
+| A ring at each end | Where one stretch of the report stops and the next starts |
+| **Closed** | The red band with a row of white squares along it |
+| **No data** | A hollow grey line |
+| The piece to press | An unseen band 24 px wide over the line, for a finger; it darkens under a pointer |
+
+- **Closed and no data are told apart by shape, not by colour alone.** The key in the Legend
+  is drawn with the lines' own classes, so it cannot drift from the map.
+- **Choosing a stretch opens its box** under the map's controls (over the top of the map on a
+  phone), in place of a popup: the name, the map's word for it, UDOT's road, weather and
+  restriction as UDOT wrote them, and the source and age. The stretch chosen gets a dark
+  edge, the summary cards under the map still fill for it, and the box stays open through a
+  refresh while UDOT still reports the stretch. Turning the map to the HRRR forecast closes it.
+- **A stretch can be reached without a pointer:** each is a button to Tab to, named with its
+  status, and Enter or Space opens it.
+- **The look changed, the colours did not.** They are still the blend above, so a road can be
+  one colour here and another in the corridor table, which reads UDOT's report alone.
+- **The colours are the status tokens** (`public/css/roads-map.css`). Leaflet writes a path's
+  stroke as attributes, which a stylesheet rule outranks, so the script holds no colour for a
+  road line: it gives each part a class (`road-line is-danger`) and its width.
+- **What it costs:** nothing is fetched for it. A stretch is five shapes in the map's own
+  drawing where it was one, six when it is closed or has no data: 150 for the 30 stretches of
+  5 Dec 2026.
 
 ## Where the lines come from
 
@@ -194,6 +225,7 @@ the same files, each needs `dev` merged into it first.
 | Background refresh (the only place that calls UDOT) | `server/backgroundRefresh.js` |
 | Traffic events and alerts | `server/trafficEventsService.js` |
 | The page | `views/roads.html`, `public/js/roads/` (the map is `RoadWeatherMap.js`) |
+| How a stretch is drawn, and its box | `renderRoadSegment`, `selectRoad` and `roadBoxContent` in `RoadWeatherMap.js`; the look in `public/css/roads-map.css`; tests `roadLineLook.test.js` |
 | How confidence levels work | `docs/HOW_IT_WORKS.md`, `docs/CONFIDENCE_TAXONOMY.md` |
 | Every fallback path and why it stays or went | `docs/ROADS-FALLBACK-AUDIT-sep29.md` |
 | Tests | `server/__tests__/roadWeatherFallback.test.js`, `roadMajorRoutes.test.js`, and `public/js/__tests__/road*.test.js` |
