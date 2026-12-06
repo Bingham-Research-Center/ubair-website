@@ -58,11 +58,16 @@ transit diagram but along the real road:
 
 - **Closed and no data are told apart by shape, not by colour alone.** The key in the Legend
   is drawn with the lines' own classes, so it cannot drift from the map.
-- **Choosing a stretch opens its box** under the map's controls (over the top of the map on a
-  phone), in place of a popup: the name, the map's word for it, UDOT's road, weather and
-  restriction as UDOT wrote them, and the source and age. The stretch chosen gets a dark
-  edge, the summary cards under the map still fill for it, and the box stays open through a
-  refresh while UDOT still reports the stretch. Turning the map to the HRRR forecast closes it.
+- **Choosing a stretch opens its box** under the map's controls, in place of a popup: the
+  name, the map's word for it, UDOT's road, weather and restriction as UDOT wrote them, and
+  the source and age. The stretch chosen gets a dark edge, the summary cards under the map
+  still fill for it, and the box stays open through a refresh while UDOT still reports the
+  stretch. Turning the map to the HRRR forecast closes it, and Close puts the keyboard back on
+  the stretch.
+- **On a phone the box takes the controls' place** above the map while it is open, so it
+  covers none of the map (hung below them, it covered the top 162 of 506 px at 390 px). The
+  panel keeps its height, so the map does not move under the finger, and Close brings the
+  controls back.
 - **A stretch can be reached without a pointer:** each is a button to Tab to, named with its
   status, and Enter or Space opens it.
 - **The look changed, the colours did not.** They are still the blend above, so a road can be

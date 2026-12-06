@@ -17,9 +17,11 @@ const PAGE = read('../../../views/roads.html');
 // A page small enough to hold: elements keep what is set on them, and `text` reads them back.
 class Node {
     constructor(tag) {
-        Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, classes: new Set(), className: '', textContent: '', hidden: false });
+        Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, classes: new Set(), className: '', textContent: '', hidden: false, style: {}, height: 0, focused: null });
         this.classList = { toggle: (name, on) => { if (on) this.classes.add(name); else this.classes.delete(name); } };
     }
+    getBoundingClientRect() { return { height: this.height }; }
+    focus(options) { this.focused = options; }
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     setAttribute(name, value) { this.attributes[name] = String(value); }
@@ -30,7 +32,8 @@ class Node {
 
 function browser() {
     const made = [];
-    const nodes = {};
+    // The box starts closed, as it is on the page.
+    const nodes = { 'road-stretch-box': Object.assign(new Node('road-stretch-box'), { hidden: true }) };
     const layer = (kind, extra) => {
         const item = {
             kind, ...extra, handlers: {}, element: new Node('path'),
@@ -61,7 +64,7 @@ function browser() {
     map.map = { layers: new Set(), removeLayer(item) { this.layers.delete(item); } };
     const classes = (kind = 'line') => made.filter((item) => item.kind === kind).map((item) => item.style.className);
     const hit = (id) => map.roadStretches.get(id).hit;
-    return { map, made, classes, hit, context, box: () => nodes['road-stretch-box'] };
+    return { map, made, classes, hit, context, box: () => nodes['road-stretch-box'], controls: () => (nodes['roads-map-controls'] ??= new Node('roads-map-controls')) };
 }
 
 // A road report as /api/road-weather sends it.
@@ -208,7 +211,8 @@ describe('choosing a stretch', () => {
         const originalEvent = { key: 'ArrowLeft', preventDefault: jest.fn() };
         hit(roosevelt.id).fire('keydown', { originalEvent });
         expect(originalEvent.preventDefault).not.toHaveBeenCalled();
-        expect(box()).toBeUndefined();
+        expect(box().hidden).toBe(true);
+        expect(box().children).toEqual([]);
     });
 
     it('still fills the summary cards for the stretch, then again with the weather at the point', async () => {
@@ -232,6 +236,45 @@ describe('choosing a stretch', () => {
         expect(box().children).toEqual([]);
         expect(map.selectedRoadId).toBeNull();
         expect(hit(roosevelt.id).element.attributes['aria-pressed']).toBe('false');
+    });
+
+    it('puts the keyboard back on the stretch when it closes from its button', () => {
+        const { map, hit, box } = browser();
+        map.renderRoadSegments([roosevelt, danielsCanyon]);
+        hit(roosevelt.id).fire('click', { latlng: { lat: 40.3, lng: -110 } });
+        box().all.find((node) => node.className === 'road-stretch-close').listeners.click();
+        expect(hit(roosevelt.id).element.focused).toEqual({ preventScroll: true });
+        expect(hit(danielsCanyon.id).element.focused).toBeNull();
+    });
+
+    it('takes the controls\' place while open, at the height they had, so the map does not move', () => {
+        const { map, hit, box, controls } = browser();
+        map.renderRoadSegments([roosevelt, danielsCanyon]);
+        controls().height = 200;
+        hit(roosevelt.id).fire('click', { latlng: { lat: 40.3, lng: -110 } });
+        expect(controls().classes.has('is-showing-stretch')).toBe(true);
+        expect(controls().style.minHeight).toBe('200px');
+
+        // Another stretch, chosen while a box is open, keeps the height the controls had.
+        controls().height = 150;
+        hit(danielsCanyon.id).fire('click', { latlng: { lat: 40.3, lng: -111.2 } });
+        expect(controls().style.minHeight).toBe('200px');
+        map.clearRoadLayers();
+        map.renderRoadSegments([roosevelt, danielsCanyon]);
+        expect(controls().style.minHeight).toBe('200px');
+
+        box().all.find((node) => node.className === 'road-stretch-close').listeners.click();
+        expect(controls().classes.has('is-showing-stretch')).toBe(false);
+        expect(controls().style.minHeight).toBe('');
+    });
+
+    it('gives the controls back when the box closes for any reason', () => {
+        const { map, hit, controls } = browser();
+        map.renderRoadSegments([roosevelt]);
+        hit(roosevelt.id).fire('click', { latlng: { lat: 40.3, lng: -110 } });
+        map.showRoadFeedUnavailable();
+        expect(controls().classes.has('is-showing-stretch')).toBe(false);
+        expect(controls().style.minHeight).toBe('');
     });
 
     it('stays open through a refresh, with the new report', () => {
@@ -287,6 +330,13 @@ describe('the look, the key and the page', () => {
         expect(vm.runInContext('Object.entries(ROAD_LEVEL_WORDS).join("; ")', context))
             .toBe('closed,Closed; danger,Dangerous; warning,Caution; good,Clear; nodata,No data');
         expect(SOURCE).toMatch(/Object\.entries\(ROAD_LEVEL_WORDS\)\.map\(\(\[level, words\]\) => `\s*<div class="legend-item">\s*\$\{roadSwatch\(level\)\}/);
+    });
+
+    it('on a phone, puts the box in the controls\' place above the map, not over it', () => {
+        const phone = STYLES.slice(STYLES.indexOf('@media (max-width: 768px)'));
+        expect(phone).toContain('.roads-map-control-cluster.is-showing-stretch > :is(.hrrr-map-controls, .roads-map-actions) { display: none; }');
+        expect(phone).toMatch(/\.roads-map-control-cluster \.road-stretch-box \{ position: static; width: 100%;/);
+        expect(phone).toMatch(/\.roads-map-control-cluster \{ position: relative; inset: auto; order: -1;/);
     });
 
     it('has the box on the page, closed, among the map\'s controls', () => {
