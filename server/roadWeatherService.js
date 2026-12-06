@@ -11,6 +11,16 @@ import { routeOf } from './roadConditionRules.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
 
+// How long an answer from UDOT is served. Each is a minute longer than the longest wait between
+// two runs of the job that asks for it (REFRESH_CRON in backgroundRefresh.js: five minutes,
+// five, and fifteen with up to a minute of jitter), so while the jobs run a page request
+// always finds a copy and never reaches UDOT. trafficEventsService.js does the same (#455).
+export const HELD_SECONDS = Object.freeze({ essential: 360, frequent: 360, infrequent: 1020 });
+// With no copy held a page request asks UDOT itself, but not this soon after the last attempt.
+export const RETRY_SECONDS = 60;
+const pending = new Map();
+const lastAttempt = new Map();
+
 // Decode Google polyline encoding
 function decodePolyline(encoded) {
     const points = [];
@@ -52,6 +62,20 @@ export function onBasinFloor(lat, lng) {
         lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east;
 }
 
+/**
+ * The forecast hour in progress: the first whose valid time is not yet past. An hour's
+ * precipitation is the amount up to its valid time, so this is the hour that covers `now`.
+ * None is returned when the run holds no such hour, or the next one is more than an hour off.
+ */
+export function forecastHourNow(hours, now = Date.now()) {
+    if (!Array.isArray(hours)) return null;
+    const ahead = hours
+        .map(hour => ({ hour, wait: Date.parse(hour?.valid_time) - now }))
+        .filter(({ wait }) => wait >= 0 && wait <= 60 * 60 * 1000)
+        .sort((a, b) => a.wait - b.wait);
+    return ahead[0]?.hour ?? null;
+}
+
 class RoadWeatherService {
     constructor(cameraAnalysisScheduler = null) {
         this.udotApiKey = process.env.UDOT_API_KEY || '';
@@ -67,13 +91,41 @@ class RoadWeatherService {
         };
     }
 
-    async fetchUDOTRoadConditions() {
-        const cacheKey = 'udot_road_conditions';
-        // A read inside the five-minute cache is a normal read of a healthy feed. `cached` is
-        // for records served from a store after the feed has failed (#419); nothing here does.
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    /**
+     * One UDOT feed. The timed job passes `refresh: true` and is the request to UDOT. A page
+     * request reads the copy held from the job's last answer. With none held (just after a
+     * start, after a missed run, or on a preview, which runs no jobs) a page request asks too,
+     * but it joins a request already on its way, and it does not ask again within a minute of
+     * the last attempt: a UDOT that is down is not asked once for every page view.
+     */
+    udotFeed(key, heldSeconds, refresh, load) {
+        const held = cache.get(key);
+        if (held && !refresh) return Promise.resolve(held);
+        if (pending.has(key)) return pending.get(key);
+        if (!refresh && Date.now() - (lastAttempt.get(key) ?? -Infinity) < RETRY_SECONDS * 1000) {
+            return Promise.reject(new Error(`${key}: no copy is held, and UDOT was asked under a minute ago`));
+        }
+        lastAttempt.set(key, Date.now());
+        const request = load()
+            .then(records => {
+                cache.set(key, records, heldSeconds);
+                return records;
+            })
+            .finally(() => pending.delete(key));
+        pending.set(key, request);
+        return request;
+    }
 
+    /**
+     * `refresh: true` asks UDOT even when a copy is held: the background job's call. A read of
+     * the held copy is a normal read of a healthy feed. `cached` is for records served from a
+     * store after the feed has failed (#419); nothing here does.
+     */
+    fetchUDOTRoadConditions({ refresh = false } = {}) {
+        return this.udotFeed('udot_road_conditions', HELD_SECONDS.essential, refresh, () => this.loadUDOTRoadConditions());
+    }
+
+    async loadUDOTRoadConditions() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/roadconditions?key=${this.udotApiKey}&format=json`;
             const data = await fetchJson(url, {
@@ -137,7 +189,6 @@ class RoadWeatherService {
                 };
             });
 
-            cache.set(cacheKey, processedRoads);
             return processedRoads;
         } catch (error) {
             console.error('Error fetching UDOT road conditions:', error);
@@ -271,30 +322,39 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
+    /**
+     * The newest road forecast, or null when there is none or its run began over three hours
+     * ago. The file is read again whenever it has changed on disk, so a new run is used by the
+     * next request, and the age is checked on every call. A parsed run used to be kept for an
+     * hour, whatever had arrived and however old it had grown (#484).
+     */
     loadHRRRForecast() {
-        const cacheKey = 'hrrr_road_forecast';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
-
         try {
             const filePath = path.join(process.cwd(), 'public', 'api', 'static', 'road-forecast', 'latest.json');
             if (!fs.existsSync(filePath)) {
                 return null;
             }
 
-            const raw = fs.readFileSync(filePath, 'utf8');
-            const forecast = JSON.parse(raw);
+            // An upload replaces the file in one step (replaceWithCopy in routes/dataUpload.js),
+            // so a changed time or size is a whole new file.
+            const { mtimeMs, size } = fs.statSync(filePath);
+            if (this.hrrrFile?.mtimeMs !== mtimeMs || this.hrrrFile?.size !== size) {
+                this.hrrrFile = { mtimeMs, size, forecast: JSON.parse(fs.readFileSync(filePath, 'utf8')) };
+            }
+            const { forecast } = this.hrrrFile;
 
-            // Reject if init_time is more than 3 hours old
-            if (forecast.init_time) {
-                const initAge = Date.now() - new Date(forecast.init_time).getTime();
-                if (initAge > 3 * 60 * 60 * 1000) {
-                    console.log('HRRR forecast too old, skipping');
-                    return null;
-                }
+            // A run that began over 3 hours ago is not used, nor is a file that does not say
+            // when its run began: its age cannot be known.
+            const initAge = Date.now() - Date.parse(forecast?.init_time);
+            if (!Number.isFinite(initAge)) {
+                console.log('HRRR forecast has no readable init_time, skipping');
+                return null;
+            }
+            if (initAge > 3 * 60 * 60 * 1000) {
+                console.log('HRRR forecast too old, skipping');
+                return null;
             }
 
-            cache.set(cacheKey, forecast, 3600);
             return forecast;
         } catch (error) {
             console.warn('Could not load HRRR forecast:', error.message);
@@ -302,7 +362,7 @@ class RoadWeatherService {
         }
     }
 
-    getHRRRConditionAtPoint(lat, lon, hrrrForecast) {
+    getHRRRConditionAtPoint(lat, lon, hrrrForecast, now = Date.now()) {
         if (!hrrrForecast || !hrrrForecast.points || hrrrForecast.points.length === 0) {
             return null;
         }
@@ -322,8 +382,11 @@ class RoadWeatherService {
 
         if (!nearest) return null;
 
-        // Extract first forecast hour
-        const fc = nearest.forecasts?.[0] || nearest;
+        // The hour in progress, not the file's first: that one is valid an hour after the run
+        // began and a run arrives about 80 minutes after it began, so it was always in the past
+        // (#484). A run with no hour for now gives this point no forecast.
+        const fc = Array.isArray(nearest.forecasts) ? forecastHourNow(nearest.forecasts, now) : nearest;
+        if (!fc) return null;
 
         return {
             temperature: fc.temp_2m,
@@ -719,11 +782,11 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
-    async fetchUDOTCameras() {
-        const cacheKey = 'udot_cameras';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    fetchUDOTCameras({ refresh = false } = {}) {
+        return this.udotFeed('udot_cameras', HELD_SECONDS.essential, refresh, () => this.loadUDOTCameras());
+    }
 
+    async loadUDOTCameras() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/cameras?key=${this.udotApiKey}&format=json`;
             const data = await fetchJson(url, {
@@ -759,7 +822,6 @@ class RoadWeatherService {
                 }))
             }));
 
-            cache.set(cacheKey, processedCameras);
             return processedCameras;
         } catch (error) {
             console.error('Error fetching UDOT cameras:', error);
@@ -767,14 +829,15 @@ class RoadWeatherService {
         }
     }
 
-    async fetchUDOTWeatherStations() {
-        const cacheKey = 'udot_weather_stations';
+    async fetchUDOTWeatherStations({ refresh = false } = {}) {
+        const stations = await this.udotFeed('udot_weather_stations', HELD_SECONDS.essential, refresh,
+            () => this.loadUDOTWeatherStations());
         // Only stations whose reading is current are returned, judged at the time of asking, so
-        // a station that falls silent drops out even while the list is cached (#419).
-        const current = stations => stations.filter(station => roadStationIsCurrent(station, Date.now()));
-        const cached = cache.get(cacheKey);
-        if (cached) return current(cached);
+        // a station that falls silent drops out even while the list is held (#419).
+        return stations.filter(station => roadStationIsCurrent(station, Date.now()));
+    }
 
+    async loadUDOTWeatherStations() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/weatherstations?key=${this.udotApiKey}&format=json`;
             const data = await fetchJson(url, {
@@ -818,19 +881,18 @@ class RoadWeatherService {
                 condition: this.determineStationCondition(station)
             }));
 
-            cache.set(cacheKey, processedStations);
-            return current(processedStations);
+            return processedStations;
         } catch (error) {
             console.error('Error fetching UDOT weather stations:', error);
             throw error;
         }
     }
 
-    async fetchUDOTRestAreas() {
-        const cacheKey = 'udot_rest_areas';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    fetchUDOTRestAreas({ refresh = false } = {}) {
+        return this.udotFeed('udot_rest_areas', HELD_SECONDS.infrequent, refresh, () => this.loadUDOTRestAreas());
+    }
 
+    async loadUDOTRestAreas() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/restareas?key=${this.udotApiKey}&format=json`;
             const data = await fetchJson(url, {
@@ -875,12 +937,11 @@ class RoadWeatherService {
                 };
             });
 
-            // Cache for 1 hour (rest areas don't change frequently)
-            cache.set(cacheKey, processedRestAreas, 3600);
             return processedRestAreas;
         } catch (error) {
+            // Thrown, not answered with an empty list: no answer is not "no rest areas".
             console.error('Error fetching UDOT rest areas:', error);
-            return [];
+            throw error;
         }
     }
 
@@ -979,11 +1040,22 @@ class RoadWeatherService {
         return conditions[0];
     }
 
-    async fetchSnowPlows() {
-        const cacheKey = 'udot_snow_plows';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    async fetchSnowPlows({ refresh = false } = {}) {
+        const plows = await this.udotFeed('udot_snow_plows', HELD_SECONDS.frequent, refresh, () => this.loadSnowPlows());
+        // How long ago UDOT heard from each plow is worked out at the time of asking: the list
+        // is held for minutes, and "2 minutes ago" must not stay on a plow for six.
+        return plows.map(plow => {
+            const heard = Date.parse(plow.lastUpdated) / 1000;
+            return {
+                ...plow,
+                lastUpdateMinutesAgo: Math.floor((Date.now() / 1000 - heard) / 60),
+                isActive: this.isPlowActive(heard),
+                status: this.getPlowStatus(heard)
+            };
+        });
+    }
 
+    async loadSnowPlows() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/servicevehicles?key=${this.udotApiKey}&format=json`;
             const plows = await fetchJson(url, {
@@ -1016,19 +1088,15 @@ class RoadWeatherService {
                     latitude: plow.Latitude,
                     longitude: plow.Longitude,
                     lastUpdated: new Date(plow.LastUpdated * 1000).toISOString(),
-                    lastUpdateMinutesAgo: Math.floor((Date.now() - plow.LastUpdated * 1000) / 60000),
-                    isActive: this.isPlowActive(plow.LastUpdated),
-                    route: route,
-                    status: this.getPlowStatus(plow.LastUpdated)
+                    route: route
                 };
             });
 
-            // Cache for 1 minute (snow plows update frequently)
-            cache.set(cacheKey, processedPlows, 60);
             return processedPlows;
         } catch (error) {
+            // Thrown, not answered with an empty list: no answer is not "no plows".
             console.error('Error fetching snow plows:', error);
-            return [];
+            throw error;
         }
     }
 
@@ -1074,11 +1142,11 @@ class RoadWeatherService {
         return 'inactive';
     }
 
-    async fetchMountainPasses() {
-        const cacheKey = 'udot_mountain_passes';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    fetchMountainPasses({ refresh = false } = {}) {
+        return this.udotFeed('udot_mountain_passes', HELD_SECONDS.infrequent, refresh, () => this.loadMountainPasses());
+    }
 
+    async loadMountainPasses() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/mountainpasses?key=${this.udotApiKey}&format=json`;
             const passes = await fetchJson(url, {
@@ -1145,11 +1213,11 @@ class RoadWeatherService {
             // Sort by elevation (highest first)
             processedPasses.sort((a, b) => b.elevationFeet - a.elevationFeet);
 
-            cache.set(cacheKey, processedPasses, 300); // Cache for 5 minutes
             return processedPasses;
         } catch (error) {
+            // Thrown, not answered with an empty list: no answer is not "no passes".
             console.error('Error fetching mountain passes:', error);
-            return [];
+            throw error;
         }
     }
 

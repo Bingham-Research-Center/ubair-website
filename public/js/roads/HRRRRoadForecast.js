@@ -295,6 +295,8 @@ export class HRRRRoadForecastController {
         roadWeatherMap.roadLayers.forEach(layer => {
             if (roadWeatherMap.map.hasLayer(layer)) roadWeatherMap.map.removeLayer(layer);
         });
+        // The box describes a current line, so it closes with them.
+        roadWeatherMap.selectRoad?.(null);
     }
 
     setCurrentMapChromeVisible(visible) {

@@ -378,9 +378,9 @@ function showSummary() {
     status.classList.toggle('is-stale', !drawable);
     document.querySelector('main.content').classList.toggle('clyfar-none', !drawable);
     byId('clyfar-ensemble').hidden = !drawable;
-    // The LLM text is hidden once it describes an older run than the one drawn (llmText.js).
-    if (drawable) document.documentElement.dataset.chartGefs = summary.run;
-    else document.documentElement.removeAttribute('data-chart-gefs');
+    // The ozone text follows the Clyfar run drawn below it.
+    if (drawable) document.documentElement.dataset.chartClyfar = summary.run;
+    else document.documentElement.removeAttribute('data-chart-clyfar');
     if (!drawable) return;
 
     const key = `${summary.run}|${days.join(',')}`;
