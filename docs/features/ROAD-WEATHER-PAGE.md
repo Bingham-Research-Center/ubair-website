@@ -90,9 +90,12 @@ the only one off the highways). No list of roads is written down: a road neither
 no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR-87 (#482).
 
 - **Now** is UDOT's road report through the shared rule (`server/roadConditionRules.js`): the
-  worst stretch of the route, in UDOT's own word, a closure first. These are the stretches the
-  homepage Roads tile counts, so the two agree. It is not the map's blend and it reads no
-  temperature. The server marks each stretch (`majorRoute`) and sends the rule's answer (`udot`).
+  worst stretch of the route, in UDOT's own word. Worst is by kind, in the rule's order: a
+  closure, then ice, then snow cover, then a traction rule, snow or slush, wet, dry. These are
+  the stretches the homepage Roads tile counts and the order it ranks them in, so the two name
+  the same stretch. It is not the map's blend and it reads no temperature. The server marks
+  each stretch (`majorRoute`) and sends the rule's answer (`udot`); the table keeps a copy of
+  the order (`KIND_ORDER`), held to the server's `ROAD_KINDS` by `corridorTable.test.js`.
 - **The four forecast columns** are the model hours still ahead that fall nearest 1, 3, 6 and 12
   hours from now, each headed by its clock time. The file holds 12 hours and is served for 3,
   so the last column is the end of the run, 9 to 11 hours out.

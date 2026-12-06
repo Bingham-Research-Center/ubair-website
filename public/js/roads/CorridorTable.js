@@ -7,6 +7,9 @@ const LEVELS = { unavailable: -1, clear: 0, caution: 1, danger: 2 };
 const LEVEL_LABELS = { unavailable: 'No data', clear: 'Clear', caution: 'Caution', danger: 'Hazard' };
 // The colour the shared rule gave UDOT's report (server/roadConditionRules.js), as a table level.
 const REPORT_LEVELS = { red: 'danger', yellow: 'caution', green: 'clear' };
+// The kinds of report, worst first, as the homepage tile ranks them: a copy of ROAD_KINDS in
+// server/roadConditionRules.js, which the browser cannot load. A test holds the two together.
+export const KIND_ORDER = ['closed', 'ice', 'snow-covered', 'restriction', 'snow', 'wet', 'dry', 'unknown'];
 const noData = description => ({ level: 'unavailable', text: 'No data', ...(description && { description }) });
 const roadKey = value => String(value).toLowerCase().replace(/[^a-z0-9]/g, '');
 const clockHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric' });
@@ -69,15 +72,19 @@ export function stretchStatus(stretch) {
 }
 
 /**
- * "Now" is the worst of UDOT's reports on the route, a closure ahead of anything else at the
- * same level. Nothing is worked out from a temperature.
+ * "Now" is the worst of UDOT's reports on the route, by kind as the homepage tile ranks them
+ * (a closure, then ice, then snow cover), so the row and the tile name the same stretch.
+ * Nothing is worked out from a temperature.
  */
 export function currentStatus(stretches, events, reported) {
     if (events.some(event => event.isFullClosure)) return { level: 'danger', text: 'Road closed' };
     if (!reported) return noData();
     if (!stretches.length) return { level: 'unavailable', text: 'No UDOT report' };
-    const rank = stretch => LEVELS[stretchStatus(stretch).level] * 2 + (stretch.udot?.kind === 'closed' ? 1 : 0);
-    return stretchStatus([...stretches].sort((a, b) => rank(b) - rank(a))[0]);
+    const rank = stretch => {
+        const index = KIND_ORDER.indexOf(stretch.udot?.kind);
+        return index < 0 ? KIND_ORDER.length : index;
+    };
+    return stretchStatus([...stretches].sort((a, b) => rank(a) - rank(b))[0]);
 }
 
 export function incidentStatus(events, available) {
