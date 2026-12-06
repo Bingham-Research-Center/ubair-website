@@ -76,7 +76,8 @@ describe('road weather availability', () => {
         '%s reports HTTP and network failures instead of empty success', async method => {
             fetch.mockResolvedValueOnce({ ok: false, status: 503 }).mockRejectedValueOnce(new Error('offline'));
             await expect(service[method]()).rejects.toThrow('503');
-            await expect(service[method]()).rejects.toThrow('offline');
+            // The next run of the job: a page request this soon does not ask UDOT again (#479).
+            await expect(service[method]({ refresh: true })).rejects.toThrow('offline');
         }
     );
 
