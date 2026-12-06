@@ -327,8 +327,24 @@ class RoadWeatherMap {
 
         const box = document.getElementById('road-stretch-box');
         if (!box) return;
+        // On a phone the map's controls stand above the map, and while a box is open it takes
+        // their place (roads-map.css), so it covers none of the map. The panel keeps the height
+        // it had, so the map does not move under the finger that chose the stretch.
+        const controls = document.getElementById('roads-map-controls');
+        if (controls) {
+            if (chosen && box.hidden) controls.style.minHeight = `${controls.getBoundingClientRect().height}px`;
+            if (!chosen) controls.style.minHeight = '';
+            controls.classList.toggle('is-showing-stretch', Boolean(chosen));
+        }
         box.hidden = !chosen;
         box.replaceChildren(...(chosen ? this.roadBoxContent(chosen.segment) : []));
+    }
+
+    /** Closes the box from its button, and puts the keyboard back on the stretch it was about. */
+    closeRoadBox() {
+        const stretch = this.roadStretches.get(this.selectedRoadId);
+        this.selectRoad(null);
+        stretch?.hit.getElement?.()?.focus?.({ preventScroll: true });
     }
 
     // What the box says for a stretch. UDOT's words are set as text, never as markup.
@@ -343,7 +359,7 @@ class RoadWeatherMap {
 
         const close = make('button', 'road-stretch-close', 'Close');
         close.type = 'button';
-        close.addEventListener('click', () => this.selectRoad(null));
+        close.addEventListener('click', () => this.closeRoadBox());
         const heading = make('div', 'road-stretch-heading');
         heading.append(make('h4', '', segment.name || 'Road segment'), close);
 
