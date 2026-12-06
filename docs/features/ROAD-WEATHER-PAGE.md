@@ -107,6 +107,51 @@ no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR
 The code is `public/js/roads/CorridorTable.js`; the tests are
 `public/js/__tests__/corridorTable.test.js` and `server/__tests__/corridorRoutes.test.js`.
 
+## Who asks UDOT
+
+The timed jobs ask UDOT, and a page request reads the copy the last run left (#479).
+
+| Job | Runs | Feeds | Copy held |
+|---|---|---|---|
+| Essential | every 5 minutes | roads, cameras, weather stations | 6 minutes |
+| Frequent | every 5 minutes, at :02 | plows, alerts, closures and incidents | 6 minutes |
+| Infrequent | every 15 minutes, with up to a minute of jitter | rest areas, mountain passes | 17 minutes |
+
+- **Every run is a request to UDOT** (`refresh: true`), whatever is held. Each copy is held a
+  minute longer than the longest wait for its job's next run (`HELD_SECONDS` in
+  `server/roadWeatherService.js`, `REFRESH_CRON` in `server/backgroundRefresh.js`; a test
+  holds the two together), so while the jobs run a page request always finds a copy.
+- **A page request asks UDOT only when no copy is held:** just after a start, after a missed
+  run, or on a preview, which runs no jobs. Requests that arrive together share one request,
+  and a feed is not asked again within a minute of the last attempt (`RETRY_SECONDS`). A UDOT
+  that is down is asked once a minute, not once for every page view; until then the request
+  is answered as unavailable.
+- **Before #479 the jobs read the same five-minute copy the pages did.** The essential job was
+  written as every minute, but four runs in five asked UDOT nothing, and whichever request
+  came first after the copy lapsed was the one that asked. Plows were kept 60 seconds against
+  a five-minute job and passes 5 minutes against a 15-minute one, so those two were mostly
+  asked for by page views.
+- **A plow's position can be five minutes old,** where a page view used to fetch one at most a
+  minute old, and a pass's readings 15 minutes where they were 5. How long ago UDOT heard
+  from a plow ("6 minutes ago", active, recent, idle) is worked out when the page asks, not
+  when the list was fetched.
+- **A failed plow, pass or rest-area request is a failure** (`success: false`), never an empty
+  list: no answer is not "no plows".
+
+The cost, counted over a simulated hour against a made-up UDOT (5 Dec 2026). These are the six
+road feeds; alerts and incidents add 24 an hour to every figure.
+
+| Page views | Before: requests an hour (set off by a page view) | Now |
+|---|---|---|
+| none | 45 (0) | 56 |
+| one every 5 minutes | 60 (16) | 56 |
+| one a minute | 70 (34) | 56 |
+| one every 20 seconds | 105 (93) | 56 |
+
+With alerts and incidents that is 80 an hour, 1.33 a minute against UDOT's limit of 10, and it
+no longer moves with traffic. The status email states the same figure
+(`calculateApiCallRate`). The tests are `server/__tests__/roadFeedsHeldCopy.test.js`.
+
 ## What changed in November 2026
 
 - **It stopped inventing roads (#336, v1.7.2).** When UDOT's feed failed, the page used to draw
@@ -148,8 +193,8 @@ The code is `public/js/roads/CorridorTable.js`; the tests are
   label, "Source: BDX" or "Source: ARCH") and reads "unknown", as does any response that is
   not a JPEG, PNG or GIF. A redrawn card needs its signature added. A picture skipped as too
   warm or dry is never fetched, so an offline camera can still read "Clear" from its station.
-- **"Cached" means a failed request (#419).** A read inside the five-minute cache is a normal
-  read and is no longer labelled. The map says "Showing cached road conditions" only when a
+- **"Cached" means a failed request (#419).** A read of the copy held between the jobs' runs
+  is a normal read and is no longer labelled. The map says "Showing cached road conditions" only when a
   request has failed and it is drawing the last roads it was sent.
 - **A skipped picture says so (#480).** A camera whose nearest station reads too warm or dry
   is called "Clear" without its picture being read. Its popup now adds "Picture not read:"
@@ -191,7 +236,7 @@ the same files, each needs `dev` merged into it first.
 |---|---|
 | Server: UDOT feeds, the blend, cameras | `server/roadWeatherService.js` (`getCompleteRoadData`, `computeEnsembleCondition`) |
 | The rule for one UDOT report | `server/roadConditionRules.js` |
-| Background refresh (the only place that calls UDOT) | `server/backgroundRefresh.js` |
+| Background refresh (the jobs that ask UDOT; see "Who asks UDOT") | `server/backgroundRefresh.js` |
 | Traffic events and alerts | `server/trafficEventsService.js` |
 | The page | `views/roads.html`, `public/js/roads/` (the map is `RoadWeatherMap.js`) |
 | How confidence levels work | `docs/HOW_IT_WORKS.md`, `docs/CONFIDENCE_TAXONOMY.md` |
@@ -206,8 +251,9 @@ print(d['status'], d['sources']['roads'])
 for s in d['segments'][:8]: print(s['name'], '|', s['roadCondition'], '|', s['overallCondition']['condition'])"
 ```
 
-**UDOT allows 600 requests an hour.** Page views never call UDOT: they read what the
-background refresh fetched. Keep it that way when adding anything.
+**UDOT allows 600 requests an hour.** While the jobs run, page views never call UDOT: they
+read what the background refresh fetched (`udotFeed` in `server/roadWeatherService.js`). Keep
+it that way when adding anything: a new feed goes through `udotFeed` and into a job.
 
 ## Related issues
 
