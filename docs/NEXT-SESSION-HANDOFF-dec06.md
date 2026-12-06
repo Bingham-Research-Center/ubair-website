@@ -65,8 +65,8 @@ Done on 6 Dec, each merge on John's OK by number with its audit comment: #522 to
 (`Merge dev into ops: v2.3.0`, `28cc32b`); the lightweight tag `v2.3.0` and the published
 release; John's deploy of basinwx.com at 22:39Z, checked (§1). Left, each John's OK by number:
 
-1. **#531**, `ops` into `main` (merge commit `Merge ops into main: v2.3.0 release`), prod being checked:
-   prod check.
+1. **#531**, `ops` into `main` (merge commit `Merge ops into main: v2.3.0 release`). Prod is
+   checked, so it is ready.
 2. **#530**, the reopen at 2.3.1-dev (squash), then a `.dev` deploy so it reports 2.3.1-dev.
 3. **Branch deletions, by name:** `fix/roads-stretch-box-phone` (#527),
    `fix/clyfar-llm-chart-run` (#526), `chore/strip-dev-2.3.0` (#528), and after their merges
