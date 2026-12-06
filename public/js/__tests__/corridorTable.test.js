@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 import {
-    buildCorridorRows, CorridorTable, currentStatus, forecastColumns, forecastStatus, stretchStatus
+    buildCorridorRows, CorridorTable, currentStatus, forecastColumns, forecastStatus, KIND_ORDER, stretchStatus
 } from '../roads/CorridorTable.js';
-import { classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute, routeOf } from '../../../server/roadConditionRules.js';
+import {
+    classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute, ROAD_KINDS, routeOf
+} from '../../../server/roadConditionRules.js';
+import { roadsLight } from '../../../server/statusLights.js';
 
 // The corridor table under the /roads map (#482). Its rows were a fixed list with roads that do
 // not exist ("US-45"), and "Now" was an average pavement temperature. Rows are now the major
@@ -106,6 +109,47 @@ describe('the rows on 4 Dec', () => {
         expect(currentStatus([silent, dry], [], true)).toMatchObject({ level: 'clear', text: 'Dry' });
         expect(currentStatus([], [], true)).toEqual({ level: 'unavailable', text: 'No UDOT report' });
         expect(currentStatus([dry], [], false)).toEqual({ level: 'unavailable', text: 'No data' });
+    });
+
+    // On the evening of 4 Dec the US-191 row read "Snow covered" while the homepage tile read
+    // "Icy spots: US-191 Indian Canyon": both red, the row took whichever UDOT listed first.
+    it('names the stretch the homepage tile names when two stretches of a route are red', () => {
+        const data = roads();
+        const canyon = data.segments.findIndex(segment => /Indian Canyon/.test(segment.name));
+        data.segments[canyon] = stretch({ ...data.segments[canyon], roadCondition: 'icy spots', restriction: 'none' });
+        expect(data.segments.filter(segment => segment.majorRoute === 'US-191').map(segment => segment.udot.kind))
+            .toEqual(['snow', 'snow-covered', 'ice']);
+
+        const rows = buildCorridorRows({ roads: data, events: events([]) }, null, NOW);
+        expect(named(rows, 'US-191').now).toEqual(
+            { level: 'danger', text: 'Icy spots', description: 'US-191 Duchesne to Helper through Indian Canyon' });
+        const tile = roadsLight({ roads: { status: 'ok', segments: data.segments, lastUpdated: null }, events: [], now: NOW });
+        expect(tile.line).toBe('Icy spots: US-191 Indian Canyon');
+    });
+
+    it.each([
+        ['ice ahead of snow cover', ['snow covered', 'none'], ['icy', 'none'], 'Icy'],
+        ['a closure ahead of ice', ['icy', 'none'], ['snow covered', 'road closed'], 'Road closed'],
+        ['a traction rule ahead of slush', ['slushy', 'none'], ['patchy snow', 'Traction devices required'], 'Patchy snow'],
+        ['slush ahead of wet', ['wet', 'none'], ['slushy', 'none'], 'Slushy'],
+    ])('"Now" puts %s, whichever UDOT lists first', (_, [firstRoad, firstRule], [secondRoad, secondRule], expected) => {
+        const report = (roadCondition, restriction) => (
+            { name: roadCondition, roadCondition, restriction, udot: classifyUdotRoad(roadCondition, '', restriction, { major: true }) });
+        const pair = [report(firstRoad, firstRule), report(secondRoad, secondRule)];
+        expect(currentStatus(pair, [], true).text).toBe(expected);
+        expect(currentStatus([...pair].reverse(), [], true).text).toBe(expected);
+    });
+
+    it('ranks the kinds as the server does, and a worse kind is never a milder colour on a major route', () => {
+        expect(KIND_ORDER).toEqual([...ROAD_KINDS]);
+        const reports = [
+            ['snow covered', 'road closed'], ['icy', 'none'], ['snow packed', 'none'], ['dry', 'Chains required'],
+            ['slushy', 'none'], ['wet', 'none'], ['dry', 'none'], ['', 'none']
+        ].map(([roadCondition, restriction]) => classifyUdotRoad(roadCondition, '', restriction, { major: true }));
+        expect(reports.map(report => report.kind)).toEqual(KIND_ORDER);
+        const colours = ['red', 'yellow', 'green', 'gray'];
+        const order = reports.map(report => colours.indexOf(report.condition));
+        expect(order).toEqual([...order].sort((a, b) => a - b));
     });
 
     it('puts the worst "Now" first and rows with no report last', () => {
