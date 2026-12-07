@@ -138,7 +138,8 @@ export class HRRRRoadForecastController {
         window.addEventListener('roads-map:layers-rendered', this.handleMapLayersRendered);
         await Promise.all([this.corridorTable.init(), this.load()]);
         document.getElementById('units-toggle')?.addEventListener('click', this.handleUnitsToggle);
-        this.refreshTimer = window.setInterval(() => {
+        // `everyWhileVisible` is the page's own (roads/utils.js): a hidden tab asks for nothing.
+        this.refreshTimer = everyWhileVisible(() => {
             this.load({ isRefresh: true });
             this.corridorTable.refresh({ refresh: true });
         }, this.refreshIntervalMs);
@@ -192,7 +193,10 @@ export class HRRRRoadForecastController {
 
         this.renderRouteForecasts();
         this.renderMapHourButtons();
-        if (this.mapMode === 'forecast') this.applyMapMode();
+        // Drawing the map's forecast layer again closes a popup on it. While the reader has one
+        // open the layer waits: the map redraws when the popup closes, and this layer with it
+        // (`handleMapLayersRendered`).
+        if (this.mapMode === 'forecast' && !window.roadWeatherMap?.holdForPopup?.()) this.applyMapMode();
     }
 
     renderUnavailable(message, retainingPreviousRun = false) {

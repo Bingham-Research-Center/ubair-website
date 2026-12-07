@@ -28,7 +28,6 @@ document.addEventListener('DOMContentLoaded', function() {
     roadWeatherMap = new RoadWeatherMap('road-map', {
         center: [40.3033, -109.7],
         zoom: 10
-        // No refreshInterval needed - server handles background refresh
     });
 
     // Make globally accessible for state management
