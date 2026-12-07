@@ -32,7 +32,9 @@ import {
     routeOf,
 } from '../roadConditionRules.js';
 
-// The homepage status lights (issue #403): every light, every colour, grey included. The
+// The homepage status lights (issue #403): every light, every colour, grey included. Since
+// 7 Dec 2026 a tile that was checked and found nothing is 'quiet' (no colour), except Roads
+// now, which keeps green. The
 // road and forecast fixtures are real, taken on the evening of 19 Nov 2026 (MST) as the
 // season's first snow reached the Basin.
 
@@ -229,13 +231,13 @@ describe('weatherLight', () => {
         }
     });
 
-    test('the mountains do not colour it: on the real evening it is green', () => {
+    test('the mountains do not colour it: on the real evening it is quiet', () => {
         const mountains = nws([
             alert({ scope: 'nearby', areaDesc: 'Eastern Uinta Mountains' }),
             alert({ scope: 'nearby', areaDesc: 'Western Uinta Mountains' }),
         ]);
         expect(weatherLight({ alerts: mountains, obs: obs(), rwis: STATIONS, now: NOW })).toMatchObject({
-            level: 'green', line: 'No alerts',
+            level: 'quiet', line: 'No alerts',
             detail: 'No National Weather Service alerts for the Basin floor. No floor station is gusting 40 mph or more. Alerts checked 10:21 PM.',
         });
     });
@@ -246,30 +248,30 @@ describe('weatherLight', () => {
         expect(result.detail).toBe('Observed gusts of 46 mph at US-40 @ MP 105 Myton. '
             + 'There is no National Weather Service wind alert for the Basin floor. Alerts checked 10:21 PM.');
         expect(GUST_MPH).toBe(40);
-        expect(weatherLight({ alerts: nws([]), obs: obs(), rwis: [station({ windSpeedGust: '39.4' })], now: NOW }).level).toBe('green');
+        expect(weatherLight({ alerts: nws([]), obs: obs(), rwis: [station({ windSpeedGust: '39.4' })], now: NOW }).level).toBe('quiet');
     });
 
     test('amber on its own for a sustained 30 mph in our own observations', () => {
         const result = weatherLight({ alerts: nws([]), obs: obs([wind('KVEL', 14)]), rwis: [], now: NOW });
         expect(result).toMatchObject({ level: 'amber', line: 'Wind 31 mph at Vernal Airport' });
         expect(SUSTAINED_MPH).toBe(30);
-        expect(weatherLight({ alerts: nws([]), obs: obs([wind('KVEL', 13)]), rwis: [], now: NOW }).level).toBe('green');
+        expect(weatherLight({ alerts: nws([]), obs: obs([wind('KVEL', 13)]), rwis: [], now: NOW }).level).toBe('quiet');
     });
 
     test('a wind reading must be fresh, plausible and on the floor to count', () => {
         const quiet = (rwis, rows) => weatherLight({ alerts: nws([]), obs: obs(rows), rwis, now: NOW }).level;
         // Old: Charleston was still serving a June reading in November.
-        expect(quiet([station({ windSpeedGust: '55', lastUpdated: '2026-06-24T19:00:00.000Z' })])).toBe('green');
-        expect(quiet([station({ windSpeedGust: '55', lastUpdated: new Date(NOW - 50 * 60000).toISOString() })])).toBe('green');
+        expect(quiet([station({ windSpeedGust: '55', lastUpdated: '2026-06-24T19:00:00.000Z' })])).toBe('quiet');
+        expect(quiet([station({ windSpeedGust: '55', lastUpdated: new Date(NOW - 50 * 60000).toISOString() })])).toBe('quiet');
         // A broken sensor.
-        expect(quiet([station({ windSpeedGust: '400' })])).toBe('green');
-        expect(quiet([station({ windSpeedGust: null })])).toBe('green');
+        expect(quiet([station({ windSpeedGust: '400' })])).toBe('quiet');
+        expect(quiet([station({ windSpeedGust: null })])).toBe('quiet');
         // A pass: Bald Mountain is 10,700 ft, and sits outside the floor box.
-        expect(quiet([station({ name: 'SR-150 @ Bald Mountain Pass', lat: 40.687, lng: -110.904, windSpeedGust: '60' })])).toBe('green');
+        expect(quiet([station({ name: 'SR-150 @ Bald Mountain Pass', lat: 40.687, lng: -110.904, windSpeedGust: '60' })])).toBe('quiet');
         // Our own feed: a summit, a station whose elevation is not in feet, an old reading.
-        expect(quiet([], [wind('CHPU1', 25)])).toBe('green');
-        expect(quiet([], [wind('ODD', 25)])).toBe('green');
-        expect(quiet([], [wind('KVEL', 25, 45)])).toBe('green');
+        expect(quiet([], [wind('CHPU1', 25)])).toBe('quiet');
+        expect(quiet([], [wind('ODD', 25)])).toBe('quiet');
+        expect(quiet([], [wind('KVEL', 25, 45)])).toBe('quiet');
     });
 
     test('the real station list: every floor station is inside the box, no pass is', () => {
@@ -294,7 +296,7 @@ describe('weatherLight', () => {
         expect(result.detail).toMatch(/Observed: gusts of 52 mph at US-40 @ MP 105 Myton\./);
     });
 
-    test('grey when the NWS cannot be asked and nothing is observed: never green', () => {
+    test('grey when the NWS cannot be asked and nothing is observed: never quiet', () => {
         expect(weatherLight({ alerts: DOWN, obs: obs(), rwis: [station({})], now: NOW }))
             .toMatchObject({ level: 'grey', line: 'Alerts unavailable' });
         expect(weatherLight({ alerts: null, obs: obs(), rwis: null, now: NOW }).level).toBe('grey');
@@ -314,9 +316,9 @@ describe('weatherLight', () => {
         }
     });
 
-    test('green without the road stations, saying their gusts are unavailable', () => {
+    test('quiet without the road stations, saying their gusts are unavailable', () => {
         const result = weatherLight({ alerts: nws([]), obs: obs(), rwis: null, now: NOW });
-        expect(result.level).toBe('green');
+        expect(result.level).toBe('quiet');
         expect(result.detail).toMatch(/road-station gusts are unavailable/);
     });
 
@@ -341,9 +343,9 @@ describe('ozoneLight', () => {
     const at = (days) => Date.parse('2026-12-03T20:00:00Z') + days * 86400000;
 
     test.each([
-        ['NO', 'LOW', 'green', 'Low risk, days 6 to 10'],
-        ['LOW', 'NO', 'green', 'Low risk'],
-        ['NO', 'NO', 'green', 'No risk'],
+        ['NO', 'LOW', 'quiet', 'Low risk, days 6 to 10'],
+        ['LOW', 'NO', 'quiet', 'Low risk'],
+        ['NO', 'NO', 'quiet', 'No risk'],
         ['SOME', 'LOW', 'amber', 'Some risk'],
         ['LOW', 'MODERATE', 'amber', 'Moderate risk, days 6 to 10'],
         ['MEDIUM', 'LOW', 'amber', 'Moderate risk'],
@@ -356,7 +358,7 @@ describe('ozoneLight', () => {
 
     test('days 11–15 are never read', () => {
         // The sample outlook says HIGH for days 11–15.
-        expect(ozoneLight({ outlook: outlook('NO', 'NO'), now: at(1) }).level).toBe('green');
+        expect(ozoneLight({ outlook: outlook('NO', 'NO'), now: at(1) }).level).toBe('quiet');
     });
 
     test('says which outlook it read and how old it is', () => {
@@ -404,13 +406,13 @@ describe('ozoneLight', () => {
         expect(outlookRisk(null, 1, 5)).toBeNull();
     });
 
-    test('the real test outlook of 12 Nov 2026: green the next day, grey a week on', () => {
+    test('the real test outlook of 12 Nov 2026: quiet the next day, grey a week on', () => {
         const real = {
             filename: 'outlook_20261112_0337.md',
             markdown: '### Day 1–5 (Thu 12 Nov -- Mon 16 Nov):\nNO RISK OF ELEVATED OZONE\n\nHIGH CONFIDENCE\n\n'
                 + '### Day 6–10 (Tue 17 Nov -- Sat 21 Nov):\nNO RISK OF ELEVATED OZONE\n\nMEDIUM CONFIDENCE\n',
         };
-        expect(ozoneLight({ outlook: real, now: Date.parse('2026-11-13T18:00:00Z') })).toMatchObject({ level: 'green', line: 'No risk' });
+        expect(ozoneLight({ outlook: real, now: Date.parse('2026-11-13T18:00:00Z') })).toMatchObject({ level: 'quiet', line: 'No risk' });
         expect(ozoneLight({ outlook: real, now: NOW })).toMatchObject({ level: 'grey', line: 'No current outlook' });
     });
 });
@@ -571,9 +573,9 @@ describe('forecastLight', () => {
     const run = (...points) => ({ model: 'hrrr', init_time: '2026-11-20T18:00:00Z', variables: VARIABLES, points });
     const lightFor = (...points) => forecastLight({ forecast: run(...points), now: NOON });
 
-    test('green when nothing crosses a threshold, naming the hours it covers and the worst it saw', () => {
+    test('quiet when nothing crosses a threshold, naming the hours it covers and the worst it saw', () => {
         const light = lightFor(point('Myton', 5100), point('Vernal', 5300, () => ({ wind_gust: 12 })));
-        expect(light).toMatchObject({ key: 'ahead', label: 'Tonight', href: '/forecast_weather', level: 'green', line: 'Nothing notable' });
+        expect(light).toMatchObject({ key: 'ahead', label: 'Tonight', href: '/forecast_weather', level: 'quiet', line: 'Nothing notable' });
         expect(light.detail).toBe('HRRR forecast run at 11 AM, for 1 PM to 11 PM: no gusts of 40 mph, no inch of new snow on the '
             + 'Basin floor, and nothing as cold as 0°F (strongest gust 27 mph, coldest temperature 35°F). '
             + 'A model forecast for points along the highways, not a measurement or a warning.');
@@ -584,12 +586,12 @@ describe('forecastLight', () => {
         const gusting = (mph) => lightFor(point('Myton', 5100, (i) => (i === 8 ? { wind_gust: mph * MS_PER_MPH } : {})));
         expect(FORECAST_GUST_AMBER_MPH).toBe(GUST_MPH);
         expect([FORECAST_GUST_AMBER_MPH, FORECAST_GUST_RED_MPH]).toEqual([40, 58]);
-        expect(gusting(39).level).toBe('green');
+        expect(gusting(39).level).toBe('quiet');
         expect(gusting(45)).toMatchObject({ level: 'amber', line: 'Gusts 45 mph near Myton' });
         expect(gusting(45).detail).toContain('gusts of 45 mph near Myton around 9 PM');
         expect(gusting(60)).toMatchObject({ level: 'red', line: 'Gusts 60 mph near Myton' });
         // A gust no station here has ever seen is a broken value, not a forecast.
-        expect(gusting(300).level).toBe('green');
+        expect(gusting(300).level).toBe('quiet');
     });
 
     test('new snow on the floor: amber at 1 inch, red at 4, from the rise in snow depth', () => {
@@ -598,16 +600,16 @@ describe('forecastLight', () => {
             point('Duchesne', elevationFt, (i) => ({ snow_depth: Math.min(i, 6) * (inches * 25.4) / 6 })),
         );
         expect([NEW_SNOW_AMBER_IN, NEW_SNOW_RED_IN]).toEqual([1, 4]);
-        expect(snowing(0.6).level).toBe('green');
+        expect(snowing(0.6).level).toBe('quiet');
         expect(snowing(1.4)).toMatchObject({ level: 'amber', line: 'About 1.5 in (4 cm) of new snow near Duchesne' });
         expect(snowing(5)).toMatchObject({ level: 'red', line: 'About 5 in (13 cm) of new snow near Duchesne' });
         // The benches and passes are the roads light's and the precipitation tile's job.
-        expect(snowing(5, 6500).level).toBe('green');
+        expect(snowing(5, 6500).level).toBe('quiet');
     });
 
     test('snow already on the ground is not new snow, and melting is not a hazard', () => {
-        expect(lightFor(point('Duchesne', 5100, () => ({ snow_depth: 200 }))).level).toBe('green');
-        expect(lightFor(point('Duchesne', 5100, (i) => ({ snow_depth: 200 - i * 10 }))).level).toBe('green');
+        expect(lightFor(point('Duchesne', 5100, () => ({ snow_depth: 200 }))).level).toBe('quiet');
+        expect(lightFor(point('Duchesne', 5100, (i) => ({ snow_depth: 200 - i * 10 }))).level).toBe('quiet');
     });
 
     test('cold: amber at 0°F, red at -20°F, by wind chill or by the air itself when it is calm', () => {
@@ -620,7 +622,7 @@ describe('forecastLight', () => {
         const calm = lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(-4), wind_speed_10m: 0.5 })));
         expect(calm).toMatchObject({ level: 'amber', line: 'Temperature -4°F near Ouray' });
         expect(lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(-25), wind_speed_10m: 0 }))).level).toBe('red');
-        expect(lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(3), wind_speed_10m: 0 }))).level).toBe('green');
+        expect(lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(3), wind_speed_10m: 0 }))).level).toBe('quiet');
     });
 
     test('the words never cross a threshold the colour did not', () => {
@@ -637,7 +639,7 @@ describe('forecastLight', () => {
         expect(lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(-20.3), wind_speed_10m: 0 })))).toMatchObject({ level: 'red', line: 'Temperature -20°F near Ouray' });
         // Nor does a quiet tile claim a number that would have lit it: 39.7 mph is "39", not "40".
         const quiet = lightFor(point('Myton', 5100, () => ({ wind_gust: 39.7 * MS_PER_MPH, temp_2m: fToC(0.4) })));
-        expect(quiet.level).toBe('green');
+        expect(quiet.level).toBe('quiet');
         expect(quiet.detail).toContain('strongest gust 39 mph, coldest temperature 1°F');
         // Just below zero is amber and reads 0, never "-0".
         expect(lightFor(point('Ouray', 4800, () => ({ temp_2m: fToC(-0.4), wind_speed_10m: 0 })))).toMatchObject({ level: 'amber', line: 'Temperature 0°F near Ouray' });
@@ -645,7 +647,7 @@ describe('forecastLight', () => {
 
     test('ground above 7,500 ft does not colour it', () => {
         const light = lightFor(point('Myton', 5100), point('Daniels Summit', 8000, () => ({ wind_gust: 70 * MS_PER_MPH, temp_2m: fToC(-30) })));
-        expect(light.level).toBe('green');
+        expect(light.level).toBe('quiet');
     });
 
     test('several reasons: a red one leads, the others are named after it', () => {
@@ -659,16 +661,16 @@ describe('forecastLight', () => {
 
     test('only hours from now to the end of the named part of the day are weighed', () => {
         // The last value is at midnight, which belongs to "Overnight", not "Tonight".
-        expect(lightFor(point('Myton', 5100, (i) => (i === 11 ? { wind_gust: 50 * MS_PER_MPH } : {}))).level).toBe('green');
+        expect(lightFor(point('Myton', 5100, (i) => (i === 11 ? { wind_gust: 50 * MS_PER_MPH } : {}))).level).toBe('quiet');
         // An hour already past is not a forecast any more.
         const later = forecastLight({
             forecast: run(point('Myton', 5100, (i) => (i === 0 ? { wind_gust: 50 * MS_PER_MPH } : {}))),
             now: NOON + 90 * 60000,
         });
-        expect(later.level).toBe('green');
+        expect(later.level).toBe('quiet');
     });
 
-    test('grey, never green, with no forecast or one that does not reach the named part of the day', () => {
+    test('grey, never quiet, with no forecast or one that does not reach the named part of the day', () => {
         expect(forecastLight({ forecast: null, now: NOON })).toMatchObject({
             label: 'Tonight', level: 'grey', line: 'Forecast unavailable',
         });

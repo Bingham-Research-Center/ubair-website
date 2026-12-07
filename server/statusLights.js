@@ -6,7 +6,10 @@
  * from generated text. Two things hold for every light:
  *
  *  - Grey means "we do not know": a source is missing, stale or failed. A failure never shows
- *    green, because green is a claim that someone checked.
+ *    as quiet or green, because both are a claim that someone checked.
+ *  - Quiet is the ordinary answer of a tile that watches for something uncommon: no alert, no
+ *    strong forecast, a low ozone risk. It is drawn with no colour, so that green is left for
+ *    Roads now, a measured state that changes by the day (JRL, 2026-12-07).
  *  - The words carry the meaning; the colour repeats it. Each light returns a short `line` and
  *    a `detail` sentence saying what it is based on and when that was checked.
  *
@@ -19,6 +22,7 @@ import { outlookRisk } from '../public/js/outlookTemplate.js';
 import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph, windChillF } from '../public/js/met.js';
 import { mountainHour, mountainTime } from '../public/js/mountainTime.js';
 import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute, routeOf } from './roadConditionRules.js';
+import { alertAreas, roadAreas } from './hazardShapes.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -26,6 +30,10 @@ const DAY = 24 * HOUR;
 
 // Mountain time, the way a person says it, is shared with the weather page.
 export { mountainTime };
+
+// The five things a tile can say. 'quiet' and 'green' both mean "checked, nothing found";
+// 'grey' means it could not be checked.
+export const LEVELS = Object.freeze(['red', 'amber', 'green', 'quiet', 'grey']);
 
 const light = (key, label, href, level, line, detail, asOf = null) => ({ key, label, href, level, line, detail, asOf });
 
@@ -105,8 +113,11 @@ const until = (alert, now) => (alert.ends ? ` until ${mountainTime(Date.parse(al
  *   red    a National Weather Service warning for the Basin floor
  *   amber  any other NWS alert for the floor (watch, advisory, statement), or a station on the
  *          floor gusting 40 mph or blowing a sustained 30 mph
- *   green  none of those, with the NWS answering and observations under 30 minutes old
+ *   quiet  none of those, with the NWS answering and observations under 30 minutes old
  *   grey   the NWS could not be asked, or the observations are old, and nothing above is known
+ *
+ * `areas` is where the named alerts apply, for the homepage map (hazardShapes.js). Wind that
+ * was only observed has no area: it was measured at one station.
  *
  * @param alerts  what NwsAlertsService.getBasinAlerts() returned
  * @param obs     { rows, meta, fileTimeMs } from the observation feed, or null
@@ -135,8 +146,11 @@ export function weatherLight({ alerts, obs, rwis, now }) {
         const more = named.length > 1 ? `, and ${named.length - 1} more` : '';
         const list = named.slice(0, 3).map((alert) => `${alert.event} for ${alert.areaDesc}${until(alert, now)}`).join('; ');
         const observed = windy.length ? ` Observed: ${windy.join(' and ')}.` : '';
-        return make(warnings.length ? 'red' : 'amber', `${first.event}${until(first, now)}${more}`,
-            `National Weather Service: ${list}.${observed} ${checked}`.trim());
+        return {
+            ...make(warnings.length ? 'red' : 'amber', `${first.event}${until(first, now)}${more}`,
+                `National Weather Service: ${list}.${observed} ${checked}`.trim()),
+            areas: alertAreas(named),
+        };
     }
 
     if (windy.length > 0) {
@@ -162,7 +176,7 @@ export function weatherLight({ alerts, obs, rwis, now }) {
     const quiet = rwis
         ? 'No floor station is gusting 40 mph or more.'
         : 'No floor station reports strong wind (road-station gusts are unavailable).';
-    return make('green', 'No alerts', `No National Weather Service alerts for the Basin floor. ${quiet} ${checked}`);
+    return make('quiet', 'No alerts', `No National Weather Service alerts for the Basin floor. ${quiet} ${checked}`);
 }
 
 // ── Ozone ─────────────────────────────────────────────────────────────────────────────────
@@ -171,7 +185,7 @@ export function weatherLight({ alerts, obs, rwis, now }) {
 export const OUTLOOK_CURRENT_DAYS = 5;
 
 const RISK_ORDER = ['NO', 'LOW', 'SOME', 'MODERATE', 'HIGH'];
-const RISK_LEVEL = { NO: 'green', LOW: 'green', SOME: 'amber', MODERATE: 'amber', HIGH: 'red' };
+const RISK_LEVEL = { NO: 'quiet', LOW: 'quiet', SOME: 'amber', MODERATE: 'amber', HIGH: 'red' };
 
 // The risk word under an outlook's "Day 1–5" or "Day 6–10" heading. It lives with the outlook
 // template and its validator (public/js/outlookTemplate.js), so the check an outlook passes at
@@ -185,7 +199,7 @@ const sentenceCase = (word) => word.charAt(0) + word.slice(1).toLowerCase();
  *
  *   red    HIGH risk in days 1–5 or 6–10
  *   amber  SOME or MODERATE
- *   green  NO or LOW
+ *   quiet  NO or LOW
  *   grey   no outlook from this season in the last five days, or one with no risk line
  *
  * @param outlook  { filename, markdown } for the newest outlook, or null if there is none
@@ -280,11 +294,15 @@ function onStretch(event, report) {
  *   green  every reporting stretch is dry
  *   grey   the UDOT feed is down, or no major route has a report
  *
- * @param roads   { status: 'ok' | 'unavailable', segments, lastUpdated }; a segment is
- *                { name, coordinates, roadCondition, weatherCondition, restriction }
- * @param events  UDOT traffic events, or null when that feed is down
+ * Green stays green here: this is the one tile whose ordinary answer is a measured state that
+ * changes by the day. `areas` is one line per stretch that is not dry, for the homepage map.
+ *
+ * @param roads      { status: 'ok' | 'unavailable', segments, lastUpdated }; a segment is
+ *                   { name, coordinates, roadCondition, weatherCondition, restriction }
+ * @param events     UDOT traffic events, or null when that feed is down
+ * @param roadLines  the surveyed centrelines (public/reference/road-lines.json `lines`), or null
  */
-export function roadsLight({ roads, events, now }) {
+export function roadsLight({ roads, events, now, roadLines = null }) {
     const make = (level, line, detail) => light('roads', 'Roads now', '/roads', level, line, detail, roads?.lastUpdated ?? null);
     if (!roads || roads.status !== 'ok' || !Array.isArray(roads.segments)) {
         return make('grey', 'Road reports unavailable',
@@ -335,7 +353,10 @@ export function roadsLight({ roads, events, now }) {
         return `${report.where}: ${[surface, restriction].filter(Boolean).join(', ') || 'reported'}`;
     }).join('. ');
     const rest = notable.length > 5 ? ` And ${notable.length - 5} more.` : '';
-    return make(worst.condition === 'red' ? 'red' : 'amber', `${headline(worst)}: ${worst.where}${more}`, `${list}.${rest}${updated}`);
+    return {
+        ...make(worst.condition === 'red' ? 'red' : 'amber', `${headline(worst)}: ${worst.where}${more}`, `${list}.${rest}${updated}`),
+        areas: roadAreas(notable.filter((report) => !report.fromEvent), roadLines),
+    };
 }
 
 // ── Precip next 6 h ───────────────────────────────────────────────────────────────────────
@@ -651,7 +672,7 @@ const coldF = (f) => {
  *
  *   red    gusts of 58 mph, 4 inches of new snow on the floor, or a wind chill of -20 °F
  *   amber  gusts of 40 mph, 1 inch of new snow on the floor, or a wind chill of 0 °F
- *   green  none of those in the forecast hours from now to the end of the named part of the day
+ *   quiet  none of those in the forecast hours from now to the end of the named part of the day
  *   grey   no forecast, the newest run does not reach that part of the day, or it lacks the
  *          gusts, temperatures or snow depth needed to say that nothing is coming
  *
@@ -763,7 +784,7 @@ export function forecastLight({ forecast, now }) {
         const quiet = `no gusts of ${FORECAST_GUST_AMBER_MPH} mph, no inch of new snow on the Basin floor, `
             + `and nothing as cold as ${COLD_AMBER_F}°F`;
         const extremes = `strongest gust ${gustMph(gust.mph)} mph, coldest ${coldWords(cold, false)}`;
-        return make('green', 'Nothing notable', `${covers}: ${quiet} (${extremes}). ${caveat}`, init);
+        return make('quiet', 'Nothing notable', `${covers}: ${quiet} (${extremes}). ${caveat}`, init);
     }
     const others = found.slice(1).map((reason) => reason.also);
     const line = `${found[0].line}${others.length ? `, and ${others.join(' and ')}` : ''}`;

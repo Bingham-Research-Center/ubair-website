@@ -309,7 +309,7 @@ describe('gzip', () => {
         const big = await request(app).get('/public/css/main.css').set('Accept-Encoding', 'gzip').expect(200);
         expect(big.headers['content-encoding']).toBe('gzip');
         expect(big.headers.vary).toMatch(/Accept-Encoding/);
-        expect(big.text).toContain('.headline-item');
+        expect(big.text).toContain('.homepage-header');
     });
 
     test('and sent whole to a client that does not', async () => {
