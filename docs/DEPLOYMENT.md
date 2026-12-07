@@ -32,6 +32,9 @@ Divergences from the target layout (§1b), on production:
   2026-10-27 and took port 3000 after a reboot (§8). It has been removed; `pm2-root.service`
   is the only unit that should launch `server/server.js`.
 - Repo lives at `/var/www/ubair-website`, owned and run by `root`, not `deploy` under `/srv`.
+- **nginx speaks HTTP/1.1 only** (no `http2` on `listen 443`, unlike §4 and `.dev`), with
+  `worker_connections 768` and the default 75 s keep-alive: the first limit a surge of
+  visitors meets (§12, checked 2026-12-07).
 
 nginx **is** configured and matches §4's intent, just under different vhost filenames:
 
@@ -711,3 +714,92 @@ disk. Not background noise — sustained credential stuffing.
 
 Assume prod is seeing the same order of magnitude; it is still in that state. Re-run the same
 command there to get its number before deciding how urgent §11 feels.
+
+## 12. Capacity under a traffic surge (measured on prod, 2026-12-07, v2.3.0)
+
+What a sudden rise in visitors costs, and where prod gives way first. Measured on the box by
+loopback through nginx, one request at a time, with CPU read from `/proc/<pid>/stat`; traffic
+from 14 days of nginx logs. The recommendation is in the README ("Server resources"). Measure
+again after a change to `/api/road-weather`, the roads page's timers or nginx.
+
+**The box.** Linode 2 GB shared: 1 vCPU, 2 GB RAM and 512 MB swap, 49 GB disk with 20 GB free.
+The app's RSS is about 180 MB (pm2 restarts it at 512 MB) and about 1.2 GB is available; a
+Claude Code session on the box takes about 350 MB of that. Idle, the app uses under 1% CPU.
+
+**Today's traffic.** 10,000 to 21,000 requests and 1,200 to 1,500 addresses a day, mostly bots
+and scanners. `/roads` has 5 to 99 browser views a day and the homepage about 200. The busiest
+second in the 14 days was 206 requests, from a scanner, with no 5xx.
+
+**One request, in Node CPU:**
+
+| Request | CPU | Size | |
+|---|---|---|---|
+| `/api/road-weather` | 83 ms | 55 kB gzip, 453 kB raw | rebuilt on every request: the blend of 30 stretches and 149 cameras (78 ms) and gzip (5 ms), though its inputs change every 5 min |
+| `/api/filelist/observations` | 86 ms | 268 kB gzip | lists 103,000 files and grows daily; no current page asks it |
+| Any other API route | 1 to 6 ms | under 10 kB | |
+| A static file; a 304 | 1.5 to 2 ms; 0.75 ms | | `/public` is sent `max-age=0`, so every view revalidates each file |
+| A TLS handshake (nginx) | 1.2 ms | | prod speaks HTTP/1.1 only, so a browser opens up to six |
+
+**One visitor:**
+- A first `/roads` view (199 real browser loads in the logs): median 64 requests and 483 kB,
+  about **200 ms of CPU**. A homepage view: about 22 requests and 45 ms.
+- A `/roads` tab left open, in v2.3.0: `/api/road-weather` and three small reads every 5 min,
+  hidden or not, about **0.3 ms of CPU a second per tab**. #533 stops hidden tabs.
+- **0.8 road clicks per view** (341 Open-Meteo lookups for 441 views), each one outside call.
+
+**Where it gives way, in order.** Assumed: the busiest minute carries three times the hour's
+average, and a tab stays open 15 minutes.
+
+1. **nginx connections.** `worker_connections 768` (the workers may hold 1,024 files), HTTP/1.1
+   and the default 75 s keep-alive: a first view holds about six connections for 75 s and an
+   open tab about 0.5. New visitors are refused from about **1.5 first views a second**
+   (about 5,000 in an hour), sooner with many tabs open.
+2. **CPU.** One core at 200 ms a first view and 0.3 ms a second per open tab is full at about
+   **2 first views a second** (7,500 in an hour). Every response then waits, CHPC's uploads
+   included: the storm that brings visitors can also stop the data.
+3. **Open-Meteo.** A road click asks for the exact point clicked: a new key every click, not
+   joined to a request already on its way. The free API allows under 10,000 calls a day, 5,000
+   an hour and 600 a minute, for non-commercial use. At 0.8 clicks a view the day runs out at
+   about **12,500 views**; past it the readings card says unavailable and nothing else fails.
+   The route takes any coordinates, so anyone can spend the allowance.
+4. **Map tiles.** A map view loads 20 to 40 tiles from `tile.openstreetmap.org`. Its policy sets
+   no number and blocks heavy use without notice; a blocked site draws its lines on a blank map.
+5. **Not limits:** memory (queued requests are small) and bandwidth (100,000 first views are
+   about 48 GB, a small part of the plan's 2 TB a month).
+
+**UDOT is not touched by visitors.** Only the timed jobs ask it (#524, #455): per box 80 calls
+an hour (essential 36, frequent 36, infrequent 8), at most five in one minute (:05, :20, :35,
+:50), against UDOT's 10 per 60 s. With no copy held, a page request asks once, joined, at most
+once a minute per feed. Browsers load camera stills from UDOT directly, without the key; the
+snow analysis fetches about 360 stills an hour whatever the traffic. **If both boxes use one
+key**, their :05 minutes add to 10 calls, the limit itself, at any traffic. No 429 is in prod's
+logs from 19 Nov to 7 Dec 2026.
+
+**Scenarios.** `/roads` first views; CPU is the share of the one core in the peak hour and the
+peak minute. "Fixed" is with fixes 1 and 2 below and #533.
+
+| Scenario | Views: day, peak hour | v2.3.0 as configured | Fixed |
+|---|---|---|---|
+| Today | up to 100, 20 | under 1% | |
+| A storm, shared in local groups | 2,000, 400 | 5%, 10%; 100 connections | 2%, 5% |
+| A Basin event: US-40 closed, county and schools share the link | 10,000, 2,500 | 33%, 60%; **over the connection cap in peak minutes** | 10%, 25% |
+| Statewide news, or UDOT links it | 50,000, 10,000 | **full**: 130%, refusals, 504s, uploads late; Open-Meteo spent by midday | 40%, full for minutes |
+| Viral | 200,000, 40,000 | down in practice | needs fix 3 and a 2 vCPU plan |
+
+**Fixes, in order of value for the effort:**
+
+1. **nginx on prod** (root, `nginx -t` then a reload, no downtime): `listen 443 ssl http2;` as
+   §4 and `.dev` already have; `worker_rlimit_nofile 8192;` at the top level and
+   `worker_connections 4096;`; `keepalive_timeout 20s;`. One connection a visitor moves the cap
+   past CPU. CHPC's `python-requests` uploads stay on HTTP/1.1, as they do on `.dev`.
+2. **Hold `/api/road-weather`'s answer** until one of its inputs changes (a job's refresh, the
+   HRRR file, the camera detections): 83 ms to about 2 ms, a first view to about 115 ms, an
+   open tab to 0.03 ms a second.
+3. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
+   `max-age`: a first view to about 30 ms.
+4. **Open-Meteo:** numbers only, inside the Basin box, snapped to the stretch's own point,
+   held 15 minutes and joined. A fixed number of calls an hour, whatever the traffic.
+5. **Merge #533:** a hidden tab asks for nothing.
+6. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
+   before an event, not during one.
+7. **A UDOT key per box** at the rotation, so the boxes do not share 10 calls a minute.
