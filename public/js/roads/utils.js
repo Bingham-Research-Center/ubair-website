@@ -294,3 +294,19 @@ function displayErrorState(container, message) {
         </div>
     `;
 }
+
+/**
+ * Runs `tick` every `ms` while the tab is in view, and returns the timer. A hidden tab asks
+ * the site for nothing; when it is looked at again, a tick that came due meanwhile runs at once.
+ */
+function everyWhileVisible(tick, ms) {
+    let last = Date.now();
+    const run = () => {
+        last = Date.now();
+        tick();
+    };
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - last >= ms) run();
+    });
+    return setInterval(() => { if (!document.hidden) run(); }, ms);
+}

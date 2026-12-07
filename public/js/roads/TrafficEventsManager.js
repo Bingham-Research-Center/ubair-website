@@ -403,8 +403,8 @@ class TrafficEventsManager {
     }
 
     startAutoRefresh() {
-        // Refresh every 5 minutes
-        setInterval(() => {
+        // Every 5 minutes, while the tab is in view
+        everyWhileVisible(() => {
             this.loadAllEventsData();
             this.loadAlerts();
         }, 300000);

@@ -18,6 +18,10 @@ const ROAD_LINE_LEVELS = { red: 'danger', yellow: 'warning', green: 'good' };
 const ROAD_LEVEL_WORDS = { closed: 'Closed', danger: 'Dangerous', warning: 'Caution', good: 'Clear', nodata: 'No data' };
 const ROAD_LINE_INNER = { closed: { weight: 4, dashArray: '5 5' }, nodata: { weight: 4 } };
 
+// How often the map asks the site for its layers again: as often as the server's jobs ask
+// UDOT for roads, stations, cameras, plows and incidents, and as the page's other timers run.
+const MAP_REFRESH_MS = 5 * 60 * 1000;
+
 function roadLineLevel(segment) {
     if (segment.closed === true) return 'closed';
     return ROAD_LINE_LEVELS[segment.condition] ?? 'nodata';
@@ -39,7 +43,6 @@ class RoadWeatherMap {
         this.options = {
             center: options.center || [40.15, -110.1],
             zoom: options.zoom || 8,
-            // refreshInterval: options.refreshInterval || 300000, // No longer needed - server handles refresh
             ...options
         };
 
@@ -61,6 +64,8 @@ class RoadWeatherMap {
         this.mountainPassMarkers = new Map();
         this.restAreaMarkers = new Map();
         this.refreshTimer = null;
+        this.popupOpen = false;
+        this.refreshWaiting = false;
         this.weatherStationsVisible = false;
         this.experimentalRoadMode = false;
 
@@ -145,9 +150,10 @@ class RoadWeatherMap {
         updateConditionCards({ resetSelection: true });
     }
 
-    async loadRoadWeatherData() {
+    async loadRoadWeatherData({ refresh = false } = {}) {
         try {
-            const [data] = await Promise.all([roadWeatherDataCache.getData(), this.loadRoadLines()]);
+            const [data] = await Promise.all([roadWeatherDataCache.getData({ refresh }), this.loadRoadLines()]);
+            if (this.holdForPopup()) return;
             const available = data.sources?.roads?.status !== 'unavailable' &&
                 data.status !== 'unavailable' && Array.isArray(data.segments) && data.segments.length > 0;
 
@@ -158,8 +164,7 @@ class RoadWeatherMap {
                 };
                 this.roadFeedUnavailable = false;
                 this.roadDataCached = data.cached === true || data.status === 'cached';
-                this.clearRoadLayers();
-                this.renderRoadSegments(data.segments);
+                this.redrawRoadSegments(data.segments);
                 this.updateRoadFeedStatus();
             } else {
                 this.showRoadFeedUnavailable();
@@ -177,6 +182,7 @@ class RoadWeatherMap {
             }
         } catch (error) {
             console.error('Error loading road weather data:', error);
+            if (this.holdForPopup()) return;
             this.showRoadFeedUnavailable();
         }
         window.dispatchEvent(new CustomEvent('roads-map:layers-rendered'));
@@ -185,9 +191,11 @@ class RoadWeatherMap {
     showRoadFeedUnavailable() {
         this.roadFeedUnavailable = true;
         this.roadDataCached = true;
-        this.clearRoadLayers();
-        if (this.lastGoodRoadData) this.renderRoadSegments(this.lastGoodRoadData.segments);
-        else if (this.selectedRoadId !== null) this.selectRoad(null);
+        if (this.lastGoodRoadData) this.redrawRoadSegments(this.lastGoodRoadData.segments);
+        else {
+            this.clearRoadLayers();
+            if (this.selectedRoadId !== null) this.selectRoad(null);
+        }
         this.updateRoadFeedStatus();
     }
 
@@ -267,6 +275,22 @@ class RoadWeatherMap {
         });
         // A stretch the reader chose stays open through a refresh, while it is still reported.
         if (this.selectedRoadId !== null) this.selectRoad(this.selectedRoadId);
+    }
+
+    /**
+     * Draws the stretches anew. Every line and the box's Close button are made again, so the
+     * keyboard is put back where it was: on the same stretch, or on Close.
+     */
+    redrawRoadSegments(segments) {
+        const focused = document.activeElement;
+        const onClose = Boolean(focused?.closest?.('#road-stretch-box'));
+        const [focusedId] = (focused && [...this.roadStretches].find(([, stretch]) => stretch.hit.getElement?.() === focused)) || [];
+        this.clearRoadLayers();
+        this.renderRoadSegments(segments);
+        const again = onClose
+            ? document.querySelector('#road-stretch-box .road-stretch-close')
+            : this.roadStretches.get(focusedId)?.hit.getElement?.();
+        again?.focus?.({ preventScroll: true });
     }
 
     renderRoadSegment(segment) {
@@ -1051,10 +1075,44 @@ class RoadWeatherMap {
         // They have their own lifecycle managed by loadTrafficEvents()
     }
 
+    /**
+     * The map asks the site again on a timer. Since #479 a page request reads the copy the
+     * server's jobs hold, so no tick reaches UDOT.
+     */
     startAutoRefresh() {
-        // Auto-refresh disabled - server now refreshes UDOT data in background
-        // Users always get cached data, preventing API spam and rate limit violations
-        // Manual refresh still works via refresh button
+        this.map.on('popupopen', () => { this.popupOpen = true; });
+        this.map.on('popupclose', () => {
+            this.popupOpen = false;
+            // Once the click has run its course: choosing another marker closes one popup and
+            // opens the next in the same turn.
+            setTimeout(() => { if (this.refreshWaiting) this.refreshLayers(); }, 0);
+        });
+        this.refreshTimer = everyWhileVisible(() => this.refreshLayers(), MAP_REFRESH_MS);
+    }
+
+    /**
+     * A redraw makes every marker again, which closes the popup on it. A popup the reader
+     * opened is left alone: the redraw waits, and runs when it closes. The camera tour's
+     * popups are the page's own and the next opens within 8 s, so the tour holds nothing up.
+     */
+    holdForPopup() {
+        if (!this.popupOpen || this.cameraCycleActive) return false;
+        this.refreshWaiting = true;
+        return true;
+    }
+
+    /**
+     * One tick: the layers whose feeds the server keeps current, then the Basin summary from
+     * the same answer. Rest areas do not change, so they are drawn once.
+     */
+    async refreshLayers() {
+        if (this.holdForPopup()) return;
+        this.refreshWaiting = false;
+        this.loadTrafficEvents();
+        this.loadSnowPlows();
+        this.loadMountainPasses();
+        await this.loadRoadWeatherData({ refresh: true });
+        updateConditionCards();
     }
 
     destroy() {
@@ -1116,6 +1174,7 @@ RoadWeatherMap.prototype.loadTrafficEvents = async function() {
             }
 
             const data = await response.json();
+            if (this.holdForPopup()) return;
             if (data.success && data.events) {
                 this.addTrafficEventsToMap(data.events);
             }
@@ -1323,6 +1382,7 @@ RoadWeatherMap.prototype.loadSnowPlows = async function() {
         }
 
         const data = await response.json();
+        if (this.holdForPopup()) return;
         if (data.success && data.plows) {
             this.renderSnowPlows(data.plows);
         }
@@ -1489,6 +1549,7 @@ RoadWeatherMap.prototype.loadMountainPasses = async function() {
         }
 
         const data = await response.json();
+        if (this.holdForPopup()) return;
         if (data.success && data.passes) {
             this.renderMountainPasses(data.passes);
         }

@@ -148,12 +148,63 @@ no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR
   local roads row has none of its own: the advisories list under the table has them all.
 - **A feed that is down reads "No data"** in its own cells only. Road reports, incidents and
   the forecast are three requests, and one failing leaves the other two on the page.
-- The table asks again every five minutes, with the forecast. One refresh is one
-  `/api/road-weather` (44 kB compressed, 15 ms on a laptop on 5 Dec 2026) and one
-  `/api/traffic-events` (0.9 kB).
+- The table asks again every five minutes while the tab is in view, with the forecast. One
+  refresh is one `/api/road-weather` (44 kB compressed, 15 ms on a laptop on 5 Dec 2026) and
+  one `/api/traffic-events` (0.9 kB). The map's timer is given the same road answer ("When
+  the map redraws").
 
 The code is `public/js/roads/CorridorTable.js`; the tests are
 `public/js/__tests__/corridorTable.test.js` and `server/__tests__/corridorRoutes.test.js`.
+
+## When the map redraws
+
+The map asks the site again every five minutes (#485). Before 6 Dec 2026 it was drawn once, at
+page load, while the advisories list and the corridor table beside it kept refreshing: a
+plow's "4 minutes ago" never moved, and a road could stay green on the map after the table
+had it red.
+
+- **One tick redraws** the road lines, stations and cameras (`/api/road-weather`), the
+  incident markers and closure lines (`/api/traffic-events/map`), the plows and the passes,
+  and then the Basin summary from the same road answer. Rest areas do not change and are
+  drawn once.
+- **No tick reaches UDOT.** Each request reads the copy the jobs hold ("Who asks UDOT").
+- **The map and the corridor table share one road answer.** Their timers fire within a second
+  of each other, and a timer is given an answer under a minute old in place of a new request
+  (`roadWeatherDataCache` in `public/js/roads/DataCache.js`).
+- **A redraw does not close a popup the reader opened.** Making a marker again closes the
+  popup on it, so while one is open the map asks for nothing, and redraws when it closes. An
+  answer that arrives after a popup has opened is not drawn; it is asked for again at the
+  close. The camera tour's popups are the page's own and hold nothing up: the one on show
+  closes, and the tour opens the next within 8 seconds.
+- **The forecast layer waits for a popup too.** The forecast panel's own timer brings a new
+  run and draws the map's forecast layer again, which used to close a popup open on it. With
+  one open the layer is left as it is, and is drawn from the new run when the popup closes.
+- **The keyboard stays where it was,** on the same stretch's line or on the box's Close
+  button, both of which are made again. A chosen stretch's box stays open, and a map showing
+  the forecast stays on it.
+- **A hidden tab asks for nothing.** The page has three five-minute timers: the map's, the
+  advisories list's, and the forecast panel's, which also refreshes the corridor table. Each
+  skips its tick while the tab is hidden, and one that came due meanwhile runs at once when
+  the tab is looked at again (`everyWhileVisible` in `public/js/roads/utils.js`). Before
+  6 Dec 2026 a forgotten tab asked for `/api/road-weather` every five minutes for as long as
+  it stayed open.
+
+What a tick costs for each open tab, measured against www.basinwx.dev from a laptop on the
+evening of 6 Dec 2026, with no plows out and one incident:
+
+| Request | Compressed | Took | |
+|---|---|---|---|
+| `/api/road-weather` | 56 kB (421 kB before) | 0.35 s | the corridor table's request, not a second one |
+| `/api/traffic-events/map` | 0.8 kB | 0.11 s | new |
+| `/api/road-weather/snow-plows` | 0.1 kB | 0.12 s | new |
+| `/api/road-weather/mountain-passes` | 1.5 kB | 0.12 s | new |
+
+So the map's timer adds three small reads of held copies, about 2.4 kB, every five minutes a
+tab is in view, and a tab that is not in view now costs the box nothing.
+
+The code is `startAutoRefresh`, `refreshLayers`, `holdForPopup` and `redrawRoadSegments` in
+`public/js/roads/RoadWeatherMap.js`, and `renderForecast` in `HRRRRoadForecast.js`; the tests
+are `roadWeatherMap.refresh.test.js` and `roadsPageTimers.test.js` in `public/js/__tests__/`.
 
 ## Who asks UDOT
 
@@ -287,6 +338,7 @@ the same files, each needs `dev` merged into it first.
 | Background refresh (the jobs that ask UDOT; see "Who asks UDOT") | `server/backgroundRefresh.js` |
 | Traffic events and alerts | `server/trafficEventsService.js` |
 | The page | `views/roads.html`, `public/js/roads/` (the map is `RoadWeatherMap.js`) |
+| The page's five-minute timers (see "When the map redraws") | `everyWhileVisible` in `utils.js`; the map's `startAutoRefresh`, `refreshLayers` and `holdForPopup` in `RoadWeatherMap.js`; tests `roadWeatherMap.refresh.test.js`, `roadsPageTimers.test.js` |
 | How a stretch is drawn, and its box | `renderRoadSegment`, `selectRoad` and `roadBoxContent` in `RoadWeatherMap.js`; the look in `public/css/roads-map.css`; tests `roadLineLook.test.js` |
 | How confidence levels work | `docs/HOW_IT_WORKS.md`, `docs/CONFIDENCE_TAXONOMY.md` |
 | Every fallback path and why it stays or went | `docs/ROADS-FALLBACK-AUDIT-sep29.md` |
