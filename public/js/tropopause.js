@@ -14,8 +14,9 @@
 //     count, and no sentence grading how likely a fold is. The page holds no threshold: which
 //     hexes are lit, and which ingredients count, are decided by the producer.
 //
-// On a phone the hexes are not drawn (John, 7 Dec 2026): a hex would be a few pixels wide.
-// The lamps and the meters are the whole of it there, and the pointer names the ingredients.
+// On a phone the hexes are not drawn on the page (John, 7 Dec 2026): a hex would be a few
+// pixels wide. The lamps and the meters are the whole of it there, and the pointer names the
+// ingredients. The chart itself is behind a disclosure, and opens to fill the screen sideways.
 //
 // Plain SVG through svgKit.js and chartStack.js, as on the weather page: no chart library, no
 // zoom, and a pointer that reads one time in words. A shade's hexes are one path, so the whole
@@ -24,7 +25,7 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { getLatestFilename } from './api.js';
-import { drawStack, NARROW_PX } from './chartStack.js';
+import { drawStack, NARROW_PX, stackLayout } from './chartStack.js';
 import { modelRunLabel, mountainClock, mountainWeekday } from './mountainTime.js';
 import { drawAtWidth, svg, svgText } from './svgKit.js';
 import { currentView } from './weatherViews.js';
@@ -324,25 +325,17 @@ function drawLamps(box) {
     box.replaceChildren(count, list);
 }
 
-function draw(width) {
-    const box = document.getElementById('tropopause-chart');
-    const readout = document.getElementById('tropopause-readout');
-    if (!box || !view) return;
-    const narrow = width < NARROW_PX;
-    const total = view.order.length;
-    // The stylesheet shows the words that go with what is drawn: the hexes' key and notes, or
-    // the line that says where the hexes are.
-    const compact = width < HEXES_FROM_PX;
-    document.getElementById('tropopause').dataset.layout = compact ? 'compact' : 'full';
-
+// The tropopause panel: the hexes, the model's lines over them, and the lit hexes. `sparse`
+// labels every second kilometre, and `clipId` must be the only one of its name on the page.
+function hexPanel({ height, sparse = false, clipId = 'tropopause-clip' }) {
     const heights = view.rows.map((row) => row.heightM);
     const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
     const kmTicks = [];
-    for (let km = Math.ceil((lowest + view.rowM) / 1000); km * 1000 <= highest - view.rowM; km += narrow ? 2 : 1) kmTicks.push(km * 1000);
+    for (let km = Math.ceil((lowest + view.rowM) / 1000); km * 1000 <= highest - view.rowM; km += sparse ? 2 : 1) kmTicks.push(km * 1000);
 
-    const hexes = {
+    return {
         title: 'Tropopause height (km, pressure altitude)',
-        height: narrow ? 250 : 320,
+        height,
         // A little over a hex's radius beyond the outer rows, so no hex is cut off.
         domain: [lowest - view.rowM * 0.8, highest + view.rowM * 0.8],
         ticks: kmTicks,
@@ -378,12 +371,12 @@ function draw(width) {
             if (view.gfs) {
                 // A line that leaves the chart is cut at its edge, as the model's 2-PVU surface
                 // often does below the floor: it is never bent to stay inside.
-                group.append(svg('clipPath', { id: 'tropopause-clip' }, svg('rect', { x: left, y: top, width: right - left, height: bottom - top })));
+                group.append(svg('clipPath', { id: clipId }, svg('rect', { x: left, y: top, width: right - left, height: bottom - top })));
                 for (const [key, className] of [['pv2M', 'trop-gfs trop-gfs-pv2'], ['thermalM', 'trop-gfs']]) {
                     const points = view.gfs.points.filter((point) => point[key] !== null);
                     if (points.length >= 2) {
                         group.append(svg('polyline', {
-                            class: className, 'clip-path': 'url(#tropopause-clip)',
+                            class: className, 'clip-path': `url(#${clipId})`,
                             points: points.map((point) => `${x(point.t).toFixed(1)},${y(point[key]).toFixed(1)}`).join(' '),
                         }));
                     }
@@ -398,6 +391,20 @@ function draw(width) {
             }
         },
     };
+}
+
+function draw(width) {
+    const box = document.getElementById('tropopause-chart');
+    const readout = document.getElementById('tropopause-readout');
+    if (!box || !view) return;
+    const narrow = width < NARROW_PX;
+    const total = view.order.length;
+    // The stylesheet shows the words that go with what is drawn: the hexes' key and notes, or
+    // the line that says where the hexes are.
+    const compact = width < HEXES_FROM_PX;
+    document.getElementById('tropopause').dataset.layout = compact ? 'compact' : 'full';
+
+    const hexes = hexPanel({ height: narrow ? 250 : 320, sparse: narrow });
 
     // One meter for each analysis: a segment for each ingredient, lit from the bottom up.
     const meter = {
@@ -461,6 +468,44 @@ function draw(width) {
     if (readout) readout.textContent = IDLE;
 }
 
+// On a phone the tropopause chart is not on the page, but it can be opened to fill the screen,
+// drawn sideways when the phone is upright (the stylesheet turns it) and the right way up when
+// the phone is turned. It is a picture: pointing at it reads nothing, because a turned chart
+// would read the wrong place. Panel height is whatever the screen leaves under the title and key.
+let redrawFull = null;
+
+function drawFull(width) {
+    const box = document.getElementById('tropopause-full-chart');
+    if (!box || !view) return;
+    const frame = stackLayout(width, [0]);
+    const height = Math.max(120, Math.floor(box.clientHeight) - frame.height);
+    drawStack({
+        box,
+        width,
+        times: view.slots,
+        xDomain: [view.startMs, view.validMs],
+        panels: [hexPanel({ height, sparse: height < 260, clipId: 'tropopause-full-clip' })],
+        ticks: synopticTicks(view.startMs, view.validMs, frame.right - frame.left),
+        className: 'tropopause-svg',
+        ariaLabel: 'Where the tropopause was over Vernal in the last 72 hours, shaded by probability, with the GFS model\'s tropopause as lines',
+    });
+}
+
+function openFull() {
+    const dialog = document.getElementById('tropopause-full');
+    const box = document.getElementById('tropopause-full-chart');
+    if (!dialog || !box || !view || typeof dialog.showModal !== 'function') return;
+    const title = document.getElementById('tropopause-full-title');
+    if (title) title.textContent = `Tropopause over Vernal: 72 hours to ${modelRunLabel(view.validMs)}`;
+    // The key is the page's own, as it stands for this analysis.
+    const key = document.getElementById('tropopause-full-legend');
+    const source = document.getElementById('tropopause-legend');
+    if (key && source) key.replaceChildren(...[...source.children].map((item) => item.cloneNode(true)));
+    dialog.showModal();
+    if (redrawFull) redrawFull();
+    else redrawFull = drawAtWidth(box, drawFull);
+}
+
 function show(doc) {
     const section = document.getElementById('tropopause');
     const body = document.getElementById('tropopause-body');
@@ -508,6 +553,12 @@ async function load() {
 }
 
 if (typeof document !== 'undefined' && document.getElementById('tropopause')) {
+    const dialog = document.getElementById('tropopause-full');
+    const more = document.getElementById('tropopause-more');
+    // A browser with no <dialog> is not offered a button that would do nothing.
+    if (more && (!dialog || typeof dialog.showModal !== 'function')) more.remove();
+    document.getElementById('tropopause-open')?.addEventListener('click', openFull);
+    document.getElementById('tropopause-close')?.addEventListener('click', () => dialog?.close());
     const whenForecasters = () => { if (currentView() === 'forecasters') load(); };
     document.addEventListener('weatherview', whenForecasters);
     whenForecasters();

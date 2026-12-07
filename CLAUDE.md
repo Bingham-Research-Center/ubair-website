@@ -202,7 +202,9 @@ the weather page's three views and chart style. JRL's calls (7 Dec 2026):
   in words; no limit is drawn and no step is graded.
 - **Forecasters get the tropopause over Vernal, drawn in the browser** from the ADS-B hub's
   numbers (`aircraft_tropopause_kvel_*`, made by `brc-adsb-buffer`), never the hub's PNG.
-- **On a phone the hexes are not drawn:** the lamps and the meters alone (a chart under 480 px).
+- **On a phone the hexes are not drawn on the page:** the lamps and the meters alone (a chart
+  under 480 px). "The tropopause chart", a closed disclosure, opens it full screen, sideways,
+  as a picture.
 - **No sentence grades a fold.** A lamp for each measured ingredient and a count ("2 of 6") are
   all the page says; the rules for both are the hub's, and the page holds no threshold. A hex's
   shade is the chance the tropopause is there, never the chance of a fold.

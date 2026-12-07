@@ -90,7 +90,24 @@
                         <div class="aviation-chart tropopause-chart" id="tropopause-chart"></div>
                         <p class="chart-readout" id="tropopause-readout"></p>
                         <p class="aviation-caveat trop-full-only">Heights are pressure altitude, so a flight level is the same height in feet. The hexes come from the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center; the top row holds a tropopause above what the aircraft reached, the bottom row one below it. GFS is NOAA's model at Vernal, drawn to compare and never used to make the hexes.</p>
-                        <p class="aviation-caveat trop-compact-only">From the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center. A wider screen also shows where they place the tropopause, hour by hour, beside the GFS model.</p>
+                        <!-- A phone only: the chart that is not drawn on the page, behind a disclosure.
+                             It opens to fill the screen, sideways while the phone is upright. -->
+                        <details class="aviation-more trop-compact-only" id="tropopause-more">
+                            <summary>The tropopause chart</summary>
+                            <p>Where the aircraft place the tropopause through the three days, hour by hour, beside the GFS model. It needs the width of the screen, so it opens sideways: turn your phone to read it.</p>
+                            <button type="button" class="strip-step" id="tropopause-open">Open the chart full screen</button>
+                        </details>
+                        <p class="aviation-caveat trop-compact-only">From the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center.</p>
+                        <dialog class="trop-full" id="tropopause-full" aria-labelledby="tropopause-full-title">
+                            <div class="trop-full-stage">
+                                <div class="trop-full-head">
+                                    <h2 id="tropopause-full-title">Tropopause over Vernal</h2>
+                                    <button type="button" class="strip-step" id="tropopause-close">Close</button>
+                                </div>
+                                <ul class="chart-legend" id="tropopause-full-legend"></ul>
+                                <div class="aviation-chart trop-full-chart" id="tropopause-full-chart"></div>
+                            </div>
+                        </dialog>
                     </div>
                 </section>
             </div>
