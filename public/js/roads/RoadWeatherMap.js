@@ -71,6 +71,11 @@ class RoadWeatherMap {
 
     init() {
         this.initMap();
+        if (!this.map) {
+            // The map's box has no size yet, so there is no map to draw on: start again shortly.
+            setTimeout(() => this.init(), 100);
+            return this;
+        }
         this.setupMapControlCluster();
         this.setupCameraCycleControl();
         this.addLegend();
@@ -96,10 +101,8 @@ class RoadWeatherMap {
             this.mapElement.innerHTML = '';
         }
 
-        // Ensure the container has dimensions before initialization
+        // Leaflet cannot lay a map out in a box with no size. init() tries again.
         if (this.mapElement.offsetWidth === 0 || this.mapElement.offsetHeight === 0) {
-            console.warn('Map container has no dimensions, waiting for layout...');
-            setTimeout(() => this.initMap(), 100);
             return;
         }
 
