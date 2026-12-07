@@ -66,9 +66,15 @@ function normalizeAdvisoryFragment(text) {
         .replace(/[^a-z0-9]/g, '');
 }
 
-/** Escape the feed as text, then add only http(s), email, and telephone links. */
+/**
+ * Escape the feed as text, then add only http(s), email, and telephone links.
+ * - An address with no "https://" is a link only if it starts "www." or ends in a common
+ *   ending: a missing space after a full stop ("delays.Use", "Mon.Fri") made links before.
+ * - An email or a bare address starts only where a word starts, so a long run of one
+ *   character is read once, not once from every character in it (2 s on 40 kB).
+ */
 function linkAdvisoryContacts(text) {
-    const tokens = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/[^\s<>"|]+|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s<>"|]*)?|(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:ext\.?|x)\s*\d+)?(?!\d)/gi;
+    const tokens = /(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/[^\s<>"|]+|(?<![a-z0-9.-])(?:www\.(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:gov|com|org|net|edu|us|info))(?![a-z0-9-])(?::\d+)?(?:\/[^\s<>"|]*)?|(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:ext\.?|x)\s*\d+)?(?!\d)/gi;
     let html = '';
     let cursor = 0;
     for (const match of text.matchAll(tokens)) {
@@ -300,7 +306,10 @@ class TrafficEventsManager {
         const key = advisoryKey(event);
         const expanded = this.expandedDescriptions.has(key);
         const severity = String(event.severity || '').trim();
-        const type = String(event.eventType || '').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+        const type = formatEventType(event.eventType);
+        // UDOT's roadway name can be a side road or an honorary name ("3750 North" for work on
+        // SR-87): its location line says where.
+        const where = String(event.location || '').trim();
         const info = formatAdvisoryInfo(event);
         const descriptionId = `${id}-description`;
         return `<article class="event-card" data-advisory-key="${escapeHtml(key)}">
@@ -309,6 +318,7 @@ class TrafficEventsManager {
             <p class="data-source">${escapeHtml(formatUDOTReportAge(event))}</p>
             <div class="event-details">
                 ${event.isFullClosure ? '<span><strong>Full closure</strong></span>' : ''}
+                ${where && normalizeAdvisoryFragment(where) !== normalizeAdvisoryFragment(advisoryTitle(event)) ? `<span><strong>Where:</strong> ${escapeHtml(where)}</span>` : ''}
                 ${type && !/^unknown$/i.test(type) ? `<span><strong>Type:</strong> ${escapeHtml(type)}</span>` : ''}
                 ${severity && !/^unknown$/i.test(severity) ? `<span><strong>Severity:</strong> ${escapeHtml(severity)}</span>` : ''}
             </div>
