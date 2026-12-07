@@ -195,6 +195,20 @@ views and chart style. JRL's calls (5 Dec 2026):
   alone; Industry adds Clyfar's scenarios and the shares; Forecasters adds each run.
 - Clyfar is frozen: the page uses the files already sent and asks CHPC for nothing.
 
+## Aviation page
+`/aviation`: `docs/features/AVIATION-PAGE.md` has each part, its cost and the code map. It has
+the weather page's three views and chart style. JRL's calls (7 Dec 2026):
+- **The wind is a line chart and there is no table.** The line under the chart reads one step
+  in words; no limit is drawn and no step is graded.
+- **Forecasters get the tropopause over Vernal, drawn in the browser** from the ADS-B hub's
+  numbers (`aircraft_tropopause_kvel_*`, made by `brc-adsb-buffer`), never the hub's PNG.
+- **On a phone the hexes are not drawn:** the lamps and the meters alone (a chart under 480 px).
+- **No sentence grades a fold.** A lamp for each measured ingredient and a count ("2 of 6") are
+  all the page says; the rules for both are the hub's, and the page holds no threshold. A hex's
+  shade is the chance the tropopause is there, never the chance of a fold.
+- **The tropopause file goes to `.dev` only.** `.com` has no file, so the part is not shown
+  there; sending it to `.com` is his decision, not a side effect of a release.
+
 ## Styling
 Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
 - **Raw colours, radii, shadows, gradients and fonts live only in
