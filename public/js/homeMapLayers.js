@@ -12,7 +12,7 @@ import { toCelsius, toFahrenheit, toMetresPerSecond, toMph } from './met.js';
 import { getCardinalDirection } from './mapUtils.js';
 
 // A wind slower than this gets no arrow: the map stays a map of temperature until the wind is
-// something a person outdoors would remark on. One number, JRL's to set.
+// something a person outdoors would remark on. One number, JRL's (confirmed 7 Dec 2026).
 export const MAP_WIND_MIN_MPH = 10;
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
@@ -46,7 +46,7 @@ export function stationLabel(measurements = {}, units = {}, imperial = true) {
     return temp || wind ? { temp, wind } : null;
 }
 
-// Label sizes in px, from the label's CSS (.map-label in dashboard.css): 12px bold figures.
+// Label sizes in px, from the label's CSS (.map-label in home-map.css): 12px bold figures.
 const CHAR_PX = 7.2;
 const ARROW_PX = 11;
 const PART_GAP_PX = 4;
