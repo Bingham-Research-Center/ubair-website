@@ -62,7 +62,6 @@ class RoadWeatherMap {
         this.restAreaMarkers = new Map();
         this.refreshTimer = null;
         this.weatherStationsVisible = false;
-        this.experimentalRoadMode = false;
 
         this.cameraCycleActive = false;
         this.cameraCycleInterval = null;
@@ -431,14 +430,9 @@ class RoadWeatherMap {
             })
         });
 
-        // Format temperature and wind values using units system
-        const airTemp = unitsSystem.formatTemperature(station.airTemperature);
-        const surfaceTemp = station.surfaceTemp ? unitsSystem.formatTemperature(station.surfaceTemp) : '--';
         const humidityValue = Number.isFinite(Number(station.relativeHumidity)) ? Math.round(Number(station.relativeHumidity)) : null;
         const humidity = humidityValue !== null ? `${humidityValue}%` : '--';
-        const windSpeed = station.windSpeedAvg ? unitsSystem.formatWindSpeed(station.windSpeedAvg) : '--';
         const windDir = station.windDirection || '--';
-        const windGust = station.windSpeedGust ? unitsSystem.formatWindSpeed(station.windSpeedGust) : '--';
         const safeStationName = escapeHtml(station.name || 'Weather Station');
         const safeConditionClass = sanitizeClassToken(station.condition?.condition, 'unknown');
         const safeConditionStatus = escapeHtml(station.condition?.status || 'Unknown');
@@ -447,7 +441,8 @@ class RoadWeatherMap {
         const safePrecipitation = escapeHtml(station.precipitation || '');
         const safeUpdatedTime = station.lastUpdated ? new Date(station.lastUpdated).toLocaleTimeString() : 'Unknown';
 
-        marker.bindPopup(`
+        // Built each time the popup opens, so its readings are in the units the switch is on.
+        marker.bindPopup(() => `
             <div class="weather-station-popup">
                 <h4>${safeStationName}</h4>
                 <div class="station-status ${safeConditionClass}">
@@ -456,10 +451,10 @@ class RoadWeatherMap {
 
                 <div class="weather-details">
                     <div class="weather-row">
-                        <strong>Air Temperature:</strong> ${airTemp}
+                        <strong>Air Temperature:</strong> ${unitsSystem.formatTemperature(station.airTemperature)}
                     </div>
                     <div class="weather-row">
-                        <strong>Surface Temperature:</strong> ${surfaceTemp}
+                        <strong>Surface Temperature:</strong> ${station.surfaceTemp ? unitsSystem.formatTemperature(station.surfaceTemp) : '--'}
                     </div>
                     <div class="weather-row">
                         <strong>Surface Status:</strong> ${safeSurfaceStatus}
@@ -468,9 +463,9 @@ class RoadWeatherMap {
                         <strong>Humidity:</strong> ${humidity}
                     </div>
                     <div class="weather-row">
-                        <strong>Wind:</strong> ${windSpeed} ${safeWindDir}
+                        <strong>Wind:</strong> ${station.windSpeedAvg ? unitsSystem.formatWindSpeed(station.windSpeedAvg) : '--'} ${safeWindDir}
                     </div>
-                    ${station.windSpeedGust ? `<div class="weather-row"><strong>Wind Gusts:</strong> ${windGust}</div>` : ''}
+                    ${station.windSpeedGust ? `<div class="weather-row"><strong>Wind Gusts:</strong> ${unitsSystem.formatWindSpeed(station.windSpeedGust)}</div>` : ''}
                     ${station.precipitation ? `<div class="weather-row"><strong>Precipitation:</strong> ${safePrecipitation}</div>` : ''}
                 </div>
 
@@ -549,9 +544,7 @@ class RoadWeatherMap {
             if (detection) {
                 if (detection.temperatureOverride) {
                     ringColor = '#28a745'; // Green for temperature override
-                    // A dry pavement report can skip the picture with no temperature to quote.
-                    conditionText = detection.temperature == null
-                        ? 'Clear' : `Clear (${unitsSystem.formatTemperature(detection.temperature)})`;
+                    conditionText = 'Clear';
                 } else {
                     switch (detection.snowLevel) {
                         case 'none':
@@ -633,51 +626,43 @@ class RoadWeatherMap {
                     </div>
                 </div>`;
 
-            // Add analysis info to popup if available
-            let analysisInfo = '';
-            if (detection) {
+            // The analysis is built each time the popup opens, so its temperatures and distances
+            // are in the units the switch is on.
+            const analysisInfo = () => {
+                if (!detection) return '';
                 const confidencePercent = Number.isFinite(Number(detection.confidence)) ? Math.round(Number(detection.confidence) * 100) : 0;
                 const safeSnowLevel = escapeHtml(detection.snowLevel || 'Unknown');
                 const safeConditionText = escapeHtml(conditionText);
+                // A dry pavement report can skip the picture with no temperature to quote.
+                const quotedTemp = detection.temperatureOverride && detection.temperature != null
+                    ? ` (${unitsSystem.formatTemperature(detection.temperature)})` : '';
 
                 // RWIS station context line
                 const rwisLine = detection.rwisData
                     ? (detection.rwisData.tooDistant || Number(detection.rwisData.distance) > 10
                         ? `<p class="rwis-info" style="font-size: 0.85em; color: #999; margin-top: 4px;">
-                               No RWIS within 10 mi
+                               No RWIS within ${unitsSystem.formatDistance(10)}
                            </p>`
                         : `<p class="rwis-info" style="font-size: 0.85em; color: #555; margin-top: 4px;">
-                               <strong>Nearest RWIS:</strong> ${escapeHtml(detection.rwisData.stationName || '')} (${detection.rwisData.distance} mi)<br>
+                               <strong>Nearest RWIS:</strong> ${escapeHtml(detection.rwisData.stationName || '')} (${unitsSystem.formatDistance(detection.rwisData.distance)})<br>
                                <strong>Surface:</strong> ${escapeHtml(detection.rwisData.surfaceStatus || 'N/A')}
-                               ${detection.rwisData.surfaceTemp != null ? ` | <strong>Road Temp:</strong> ${Math.round(detection.rwisData.surfaceTemp)}\u00B0F` : ''}
+                               ${detection.rwisData.surfaceTemp != null ? ` | <strong>Road Temp:</strong> ${unitsSystem.formatTemperature(detection.rwisData.surfaceTemp)}` : ''}
                            </p>`)
-                    : '';
-
-                // Experimental per-view breakdown
-                const experimentalMode = this.experimentalRoadMode === true;
-                const isMixed = detection.displayState === 'mixed' || detection.aggregation?.mixed === true;
-                const mixedBadge = (experimentalMode && isMixed)
-                    ? `<p><span class="confidence-badge confidence-likely mixed-indicator">~ Mixed Views</span></p>`
-                    : '';
-                const experimentalDetails = experimentalMode
-                    ? this._buildExperimentalDetails(detection)
                     : '';
 
                 // A picture skipped as too warm or dry was never read: say so, in the check's words.
                 const skipReason = detection.temperatureOverride && typeof detection.reason === 'string'
                     ? escapeHtml(detection.reason.trim()) : '';
 
-                analysisInfo = `
+                return `
                     <div class="analysis-section">
-                        ${mixedBadge}
-                        <p><strong>Condition:</strong> ${safeConditionText}</p>
+                        <p><strong>Condition:</strong> ${safeConditionText}${quotedTemp}</p>
                         <p><strong>Confidence:</strong> ${confidencePercent}%</p>
                         ${!detection.temperatureOverride ? `<p><strong>Snow Level:</strong> ${safeSnowLevel}</p>` : ''}
                         ${skipReason ? `<p><strong>Picture not read:</strong> ${skipReason}</p>` : ''}
                         ${rwisLine}
-                        ${experimentalDetails}
                     </div>`;
-            }
+            };
 
             // Popup opens include the camera tour, not just marker clicks.
             marker.on('popupopen', async () => {
@@ -748,11 +733,11 @@ class RoadWeatherMap {
             });
 
             // Minimal popup - just camera feed and analysis
-            marker.bindPopup(`
+            marker.bindPopup(() => `
                 <div class="camera-popup">
                     <h4>${safeCameraName}</h4>
                     ${cameraViews}
-                    ${analysisInfo}
+                    ${analysisInfo()}
                 </div>
             `, {
                 maxWidth: this.controlActions ? 320 : 260,
@@ -1064,45 +1049,6 @@ class RoadWeatherMap {
             this.map.remove();
             this.map = null;
         }
-    }
-
-    _formatSnowLevelLabel(snowLevel) {
-        const labels = { none: 'Clear', light: 'Light Snow', moderate: 'Moderate Snow', heavy: 'Heavy Snow', unknown: 'Unknown' };
-        return labels[snowLevel] || snowLevel || 'Unknown';
-    }
-
-    _buildExperimentalDetails(detection) {
-        const spreadPercent = typeof detection.aggregation?.confidenceSpread === 'number'
-            ? `${Math.round(detection.aggregation.confidenceSpread * 100)}%` : '--';
-        const viewsAnalyzed = detection.aggregation?.viewsAnalyzed ?? '--';
-        const viewsAvailable = detection.aggregation?.viewsAvailable ?? '--';
-        const perViewHtml = this._getPerViewBreakdownHtml(detection);
-
-        return `
-            <p class="experimental-note"><strong>Mode:</strong> Experimental (opt-in)</p>
-            <p><strong>View Spread:</strong> ${spreadPercent}</p>
-            <p><strong>Views:</strong> ${viewsAnalyzed}/${viewsAvailable} analyzed</p>
-            ${perViewHtml}`;
-    }
-
-    _getPerViewBreakdownHtml(detection) {
-        if (!Array.isArray(detection?.perViewDetections) || detection.perViewDetections.length === 0) {
-            return '<p class="experimental-note"><strong>Per-view:</strong> Not available.</p>';
-        }
-
-        const rows = detection.perViewDetections.map((view) => {
-            const confidence = typeof view.confidence === 'number' ? `${Math.round(view.confidence * 100)}%` : '--';
-            const level = this._formatSnowLevelLabel(view.snowLevel);
-            const viewName = escapeHtml(view.description || `View ${view.viewIndex + 1}`);
-            const suffix = view.error ? ` (${escapeHtml(view.error)})` : '';
-
-            return `<div class="per-view-row">
-                <span class="per-view-name">${viewName}</span>
-                <span class="per-view-values">${level} · ${confidence}${suffix}</span>
-            </div>`;
-        }).join('');
-
-        return `<div class="per-view-breakdown"><h5>Per-view breakdown</h5>${rows}</div>`;
     }
 }
 
@@ -1583,10 +1529,11 @@ RoadWeatherMap.prototype.renderMountainPasses = function(passes) {
             zIndexOffset: 1500 // Above roads but below plows
         });
 
-        // Build detailed popup content
-        let weatherInfo = '';
-        if (pass.airTemperature != null || pass.windSpeed || pass.surfaceStatus !== 'Unknown') {
-            weatherInfo = `
+        // Build detailed popup content. The readings are put in each time the popup opens, so
+        // they are in the units the switch is on.
+        const weatherInfo = () => {
+            if (pass.airTemperature == null && !pass.windSpeed && pass.surfaceStatus === 'Unknown') return '';
+            return `
                 <div style="margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px;">
                     <h5 style="margin: 0 0 8px 0; font-size: 12px; color: #666;">Current Conditions</h5>
                     ${pass.airTemperature != null ? `<div><strong>Air Temp:</strong> ${unitsSystem.formatTemperature(pass.airTemperature)}</div>` : ''}
@@ -1597,7 +1544,7 @@ RoadWeatherMap.prototype.renderMountainPasses = function(passes) {
                     ${pass.visibility != null ? `<div><strong>Visibility:</strong> ${unitsSystem.formatVisibility(pass.visibility)}</div>` : ''}
                 </div>
             `;
-        }
+        };
 
         let seasonalInfo = '';
         if (pass.seasonalInfo && pass.seasonalInfo.length > 0) {
@@ -1617,7 +1564,7 @@ RoadWeatherMap.prototype.renderMountainPasses = function(passes) {
             `;
         }
 
-        const popupContent = `
+        const popupContent = () => `
             <div class="mountain-pass-popup" style="min-width: 280px; max-width: 350px;">
                 <h4 style="margin: 0 0 10px 0; display: flex; align-items: center; gap: 8px;">
                     ${safePassName}
@@ -1638,7 +1585,7 @@ RoadWeatherMap.prototype.renderMountainPasses = function(passes) {
                 <div style="margin-bottom: 8px;">
                     <strong>Highway:</strong> ${safeRoadway}
                 </div>
-                ${weatherInfo}
+                ${weatherInfo()}
                 ${seasonalInfo}
                 ${pass.stationName ? `
                     <div style="font-size: 11px; color: #999; margin-top: 10px;">

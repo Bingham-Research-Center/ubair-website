@@ -68,9 +68,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize map reset control
     initializeMapReset();
-
-    // Initialize experimental road AI toggle
-    initializeExperimentalRoadToggle();
 });
 
 /**
@@ -134,7 +131,7 @@ function refreshUnitsDisplays() {
  * Prevents unnecessary API calls when toggling units
  */
 async function smartRefreshRoutes() {
-    // Close any open popups to avoid stale unit displays
+    // An open popup holds the old units; each popup's text is built when it next opens.
     if (window.roadWeatherMap && window.roadWeatherMap.map) {
         window.roadWeatherMap.map.closePopup();
     }
@@ -153,15 +150,6 @@ async function smartRefreshRoutes() {
         smartRefreshUS191(data),
         smartRefreshBasinRoads(data)
     ]);
-
-    // Refresh map components that show units (but reuse existing markers)
-    if (window.roadWeatherMap) {
-        // Only refresh station popups, not reload all data
-        refreshStationPopups();
-
-        // Reload mountain passes with new units (these come from different API)
-        window.roadWeatherMap.loadMountainPasses();
-    }
 }
 
 /**
@@ -273,57 +261,4 @@ async function smartRefreshBasinRoads(data) {
             </div>
         `;
     }
-}
-
-/**
- * Refresh station popups when units change
- * Closes any open popups to prevent displaying stale unit data
- */
-function refreshStationPopups() {
-    // Refresh any open weather station popups with new units
-    if (window.roadWeatherMap && window.roadWeatherMap.stationMarkers) {
-        window.roadWeatherMap.stationMarkers.forEach((marker, stationId) => {
-            if (marker.isPopupOpen()) {
-                marker.closePopup();
-            }
-        });
-    }
-}
-
-const EXPERIMENTAL_ROAD_MODE_KEY = 'roadsExperimentalMode';
-
-/**
- * Initialize the experimental road AI toggle
- * Enables per-view camera breakdown in camera popups
- */
-function initializeExperimentalRoadToggle() {
-    const experimentalToggle = document.getElementById('experimental-road-toggle');
-    const experimentalStatus = document.getElementById('experimental-road-status');
-
-    if (!experimentalToggle) return;
-
-    const isEnabled = localStorage.getItem(EXPERIMENTAL_ROAD_MODE_KEY) === 'true';
-    experimentalToggle.checked = isEnabled;
-
-    if (experimentalStatus) {
-        experimentalStatus.textContent = isEnabled ? 'Enabled' : 'Disabled';
-    }
-
-    if (window.roadWeatherMap) {
-        window.roadWeatherMap.experimentalRoadMode = isEnabled;
-    }
-
-    experimentalToggle.addEventListener('change', function() {
-        const enabled = this.checked;
-        localStorage.setItem(EXPERIMENTAL_ROAD_MODE_KEY, enabled ? 'true' : 'false');
-
-        if (experimentalStatus) {
-            experimentalStatus.textContent = enabled ? 'Enabled' : 'Disabled';
-        }
-
-        if (window.roadWeatherMap) {
-            window.roadWeatherMap.experimentalRoadMode = enabled;
-            window.roadWeatherMap.loadRoadWeatherData();
-        }
-    });
 }

@@ -5,12 +5,21 @@
  * Extracted from roads.js as part of refactoring
  */
 
+// toFixed prints a small negative as "-0": 31.5 °F is -0.28 °C.
+const fixedWithoutMinusZero = (value, digits) => value.toFixed(digits).replace(/^-(0(\.0+)?)$/, '$1');
+
 /**
  * Class to manage unit system conversions (Imperial ↔ Metric)
  */
 class UnitsSystem {
     constructor() {
-        this.isMetric = localStorage.getItem('unitsSystem') === 'metric';
+        // A browser that blocks storage throws on any read. The page then starts in imperial
+        // and the switch works for the visit.
+        try {
+            this.isMetric = localStorage.getItem('unitsSystem') === 'metric';
+        } catch {
+            this.isMetric = false;
+        }
         // Keep the kiosk's existing precision; the roads page uses whole degrees.
         this.temperatureDigits = document.body?.dataset.pageType === 'roads' ? 0 : 1;
     }
@@ -27,9 +36,9 @@ class UnitsSystem {
 
         if (this.isMetric) {
             const celsius = (temp - 32) * 5/9;
-            return `${celsius.toFixed(this.temperatureDigits)}°C`;
+            return `${fixedWithoutMinusZero(celsius, this.temperatureDigits)}°C`;
         }
-        return `${temp.toFixed(this.temperatureDigits)}°F`;
+        return `${fixedWithoutMinusZero(temp, this.temperatureDigits)}°F`;
     }
 
     /**
@@ -43,10 +52,10 @@ class UnitsSystem {
         if (isNaN(temp)) return '--';
 
         if (this.isMetric) {
-            return `${temp.toFixed(this.temperatureDigits)}°C`;
+            return `${fixedWithoutMinusZero(temp, this.temperatureDigits)}°C`;
         }
         const fahrenheit = temp * 9/5 + 32;
-        return `${fahrenheit.toFixed(this.temperatureDigits)}°F`;
+        return `${fixedWithoutMinusZero(fahrenheit, this.temperatureDigits)}°F`;
     }
 
     /**
@@ -149,12 +158,29 @@ class UnitsSystem {
     }
 
     /**
+     * Format a distance along the ground
+     * @param {number|string} miles - Distance in miles
+     * @returns {string} Formatted distance, with no trailing ".0"
+     */
+    formatDistance(miles) {
+        const distance = parseFloat(miles);
+        if (isNaN(distance)) return '--';
+        return this.isMetric
+            ? `${Number((distance * 1.60934).toFixed(1))} km`
+            : `${Number(distance.toFixed(1))} mi`;
+    }
+
+    /**
      * Toggle between Imperial and Metric systems
      * @returns {boolean} New metric state (true = metric, false = imperial)
      */
     toggle() {
         this.isMetric = !this.isMetric;
-        localStorage.setItem('unitsSystem', this.isMetric ? 'metric' : 'imperial');
+        try {
+            localStorage.setItem('unitsSystem', this.isMetric ? 'metric' : 'imperial');
+        } catch {
+            // Storage is blocked or full: the choice lasts for this visit.
+        }
         return this.isMetric;
     }
 

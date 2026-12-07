@@ -634,8 +634,11 @@ class RoadWeatherService {
                 // summary may use: a camera on SR-150 at milepost 50 once made it say "Snow".
                 stations: weatherStations.map(station => (
                     { ...station, basinFloor: onBasinFloor(station.lat, station.lng) })),
-                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(detection => (
-                    { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
+                // The per-view breakdown stays with the scheduler. Only the experimental toggle read
+                // it, and with one view a camera it repeats the camera's own result (#485).
+                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(
+                    ({ perViewDetections, aggregation, displayState, ...detection }) => (
+                        { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
                 hrrrAvailable: hrrrForecast !== null,
                 totalRoads: roadSegments.length,
                 totalCameras: cameras.length,
