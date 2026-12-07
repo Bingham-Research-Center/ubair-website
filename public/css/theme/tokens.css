@@ -151,6 +151,11 @@
     --status-info: var(--blue-500);
     --status-info-soft: var(--blue-200);
     --status-nodata: var(--grey-400);
+    /* "Checked, nothing found" on a homepage light that watches for something uncommon. It
+       carries no colour, so red, amber and Roads' green are the only colour in the row: the
+       block is an outline and the pane's tab is not drawn. Grey stays "not known". */
+    --status-quiet: transparent;
+    --status-quiet-line: var(--color-text-muted);
 
     /* Fire restrictions. These mean something, so they do not follow the page palette. */
     --restriction-stage-1: var(--orange-500);
@@ -264,6 +269,8 @@
     --shadow-card: 0 0 0 1px var(--color-border);
     --shadow-card-hover: 0 0 0 1px var(--color-brand-soft);
     --shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.14);
+    /* A halo in the surface colour, so small figures laid on a map read over any tile. */
+    --halo-surface: 0 0 2px var(--color-surface), 0 0 2px var(--color-surface), 0 0 2px var(--color-surface), 0 0 3px var(--color-surface);
 
     --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'Courier New', monospace;

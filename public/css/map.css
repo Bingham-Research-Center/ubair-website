@@ -84,8 +84,9 @@ body:not([data-page-type="locations"]):not([data-page-type="roads"]) .leaflet-po
 
 /* Station markers and popups, shared by the homepage and Live AQ maps (public/js/mapUtils.js).
    Anything that carries a status sets --marker-status-color from data-status: ozone uses the
-   EPA bands; a station without ozone is blue, one with nothing recent grey. Road status is not
-   drawn here: it lives in the Roads light and on /roads (server/roadConditionRules.js). */
+   EPA bands; a station without ozone is blue, one with nothing recent grey. A marker never
+   carries road or weather status: on the homepage map those are drawn under the markers as
+   lines and hatching (home-map.css), and in full on /roads. */
 .aq-status[data-status="good"] { --marker-status-color: var(--epa-good); }
 .aq-status[data-status="moderate"] { --marker-status-color: var(--epa-moderate); }
 .aq-status[data-status="sensitive"] { --marker-status-color: var(--epa-sensitive); }

@@ -162,7 +162,16 @@ Five tiles (Weather now, a forecast tile named for the part of the day it covers
 now, Precip next 6 h): `docs/features/HOMEPAGE-STATUS-LIGHTS.md`.
 - **The server decides, the browser draws.** Every rule is a pure function with a named
   threshold in `server/statusLights.js`; the browser holds none, and a broken source greys one
-  tile only. **Grey means "not known":** a failed, missing or stale source is never green.
+  tile only. **Grey means "not known":** a failed, missing or stale source is never quiet or green.
+- **Quiet is "checked, nothing found", drawn with no colour** (JRL, 7 Dec 2026): the ordinary
+  answer of Weather now, the forecast tile and Ozone. **Only Roads now answers in green.** A
+  new light is quiet when clear unless its clear state is itself a measured, changing thing.
+- **The homepage map draws where, never what.** A red or amber Weather or Roads light sends
+  `areas` (`server/hazardShapes.js`): a road stretch as a line, an NWS alert as hatching. The
+  ozone outlook and the forecast tile have no area and get none. On that map a disc is ozone,
+  a line or hatching is a hazard, and figures (temperature, wind from 10 mph) are ink.
+- **Under the tiles is one line of town temperatures** (`HOME_TOWNS` in `public/js/config.js`),
+  not a tile for one town.
 - **The roads page and the roads light share `server/roadConditionRules.js`**, so they cannot
   disagree. Snow covering a major Basin route (US-40, US-191, SR-87) is red on both, and a UDOT
   report of a closure, ice or snow cover is not averaged down by the forecast blend.
