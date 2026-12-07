@@ -35,7 +35,8 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
 ## Checking a box
 Start with **`scripts/probe.py [host]`** (python3 only, runs anywhere; both boxes by default):
 DNS, cert, version against the newest tag, commit and start time, whether `npm install` ran,
-freshness per product and, with `DATA_UPLOAD_API_KEY` set, the last upload attempts.
+freshness per product and, with `DATA_UPLOAD_API_KEY` set, the last upload attempts. Set it
+without printing it: `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .env | cut -d= -f2-)" scripts/probe.py`.
 
 | Endpoint | What it tells you |
 |---|---|
@@ -56,8 +57,8 @@ neither covers deleting a branch: ask for each by name.
 serves Leaflet, markercluster and Font Awesome from `node_modules`. Skip it and those routes
 404 and `/api/health` reports `vendorAssets.ok: false`.
 
-- Prod, as root:
-  `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install && pm2 restart ubair-site`
+- Prod, as root: `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install`,
+  then `pm2 restart ubair-site` from JRL's own shell, or the clean restart below from Claude Code.
 - Dev, as deploy: `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`, then
   `pm2 restart basinwx-dev` from JRL's own shell, or the clean restart below from Claude Code.
 - Then `probe.py`: `release matches newest tag` on prod, the new commit on dev. On dev, also
@@ -66,16 +67,21 @@ serves Leaflet, markercluster and Font Awesome from `node_modules`. Skip it and 
 
 **Never plain `pm2 start` or `pm2 restart` from a Claude Code shell.** pm2 copies the calling
 shell's environment, session token included, into the app and into `pm2 save`. Delete the app
-and start it from a scrubbed shell (about a second of downtime):
+and start it from a scrubbed shell (a few seconds of downtime: retry the health check until the
+port binds):
 
 ```bash
+# dev, as deploy
 pm2 delete basinwx-dev && env -i HOME=/home/deploy USER=deploy LOGNAME=deploy SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin bash -c 'cd /srv/ubair-website && pm2 start ecosystem.config.cjs'
+# prod, as root (PM2_APP_NAME keeps the app's name, ubair-site)
+pm2 delete ubair-site && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PM2_HOME=/root/.pm2 PM2_APP_NAME=ubair-site bash -c 'cd /var/www/ubair-website && pm2 start ecosystem.config.cjs'
 ```
 
 - Check for stray keys by name only (`pm2 jlist` and `pm2 env` print values):
   `pm2 jlist | python3 -c "import json,sys; [print(a['name'], [k for k in a['pm2_env'] if 'CLAUDE' in k]) for a in json.load(sys.stdin)]"`
 - No `pm2 save` unless the reboot set should change: it writes every running app, previews
-  included, with its environment. The saved set is `regs-alpha` + `basinwx-dev`.
+  included, with its environment. The saved set is `regs-alpha` + `basinwx-dev` on dev and
+  `ubair-site` alone on prod.
 
 ## Branch previews (dev box)
 The recipe is `docs/howto/preview-a-branch.md`. **`theme.basinwx.dev` → port 3003 is the spare
@@ -116,6 +122,16 @@ asking CHPC what it does.
 - **No page uses the site's own Synoptic token**: everything shown comes from CHPC's files,
   which carry Rangely `K4V0` and Colorado's `DNOC2` and `SURC2`; Wyoming is not requested.
   Keyless sources for the edges (producer handoff §9) are not wired, by JRL's choice.
+- **A page view never sets the pace of an outside service.** UDOT is asked only by the timed
+  jobs (#524), NWS once per 5 min for every visitor. A request that can reach out joins one
+  already on its way and is held under a key from a bounded set, never raw coordinates from the
+  address. Two routes still break this: `/api/road-weather/openmeteo/:lat/:lon` (one Open-Meteo
+  call per road click; `docs/DEPLOYMENT.md` §12) and `/api/fire-weather/forecast/:lat/:lon`
+  (NWS, any coordinates, called by no page).
+- **No request rereads or rewrites a file that grows with traffic.** Counters live in memory,
+  bounded (a cap, then "other"), and are written on a timer, as `VisitorStore` does. The daily
+  analytics summary still breaks this: each page and API request rewrites it whole, so its cost
+  rises with the day's visitors and paths (`docs/DEPLOYMENT.md` §12).
 - **Check the payload, not the manifest, before relying on a variable.** The manifest declares
   `relative_humidity`, yet no observation file has it: derive it with `met.js`. As delivered
   (checked 21 Nov, 1 Dec and 5 Dec 2026; `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0):
@@ -290,7 +306,8 @@ Markdown only; code files follow their language's convention.
 
 ## Reference (read on demand)
 - `docs/AGENT-INDEX.md` — map of everything in `docs/`
-- `docs/DEPLOYMENT.md` — bring-up runbook and chronic gotchas
+- `docs/DEPLOYMENT.md` — bring-up runbook and chronic gotchas; §12 is what a surge of visitors
+  costs and where prod gives way (measured 7 Dec 2026), the README's "Server resources" the advice
 - Issue #253 (pinned) — ops follow-ups that need a box, an account or a decision
 - Outstanding work: GitHub Issues on the open release milestone; unmilestoned ideas go in
   Discussions #342, not new issues
