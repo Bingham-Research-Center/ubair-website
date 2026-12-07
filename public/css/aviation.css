@@ -116,6 +116,94 @@ body[data-page-type="aviation"] .chart-lede {
     font-size: 0.95rem;
 }
 
+/* A closed disclosure, as the weather page keeps its tables behind one. */
+body[data-page-type="aviation"] .aviation-more {
+    margin: 0.75rem 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+body[data-page-type="aviation"] .aviation-more summary {
+    width: fit-content;
+    color: var(--color-text);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+body[data-page-type="aviation"] .aviation-more p {
+    margin: 0.5rem 0 0.75rem;
+    line-height: 1.5;
+}
+
+/* The tropopause chart opened to fill a phone's screen. Upright, the whole of it is turned a
+   quarter-turn, so the chart is as wide as the screen is tall; with the phone turned it is the
+   right way up. It is a picture: a turned chart would read the wrong place under a finger. */
+body[data-page-type="aviation"] .trop-full {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--color-surface);
+    color: var(--color-text);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+body[data-page-type="aviation"] .trop-full-stage {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    padding: 0.6rem 1rem 0.4rem;
+}
+
+@media (orientation: portrait) {
+    body[data-page-type="aviation"] .trop-full-stage {
+        width: 100vh;
+        width: 100dvh;
+        height: 100vw;
+        transform: translateX(100vw) rotate(90deg);
+        transform-origin: top left;
+    }
+}
+
+body[data-page-type="aviation"] .trop-full-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.4rem;
+}
+
+body[data-page-type="aviation"] .trop-full-head h2 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+body[data-page-type="aviation"] .trop-full .chart-legend {
+    flex: none;
+    margin-bottom: 0.25rem;
+}
+
+/* Takes what height is left; the script draws the chart to fit it. */
+body[data-page-type="aviation"] .trop-full-chart {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
 /* A faint outline for every hex that has data, so an unshaded one still reads as a hex. */
 body[data-page-type="aviation"] .trop-hex-lattice {
     fill: none;

@@ -53,6 +53,11 @@ as a figure of hexes. This part of the page draws the same hexes from the number
   wide. A phone gets the lamps and the meters, with words written for them, and pointing at a
   meter names the ingredients that analysis counted. A tablet or a desktop gets everything
   below. The line is the chart's own width, 480 px (`HEXES_FROM_PX`), not the window's.
+- **A phone can still open the chart,** under "The tropopause chart", a closed disclosure
+  below the meters. It fills the screen and is drawn sideways while the phone is upright, so
+  the chart is as wide as the screen is tall; with the phone turned it is the right way up.
+  It is a picture with its key: pointing at it reads nothing. Turning the phone also puts the
+  chart on the page itself, since the page is then wide enough.
 - **A hex is an hour and a half wide and 500 m deep.** The darker it is, the more likely the
   tropopause was at that height then. A probability under 2 in 100 is left unshaded.
 - **Grey is no data,** never zero: too few aircraft, or a height they did not reach.
@@ -147,6 +152,10 @@ npm test -- --runInBand aviation tropopause aviationPage
   script compares the count with a number, and if any sentence it can write grades a fold.
 - **A hex's shade is the chance the tropopause is there. It is not the chance of a fold.**
   Do not let a heading or a key say otherwise.
+- **The full-screen chart is a `<dialog>`, turned by the stylesheet** (`.trop-full-stage`
+  under `@media (orientation: portrait)`), and drawn by `drawFull` to the height the screen
+  leaves. It takes no pointer on purpose: `chartStack.js` finds the time under a finger from
+  its horizontal position, which is wrong on a chart turned a quarter-turn. No CSS `zoom`.
 - **Two layouts, one section.** `tropopause.js` sets `data-layout` on the section (`compact`
   on a phone, `full` otherwise) each time it draws, and the stylesheet shows the words marked
   `trop-full-only` or `trop-compact-only` to match. Words that speak of hexes belong to the

@@ -67,6 +67,30 @@ describe('aviation page', () => {
         expect(css).toMatch(/#tropopause:not\(\[data-layout="compact"\]\) \.trop-compact-only/);
     });
 
+    // John, 7 Dec 2026: a phone may still see the chart, behind a disclosure, as a picture that
+    // fills the screen sideways. It is never called a "hex plot".
+    test('offers a phone the tropopause chart full screen, behind a disclosure', () => {
+        const html = read('views/aviation.html');
+        const more = html.match(/<details class="aviation-more trop-compact-only" id="tropopause-more">([\s\S]*?)<\/details>/);
+        expect(more).not.toBeNull();
+        expect(more[1]).toMatch(/<summary>The tropopause chart<\/summary>/);
+        expect(more[1]).toMatch(/<button type="button"[^>]*id="tropopause-open"/);
+        expect(more[1]).not.toMatch(/\bhex|plot/i);
+        const dialog = html.match(/<dialog class="trop-full" id="tropopause-full"[^>]*>([\s\S]*?)<\/dialog>/);
+        expect(dialog).not.toBeNull();
+        expect(dialog[1]).toContain('id="tropopause-full-chart"');
+        expect(dialog[1]).toContain('id="tropopause-close"');
+        expect(dialog[1]).not.toMatch(/\bhex|plot|<img|\.png/i);
+        const css = read('public/css/aviation.css');
+        // Upright, the stage is turned a quarter-turn; and it is a picture, since a turned chart
+        // would read the wrong place under a finger.
+        expect(css).toMatch(/@media \(orientation: portrait\) \{\s*body\[data-page-type="aviation"\] \.trop-full-stage \{[^}]*rotate\(90deg\)/);
+        expect(css).toMatch(/\.trop-full-chart \{[^}]*pointer-events: none/);
+        expect(css).not.toMatch(/\bzoom\s*:/);
+        // A browser with no <dialog> is not shown a button that does nothing.
+        expect(read('public/js/tropopause.js')).toMatch(/typeof dialog\.showModal !== 'function'\)\) more\.remove\(\)/);
+    });
+
     test('grades no fold in words: the count and the lamps are all it says', () => {
         const page = read('views/aviation.html') + read('public/js/tropopause.js').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(page).not.toMatch(/fold potential|potential (is |was )?(none|low|moderate|high)|likelihood of a fold|chance of a fold/i);
