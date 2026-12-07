@@ -720,7 +720,7 @@ command there to get its number before deciding how urgent §11 feels.
 What a sudden rise in visitors costs, and where prod gives way first. Measured on the box by
 loopback through nginx, one request at a time, with CPU read from `/proc/<pid>/stat`; traffic
 from 14 days of nginx logs. The recommendation is in the README ("Server resources"). Measure
-again after a change to `/api/road-weather`, the roads page's timers or nginx.
+again after a change to `/api/road-weather`, the roads page's timers, the analytics or nginx.
 
 **The box.** Linode 2 GB shared: 1 vCPU, 2 GB RAM and 512 MB swap, 49 GB disk with 20 GB free.
 The app's RSS is about 180 MB (pm2 restarts it at 512 MB) and about 1.2 GB is available; a
@@ -739,6 +739,7 @@ second in the 14 days was 206 requests, from a scanner, with no 5xx.
 | Any other API route | 1 to 6 ms | under 10 kB | |
 | A static file; a 304 | 1.5 to 2 ms; 0.75 ms | | `/public` is sent `max-age=0`, so every view revalidates each file |
 | A TLS handshake (nginx) | 1.2 ms | | prod speaks HTTP/1.1 only, so a browser opens up to six |
+| Analytics bookkeeping, on every page and API request, bots' too | 1.2 ms today (in the rows above); 3 ms with 1,500 visitors and 3,000 paths in the day, 12 ms with 7,000 and 10,000, 68 ms with 35,000 and 40,000, 231 ms with 150,000 and 100,000 | | rereads, parses and rewrites the day's whole summary (`logs/analytics/daily_summary.json`, 65 kB today), one request at a time. It keeps every visitor's id and every distinct path, uncapped, until 00:00 UTC; a restart does not clear it |
 
 **One visitor:**
 - A first `/roads` view (199 real browser loads in the logs): median 64 requests and 483 kB,
@@ -757,15 +758,22 @@ average, and a tab stays open 15 minutes.
 2. **CPU.** One core at 200 ms a first view and 0.3 ms a second per open tab is full at about
    **2 first views a second** (7,500 in an hour). Every response then waits, CHPC's uploads
    included: the storm that brings visitors can also stop the data.
-3. **Open-Meteo.** A road click asks for the exact point clicked: a new key every click, not
+3. **The analytics summary, as the day fills.** A first view records 14 requests (the page and
+   a median of 13 API calls) and an open tab 4 every 5 min, and each one rewrites the summary
+   (table above). By the busy hour of a Basin event (about 3,500 visitors so far that day) it
+   adds about 8 ms to each, and CPU fills at about 1.5 first views a second, not 2. By midday of
+   a statewide day it costs about 40 ms a request and can do about 26 a second against 70
+   arriving: the core goes to it, its queue grows by about 45 entries (some 0.5 to 1 kB each) a
+   second, and pm2's 512 MB restart clears the queue within a few hours but not the file.
+4. **Open-Meteo.** A road click asks for the exact point clicked: a new key every click, not
    joined to a request already on its way. The free API allows under 10,000 calls a day, 5,000
    an hour and 600 a minute, for non-commercial use. At 0.8 clicks a view the day runs out at
    about **12,500 views**; past it the readings card says unavailable and nothing else fails.
    The route takes any coordinates, so anyone can spend the allowance.
-4. **Map tiles.** A map view loads 20 to 40 tiles from `tile.openstreetmap.org`. Its policy sets
+5. **Map tiles.** A map view loads 20 to 40 tiles from `tile.openstreetmap.org`. Its policy sets
    no number and blocks heavy use without notice; a blocked site draws its lines on a blank map.
-5. **Not limits:** memory (queued requests are small) and bandwidth (100,000 first views are
-   about 48 GB, a small part of the plan's 2 TB a month).
+6. **Not limits:** memory, but for the analytics queue (queued requests are small), and
+   bandwidth (100,000 first views are about 48 GB, a small part of the plan's 2 TB a month).
 
 **UDOT is not touched by visitors.** Only the timed jobs ask it (#524, #455): per box 80 calls
 an hour (essential 36, frequent 36, infrequent 8), at most five in one minute (:05, :20, :35,
@@ -776,15 +784,16 @@ key**, their :05 minutes add to 10 calls, the limit itself, at any traffic. No 4
 logs from 19 Nov to 7 Dec 2026.
 
 **Scenarios.** `/roads` first views; CPU is the share of the one core in the peak hour and the
-peak minute. "Fixed" is with fixes 1 and 2 below and #533.
+peak minute, with the analytics summary at its size by the busy hour (half the day's views in,
+0.7 visitors a view). "Fixed" is with fixes 1 to 3 below and #533.
 
 | Scenario | Views: day, peak hour | v2.3.0 as configured | Fixed |
 |---|---|---|---|
 | Today | up to 100, 20 | under 1% | |
-| A storm, shared in local groups | 2,000, 400 | 5%, 10%; 100 connections | 2%, 5% |
-| A Basin event: US-40 closed, county and schools share the link | 10,000, 2,500 | 33%, 60%; **over the connection cap in peak minutes** | 10%, 25% |
-| Statewide news, or UDOT links it | 50,000, 10,000 | **full**: 130%, refusals, 504s, uploads late; Open-Meteo spent by midday | 40%, full for minutes |
-| Viral | 200,000, 40,000 | down in practice | needs fix 3 and a 2 vCPU plan |
+| A storm, shared in local groups | 2,000, 400 | 6%, 12%; 100 connections | 2%, 5% |
+| A Basin event: US-40 closed, county and schools share the link | 10,000, 2,500 | 45%, 90%; **over the connection cap in peak minutes** | 10%, 25% |
+| Statewide news, or UDOT links it | 50,000, 10,000 | **down by midday**: the analytics summary alone wants about three cores; refusals, 504s, uploads late, memory restarts; Open-Meteo spent | 40%, full for minutes |
+| Viral | 200,000, 40,000 | down in practice | needs fix 4 and a 2 vCPU plan |
 
 **Fixes, in order of value for the effort:**
 
@@ -792,14 +801,44 @@ peak minute. "Fixed" is with fixes 1 and 2 below and #533.
    §4 and `.dev` already have; `worker_rlimit_nofile 8192;` at the top level and
    `worker_connections 4096;`; `keepalive_timeout 20s;`. One connection a visitor moves the cap
    past CPU. CHPC's `python-requests` uploads stay on HTTP/1.1, as they do on `.dev`.
-2. **Hold `/api/road-weather`'s answer** until one of its inputs changes (a job's refresh, the
+2. **Keep the day's analytics summary in memory** and write it every 30 s, as `VisitorStore`
+   already does, with the path tables capped (the rest counted as "other") and the visitor
+   list replaced by the store's bounded count. The bookkeeping then costs the same at any
+   hour of any day. Until it lands, if the box is pinned and the summary is over 1 MB, moving
+   the file aside brings a request back to about 1 ms; the day's page counts start again, and
+   `visitors_today.json` keeps the visitor counts.
+3. **Hold `/api/road-weather`'s answer** until one of its inputs changes (a job's refresh, the
    HRRR file, the camera detections): 83 ms to about 2 ms, a first view to about 115 ms, an
    open tab to 0.03 ms a second.
-3. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
+4. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
    `max-age`: a first view to about 30 ms.
-4. **Open-Meteo:** numbers only, inside the Basin box, snapped to the stretch's own point,
+5. **Open-Meteo:** numbers only, inside the Basin box, snapped to the stretch's own point,
    held 15 minutes and joined. A fixed number of calls an hour, whatever the traffic.
-5. **Merge #533:** a hidden tab asks for nothing.
-6. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
+6. **Merge #533:** a hidden tab asks for nothing.
+7. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
    before an event, not during one.
-7. **A UDOT key per box** at the rotation, so the boxes do not share 10 calls a minute.
+8. **A UDOT key per box** at the rotation, so the boxes do not share 10 calls a minute.
+
+**Hostile traffic: a flood or a scan, not visitors.** Bots and scanners already send about
+half of what the app records (3,929 of 7,949 requests on 7 Dec, to 20:00 UTC) and put about
+1,800 distinct paths into that day's summary. In place: ufw drops all but 22, 80 and 443, and
+fail2ban watches SSH; Linode's network DDoS protection, free and always on, absorbs floods at
+layers 3 and 4 but cannot be tuned and does not judge requests; the upload route checks the key
+and the sending host before it reads a body; the engagement beacon takes 2 kB at most and is
+limited per address. Missing:
+- nginx has no `limit_conn` or `limit_req` and keeps the 60 s header and body timeouts: one
+  address may hold every connection or send at any rate, and slow clients hold connections
+  for little effort.
+- Every location takes a 23 MB body; only `/api/upload/` needs one.
+- The analytics summary makes each request dearer as the day fills, and a scanner's paths
+  raise that cost for everyone (fix 2).
+- The Open-Meteo and fire-weather coordinate routes forward any numbers: a client can spend
+  the site's allowance or get the box blocked (fix 5; the fire route is called by no page).
+- The app listens on port 3000 on every interface, kept off the internet by ufw alone: bind it
+  to 127.0.0.1.
+
+With fix 1, give nginx per-address limits, generous because a school or county office puts
+many visitors behind one address: about 100 connections, and about 30 requests a second with a
+burst of 100 on `/api/`, leaving `/api/upload/` out. Set the header and body timeouts to 10 s,
+and `client_max_body_size 1m` with 23M in an upload location only. A flood beyond what one core
+and these limits absorb needs a CDN or WAF in front, a decision with costs of its own.

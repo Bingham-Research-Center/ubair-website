@@ -128,6 +128,10 @@ asking CHPC what it does.
   address. Two routes still break this: `/api/road-weather/openmeteo/:lat/:lon` (one Open-Meteo
   call per road click; `docs/DEPLOYMENT.md` §12) and `/api/fire-weather/forecast/:lat/:lon`
   (NWS, any coordinates, called by no page).
+- **No request rereads or rewrites a file that grows with traffic.** Counters live in memory,
+  bounded (a cap, then "other"), and are written on a timer, as `VisitorStore` does. The daily
+  analytics summary still breaks this: each page and API request rewrites it whole, so its cost
+  rises with the day's visitors and paths (`docs/DEPLOYMENT.md` §12).
 - **Check the payload, not the manifest, before relying on a variable.** The manifest declares
   `relative_humidity`, yet no observation file has it: derive it with `met.js`. As delivered
   (checked 21 Nov, 1 Dec and 5 Dec 2026; `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0):

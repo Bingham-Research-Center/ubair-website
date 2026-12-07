@@ -105,14 +105,18 @@ triage in `docs/DEPLOYMENT.md`.
 **Resources recommended as of: December 2026.** John R. Lawson and Claude (Opus 5.5), coauthors.
 
 - **Keep prod's box** (Linode, 1 vCPU, 2 GB). Today it runs under 1% CPU. With the nginx change
-  below it carries a Basin-wide storm day (about 10,000 `/roads` views). Resize to 2 vCPU only
-  for statewide-news traffic (50,000+ views a day), and only after the code fixes.
+  and the analytics fix below it carries a Basin-wide storm day (about 10,000 `/roads` views).
+  Resize to 2 vCPU only for statewide-news traffic (50,000+ views a day), and only after the
+  code fixes.
 - **First, nginx on prod:** HTTP/2 (as `.dev` has), `worker_connections 4096` with
   `worker_rlimit_nofile 8192`, `keepalive_timeout 20s`. As configured, visitors are refused from
   about 1.5 first `/roads` views a second.
-- **Then the code:** hold `/api/road-weather`'s answer between refreshes (83 ms of CPU per
-  request today); snap and hold the Open-Meteo lookups (one call per road click, against a free
-  10,000 a day); merge #533.
+- **Then the code:** keep the day's analytics summary in memory (every request rewrites it
+  whole, and on a statewide-news day that alone would need about three cores); hold
+  `/api/road-weather`'s answer between refreshes (83 ms of CPU per request today); snap and
+  hold the Open-Meteo lookups (one call per road click, against a free 10,000 a day); merge #533.
+- **Hostile traffic:** nginx has no per-address limits and long timeouts today; add them with
+  the nginx change. Linode's free network protection stops floods, not abusive requests.
 - **UDOT is safe at any traffic:** only timed jobs call it, 80 calls an hour a box. Give each
   box its own key at the next rotation.
 - **Map tiles** come from openstreetmap.org, which may block heavy use without notice: have a
