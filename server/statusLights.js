@@ -59,9 +59,12 @@ export const FLOOR_MAX_FT = 7500;
 const FLOOR_MIN_FT = 3900; // lower than anywhere in the Basin: a value below it is not feet
 export const FLOOR_BOX = Object.freeze({ south: 40.0, north: 40.55, west: -110.85, east: -109.0 });
 
+// A time this far ahead of the clock is not a small clock error: the reading cannot be dated.
+export const AHEAD_TOLERANCE_MS = 10 * MINUTE;
+
 const fresh = (time, now, maxAge) => {
     const t = Date.parse(time);
-    return Number.isFinite(t) && now - t <= maxAge && t - now <= 10 * MINUTE;
+    return Number.isFinite(t) && now - t <= maxAge && t - now <= AHEAD_TOLERANCE_MS;
 };
 
 /** Strongest fresh, plausible sustained wind at a floor station in the observation feed. */
