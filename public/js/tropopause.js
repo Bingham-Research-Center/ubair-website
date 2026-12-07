@@ -14,6 +14,9 @@
 //     count, and no sentence grading how likely a fold is. The page holds no threshold: which
 //     hexes are lit, and which ingredients count, are decided by the producer.
 //
+// On a phone the hexes are not drawn (John, 7 Dec 2026): a hex would be a few pixels wide.
+// The lamps and the meters are the whole of it there, and the pointer names the ingredients.
+//
 // Plain SVG through svgKit.js and chartStack.js, as on the weather page: no chart library, no
 // zoom, and a pointer that reads one time in words. A shade's hexes are one path, so the whole
 // honeycomb is about ten elements. Colours are classes, set from tokens by the stylesheet.
@@ -22,7 +25,7 @@
 
 import { getLatestFilename } from './api.js';
 import { drawStack, NARROW_PX } from './chartStack.js';
-import { modelRunLabel } from './mountainTime.js';
+import { modelRunLabel, mountainClock, mountainWeekday } from './mountainTime.js';
 import { drawAtWidth, svg, svgText } from './svgKit.js';
 import { currentView } from './weatherViews.js';
 
@@ -43,6 +46,10 @@ export const INGREDIENT_LABELS = Object.freeze({
     turbulence: 'Turbulence near the tropopause',
     stable_layers: 'Stable layers in climbs and descents',
 });
+
+// A chart narrower than this is a phone's, and draws no hexes: each would be under five pixels
+// wide. A tablet still gets them. It is the chart's own width, not the window's.
+export const HEXES_FROM_PX = 480;
 
 /** How many shades the hexes are drawn in. A probability below the first is left unshaded. */
 export const SHADES = 5;
@@ -208,6 +215,14 @@ export function countLabel(analysis, total) {
 // Below this a hex is too faint a guess to name as "the" tropopause.
 const WORTH_NAMING = 0.15;
 
+/** "Sat 8 PM (03Z)", or "Mon 9:30 AM (1630Z)" for a time that is not on the hour. */
+export function slotLabel(t) {
+    const at = new Date(t);
+    if (at.getUTCMinutes() === 0) return modelRunLabel(t);
+    const zulu = `${String(at.getUTCHours()).padStart(2, '0')}${String(at.getUTCMinutes()).padStart(2, '0')}Z`;
+    return `${mountainWeekday(t)} ${mountainClock(t)} (${zulu})`;
+}
+
 /** One time in words, for the line under the chart. */
 export function slotSentence(view, index) {
     const t = view.slots[index];
@@ -222,7 +237,20 @@ export function slotSentence(view, index) {
 
     const analysis = nearestWithin(view.analyses, t, 3 * HOUR_MS);
     if (analysis) parts.push(`fold ingredients ${countLabel(analysis, view.order.length)}`);
-    return `${modelRunLabel(t)}: ${parts.join('; ')}.`;
+    return `${slotLabel(t)}: ${parts.join('; ')}.`;
+}
+
+/**
+ * One analysis in words, for a phone, where the meters are all that is drawn: the count, and
+ * which ingredients it counts. Still a count and never a grade.
+ */
+export function analysisSentence(view, index) {
+    const analysis = view.analyses[index];
+    const present = view.order
+        .filter((_, i) => analysis.clear[i] === true)
+        .map((id) => { const label = INGREDIENT_LABELS[id] ?? id; return label.charAt(0).toLowerCase() + label.slice(1); });
+    const which = present.length > 0 ? `: ${present.join('; ')}` : '';
+    return `${modelRunLabel(analysis.t)}: ${countLabel(analysis, view.order.length)} fold ingredients present${which}.`;
 }
 
 /**
@@ -245,7 +273,7 @@ export function tropopauseStamp(view, nowMs) {
     const hours = Math.round((nowMs - view.validMs) / HOUR_MS);
     const age = hours < 1 ? 'under an hour ago' : (hours === 1 ? '1 hour ago' : `${hours} hours ago`);
     const { aircraft, poolHours, medianM, loM, hiM } = view.newest;
-    const from = aircraft !== null && poolHours !== null ? ` Its newest hexes are from ${aircraft} aircraft in ${poolHours} hours.` : '';
+    const from = aircraft !== null && poolHours !== null ? ` Its newest ${poolHours} hours hold ${aircraft} aircraft.` : '';
     const where = medianM !== null && loM !== null && hiM !== null
         ? ` Tropopause then: ${kmLabel(medianM)} (${(loM / 1000).toFixed(1)} to ${(hiM / 1000).toFixed(1)}), ${flightLevel(medianM)}.`
         : '';
@@ -255,6 +283,7 @@ export function tropopauseStamp(view, nowMs) {
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
 
 const IDLE = 'Point at the chart, or tap it, for one time.';
+const IDLE_COMPACT = 'Point at a meter, or tap it, for that analysis.';
 
 let view = null;
 let redraw = null;
@@ -301,6 +330,10 @@ function draw(width) {
     if (!box || !view) return;
     const narrow = width < NARROW_PX;
     const total = view.order.length;
+    // The stylesheet shows the words that go with what is drawn: the hexes' key and notes, or
+    // the line that says where the hexes are.
+    const compact = width < HEXES_FROM_PX;
+    document.getElementById('tropopause').dataset.layout = compact ? 'compact' : 'full';
 
     const heights = view.rows.map((row) => row.heightM);
     const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
@@ -335,7 +368,7 @@ function draw(width) {
             for (const hex of view.lit) paths.lit += hexPath(x(hex.t), y(hex.heightM), halfWidth, radius);
 
             if (paths.none) group.append(svg('path', { class: 'trop-hex-none', d: paths.none }));
-            // On a phone a hex is a few pixels wide, and an outline round each one is all the eye sees.
+            // Where a hex is only a few pixels wide, an outline round each one is all the eye sees.
             if (paths.lattice && halfWidth >= 5) group.append(svg('path', { class: 'trop-hex-lattice', d: paths.lattice }));
             shades.forEach((d, shade) => {
                 if (shade > 0 && d) group.append(svg('path', { class: `trop-hex trop-hex-${shade}`, d }));
@@ -369,7 +402,7 @@ function draw(width) {
     // One meter for each analysis: a segment for each ingredient, lit from the bottom up.
     const meter = {
         title: `Fold ingredients present, each analysis (of ${total})`,
-        height: narrow ? 54 : 60,
+        height: compact ? 72 : (narrow ? 54 : 60),
         domain: [0, total],
         ticks: [0, total],
         tickLabel: (tick) => String(tick),
@@ -391,12 +424,34 @@ function draw(width) {
     };
 
     const inner = width - (narrow ? 50 : 66);
+    const metered = total > 0 && view.analyses.length > 0;
+    if (compact) {
+        // A phone: the meters alone, and the pointer steps from one analysis to the next.
+        if (!metered) {
+            box.replaceChildren();
+            if (readout) readout.textContent = '';
+            return;
+        }
+        drawStack({
+            box,
+            width,
+            times: view.analyses.map((analysis) => analysis.t),
+            xDomain: [view.startMs, view.validMs],
+            panels: [meter],
+            ticks: synopticTicks(view.startMs, view.validMs, inner),
+            className: 'tropopause-svg',
+            ariaLabel: 'For each six-hourly analysis of the last 72 hours, how many of the measured ingredients of a tropopause fold were present over Vernal',
+            onPoint: (index) => { if (readout) readout.textContent = index === null ? IDLE_COMPACT : analysisSentence(view, index); },
+        });
+        if (readout) readout.textContent = IDLE_COMPACT;
+        return;
+    }
     drawStack({
         box,
         width,
         times: view.slots,
         xDomain: [view.startMs, view.validMs],
-        panels: total > 0 && view.analyses.length > 0 ? [hexes, meter] : [hexes],
+        panels: metered ? [hexes, meter] : [hexes],
         ticks: synopticTicks(view.startMs, view.validMs, inner),
         className: 'tropopause-svg',
         ariaLabel: 'Where the tropopause was over Vernal in the last 72 hours, as hexes shaded by probability, '

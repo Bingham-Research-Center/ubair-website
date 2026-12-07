@@ -49,6 +49,10 @@ Experimental, and labelled so. Four times a day the ADS-B hub works out where th
 is from the heights of pressure surfaces that airliners report, and draws three days of it
 as a figure of hexes. This part of the page draws the same hexes from the numbers.
 
+- **On a phone the hexes are not drawn** (John, 7 Dec 2026): each would be under five pixels
+  wide. A phone gets the lamps and the meters, with words written for them, and pointing at a
+  meter names the ingredients that analysis counted. A tablet or a desktop gets everything
+  below. The line is the chart's own width, 480 px (`HEXES_FROM_PX`), not the window's.
 - **A hex is an hour and a half wide and 500 m deep.** The darker it is, the more likely the
   tropopause was at that height then. A probability under 2 in 100 is left unshaded.
 - **Grey is no data,** never zero: too few aircraft, or a height they did not reach.
@@ -86,7 +90,7 @@ in headless Chromium.
 |---|---|---|
 | A chart library | Plotly from a CDN: 1.09 MB compressed, on every visit | none |
 | The page's own scripts | `aviation.js`, 18.9 kB | `aviation.js` 25.1 kB (8.5 kB compressed); `tropopause.js` 22.9 kB (7.8 kB); with `chartStack.js`, `svgKit.js`, `mountainTime.js` and `weatherViews.js`, which the weather page already uses, 66.8 kB (23.4 kB compressed) |
-| What is drawn | a Plotly chart, and a table of up to 25 rows | the wind chart is about 21 SVG elements on Public and about 37 with its second panel; the hex chart is about 48 |
+| What is drawn | a Plotly chart, and a table of up to 25 rows | the wind chart is about 21 SVG elements on Public and about 37 with its second panel; the hex chart is about 48, and on a phone, where only the meters are drawn, about 14 |
 | Requests for data, Public and Industry | four (two `latest` lookups, the run, the observations) | the same four: about 6.7 kB on the wire |
 | Requests for data, Forecasters | not there | two more: a `latest` lookup (0.4 kB) and the analysis (6.4 kB, 2.0 kB on the wire) |
 | Work on the server | none beyond serving files | none beyond serving files: there is no new route |
@@ -118,7 +122,7 @@ All in `public/css/theme/tokens.css`; no script holds a colour (`aviationPage.te
 | What | Where |
 |---|---|
 | Runway arithmetic, the steps, the sentence, the wind chart | `public/js/aviation.js`: `windComponents`, `summariseRunway`, `crosswindSteps`, `stepSentence`, `stepTicks`, `gustRuns` (pure, tested) and the drawing |
-| The tropopause: reading the file, shades, the sentence, the hex chart, the lamps | `public/js/tropopause.js`: `tropopauseView`, `tropopauseNotice`, `shadeOf`, `likeliestAt`, `slotSentence`, `synopticTicks`, `hexPath` (pure, tested) and the drawing |
+| The tropopause: reading the file, shades, the sentences, the hex chart, the lamps | `public/js/tropopause.js`: `tropopauseView`, `tropopauseNotice`, `shadeOf`, `likeliestAt`, `slotSentence`, `analysisSentence`, `synopticTicks`, `hexPath` (pure, tested) and the drawing |
 | Panels on one time axis with one pointer | `public/js/chartStack.js`, `public/js/svgKit.js` (the weather page's) |
 | The three views | `public/js/weatherViews.js`, with the weather page's ids (`weather-view-tabs`, `weather-view-panel`) |
 | Styles | `public/css/aviation.css` (tokens only), with `weather-charts.css` and `weather-views.css` |
@@ -143,6 +147,10 @@ npm test -- --runInBand aviation tropopause aviationPage
   script compares the count with a number, and if any sentence it can write grades a fold.
 - **A hex's shade is the chance the tropopause is there. It is not the chance of a fold.**
   Do not let a heading or a key say otherwise.
+- **Two layouts, one section.** `tropopause.js` sets `data-layout` on the section (`compact`
+  on a phone, `full` otherwise) each time it draws, and the stylesheet shows the words marked
+  `trop-full-only` or `trop-compact-only` to match. Words that speak of hexes belong to the
+  full layout: `aviationPage.test.js` fails if the phone's words mention one.
 - **`data-views` and `hidden` on one element do not mix.** The Forecasters wrapper carries
   `data-views`; the section inside it is shown by `tropopause.js`. `aviationPage.test.js`
   holds the two apart.

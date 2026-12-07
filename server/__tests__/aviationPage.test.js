@@ -54,6 +54,19 @@ describe('aviation page', () => {
         expect(html.slice(html.indexOf('<body'))).not.toMatch(/<img|\.png/);
     });
 
+    test('has words for a phone, where the hexes are not drawn, and for a wider screen', () => {
+        const html = read('views/aviation.html');
+        // Each layout has its own lede and note, and the hexes' key belongs to the wide one.
+        expect(html.match(/class="chart-lede trop-full-only"/g)).toHaveLength(1);
+        expect(html.match(/class="chart-lede trop-compact-only"/g)).toHaveLength(1);
+        expect(html).toMatch(/<ul class="chart-legend trop-full-only" id="tropopause-legend">/);
+        const compact = [...html.matchAll(/<p class="[^"]*trop-compact-only"[^>]*>([^<]*)</g)].map((match) => match[1]).join(' ');
+        expect(compact).not.toMatch(/\bhex/i);
+        const css = read('public/css/aviation.css');
+        expect(css).toMatch(/#tropopause\[data-layout="compact"\] \.trop-full-only/);
+        expect(css).toMatch(/#tropopause:not\(\[data-layout="compact"\]\) \.trop-compact-only/);
+    });
+
     test('grades no fold in words: the count and the lamps are all it says', () => {
         const page = read('views/aviation.html') + read('public/js/tropopause.js').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(page).not.toMatch(/fold potential|potential (is |was )?(none|low|moderate|high)|likelihood of a fold|chance of a fold/i);

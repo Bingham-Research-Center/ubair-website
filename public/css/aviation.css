@@ -101,6 +101,17 @@ body[data-page-type="aviation"] .tropopause-chart {
     min-height: 26rem;
 }
 
+/* On a phone the hexes are not drawn, only the meters: tropopause.js says which in data-layout,
+   by the chart's own width, and the words for the other layout are put away. */
+body[data-page-type="aviation"] #tropopause[data-layout="compact"] .tropopause-chart {
+    min-height: 7rem;
+}
+
+body[data-page-type="aviation"] #tropopause[data-layout="compact"] .trop-full-only,
+body[data-page-type="aviation"] #tropopause:not([data-layout="compact"]) .trop-compact-only {
+    display: none;
+}
+
 body[data-page-type="aviation"] .chart-lede {
     font-size: 0.95rem;
 }

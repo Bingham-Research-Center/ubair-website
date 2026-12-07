@@ -18,6 +18,9 @@ import {
     nearestWithin,
     countLabel,
     slotSentence,
+    slotLabel,
+    HEXES_FROM_PX,
+    analysisSentence,
     synopticTicks,
 } from '../tropopause.js';
 
@@ -187,6 +190,10 @@ describe('what is drawn and said', () => {
         const index = view.slots.indexOf(VALID - 39 * HOUR);
         const sentence = slotSentence(view, index);
         expect(sentence).toMatch(/^Sat 8 PM \(03Z\): tropopause most likely near 8\.5 km \(FL280\), \d+% in that hex; GFS 8\.0 km; fold ingredients 2 of 6\.$/);
+        // The hexes' times are 45 minutes apart: one off the hour says so in both clocks.
+        expect(slotLabel(VALID - 39 * HOUR)).toBe('Sat 8 PM (03Z)');
+        expect(slotLabel(VALID - 1.5 * HOUR)).toBe('Mon 9:30 AM (1630Z)');
+        expect(slotSentence(view, view.slots.length - 1)).toMatch(/^Mon 9:30 AM \(1630Z\): /);
         expect(countLabel({ on: 3, unknown: 1 }, 6)).toBe('3 of 6 (1 not measured)');
         expect(countLabel({ on: 0, unknown: 0 }, 6)).toBe('0 of 6');
         // A count, never a grade or a chance of a fold, whatever the slot.
@@ -199,6 +206,24 @@ describe('what is drawn and said', () => {
         expect(slotSentence(faint, index)).toContain('no height stands out');
     });
 
+    // On a phone the hexes are not drawn (John, 7 Dec 2026): the meters are the chart, and the
+    // pointer names what each one counts.
+    it('reads one analysis in words on a phone: the count, and which ingredients it counts', () => {
+        // A phone's chart is about 340 px wide and a tablet's over 500: only the phone loses the hexes.
+        expect(HEXES_FROM_PX).toBe(480);
+        const last = view.analyses.length - 1;
+        expect(analysisSentence(view, last)).toBe(
+            'Mon 11 AM (18Z): 2 of 6 fold ingredients present: wind changing with height through the jet; stable layers in climbs and descents.');
+        const sixtyBefore = view.analyses.findIndex((analysis) => analysis.t === VALID - 60 * HOUR);
+        expect(analysisSentence(view, sixtyBefore)).toBe(
+            'Fri 11 PM (06Z): 3 of 6 (1 not measured) fold ingredients present: strong jet at 250 hPa; '
+            + 'wind changing with height through the jet; tropopause low, falling or broken.');
+        expect(analysisSentence(view, 0)).toBe('Fri 11 AM (18Z): 0 of 6 fold ingredients present.');
+        for (let i = 0; i <= last; i += 1) {
+            expect(analysisSentence(view, i)).not.toMatch(/potential|likelihood|chance|risk|moderate|fold (is|was) (likely|possible)/i);
+        }
+    });
+
     it('labels the axis at 00Z and 12Z, or at midnights alone on a phone', () => {
         const wide = synopticTicks(view.startMs, view.validMs, 900);
         expect(wide.map((tick) => tick.text)).toEqual(['Sat 00Z', '12Z', 'Sun 00Z', '12Z', 'Mon 00Z', '12Z']);
@@ -208,11 +233,11 @@ describe('what is drawn and said', () => {
 
     it('says which analysis it is, how old, and from how many aircraft', () => {
         expect(tropopauseStamp(view, VALID + 2 * HOUR)).toBe(
-            'Analysis for Mon 11 AM (18Z), 2 hours ago. Its newest hexes are from 511 aircraft in 3 hours. '
+            'Analysis for Mon 11 AM (18Z), 2 hours ago. Its newest 3 hours hold 511 aircraft. '
             + 'Tropopause then: 10.5 km (10.0 to 10.8), FL340.');
         expect(tropopauseStamp(view, VALID + 0.4 * HOUR)).toContain('under an hour ago');
         const noHeight = { ...view, newest: { ...view.newest, medianM: null } };
-        expect(tropopauseStamp(noHeight, VALID + HOUR)).toBe('Analysis for Mon 11 AM (18Z), 1 hour ago. Its newest hexes are from 511 aircraft in 3 hours.');
+        expect(tropopauseStamp(noHeight, VALID + HOUR)).toBe('Analysis for Mon 11 AM (18Z), 1 hour ago. Its newest 3 hours hold 511 aircraft.');
     });
 });
 
