@@ -1,10 +1,18 @@
 // Aviation page: runway winds at KVEL (Vernal Regional), runway 17/35.
 //
-// One question, three views of it: how hard does the wind blow across the runway?
+// One question: how hard does the wind blow across the runway?
 //   - Now: the latest KVEL observation from the Synoptic feed. The feed is raw SI (m/s) and
 //     api.js deliberately does not convert it, so this page converts at display time.
-//   - A chart and a table of the HRRR sub-hourly forecast that brc-tools pushes hourly as
+//   - A line chart of the HRRR sub-hourly forecast that brc-tools pushes hourly as
 //     forecast_hrrr_kvel_crosswind_YYYYMMDD_HHMMZ.json (docs/WEBSITE-BRCTOOLS-CONTRACT.md §5c).
+//
+// The page has the weather page's three views (weatherViews.js). Public sees the crosswind
+// alone; Industry and Forecasters add the wind itself, with its gusts and direction, and read
+// the axis in Zulu. Forecasters also get the tropopause over Vernal (tropopause.js).
+//
+// The chart is hand-built SVG through chartStack.js, as on the weather page: no chart library,
+// no zoom, and a pointer that reads one step in words. There is no table (John, 7 Dec 2026):
+// the line under the chart says everything a row of it did.
 //
 // Steps already in the past are hidden: a run reaches the site a few hours after its init time,
 // so a large part of its 6 h window is history by the time anyone reads it.
@@ -15,7 +23,11 @@
 // the producer's conventions, and the tests check that they reproduce its series.
 
 import { getLatestFilename } from './api.js';
+import { drawStack, NARROW_PX, stackLayout } from './chartStack.js';
 import { getCardinalDirection } from './mapUtils.js';
+import { mountainClock } from './mountainTime.js';
+import { drawAtWidth, svg } from './svgKit.js';
+import { currentView } from './weatherViews.js';
 
 export const STATION_ID = 'KVEL';
 export const CROSSWIND_PREFIX = 'forecast_hrrr_kvel_crosswind_';
@@ -205,23 +217,105 @@ function ageSuffix(iso, nowMs) {
     return minutes < 90 ? ` (${minutes} min ago)` : ` (${Math.round(minutes / 60)} h ago)`;
 }
 
-function crossText(summary) {
-    if (!summary) return '—';
-    const kt = fmtKt(summary.cross);
-    return summary.crossFrom ? `${kt} from ${summary.crossFrom}` : kt;
+const COMPASS_WORDS = {
+    N: 'north', NNE: 'north-north-east', NE: 'north-east', ENE: 'east-north-east',
+    E: 'east', ESE: 'east-south-east', SE: 'south-east', SSE: 'south-south-east',
+    S: 'south', SSW: 'south-south-west', SW: 'south-west', WSW: 'west-south-west',
+    W: 'west', WNW: 'west-north-west', NW: 'north-west', NNW: 'north-north-west',
+};
+
+/**
+ * The forecast as the chart draws it, for one physical runway (`ends`): one entry per step
+ * that is not yet past, `{ t, iso, speed, gust, dir, cross, crossFrom, gustCross, favoured, head }`.
+ * `gust` and `gustCross` are null unless the gust is stronger than the sustained wind, so a
+ * gust line is drawn only where there is a gust to speak of.
+ */
+export function crosswindSteps(payload, ends, nowMs) {
+    const series = payload?.series || {};
+    return upcomingIndices(payload?.valid_times, nowMs).map((i) => {
+        const speed = series.wind_speed_kt?.[i];
+        const gust = series.gust_kt?.[i];
+        const summary = summariseRunway(ends, forecastComponents(payload, ends, i), speed, gust);
+        const gusting = Number.isFinite(gust) && Number.isFinite(speed) && Math.round(gust) > Math.round(speed);
+        return {
+            t: Date.parse(payload.valid_times[i]),
+            iso: payload.valid_times[i],
+            speed: Number.isFinite(speed) ? speed : null,
+            gust: gusting ? gust : null,
+            dir: Number.isFinite(series.wind_dir_deg?.[i]) ? series.wind_dir_deg[i] : null,
+            cross: summary?.cross ?? null,
+            crossFrom: summary?.crossFrom ?? null,
+            gustCross: summary && Number.isFinite(summary.gustCross) && Math.round(summary.gustCross) > Math.round(summary.cross) ? summary.gustCross : null,
+            favoured: summary?.favoured ?? null,
+            head: summary?.head ?? null,
+        };
+    });
 }
 
-/** The gust crosswind, or a dash when it would read the same as the sustained one. */
-function gustText(summary) {
-    if (!summary || !Number.isFinite(summary.gustCross)) return '—';
-    return Math.round(summary.gustCross) > Math.round(summary.cross) ? fmtKt(summary.gustCross) : '—';
+/**
+ * One step in words, for the line under the chart. The Public view gets the crosswind alone;
+ * `full` adds the wind and the headwind, which is everything a row of the old table held.
+ */
+export function stepSentence(step, { full = false } = {}) {
+    const when = `${localLabel(step.iso)} (${zuluLabel(step.iso)})`;
+    if (step.cross === null) return `${when}: the run has no wind for this step.`;
+    const parts = [];
+    if (full) {
+        const gust = step.gust !== null ? `, gusting ${Math.round(step.gust)}` : '';
+        parts.push(`wind ${windLabel(step.dir, step.speed)}${gust}`);
+    }
+    const from = step.crossFrom ? ` from the ${COMPASS_WORDS[step.crossFrom] ?? step.crossFrom}` : '';
+    const inGusts = step.gustCross !== null ? `, ${fmtKt(step.gustCross)} kt in gusts` : '';
+    parts.push(`crosswind ${fmtKt(step.cross)} kt${from}${inGusts}`);
+    if (full) {
+        if (step.favoured === null) parts.push('no headwind to speak of on either end');
+        else parts.push(`${step.head < 0 ? 'tailwind' : 'headwind'} ${fmtKt(Math.abs(step.head))} kt on Rwy ${runwayNumber(step.favoured)}`);
+    }
+    return `${when}: ${parts.join('; ')}.`;
 }
 
-function headText(summary) {
-    if (!summary) return '—';
-    if (summary.favoured === null) return 'Either end';
-    const tail = summary.head < 0 ? ' tail' : '';
-    return `Rwy ${runwayNumber(summary.favoured)}, ${fmtKt(Math.abs(summary.head))} kt${tail}`;
+/**
+ * Labels for the time axis at whole hours, thinned so they do not touch: `[{ t, text, anchor }]`.
+ * Mountain time for the Public view ("8 PM"), Zulu for the others ("03Z").
+ */
+export function stepTicks(times, innerWidth, { zulu = false } = {}) {
+    const hours = times.filter((t) => t % 3600000 === 0);
+    if (hours.length === 0 || !(innerWidth > 0)) return [];
+    const span = Math.max(1, times.at(-1) - times[0]);
+    const perHourPx = (innerWidth * 3600000) / span;
+    const every = [1, 2, 3, 6].find((n) => perHourPx * n >= (zulu ? 40 : 56)) ?? 6;
+    return hours.filter((_, i) => i % every === 0).map((t) => ({
+        t,
+        text: zulu ? `${String(new Date(t).getUTCHours()).padStart(2, '0')}Z` : mountainClock(t),
+        anchor: t === times[0] ? 'start' : (t === times.at(-1) ? 'end' : 'middle'),
+    }));
+}
+
+/**
+ * The stretches of a gust line: `[[{ t, value }, ...], ...]`. A gust is drawn from the
+ * sustained line of the step before it, up to the gust and back down to the step after, so
+ * one gusty step still shows; where there is no gust nothing is drawn over the sustained line.
+ */
+export function gustRuns(steps, key, gustKey) {
+    const gusty = (i) => i >= 0 && i < steps.length && steps[i][gustKey] !== null && steps[i][key] !== null;
+    const runs = [];
+    let run = [];
+    steps.forEach((step, i) => {
+        if (step[key] !== null && (gusty(i) || gusty(i - 1) || gusty(i + 1))) {
+            run.push({ t: step.t, value: step[gustKey] ?? step[key] });
+        } else if (run.length) {
+            runs.push(run);
+            run = [];
+        }
+    });
+    if (run.length) runs.push(run);
+    return runs.filter((stretch) => stretch.length >= 2);
+}
+
+/** A round top for an axis of knots that starts at zero: at least 10, in steps of 10. */
+export function knotsTop(values) {
+    const most = Math.max(0, ...values.filter(Number.isFinite));
+    return Math.max(10, Math.ceil(most / 10) * 10);
 }
 
 // ---- DOM ----------------------------------------------------------------------------------
@@ -263,134 +357,146 @@ function renderNow(wind, headings, nowMs) {
     }
 }
 
-function renderTable(payload, pairs, steps) {
-    const table = document.getElementById('crosswindTable');
-    if (!table) return;
-    const series = payload.series || {};
+// ---- the chart ----------------------------------------------------------------------------
 
-    const thead = el('thead');
-    const groupRow = el('tr');
-    const th = (text, attrs = {}) => {
-        const cell = el('th', '', text);
-        Object.entries(attrs).forEach(([k, v]) => cell.setAttribute(k, v));
-        return cell;
-    };
-    const corner = el('td');
-    corner.setAttribute('colspan', '2');
-    groupRow.append(corner);
-    pairs.forEach((pair) => groupRow.append(th(`Rwy ${pair.label}`, { colspan: 3, scope: 'colgroup' })));
-    const labelRow = el('tr');
-    labelRow.append(th('Time', { scope: 'col' }), th('Wind', { scope: 'col' }));
-    pairs.forEach(() => labelRow.append(
-        th('Crosswind, kt', { scope: 'col' }), th('In gusts', { scope: 'col' }), th('Headwind on', { scope: 'col' }),
-    ));
-    thead.append(groupRow, labelRow);
+const IDLE = 'Point at the chart, or tap it, for one step.';
 
-    const tbody = el('tbody');
-    for (const i of steps) {
-        const iso = payload.valid_times[i];
-        const speed = series.wind_speed_kt?.[i];
-        const gust = series.gust_kt?.[i];
-        const tr = el('tr');
+let state = null;   // { payload, wind, nowMs }
+let redraw = null;
 
-        const time = el('td');
-        time.append(el('span', 'time-zulu', zuluLabel(iso)), el('span', 'time-local', localLabel(iso)));
-        const wind = el('td', '', windLabel(series.wind_dir_deg?.[i], speed));
-        if (Number.isFinite(gust) && Math.round(gust) > Math.round(speed)) {
-            wind.append(el('span', 'wind-gust', `gust ${Math.round(gust)}`));
+const points = (list, x, y, key) => list.map((step) => `${x(step.t).toFixed(1)},${y(step[key]).toFixed(1)}`).join(' ');
+
+/** The stretches of consecutive steps that have a number for `key`: a gap stays a gap. */
+function stretches(steps, key) {
+    const out = [];
+    let run = [];
+    for (const step of steps) {
+        if (step[key] !== null) {
+            run.push(step);
+        } else if (run.length) {
+            out.push(run);
+            run = [];
         }
-        tr.append(time, wind);
-
-        for (const pair of pairs) {
-            const summary = summariseRunway(pair.ends, forecastComponents(payload, pair.ends, i), speed, gust);
-            tr.append(
-                el('td', '', crossText(summary)),
-                el('td', '', gustText(summary)),
-                el('td', '', headText(summary)),
-            );
-        }
-        tbody.append(tr);
     }
-    table.replaceChildren(thead, tbody);
+    if (run.length) out.push(run);
+    return out;
 }
 
-function token(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// A line over a faint fill, and a dashed line wherever there is a gust above it.
+function linePanel({ title, height, steps, key, gustKey, top, observed = null }) {
+    return {
+        title,
+        height,
+        domain: [0, top],
+        ticks: [0, top / 2, top],
+        tickLabel: (tick) => String(tick),
+        draw({ group, x, y }) {
+            for (const run of stretches(steps, key)) {
+                if (run.length < 2) continue;
+                const line = points(run, x, y, key);
+                group.append(
+                    svg('polygon', { class: 'town-chart-area', points: `${x(run[0].t).toFixed(1)},${y(0)} ${line} ${x(run.at(-1).t).toFixed(1)},${y(0)}` }),
+                    svg('polyline', { class: 'town-chart-line', points: line }),
+                );
+            }
+            for (const run of gustRuns(steps, key, gustKey)) {
+                group.append(svg('polyline', { class: 'aviation-gust-line', points: points(run, x, y, 'value') }));
+            }
+            if (observed) group.append(svg('circle', { class: 'town-chart-dot', cx: x(observed.t), cy: y(Math.min(observed.value, top)), r: 4 }));
+        },
+    };
 }
 
-// Plotly has no time zones; hand it UTC wall-clock strings and label the axis UTC.
-const plotlyUtc = (iso) => new Date(iso).toISOString().slice(0, 16).replace('T', ' ');
-
-function renderChart(payload, pairs, steps, wind, nowMs) {
-    const chart = document.getElementById('crosswindChart');
-    if (!chart) return;
-    if (typeof window.Plotly === 'undefined' || steps.length === 0) {
-        chart.hidden = true;
+function draw(width) {
+    const box = document.getElementById('crosswindChart');
+    const readout = document.getElementById('crosswindReadout');
+    const legend = document.getElementById('crosswindLegend');
+    if (!box || !state) return;
+    const { payload, wind, nowMs } = state;
+    const pairs = runwayPairs(payload.runway_headings_deg);
+    const full = currentView() !== 'public';
+    const perPair = pairs.map((pair) => ({ pair, steps: crosswindSteps(payload, pair.ends, nowMs) }));
+    const steps = perPair[0]?.steps ?? [];
+    if (steps.length < 2) {
+        box.replaceChildren();
+        if (readout) readout.textContent = '';
+        if (legend) legend.hidden = true;
         return;
     }
-    const series = payload.series || {};
-    const x = steps.map((i) => plotlyUtc(payload.valid_times[i]));
-    const accent = token('--color-accent');
-    const soft = token('--color-brand-soft');
-    const text = token('--color-text');
-    const muted = token('--color-text-muted');
-    const grid = token('--color-border');
-    const font = token('--font-sans');
 
-    const traces = [];
-    for (const pair of pairs) {
-        const rows = steps.map((i) => summariseRunway(
-            pair.ends, forecastComponents(payload, pair.ends, i), series.wind_speed_kt?.[i], series.gust_kt?.[i],
-        ));
-        const name = pairs.length > 1 ? ` (Rwy ${pair.label})` : '';
-        traces.push({
-            x, y: rows.map((r) => r?.cross ?? null), name: `Crosswind${name}`,
-            mode: 'lines', line: { color: accent, width: 3 },
-            hovertemplate: '%{y:.0f} kt<extra>Crosswind</extra>',
-        });
-        traces.push({
-            x, y: rows.map((r) => r?.gustCross ?? null), name: `In gusts${name}`,
-            mode: 'lines', line: { color: soft, width: 2, dash: 'dot' }, connectgaps: false,
-            hovertemplate: '%{y:.0f} kt<extra>In gusts</extra>',
-        });
+    const narrow = width < NARROW_PX;
+    const times = steps.map((step) => step.t);
+    const frame = stackLayout(width, []);
+    // A recent observation sits just left of the first step, on the first runway's panel.
+    let observed = null;
+    if (wind?.time && nowMs - Date.parse(wind.time) <= OBS_ON_CHART_MS && Date.parse(wind.time) < times[0]) {
+        const summary = summariseRunway(pairs[0].ends, windComponents(wind.speedKt, wind.dirDeg, pairs[0].ends[0]), wind.speedKt);
+        if (summary) observed = { t: Date.parse(wind.time), value: summary.cross };
     }
 
-    if (wind?.time && pairs.length && nowMs - Date.parse(wind.time) <= OBS_ON_CHART_MS) {
-        const observed = summariseRunway(pairs[0].ends, windComponents(wind.speedKt, wind.dirDeg, pairs[0].ends[0]), wind.speedKt);
-        if (observed) {
-            traces.push({
-                x: [plotlyUtc(wind.time)], y: [observed.cross], name: 'Observed',
-                mode: 'markers', marker: { color: text, size: 9, symbol: 'diamond' }, cliponaxis: false,
-                hovertemplate: '%{y:.0f} kt<extra>Observed</extra>',
-            });
+    const panels = perPair.map(({ pair, steps: pairSteps }, i) => linePanel({
+        title: `Crosswind on Rwy ${pair.label} (kt)`,
+        height: narrow ? 150 : 180,
+        steps: pairSteps,
+        key: 'cross',
+        gustKey: 'gustCross',
+        top: knotsTop([...pairSteps.flatMap((step) => [step.cross, step.gustCross]), i === 0 ? observed?.value : null]),
+        observed: i === 0 ? observed : null,
+    }));
+
+    if (full) {
+        // The wind itself, with an arrow at each labelled hour pointing the way the air is moving.
+        const top = knotsTop(steps.flatMap((step) => [step.speed, step.gust]));
+        const windPanel = linePanel({ title: 'Wind and gusts (kt)', height: narrow ? 96 : 108, steps, key: 'speed', gustKey: 'gust', top });
+        const lines = windPanel.draw;
+        const arrowAt = new Set(stepTicks(times, frame.right - frame.left, { zulu: true }).map((tick) => tick.t));
+        windPanel.domain = [-top * 0.45, top];
+        windPanel.draw = (area) => {
+            lines(area);
+            const row = (area.y(0) + area.bottom) / 2;
+            for (const step of steps) {
+                if (!arrowAt.has(step.t) || step.dir === null || step.speed === null || Math.round(step.speed) === 0) continue;
+                area.group.append(svg('path', {
+                    class: 'town-chart-arrow', d: 'M0,6 L0,-6 M-3.5,-2 L0,-6 L3.5,-2',
+                    transform: `translate(${area.x(step.t).toFixed(1)},${row.toFixed(1)}) rotate(${(step.dir + 180) % 360})`,
+                }));
+            }
+        };
+        panels.push(windPanel);
+    }
+
+    const first = observed ? observed.t : times[0];
+    drawStack({
+        box,
+        width,
+        times,
+        xDomain: [first, times.at(-1)],
+        panels,
+        ticks: stepTicks(times, (frame.right - frame.left) * ((times.at(-1) - times[0]) / (times.at(-1) - first)), { zulu: full }),
+        className: 'aviation-svg',
+        ariaLabel: `Forecast crosswind on runway ${pairs.map((pair) => pair.label).join(' and ')} at Vernal in knots, sustained and in gusts, `
+            + `over the next ${Math.round((times.at(-1) - times[0]) / 3600000)} hours${full ? ', with the wind speed, gusts and direction' : ''}`,
+        onPoint: (index) => { if (readout) readout.textContent = index === null ? IDLE : stepSentence(steps[index], { full }); },
+    });
+    if (readout) readout.textContent = IDLE;
+    if (legend) {
+        legend.hidden = false;
+        const show = { gust: steps.some((step) => step.gustCross !== null || (full && step.gust !== null)), observed: observed !== null, arrow: full };
+        for (const key of legend.querySelectorAll('[data-series]')) {
+            if (key.dataset.series in show) key.hidden = !show[key.dataset.series];
         }
     }
-
-    const layout = {
-        autosize: true,
-        margin: { l: 48, r: 16, t: 32, b: 40 },
-        paper_bgcolor: 'transparent',
-        plot_bgcolor: 'transparent',
-        font: { family: font, color: muted, size: 13 },
-        xaxis: { gridcolor: grid, tickformat: '%H%MZ' },
-        yaxis: { title: { text: 'kt' }, gridcolor: grid, rangemode: 'tozero', zeroline: false },
-        legend: { orientation: 'h', x: 0, y: 1, yanchor: 'bottom' },
-        hovermode: 'x unified',
-    };
-    chart.hidden = false;
-    window.Plotly.react(chart, traces, layout, { displayModeBar: false, responsive: true });
 }
 
 function renderForecast(payload, wind, nowMs) {
     const stamp = document.getElementById('forecastStamp');
-    const table = document.getElementById('crosswindTable');
+    const box = document.getElementById('crosswindChart');
     if (!payload) {
+        state = null;
         if (stamp) stamp.textContent = 'The latest HRRR runway-wind forecast is not available right now.';
-        if (table) table.replaceChildren();
-        renderChart({ series: {}, valid_times: [] }, [], [], null, nowMs);
+        if (box) box.replaceChildren();
         return;
     }
-    const pairs = runwayPairs(payload.runway_headings_deg);
     const steps = upcomingIndices(payload.valid_times, nowMs);
     const model = (payload.product === 'aviation_crosswind' && MODEL_NAMES[payload.model]) || 'HRRR';
     const issued = payload.generated_at
@@ -398,12 +504,14 @@ function renderForecast(payload, wind, nowMs) {
         : '';
 
     if (stamp) {
-        stamp.textContent = steps.length
-            ? `${model} run ${zuluLabel(payload.init_time)}${issued}. Showing ${steps.length} steps from now on.`
+        stamp.textContent = steps.length >= 2
+            ? `${model} run ${zuluLabel(payload.init_time)}${issued}. The ${steps.length} steps from now on, 15 minutes apart.`
             : `${model} run ${zuluLabel(payload.init_time)}${issued} has no steps left in the future. The forecast comes back when the next run lands.`;
     }
-    renderTable(payload, pairs, steps);
-    renderChart(payload, pairs, steps, wind, nowMs);
+    state = { payload, wind, nowMs };
+    if (!box) return;
+    if (redraw) redraw();
+    else redraw = drawAtWidth(box, draw);
 }
 
 async function fetchJson(url) {
@@ -437,6 +545,8 @@ async function initAviation() {
     const nowMs = Date.now();
     renderNow(wind, payload?.runway_headings_deg || KVEL_RUNWAY_HEADINGS, nowMs);
     renderForecast(payload, wind, nowMs);
+    // The chart's panels and its clock depend on the view: draw it again when the view changes.
+    document.addEventListener('weatherview', () => { if (redraw) redraw(); });
 }
 
 if (typeof document !== 'undefined' && document.querySelector('body[data-page-type="aviation"]')) {

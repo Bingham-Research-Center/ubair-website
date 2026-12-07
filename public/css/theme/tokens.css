@@ -110,6 +110,10 @@
     --ember-rust: #51231b;
     --ember-spark: #f2b3a3;
 
+    /* The fold lamps on /aviation: an orange that stays apart from the blue hexes under it for
+       colour-blind readers, the pair the snow and mix colours already make. */
+    --lamp-orange: #eb6834;
+
     /* 2. Semantic */
 
     --color-bg: var(--grey-100);
@@ -222,6 +226,20 @@
     --scale-cloud-3: var(--grey-400);
     --scale-cloud-4: var(--grey-600);
     --scale-cloud-5: var(--grey-700);
+
+    /* The tropopause chart on /aviation (public/js/tropopause.js). A hex's shade is the
+       probability that the tropopause is in it, in the cold scale's five steps; a hex with no
+       data is grey, which is not on that scale. The model's lines and a lit lamp are two hues
+       that stay apart from the blue and from each other. They mean something, so they do not
+       follow a page palette. */
+    --tropopause-1: var(--scale-cold-1);
+    --tropopause-2: var(--scale-cold-2);
+    --tropopause-3: var(--scale-cold-3);
+    --tropopause-4: var(--scale-cold-4);
+    --tropopause-5: var(--scale-cold-5);
+    --tropopause-nodata: var(--grey-200);
+    --tropopause-model: var(--red-600);
+    --fold-lamp: var(--lamp-orange);
 
     /* Kinds of precipitation, where they are told apart by colour as well as by a word and
        an icon. Checked as a set for colour-blind readers: snow blue, rain green, a mix orange. */

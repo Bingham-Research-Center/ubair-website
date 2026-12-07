@@ -64,61 +64,237 @@ body[data-page-type="aviation"] .now-value {
     font-variant-numeric: tabular-nums;
 }
 
-/* Forecast: chart, then table */
+/* Forecast: one chart, drawn as SVG by aviation.js in the weather page's style
+   (weather-charts.css has the gridlines, ticks, line, fill, arrows and pointer). */
 
-body[data-page-type="aviation"] .crosswind-chart {
-    height: 280px;
-    margin-bottom: 1rem;
+body[data-page-type="aviation"] .aviation-chart svg {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
 }
 
-body[data-page-type="aviation"] .crosswind-chart[hidden] {
+/* Holds its height while the run loads, so what is below does not jump. */
+body[data-page-type="aviation"] .crosswind-chart {
+    min-height: 14rem;
+}
+
+/* The crosswind or the wind in the gust: the forecast's colour, dashed, above its line. */
+body[data-page-type="aviation"] .aviation-gust-line {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 2 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+body[data-page-type="aviation"] .aviation-key-gust {
+    width: 1.5rem;
+    height: 0;
+    border-top: 2px dotted var(--color-accent);
+}
+
+/* Aloft: the tropopause hexes and the fold lamps (tropopause.js). Every colour that means
+   something here is a --tropopause-* or --fold-lamp token. */
+
+body[data-page-type="aviation"] .tropopause-chart {
+    min-height: 26rem;
+}
+
+body[data-page-type="aviation"] .chart-lede {
+    font-size: 0.95rem;
+}
+
+/* A faint outline for every hex that has data, so an unshaded one still reads as a hex. */
+body[data-page-type="aviation"] .trop-hex-lattice {
+    fill: none;
+    stroke: var(--color-border);
+    stroke-width: 0.5;
+}
+
+body[data-page-type="aviation"] .trop-hex-none {
+    fill: var(--tropopause-nodata);
+    stroke: var(--color-surface);
+    stroke-width: 1;
+}
+
+body[data-page-type="aviation"] .trop-hex {
+    stroke: var(--color-surface);
+    stroke-width: 0.75;
+}
+
+body[data-page-type="aviation"] .trop-hex-1 { fill: var(--tropopause-1); }
+body[data-page-type="aviation"] .trop-hex-2 { fill: var(--tropopause-2); }
+body[data-page-type="aviation"] .trop-hex-3 { fill: var(--tropopause-3); }
+body[data-page-type="aviation"] .trop-hex-4 { fill: var(--tropopause-4); }
+body[data-page-type="aviation"] .trop-hex-5 { fill: var(--tropopause-5); }
+
+/* A kink with no stratosphere above it: ink, dashed, and never filled. It is not the tropopause. */
+body[data-page-type="aviation"] .trop-hex-break {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 2;
+}
+
+/* The hexes the producer lights when enough ingredients are present. */
+body[data-page-type="aviation"] .trop-hex-lit {
+    fill: none;
+    stroke: var(--fold-lamp);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+}
+
+/* GFS: a model's lines over the aircraft's hexes, with a halo so they read on any shade. */
+body[data-page-type="aviation"] .trop-gfs {
+    fill: none;
+    stroke: var(--tropopause-model);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    paint-order: stroke;
+}
+
+body[data-page-type="aviation"] .trop-gfs-pv2 {
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+}
+
+/* One meter for each analysis: a segment for each ingredient, lit from the bottom. */
+body[data-page-type="aviation"] .fold-segment {
+    fill: var(--color-neutral-faint);
+}
+
+body[data-page-type="aviation"] .fold-segment-on {
+    fill: var(--fold-lamp);
+}
+
+/* The lamps for the newest analysis: a count, then one lamp for each ingredient. */
+body[data-page-type="aviation"] .fold-lamps {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-border);
+}
+
+body[data-page-type="aviation"] .fold-lamps[hidden] {
     display: none;
 }
 
-body[data-page-type="aviation"] .table-scroll {
-    overflow-x: auto;
-}
-
-body[data-page-type="aviation"] .crosswind-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.92rem;
-    font-variant-numeric: tabular-nums;
-}
-
-body[data-page-type="aviation"] .crosswind-table th,
-body[data-page-type="aviation"] .crosswind-table td {
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid var(--color-border);
-    text-align: right;
-    white-space: nowrap;
-}
-
-body[data-page-type="aviation"] .crosswind-table th:first-child,
-body[data-page-type="aviation"] .crosswind-table td:first-child {
-    text-align: left;
-}
-
-body[data-page-type="aviation"] .crosswind-table thead th {
-    color: var(--color-text-muted);
-    font-size: 0.82rem;
-    font-weight: 600;
-}
-
-body[data-page-type="aviation"] .crosswind-table thead th[scope="colgroup"] {
+body[data-page-type="aviation"] .fold-count {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0 0 0.6rem;
     color: var(--color-text);
+}
+
+body[data-page-type="aviation"] .fold-count-number {
+    min-width: 2rem;
+    padding: 0 0.4rem;
+    border: 2px solid var(--color-text);
+    font-size: 1.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
     text-align: center;
 }
 
-body[data-page-type="aviation"] .crosswind-table tbody tr:hover {
-    background: var(--color-bg);
+/* Enough ingredients for the producer to light the hexes: the count is lit with them. */
+body[data-page-type="aviation"] .fold-count[data-lit="true"] .fold-count-number {
+    border-color: var(--fold-lamp);
+    background: var(--fold-lamp);
+    color: var(--color-on-warm);
 }
 
-body[data-page-type="aviation"] .time-local,
-body[data-page-type="aviation"] .wind-gust {
-    display: block;
+body[data-page-type="aviation"] .fold-lamp-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.35rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+body[data-page-type="aviation"] .fold-lamp {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: 0.92rem;
+}
+
+body[data-page-type="aviation"] .fold-lamp[data-state="on"] {
+    color: var(--color-text);
+    font-weight: 500;
+}
+
+body[data-page-type="aviation"] .fold-lamp-light {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 1px solid var(--color-neutral-soft);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+}
+
+body[data-page-type="aviation"] .fold-lamp[data-state="on"] .fold-lamp-light {
+    border-color: var(--color-text);
+    background: var(--fold-lamp);
+}
+
+/* Not measurable in this analysis: neither lit nor dark. */
+body[data-page-type="aviation"] .fold-lamp[data-state="unknown"] .fold-lamp-light {
+    border-style: dashed;
+    border-color: var(--color-text-muted);
+}
+
+body[data-page-type="aviation"] .fold-lamp[data-state="unknown"] .fold-lamp-name::after {
+    content: " (not measured)";
+}
+
+/* The key to the hexes. */
+body[data-page-type="aviation"] .trop-key-scale {
+    display: inline-flex;
+}
+
+body[data-page-type="aviation"] .trop-key-scale span {
+    width: 0.7rem;
+    height: 0.8rem;
+}
+
+body[data-page-type="aviation"] .trop-key-scale span:nth-child(1) { background: var(--tropopause-1); }
+body[data-page-type="aviation"] .trop-key-scale span:nth-child(2) { background: var(--tropopause-2); }
+body[data-page-type="aviation"] .trop-key-scale span:nth-child(3) { background: var(--tropopause-3); }
+body[data-page-type="aviation"] .trop-key-scale span:nth-child(4) { background: var(--tropopause-4); }
+body[data-page-type="aviation"] .trop-key-scale span:nth-child(5) { background: var(--tropopause-5); }
+
+body[data-page-type="aviation"] .trop-key-none,
+body[data-page-type="aviation"] .trop-key-break,
+body[data-page-type="aviation"] .trop-key-lit {
+    width: 0.8rem;
+    height: 0.8rem;
+}
+
+body[data-page-type="aviation"] .trop-key-none {
+    background: var(--tropopause-nodata);
+}
+
+body[data-page-type="aviation"] .trop-key-break {
+    border: 1.5px dashed var(--color-text);
+}
+
+body[data-page-type="aviation"] .trop-key-lit {
+    border: 2.5px solid var(--fold-lamp);
+}
+
+body[data-page-type="aviation"] .trop-key-gfs {
+    width: 1.5rem;
+    height: 0;
+    border-top: 2px solid var(--tropopause-model);
+}
+
+body[data-page-type="aviation"] .trop-key-pv2 {
+    border-top-style: dashed;
 }
 
 /* Reading the numbers */
@@ -146,4 +322,15 @@ body[data-page-type="aviation"] .visually-hidden {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+}
+
+@media screen and (max-width: 480px) {
+    body[data-page-type="aviation"] .aviation-panel {
+        padding: 1rem;
+        --pane-tab-inset: 1rem;
+    }
+
+    body[data-page-type="aviation"] .fold-lamp-list {
+        grid-template-columns: 1fr;
+    }
 }

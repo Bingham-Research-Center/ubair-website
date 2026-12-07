@@ -29,6 +29,7 @@ code and tests are. Words you do not know are in the
 | **Ozone outlooks** | Human-written wintertime ozone forecasts, checked against one template when they are sent | [SOP-outlook-upload](docs/SOP-outlook-upload.md) |
 | **Clyfar** | In-house ensemble model (Welsh "wise") that gives the outlooks their guidance. Its page shows how possible each level of ozone is, day by day, for two weeks | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
 | **Weather forecast page** | Alerts; a forecast for your town hour by hour, checked against its weather station; the Basin in profile; where rain turns to snow; a map with a time slider | [WEATHER-FORECAST-PAGE](docs/features/WEATHER-FORECAST-PAGE.md) |
+| **Aviation page** | The wind across the runway at Vernal, now and for the next hours; for forecasters, where aircraft place the tropopause | [AVIATION-PAGE](docs/features/AVIATION-PAGE.md) |
 | **NWS weather alerts** | One honest source of official alerts for every page: a failed check never reads as "no alerts" | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) |
 | **Road weather page** | UDOT conditions, cameras and stations with a 12-hour forecast. Advisory only: go to [udottraffic.utah.gov](https://udottraffic.utah.gov) for real decisions | [ROAD-WEATHER-PAGE](docs/features/ROAD-WEATHER-PAGE.md) |
 | **LLM forecast text** | Forecast text in three versions (Public, Industry, Expert), written by a language model and labelled as such | [LLM-FORECAST-TEXT](docs/features/LLM-FORECAST-TEXT.md) |

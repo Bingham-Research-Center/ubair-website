@@ -1,5 +1,47 @@
 # Data Manifest Change Log
 
+## Version 2.10.0 (2026-12-07)
+
+### Type: Minor - the first aircraft product: the tropopause over Vernal
+
+**Summary:** `aircraft` gets its first product, `tropopause_kvel`: the hexes of the ADS-B
+hub's tropopause figure as numbers, with GFS's tropopause beside them and, for each six-hourly
+analysis, which of six measured ingredients of a tropopause fold were present. The Forecasters
+view of `/aviation` draws it in the browser (`public/js/tropopause.js`,
+`docs/features/AVIATION-PAGE.md`). The schema is written from a real file, the analysis of
+2026-12-07 18Z, made by `adsb_buffer/ops/website.py` in `brc-adsb-buffer`; that file is the
+test fixture.
+
+### Changes Made
+
+- **Added:** `aircraft.products.tropopause_kvel`:
+  `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json`, one file an analysis (00, 06, 12 and 18Z),
+  about 6.4 KB. Its notes carry what a reader must know: a hex's value is the probability
+  that the tropopause is there, not the probability of a fold; null is no data, never zero;
+  the two outer rows are not heights; heights are pressure altitude.
+- **The file carries no grade and no sentence about a fold,** on purpose (John, 7 Dec 2026).
+  It lists which ingredients were present and, in `lit`, the hexes the producer's own rule
+  lights. The website holds no threshold and writes no "low", "moderate" or "high".
+- **Its `frequency` is `ad-hoc`,** as `gefs_precip`'s was: no job sends it yet. With a cron
+  line, a file sent by hand would read "stale" from its first missed cycle.
+- **Changed:** `aircraft`'s description, schedule note and notes, which said no page read the
+  dataType and no schema was pinned.
+
+### Why MINOR
+
+A new product in a dataType the server already accepts. No file sent before is affected, and
+an older site ignores the file.
+
+### For the producers
+
+- **The website moves first, and this file goes to basinwx.dev only.** The hub sends it once
+  the release that reads it is on `.dev`, and to `.com` only if John says so: with no file
+  there, that part of the page is not shown.
+- The hub's hostname (its `x-client-hostname`) must be in `UPLOAD_ALLOWED_HOSTS` in the dev
+  box's `.env`, and the hub needs the dev box's upload key.
+- When the hub's job has a cron line, send it to the website: a patch sets the product's
+  `frequency`, and the freshness check then judges it.
+
 ## Version 2.9.0 (2026-12-05)
 
 ### Type: Minor - Clyfar's ozone files as they arrive, now that a page reads them
