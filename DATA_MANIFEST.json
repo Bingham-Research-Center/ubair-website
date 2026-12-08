@@ -1,5 +1,5 @@
 {
-  "version": "2.11.1",
+  "version": "2.11.2",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-08",
   "dataTypes": {
@@ -1647,7 +1647,7 @@
       "format": "json",
       "endpoint": "/api/upload/aircraft",
       "producers": [
-        "brc-adsb-buffer hub (its x-client-hostname must be listed in UPLOAD_ALLOWED_HOSTS on each box)"
+        "brc-adsb-buffer hub, the Linode brc-linode-dev: it sends x-client-hostname brc-adsb-hub, which UPLOAD_ALLOWED_HOSTS lists on basinwx.dev only (8 Dec 2026). basinwx.com would need it in its own .env"
       ],
       "schedule": {
         "frequency": "ad-hoc",
@@ -1670,8 +1670,8 @@
         "tropopause_kvel": {
           "description": "Where the tropopause was over Vernal (KVEL) in the 72 hours before an upper-level analysis, as the hexes of the hub's figure 4: for each 1.5 hours and each 500 m of pressure altitude, the probability that the tropopause is there, from the heights of pressure surfaces that aircraft within 350 km report. With it, GFS's own tropopause at KVEL for comparison, and for each six-hourly analysis in the window which of six measured ingredients of a tropopause fold were present. Experimental. Read by the Forecasters view of /aviation (public/js/tropopause.js), which draws it in the browser in place of the hub's PNG. Declared in 2.10.0 from a real file: the analysis of 2026-12-07 18Z, written by brc-adsb-buffer's adsb_buffer/ops/website.py.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Not scheduled on 2026-12-07: no job at the hub sends it yet. It is to follow each analysis (valid 00, 06, 12 and 18Z, made about 30 minutes later), to basinwx.dev only until John says otherwise. `ad-hoc` until that job has a cron line; then this becomes the cron expression.",
+            "frequency": "30 0,6,12,18 * * *",
+            "description": "Since 8 Dec 2026 the hub's cron (brc-adsb-buffer deploy/linode.crontab, PR #2) sends each analysis once upper.sh has succeeded: 00Z at 01:00, 06Z at 06:25, 12Z at 12:30 and 18Z at 18:30 UTC, to basinwx.dev only. No one cron expression holds those four times; this one has the same six-hour interval, which is all the freshness check reads. A product reads stale only after two intervals, 12 hours, so one missed analysis still reads fresh; the page stops drawing an analysis older than 13 hours.",
             "timezone": "UTC"
           },
           "filename": {
