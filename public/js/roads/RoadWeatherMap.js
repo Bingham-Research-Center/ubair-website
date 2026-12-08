@@ -1154,7 +1154,7 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
             const iconClass = getTrafficEventIconClass(event);
             const safeEventName = escapeHtml(event.name || 'Traffic Event');
             const safeRoadwayName = escapeHtml(event.roadwayName || 'Unknown roadway');
-            const safeEventType = escapeHtml((event.eventType || 'Unknown').replace(/([A-Z])/g, ' $1').trim());
+            const safeEventType = escapeHtml(formatEventType(event.eventType) || 'Unknown');
             const safeDescription = escapeHtml(event.shortDescription || event.description || 'No details available');
             const safeSeverity = escapeHtml(event.severity || '');
 
