@@ -409,18 +409,23 @@ async function loadMembers() {
 }
 
 // The newest Ffion outlook, as a link. It can be from last season, so the link says which.
-async function loadLatestFfionOutlook() {
+export async function loadLatestFfionOutlook() {
     try {
         const response = await fetch('/api/filelist/llm_outlooks');
         if (!response.ok) return;
         const files = await response.json();
-        const latest = (Array.isArray(files) ? files : []).filter((file) => file.endsWith('.pdf')).sort().at(-1);
-        if (!latest) return;
-        const link = byId('ffion-outlook-btn');
-        link.href = `/api/static/llm_outlooks/${latest}`;
-        const issued = outlookFilenameToInit(latest);
-        if (issued) byId('ffion-outlook-date').textContent = ` (${formatInitDate(issued)})`;
-        link.hidden = false;
+        if (!Array.isArray(files)) return;
+        for (const [id, pattern] of [
+            ['ffion-outlook', /^LLM-OUTLOOK-\d{8}_\d{4}Z\.pdf$/],
+            ['ffion-discussion', /^LLM-DISCUSSION-\d{8}_1200Z\.pdf$/],
+        ]) {
+            const latest = files.filter((file) => pattern.test(file)).sort().at(-1);
+            if (!latest) continue;
+            const link = byId(id + '-btn');
+            link.href = '/api/static/llm_outlooks/' + latest;
+            byId(id + '-date').textContent = ' (' + formatInitDate(outlookFilenameToInit(latest)) + ')';
+            link.hidden = false;
+        }
     } catch { /* the link stays hidden */ }
 }
 
