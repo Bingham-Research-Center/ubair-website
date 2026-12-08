@@ -408,24 +408,26 @@ async function loadMembers() {
     fillMembers();
 }
 
-// The newest Ffion outlook, as a link. It can be from last season, so the link says which.
-export async function loadLatestFfionOutlook() {
+// Ffion's two PDFs, each as a link to its newest file. The server names the one file
+// (GET /api/latest), so the folder's whole list is never sent. A link can be from last
+// season, so it says which day it is for.
+const FFION_LINKS = Object.freeze({
+    outlook: { id: 'ffion-outlook', prefix: 'LLM-OUTLOOK-', name: /^LLM-OUTLOOK-\d{8}_\d{4}Z\.pdf$/ },
+    // The discussion is written once a day, for the 12Z run; a file for another hour is not linked.
+    discussion: { id: 'ffion-discussion', prefix: 'LLM-DISCUSSION-', name: /^LLM-DISCUSSION-\d{8}_1200Z\.pdf$/ },
+});
+
+export async function loadFfionLink(which) {
+    const { id, prefix, name } = FFION_LINKS[which];
     try {
-        const response = await fetch('/api/filelist/llm_outlooks');
+        const response = await fetch(`/api/latest/llm_outlooks?prefix=${prefix}&ext=.pdf`);
         if (!response.ok) return;
-        const files = await response.json();
-        if (!Array.isArray(files)) return;
-        for (const [id, pattern] of [
-            ['ffion-outlook', /^LLM-OUTLOOK-\d{8}_\d{4}Z\.pdf$/],
-            ['ffion-discussion', /^LLM-DISCUSSION-\d{8}_1200Z\.pdf$/],
-        ]) {
-            const latest = files.filter((file) => pattern.test(file)).sort().at(-1);
-            if (!latest) continue;
-            const link = byId(id + '-btn');
-            link.href = '/api/static/llm_outlooks/' + latest;
-            byId(id + '-date').textContent = ' (' + formatInitDate(outlookFilenameToInit(latest)) + ')';
-            link.hidden = false;
-        }
+        const { filename } = await response.json();
+        if (typeof filename !== 'string' || !name.test(filename)) return;
+        const link = byId(id + '-btn');
+        link.href = '/api/static/llm_outlooks/' + filename;
+        byId(id + '-date').textContent = ' (' + formatInitDate(outlookFilenameToInit(filename)) + ')';
+        link.hidden = false;
     } catch { /* the link stays hidden */ }
 }
 
@@ -451,12 +453,14 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         if (event.key === '>' || event.key === '.') step(1);
     });
 
-    loadLatestFfionOutlook();
+    loadFfionLink('outlook');
     loadSummary();
     setInterval(loadSummary, REFRESH_MS);
-    // Nothing is asked for the runs until the reader reaches them; a hidden section is never near.
+    // Nothing is asked for the runs, or for the discussion linked above them, until the reader
+    // reaches them; a hidden section is never near.
     whenNear(byId('clyfar-members'), () => {
         membersWanted = true;
         loadMembers();
+        loadFfionLink('discussion');
     });
 }
