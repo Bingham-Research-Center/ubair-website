@@ -13,10 +13,10 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
 
-    <!-- Plotly (load before our scripts) -->
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
-
     <link rel="stylesheet" href="/public/css/main.css">
+    <link rel="stylesheet" href="/public/css/weather-views.css">
+    <link rel="stylesheet" href="/public/css/llm-text.css">
+    <link rel="stylesheet" href="/public/css/weather-charts.css">
     <link rel="stylesheet" href="/public/css/aviation.css">
 </head>
 
@@ -42,27 +42,93 @@
                 <div class="runway-now" id="runwayNow"></div>
             </section>
 
+            <!-- The three views, as on the weather page (weatherViews.js): each part below says
+                 which views it belongs to (data-views). The page source is the Public view, so a
+                 part of another view starts hidden, and a hidden part loads nothing. -->
+            <div class="dashboard-tabs weather-views" id="weather-view-tabs" role="tablist" aria-label="Who the page is written for">
+                <button type="button" class="tab-button active" role="tab" id="weather-view-public" data-view="public" aria-selected="true" aria-controls="weather-view-panel">Public</button>
+                <button type="button" class="tab-button" role="tab" id="weather-view-industry" data-view="industry" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Industry</button>
+                <button type="button" class="tab-button" role="tab" id="weather-view-forecasters" data-view="forecasters" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Forecasters</button>
+            </div>
+
+            <div class="weather-view-panel" id="weather-view-panel" role="tabpanel" aria-labelledby="weather-view-public" data-view="public">
+
+            <!-- The forecast: every view. One chart, drawn by aviation.js: the crosswind for
+                 Public, and under it the wind, its gusts and its direction for the other two. -->
             <section class="aviation-panel pane" aria-labelledby="forecast-heading">
                 <h2 id="forecast-heading"><i class="fas fa-wind" aria-hidden="true"></i> Crosswind forecast</h2>
                 <p class="aviation-stamp" id="forecastStamp">Loading the latest HRRR run…</p>
-                <div id="crosswindChart" class="crosswind-chart" role="img"
-                    aria-label="Forecast crosswind on runway 17/35 in knots, sustained and in gusts, over the coming hours"></div>
-                <div class="table-scroll">
-                    <table id="crosswindTable" class="crosswind-table">
-                        <caption class="visually-hidden">Forecast wind and runway components at KVEL, 15-minute steps</caption>
-                    </table>
-                </div>
+                <ul class="chart-legend" id="crosswindLegend" hidden>
+                    <li data-series="forecast"><span class="chart-key chart-key-line" aria-hidden="true"></span>Forecast (HRRR model)</li>
+                    <li data-series="gust" hidden><span class="chart-key aviation-key-gust" aria-hidden="true"></span>In gusts</li>
+                    <li data-series="observed" hidden><span class="chart-key chart-key-dot" aria-hidden="true"></span>Observed at KVEL</li>
+                    <li data-series="arrow" hidden><span class="chart-key chart-key-arrow" aria-hidden="true"></span>The way the wind is blowing</li>
+                </ul>
+                <div id="crosswindChart" class="aviation-chart crosswind-chart"></div>
+                <p class="chart-readout" id="crosswindReadout"></p>
             </section>
+
+            <div data-views="forecasters" hidden>
+                <section class="llm-block pane" data-llm-placement="aviation.summary" data-llm-tier="expert" aria-label="KVEL runway-wind summary" hidden></section>
+            </div>
+
+            <!-- Aloft: Forecasters. The wrapper belongs to the view; the section inside it is
+                 shown by tropopause.js once this box holds an analysis, and not before. -->
+            <div class="aviation-aloft" data-views="forecasters" hidden>
+                <section class="aviation-panel pane" id="tropopause" aria-labelledby="tropopause-heading" hidden>
+                    <h2 id="tropopause-heading"><i class="fas fa-layer-group" aria-hidden="true"></i> Tropopause over Vernal: the last 72 hours</h2>
+                    <p class="aviation-stamp" id="tropopause-stamp"></p>
+                    <div id="tropopause-body">
+                        <!-- On a phone the hexes are not drawn (tropopause.js sets data-layout on the
+                             section): the words for the hexes give way to the words for the lamps. -->
+                        <p class="chart-lede trop-full-only">Experimental. Each hex is three hours of airliners within 350 km of Vernal: the darker it is, the more likely the tropopause was at that height. Where it drops and breaks up beside a strong jet, air from the stratosphere can fold down beneath it. The lamps count the measured ingredients of such a fold. They are a count, not a forecast.</p>
+                        <p class="chart-lede trop-compact-only">Experimental. Where the tropopause drops and breaks up beside a strong jet, air from the stratosphere can fold down beneath it. The lamps count the ingredients of such a fold that airliners within 350 km of Vernal measured, and the meters give the count for each analysis of the last three days. They are a count, not a forecast.</p>
+                        <div class="fold-lamps" id="fold-lamps" hidden></div>
+                        <ul class="chart-legend trop-full-only" id="tropopause-legend">
+                            <li><span class="trop-key-scale" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>Less to more likely</li>
+                            <li><span class="chart-key trop-key-none" aria-hidden="true"></span>No data</li>
+                            <li data-needs="breaks" hidden><span class="chart-key trop-key-break" aria-hidden="true"></span>A break with no stratosphere above it</li>
+                            <li data-needs="gfs" hidden><span class="chart-key trop-key-gfs" aria-hidden="true"></span>GFS thermal tropopause</li>
+                            <li data-needs="gfs" hidden><span class="chart-key trop-key-gfs trop-key-pv2" aria-hidden="true"></span>GFS 2-PVU surface</li>
+                            <li data-needs="lit" hidden><span class="chart-key trop-key-lit" aria-hidden="true"></span>Lit: from the lowest stable layer up to the tropopause</li>
+                        </ul>
+                        <div class="aviation-chart tropopause-chart" id="tropopause-chart"></div>
+                        <p class="chart-readout" id="tropopause-readout"></p>
+                        <p class="aviation-caveat trop-full-only">Heights are pressure altitude, so a flight level is the same height in feet. The hexes come from the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center; the top row holds a tropopause above what the aircraft reached, the bottom row one below it. GFS is NOAA's model at Vernal, drawn to compare and never used to make the hexes.</p>
+                        <!-- A phone only: the chart that is not drawn on the page, behind a disclosure.
+                             It opens to fill the screen, sideways while the phone is upright. -->
+                        <details class="aviation-more trop-compact-only" id="tropopause-more">
+                            <summary>The tropopause chart</summary>
+                            <p>Where the aircraft place the tropopause through the three days, hour by hour, beside the GFS model. It needs the width of the screen, so it opens sideways: turn your phone to read it.</p>
+                            <button type="button" class="strip-step" id="tropopause-open">Open the chart full screen</button>
+                        </details>
+                        <p class="aviation-caveat trop-compact-only">From the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center.</p>
+                        <dialog class="trop-full" id="tropopause-full" aria-labelledby="tropopause-full-title">
+                            <div class="trop-full-stage">
+                                <div class="trop-full-head">
+                                    <h2 id="tropopause-full-title">Tropopause over Vernal</h2>
+                                    <button type="button" class="strip-step" id="tropopause-close">Close</button>
+                                </div>
+                                <ul class="chart-legend" id="tropopause-full-legend"></ul>
+                                <div class="aviation-chart trop-full-chart" id="tropopause-full-chart"></div>
+                            </div>
+                        </dialog>
+                    </div>
+                </section>
+            </div>
+
+            </div>
 
             <section class="aviation-panel pane aviation-about" aria-labelledby="about-heading">
                 <h2 id="about-heading"><i class="fas fa-circle-info" aria-hidden="true"></i> Reading the numbers</h2>
                 <ul>
                     <li><strong>Crosswind</strong> is the part of the wind blowing across the runway, and the side it
                         comes from. It is the same at both ends of the strip.</li>
-                    <li><strong>In gusts</strong> is the crosswind in the forecast gust, shown only when the gust is
-                        stronger than the sustained wind.</li>
-                    <li><strong>Headwind on</strong> names the end the wind blows down, the one to take off and land
-                        into, and how much of the wind is headwind there.</li>
+                    <li><strong>In gusts</strong> is the crosswind in the forecast gust, drawn as a dashed line only
+                        where the gust is stronger than the sustained wind.</li>
+                    <li><strong>Point at the chart, or tap it,</strong> to read one step in words. The Industry and
+                        Forecasters views add the wind itself and the <strong>headwind</strong>: the end the wind
+                        blows down, the one to take off and land into, and how much of the wind is headwind there.</li>
                     <li>Directions are degrees true, as in METARs and TAFs. Runway 17/35 lies at 179°/359° true.</li>
                     <li>The forecast is NOAA's HRRR model in 15-minute steps, six hours from each hourly run, processed
                         at the University of Utah's CHPC. A run reaches this page a few hours after its start time, so
@@ -79,7 +145,10 @@
 
     <script type="module" src="/public/js/loadSidebar.js"></script>
     <script type="module" src="/public/js/loadFooter.js"></script>
+    <script type="module" src="/public/js/llmText.js"></script>
+    <script type="module" src="/public/js/weatherViews.js"></script>
     <script type="module" src="/public/js/aviation.js"></script>
+    <script type="module" src="/public/js/tropopause.js"></script>
 </body>
 
 </html>

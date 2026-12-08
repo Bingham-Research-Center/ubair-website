@@ -1,5 +1,141 @@
 # Data Manifest Change Log
 
+## Version 2.11.2 (2026-12-08)
+
+### Type: Patch - the tropopause file has a schedule
+
+**Summary:** the ADS-B hub sent its first `aircraft_tropopause_kvel_*` file to basinwx.dev
+at 05:00Z on 8 Dec 2026 (the 00Z analysis, by hand), and its cron now sends each analysis
+once `upper.sh` has succeeded (`brc-adsb-buffer` #2). The product's `frequency` changes from
+`ad-hoc` to a six-hourly cron expression, so the freshness check judges it.
+
+### Changes Made
+
+- **Changed:** `aircraft.products.tropopause_kvel.schedule.frequency`: `ad-hoc` →
+  `30 0,6,12,18 * * *`. The hub's own lines are `0 1`, `25 6`, `30 12` and `30 18` (UTC),
+  which no single expression holds. This one has the same six-hour interval, and the interval
+  is all the freshness check reads. The schedule's description gives the four real times.
+- **Changed:** `aircraft.producers`: the hub sends `x-client-hostname: brc-adsb-hub`, which
+  `UPLOAD_ALLOWED_HOSTS` lists on basinwx.dev only.
+
+### Why PATCH
+
+No field or file changes. An older site reads the product as `unscheduled`, as before.
+
+### For the producers
+
+- Nothing changes for the hub. A product reads `stale` only after two intervals (12 hours),
+  so one missed analysis still reads `fresh`. Checking each expected analysis by name would
+  change the monitor for every six-hourly product, not this one alone; it is not done here.
+- Sending to basinwx.com is John's decision. Prod's `.env` does not list `brc-adsb-hub`, so it
+  also needs a change there as root and a restart.
+
+## Version 2.11.1 (2026-12-08)
+
+### Type: Patch - when Rhiannon's aviation summary is shown
+
+**Summary:** the Forecasters view of `/aviation` gets a block for the expert tier of
+`aviation.summary`, which Rhiannon writes. The page shows it only beside the runway run it
+describes. No field is new: `describes.hrrr` was already allowed. What is new is that the
+site reads it.
+
+### Changes Made
+
+- **Changed:** the description of `llm_forecasts` `describes`: the `rhiannon` tier of
+  `aviation.summary` is shown only while `describes.hrrr` is the `init_time` of the
+  `forecast_hrrr_kvel_crosswind_*` run the page is drawing. A text with no `hrrr`, or with
+  another run's, is not shown there.
+
+### Why PATCH
+
+A rule about display, for a tier no file has yet filled. Every file sent before is still
+valid, and Ffion's tiers are judged as before.
+
+### For the producers
+
+- **Rhiannon:** set `describes.hrrr` to the `init_time` of the crosswind file the text was
+  written from, as that file gives it (`2026-12-08T02:00:00Z`; `2026-12-08T02:00Z` reads the
+  same). The runway run changes every hour, so a text is on show for about an hour unless a
+  new one follows each run.
+- **Not before the release that reads it is on basinwx.dev,** and the first file goes to
+  `.dev` only. An older site ignores the tier: it has no block for it.
+- Nothing changes for Ffion.
+
+## Version 2.11.0 (2026-12-08)
+
+### Type: Minor - the daily ozone discussion, a second PDF in `llm_outlooks`
+
+**Summary:** `llm_outlooks` gets a second file: `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf`, Ffion's
+daily ozone discussion for the 12Z run. `/forecast_air_quality` links the newest one in its
+Forecasters view only; the outlook link every view has is unchanged. The page no longer lists
+the folder to find either file: it asks `GET /api/latest/llm_outlooks?prefix=<name>&ext=.pdf`,
+which now takes an ending (`.json` when none is given).
+
+### Changes Made
+
+- **Added:** `llm_outlooks.filename.discussion`: the pattern, an example and the rule that
+  only a name ending `_1200Z.pdf` is linked.
+- **Changed:** the description and notes of `llm_outlooks`, which described the old way of
+  choosing the link (list the folder, sort every `.pdf` name, take the last).
+- **Noted:** the `.md` sent beside each outlook PDF is read by no page.
+
+### Why MINOR
+
+A new file in a dataType the server already accepts. No file sent before is affected.
+
+### For the producers
+
+- **Not before v2.4.0 is on basinwx.dev; basinwx.com can follow at any time.** An older site
+  is safe: it links the last `.pdf` name in text order, and "LLM-DISCUSSION" sorts before
+  "LLM-OUTLOOK", so the discussion cannot take the outlook's link. It is simply not linked
+  there until that box has the release.
+- One file a day, stamped `_1200Z`, sent to `/api/upload/llm_outlooks` as the outlook is. A
+  discussion stamped with another hour is linked nowhere and hides the link while it is the
+  newest.
+- Nothing changes for the outlook.
+
+## Version 2.10.0 (2026-12-07)
+
+### Type: Minor - the first aircraft product: the tropopause over Vernal
+
+**Summary:** `aircraft` gets its first product, `tropopause_kvel`: the hexes of the ADS-B
+hub's tropopause figure as numbers, with GFS's tropopause beside them and, for each six-hourly
+analysis, which of six measured ingredients of a tropopause fold were present. The Forecasters
+view of `/aviation` draws it in the browser (`public/js/tropopause.js`,
+`docs/features/AVIATION-PAGE.md`). The schema is written from a real file, the analysis of
+2026-12-07 18Z, made by `adsb_buffer/ops/website.py` in `brc-adsb-buffer`; that file is the
+test fixture.
+
+### Changes Made
+
+- **Added:** `aircraft.products.tropopause_kvel`:
+  `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json`, one file an analysis (00, 06, 12 and 18Z),
+  about 6.4 KB. Its notes carry what a reader must know: a hex's value is the probability
+  that the tropopause is there, not the probability of a fold; null is no data, never zero;
+  the two outer rows are not heights; heights are pressure altitude.
+- **The file carries no grade and no sentence about a fold,** on purpose (John, 7 Dec 2026).
+  It lists which ingredients were present and, in `lit`, the hexes the producer's own rule
+  lights. The website holds no threshold and writes no "low", "moderate" or "high".
+- **Its `frequency` is `ad-hoc`,** as `gefs_precip`'s was: no job sends it yet. With a cron
+  line, a file sent by hand would read "stale" from its first missed cycle.
+- **Changed:** `aircraft`'s description, schedule note and notes, which said no page read the
+  dataType and no schema was pinned.
+
+### Why MINOR
+
+A new product in a dataType the server already accepts. No file sent before is affected, and
+an older site ignores the file.
+
+### For the producers
+
+- **The website moves first, and this file goes to basinwx.dev only.** The hub sends it once
+  the release that reads it is on `.dev`, and to `.com` only if John says so: with no file
+  there, that part of the page is not shown.
+- The hub's hostname (its `x-client-hostname`) must be in `UPLOAD_ALLOWED_HOSTS` in the dev
+  box's `.env`, and the hub needs the dev box's upload key.
+- When the hub's job has a cron line, send it to the website: a patch sets the product's
+  `frequency`, and the freshness check then judges it.
+
 ## Version 2.9.0 (2026-12-05)
 
 ### Type: Minor - Clyfar's ozone files as they arrive, now that a page reads them

@@ -1,7 +1,7 @@
 {
-  "version": "2.9.0",
+  "version": "2.11.2",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-05",
+  "lastUpdated": "2026-12-08",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -181,7 +181,7 @@
       ]
     },
     "llm_outlooks": {
-      "description": "LLM-generated air quality outlook PDFs. Accepted by the upload route since launch and live on basinwx.com, but previously undocumented here. Consumed by public/js/forecast_air_quality.js, which lists /api/filelist/llm_outlooks, filters for .pdf, and links the newest as a download.",
+      "description": "LLM-generated air quality PDFs from the Clyfar job: the outlook with each run, and from 2.11.0 the daily ozone discussion for the 12Z run. Read by public/js/forecast_air_quality.js, which asks GET /api/latest/llm_outlooks?prefix=<name>&ext=.pdf for the newest file of each and links it as a download: the outlook in every view, the discussion in the Forecasters view only.",
       "format": "pdf",
       "endpoint": "/api/upload/llm_outlooks",
       "schedule": {
@@ -193,7 +193,12 @@
       },
       "filename": {
         "pattern": "LLM-OUTLOOK-YYYYMMDD_HHMMZ.pdf",
-        "example": "LLM-OUTLOOK-20260330_0600Z.pdf"
+        "example": "LLM-OUTLOOK-20260330_0600Z.pdf",
+        "discussion": {
+          "pattern": "LLM-DISCUSSION-YYYYMMDD_1200Z.pdf",
+          "example": "LLM-DISCUSSION-20261207_1200Z.pdf",
+          "rule": "One a day at most, for the 12Z run: the page links only a name that ends _1200Z.pdf, so a discussion stamped with another hour is linked nowhere, and while it is the newest one the link is not shown."
+        }
       },
       "validation": {
         "maxFileSize": "10MB",
@@ -201,7 +206,9 @@
       },
       "notes": [
         "Binary payload — no JSON schema applies, so chpc_uploader.py performs size/extension checks only.",
-        "The consumer sorts filenames lexically and takes the last, so the YYYYMMDD_HHMMZ stamp must stay zero-padded and fixed-width."
+        "The newest file is the one with the latest YYYYMMDD_HHMMZ stamp in its name (server/uploadIndex.js), so the stamp must stay zero-padded and fixed-width. A site older than 2.4.0 sorts every .pdf name as text and links the last: LLM-DISCUSSION sorts before LLM-OUTLOOK, so the discussion never takes the outlook's link there.",
+        "The folder is judged for freshness as one product on the outlook's schedule; a discussion counts as an arrival.",
+        "The .md beside each outlook PDF is sent too and is read by no page."
       ]
     },
     "images": {
@@ -1463,7 +1470,7 @@
           },
           "describes": {
             "type": "object",
-            "description": "The inputs the text describes and their times, e.g. gefs (cycle), hrrr (init), obs_through, aircraft_through. A block is hidden when it describes an older GEFS cycle than the chart beside it.",
+            "description": "The inputs the text describes and their times, e.g. gefs (cycle), hrrr (init), obs_through, aircraft_through. A block is hidden when it describes an older GEFS cycle than the chart beside it. The rhiannon tier of aviation.summary is shown only while hrrr is the init_time of the forecast_hrrr_kvel_crosswind run the page is drawing (compared as times, to the minute): a text with no hrrr, or another run's, is not shown there.",
             "minProperties": 1,
             "additionalProperties": {
               "type": "string",
@@ -1636,15 +1643,15 @@
       ]
     },
     "aircraft": {
-      "description": "Aircraft-derived products (profiles, a cold-pool index and similar) from the ADS-B hub. No page reads this dataType yet; each file family gets a product entry and a schema here before the website does.",
+      "description": "Aircraft-derived products from the ADS-B hub (brc-adsb-buffer). Each file family gets a product entry and a schema here before the hub sends it and before a page reads it. The first, from 2.10.0, is the tropopause over Vernal, read by the Forecasters view of /aviation.",
       "format": "json",
       "endpoint": "/api/upload/aircraft",
       "producers": [
-        "brc-adsb-buffer hub (its x-client-hostname must be listed in UPLOAD_ALLOWED_HOSTS on each box)"
+        "brc-adsb-buffer hub, the Linode brc-linode-dev: it sends x-client-hostname brc-adsb-hub, which UPLOAD_ALLOWED_HOSTS lists on basinwx.dev only (8 Dec 2026). basinwx.com would need it in its own .env"
       ],
       "schedule": {
         "frequency": "ad-hoc",
-        "description": "Cadence to be set with the hub when the first product is agreed (plan item P6).",
+        "description": "Each product has its own schedule below. A product with no cron line yet is `ad-hoc`, so the freshness check reports its age and does not judge it.",
         "timezone": "UTC",
         "automation": "automatic"
       },
@@ -1659,8 +1666,132 @@
           ".png"
         ]
       },
+      "products": {
+        "tropopause_kvel": {
+          "description": "Where the tropopause was over Vernal (KVEL) in the 72 hours before an upper-level analysis, as the hexes of the hub's figure 4: for each 1.5 hours and each 500 m of pressure altitude, the probability that the tropopause is there, from the heights of pressure surfaces that aircraft within 350 km report. With it, GFS's own tropopause at KVEL for comparison, and for each six-hourly analysis in the window which of six measured ingredients of a tropopause fold were present. Experimental. Read by the Forecasters view of /aviation (public/js/tropopause.js), which draws it in the browser in place of the hub's PNG. Declared in 2.10.0 from a real file: the analysis of 2026-12-07 18Z, written by brc-adsb-buffer's adsb_buffer/ops/website.py.",
+          "schedule": {
+            "frequency": "30 0,6,12,18 * * *",
+            "description": "Since 8 Dec 2026 the hub's cron (brc-adsb-buffer deploy/linode.crontab, PR #2) sends each analysis once upper.sh has succeeded: 00Z at 01:00, 06Z at 06:25, 12Z at 12:30 and 18Z at 18:30 UTC, to basinwx.dev only. No one cron expression holds those four times; this one has the same six-hour interval, which is all the freshness check reads. A product reads stale only after two intervals, 12 hours, so one missed analysis still reads fresh; the page stops drawing an analysis older than 13 hours.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json",
+            "example": "aircraft_tropopause_kvel_20261207_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["product", "schema_version", "site", "valid_time", "window_hours", "hexes"],
+            "properties": {
+              "product": { "type": "string", "enum": ["aircraft_tropopause"] },
+              "schema_version": { "type": "string", "pattern": "^1\\.\\d+\\.\\d+$" },
+              "site": { "type": "string", "enum": ["KVEL"] },
+              "experimental": { "type": "boolean" },
+              "valid_time": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "description": "The analysis's time, and the stamp in the file name. Every `*_h` below is hours from this time, negative for before it"
+              },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "window_hours": { "type": "number", "exclusiveMinimum": 0, "description": "How far back the hexes reach: 72" },
+              "hexes": {
+                "type": "object",
+                "required": ["row_m", "column_h", "rows"],
+                "properties": {
+                  "row_m": { "type": "number", "exclusiveMinimum": 0, "description": "A hex's depth and the rows' spacing, metres of pressure altitude: 500" },
+                  "column_h": { "type": "number", "exclusiveMinimum": 0, "description": "A hex's width and the columns' spacing, hours: 1.5" },
+                  "rows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": ["height_m", "first_h", "p"],
+                      "properties": {
+                        "height_m": { "type": "number", "description": "The row's centre, pressure altitude in metres" },
+                        "edge": { "type": ["string", "null"], "enum": ["floor", "ceiling", null], "description": "`floor` and `ceiling` mark the two outer rows, which hold the probability that the tropopause is below, or above, what the aircraft reached. They are not heights" },
+                        "first_h": { "type": "number", "description": "The centre of the row's first hex. Every other row starts half a column later, so the hexes interlock" },
+                        "p": {
+                          "type": "array",
+                          "items": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                          "description": "One value per hex from `first_h` on, `column_h` apart: the probability that the tropopause is in the hex. null is no data (too few aircraft, or a height the aircraft did not reach) and is never zero"
+                        },
+                        "breaks": {
+                          "type": "array",
+                          "items": { "type": "integer", "minimum": 0 },
+                          "description": "Indices into `p` of hexes with a kink in the temperature profile but no stratosphere above it: a break under a tropopause that is higher. Outlined, never filled"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "type": "object",
+                "description": "The newest window of the analysis: how many aircraft over how many hours, and the tropopause's median and 16th to 84th percentile heights (null when no tropopause is inside the data)",
+                "properties": {
+                  "aircraft": { "type": ["integer", "null"] },
+                  "pool_hours": { "type": ["number", "null"] },
+                  "median_m": { "type": ["number", "null"] },
+                  "lo_m": { "type": ["number", "null"] },
+                  "hi_m": { "type": ["number", "null"] }
+                }
+              },
+              "gfs": {
+                "type": ["object", "null"],
+                "description": "GFS at KVEL, one point per forecast kept in the window, oldest first. A model's values for comparison: never an input to the hexes. null when no forecast was fetched",
+                "properties": {
+                  "source": { "type": "string" },
+                  "lead_hours": { "type": "array", "items": { "type": "integer" } },
+                  "offsets_h": { "type": "array", "items": { "type": "number" } },
+                  "thermal_tropopause_m": { "type": "array", "items": { "type": ["number", "null"] }, "description": "GFS's thermal tropopause as pressure altitude, index-aligned with `offsets_h`" },
+                  "pv2_surface_m": { "type": "array", "items": { "type": ["number", "null"] }, "description": "GFS's 2-PVU surface as pressure altitude, index-aligned with `offsets_h`" }
+                }
+              },
+              "ingredients": {
+                "type": "object",
+                "required": ["order", "analyses"],
+                "properties": {
+                  "order": {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["jet", "shear", "tropopause", "height_falls", "turbulence", "stable_layers"] },
+                    "description": "The six ingredients, in the order every `clear` list keeps"
+                  },
+                  "analyses": {
+                    "type": "array",
+                    "description": "One entry per analysis in the window, oldest first, the last at offset 0",
+                    "items": {
+                      "type": "object",
+                      "required": ["offset_h", "clear"],
+                      "properties": {
+                        "offset_h": { "type": "number" },
+                        "clear": { "type": "array", "items": { "type": ["boolean", "null"] }, "description": "true: present. false: not present. null: could not be measured in that analysis" }
+                      }
+                    }
+                  }
+                }
+              },
+              "lit": {
+                "type": ["object", "null"],
+                "description": "The hexes to light, when the producer's own rule says enough ingredients are present: the column at `offset_h` and the rows at `heights_m`, from the lowest stable layer up to the tropopause. null otherwise",
+                "properties": {
+                  "offset_h": { "type": "number" },
+                  "heights_m": { "type": "array", "items": { "type": "number" } }
+                }
+              },
+              "producer": { "type": "object", "description": "See `provenance` below" }
+            }
+          },
+          "notes": [
+            "A hex's value is a probability that the tropopause is at that height at that time. It is not a probability of a tropopause fold, and a page must not call it one.",
+            "The file carries no grade and no sentence about a fold, on purpose (John, 7 Dec 2026): the page lights one lamp per ingredient and counts them. A reader must not turn the count into words such as low, moderate or high. Which ingredients count, at what thresholds, and when hexes are lit are the producer's rules (docs/met-derivations.md in brc-adsb-buffer); the website holds none of them.",
+            "Heights are pressure altitude in metres, so a height divided by 30.48 is a flight level. Times are hours from `valid_time`.",
+            "Aggregates only: no aircraft is named and no position is in the file.",
+            "An analysis is made every six hours. The page does not draw one more than 13 hours old (STALE_AFTER_HOURS in public/js/tropopause.js) and says so instead.",
+            "About 6.4 KB a file, 1.6 KB gzipped: four a day."
+          ]
+        }
+      },
       "notes": [
-        "No schema is pinned yet, so the server checks only that a .json file parses.",
+        "A .json file is checked only for parsing at upload: the schemas here are the contract, and the page refuses a file it cannot read.",
         "The fused inversion product (plan item P7) will also live here."
       ]
     }
@@ -1717,7 +1848,7 @@
       "road-forecast": "Hourly (automatic)",
       "llm_outlooks": "With each Clyfar run, in ozone season",
       "llm_forecasts": "Ffion every 6 hours, Rhiannon every 3 hours (automatic, once the producer runs exist)",
-      "aircraft": "To be set with the ADS-B hub"
+      "aircraft": "The tropopause over Vernal every 6 hours, to basinwx.dev only, once the hub's job runs (not yet scheduled)"
     },
     "freshness": {
       "rule": "GET /api/monitoring/freshness calls a product stale when its newest file is older than twice the interval of its schedule.frequency. A frequency that is not a cron expression ('ad-hoc') is never judged: the product reads 'unscheduled'.",

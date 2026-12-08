@@ -29,6 +29,7 @@ code and tests are. Words you do not know are in the
 | **Ozone outlooks** | Human-written wintertime ozone forecasts, checked against one template when they are sent | [SOP-outlook-upload](docs/SOP-outlook-upload.md) |
 | **Clyfar** | In-house ensemble model (Welsh "wise") that gives the outlooks their guidance. Its page shows how possible each level of ozone is, day by day, for two weeks | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
 | **Weather forecast page** | Alerts; a forecast for your town hour by hour, checked against its weather station; the Basin in profile; where rain turns to snow; a map with a time slider | [WEATHER-FORECAST-PAGE](docs/features/WEATHER-FORECAST-PAGE.md) |
+| **Aviation page** | The wind across the runway at Vernal, now and for the next hours; for forecasters, where aircraft place the tropopause | [AVIATION-PAGE](docs/features/AVIATION-PAGE.md) |
 | **NWS weather alerts** | One honest source of official alerts for every page: a failed check never reads as "no alerts" | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) |
 | **Road weather page** | UDOT conditions, cameras and stations with a 12-hour forecast. Advisory only: go to [udottraffic.utah.gov](https://udottraffic.utah.gov) for real decisions | [ROAD-WEATHER-PAGE](docs/features/ROAD-WEATHER-PAGE.md) |
 | **LLM forecast text** | Forecast text in three versions (Public, Industry, Expert), written by a language model and labelled as such | [LLM-FORECAST-TEXT](docs/features/LLM-FORECAST-TEXT.md) |
@@ -100,6 +101,32 @@ After a reboot, check that pm2 holds the port (`docs/DEPLOYMENT.md` §6.2a, §8)
 If the site appears down: check from a phone hotspot first. `.dev` TLDs trip some campus/ISP
 networks (HSTS-preload + SNI filtering); cellular working but wifi not = not the server. Full
 triage in `docs/DEPLOYMENT.md`.
+
+## Server resources
+**Resources recommended as of: December 2026.** John R. Lawson and Claude (Opus 5.5), coauthors.
+
+- **Keep prod's box** (Linode, 1 vCPU, 2 GB). Today it runs under 1% CPU. With the nginx change
+  and the analytics fix below it carries a Basin-wide storm day (about 10,000 `/roads` views).
+  Resize to 2 vCPU only for statewide-news traffic (50,000+ views a day), and only after the
+  code fixes.
+- **First, nginx on prod:** HTTP/2 (as `.dev` has), `worker_connections 4096` with
+  `worker_rlimit_nofile 8192`, `keepalive_timeout 20s`. As configured, visitors are refused from
+  about 1.5 first `/roads` views a second.
+- **Then the code:** keep the day's analytics summary in memory (every request rewrites it
+  whole, and on a statewide-news day that alone would need about three cores); hold
+  `/api/road-weather`'s answer between refreshes (83 ms of CPU per request today); snap and
+  hold the Open-Meteo lookups longer (camera clicks use most of a free 10,000 a day, spent at
+  about 25,000 views). #533 (in v2.4.0) stops hidden tabs asking.
+- **Hostile traffic:** nginx has no per-address limits and long timeouts today; add them with
+  the nginx change. Linode's free network protection stops floods, not abusive requests.
+- **UDOT is safe at any traffic:** only timed jobs call it, 80 calls an hour a box. Give each
+  box its own key at the next rotation.
+- **Map tiles** come from openstreetmap.org, which may block heavy use without notice: have a
+  second source ready before a big event.
+- **Disk:** uploads add about 90 MB a day to 20 GB free, about seven months: the keep-window
+  (#168) is due by mid-2027.
+
+Measurements and scenarios: `docs/DEPLOYMENT.md` §12.
 
 ## Data sources
 - **Synoptic** — real-time meteorological observations (EPA, DAQ, Union Pacific, etc.)

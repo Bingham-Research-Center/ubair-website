@@ -75,8 +75,21 @@ describe('shared road weather data', () => {
         const fetch = jest.fn().mockResolvedValueOnce(response()).mockResolvedValueOnce({ ok: true, json: async () => newer });
         const { cache } = browser(fetch);
         await cache.getData();
+        cache.lastUpdated -= 60001;
         await expect(cache.getData({ refresh: true })).resolves.toBe(newer);
         await expect(cache.getData()).resolves.toBe(newer);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives the page\'s two timers one answer: the map\'s and the corridor table\'s fire together', async () => {
+        const fetch = jest.fn().mockResolvedValue(response());
+        const { cache } = browser(fetch);
+        await cache.getData();
+        cache.lastUpdated -= 300000;
+        await cache.getData({ refresh: true });
+        // The second timer, a second later, with the first's answer already in.
+        cache.lastUpdated -= 1000;
+        await expect(cache.getData({ refresh: true })).resolves.toBe(payload);
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 });

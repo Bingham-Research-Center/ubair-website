@@ -6,7 +6,7 @@ import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { CLOSED_STATUS, classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
-import { roadStationIsCurrent } from './statusLights.js';
+import { AHEAD_TOLERANCE_MS, roadStationIsCurrent } from './statusLights.js';
 import { routeOf } from './roadConditionRules.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
@@ -18,8 +18,14 @@ const cache = new NodeCache({ stdTTL: 300 });
 export const HELD_SECONDS = Object.freeze({ essential: 360, frequent: 360, infrequent: 1020 });
 // With no copy held a page request asks UDOT itself, but not this soon after the last attempt.
 export const RETRY_SECONDS = 60;
+// How long one built answer to /api/road-weather is served (#540). The build is most of what a
+// view of the roads page costs the box: this makes it four a minute at most, however many
+// views there are, and a station that leaves the feed leaves the page at most this much later.
+export const ROAD_DATA_HELD_SECONDS = 15;
 const pending = new Map();
 const lastAttempt = new Map();
+// A station's time, kept while it is one that arrived ahead of the clock (`rememberFutureStamps`).
+const futureStamps = new Map();
 
 // Decode Google polyline encoding
 function decodePolyline(encoded) {
@@ -83,6 +89,8 @@ class RoadWeatherService {
         this.snowDetectionService = new SnowDetectionService();
         this.cameraAnalysisScheduler = cameraAnalysisScheduler;
         this.lastRoadConditionsUpdate = null;
+        this.heldRoadData = null;
+        this.roadDataBuild = null;
         this.uintahBasinBounds = {
             north: 41.0,    // Expanded north to include more mountain areas
             south: 39.5,    // Expanded south for broader coverage
@@ -339,6 +347,9 @@ class RoadWeatherService {
             // so a changed time or size is a whole new file.
             const { mtimeMs, size } = fs.statSync(filePath);
             if (this.hrrrFile?.mtimeMs !== mtimeMs || this.hrrrFile?.size !== size) {
+                // Let go of the run held before the read: if this file cannot be read, the next
+                // one is read even when it has the old run's size and time.
+                this.hrrrFile = null;
                 this.hrrrFile = { mtimeMs, size, forecast: JSON.parse(fs.readFileSync(filePath, 'utf8')) };
             }
             const { forecast } = this.hrrrFile;
@@ -634,8 +645,11 @@ class RoadWeatherService {
                 // summary may use: a camera on SR-150 at milepost 50 once made it say "Snow".
                 stations: weatherStations.map(station => (
                     { ...station, basinFloor: onBasinFloor(station.lat, station.lng) })),
-                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(detection => (
-                    { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
+                // The per-view breakdown stays with the scheduler. Only the experimental toggle read
+                // it, and with one view a camera it repeats the camera's own result (#485).
+                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(
+                    ({ perViewDetections, aggregation, displayState, ...detection }) => (
+                        { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
                 hrrrAvailable: hrrrForecast !== null,
                 totalRoads: roadSegments.length,
                 totalCameras: cameras.length,
@@ -648,6 +662,26 @@ class RoadWeatherService {
             console.error('Error getting complete road data:', error);
             throw error;
         }
+    }
+
+    /**
+     * What /api/road-weather sends: `getCompleteRoadData`'s answer, built at most once in
+     * ROAD_DATA_HELD_SECONDS. Requests that arrive during a build wait for that build. The time
+     * counts from the build's start, when its inputs were read. A build that fails is not held.
+     */
+    getHeldRoadData() {
+        const held = this.heldRoadData;
+        if (held && Date.now() - held.began < ROAD_DATA_HELD_SECONDS * 1000) return Promise.resolve(held.data);
+        if (!this.roadDataBuild) {
+            const began = Date.now();
+            this.roadDataBuild = this.getCompleteRoadData()
+                .then(data => {
+                    this.heldRoadData = { data, began };
+                    return data;
+                })
+                .finally(() => { this.roadDataBuild = null; });
+        }
+        return this.roadDataBuild;
     }
 
     async analyzeCamerasForSnow(cameras, weatherStations = [], hrrrForecast = null) {
@@ -834,7 +868,21 @@ class RoadWeatherService {
             () => this.loadUDOTWeatherStations());
         // Only stations whose reading is current are returned, judged at the time of asking, so
         // a station that falls silent drops out even while the list is held (#419).
-        return stations.filter(station => roadStationIsCurrent(station, Date.now()));
+        return stations.filter(station => roadStationIsCurrent(station, Date.now())
+            && futureStamps.get(station.id) !== station.lastUpdated);
+    }
+
+    /**
+     * A reading that arrives stamped ahead of the clock cannot be dated. On 7 Dec 2026 UDOT
+     * sent 207 stations frozen at a time nearly five hours ahead: left out while that time was
+     * ahead, each would have counted as current for 55 minutes once the clock reached it. So
+     * the time is remembered, and the reading stays out until the station sends another (#543).
+     */
+    rememberFutureStamps(stations, now) {
+        for (const station of stations) {
+            if (Date.parse(station.lastUpdated) - now > AHEAD_TOLERANCE_MS) futureStamps.set(station.id, station.lastUpdated);
+            else if (futureStamps.get(station.id) !== station.lastUpdated) futureStamps.delete(station.id);
+        }
     }
 
     async loadUDOTWeatherStations() {
@@ -881,6 +929,7 @@ class RoadWeatherService {
                 condition: this.determineStationCondition(station)
             }));
 
+            this.rememberFutureStamps(processedStations, Date.now());
             return processedStations;
         } catch (error) {
             console.error('Error fetching UDOT weather stations:', error);

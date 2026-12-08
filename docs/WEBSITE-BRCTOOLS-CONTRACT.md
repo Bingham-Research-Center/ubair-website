@@ -337,9 +337,16 @@ the label "LLM forecast", never a persona name.
 
 **Endpoint** `POST /api/upload/aircraft` · **Filename**
 `aircraft_<product>_YYYYMMDD_HHMMZ.json` (or `.png`)
-**Schema:** none pinned yet. The dataType exists so the ADS-B hub has somewhere to send
-products; no page reads it. Each file family gets a manifest entry and a schema **before**
+Each file family gets a manifest entry and a schema **before** the hub sends it and before
 the website reads it. The hub's `x-client-hostname` must be on each box's host allowlist (§2).
+
+**`tropopause_kvel`** (manifest 2.10.0): `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json`, the
+tropopause over Vernal for the 72 hours before an upper-level analysis, as hexes of
+probability, with GFS's tropopause and the fold ingredients of each analysis. Written and sent
+by `adsb_buffer/ops/website.py` in `brc-adsb-buffer`; schema and notes in
+`DATA_MANIFEST.json`; read by the Forecasters view of `/aviation`
+(`docs/features/AVIATION-PAGE.md`). **Sent to basinwx.dev only** until John says otherwise.
+The file carries no grade of a fold and the page writes none.
 
 ---
 

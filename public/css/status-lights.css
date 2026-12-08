@@ -1,9 +1,12 @@
-/* Homepage status lights: Weather now, the forecast tile, Ozone, Roads now, Precip next 6 h.
+/* Homepage status lights: Weather now, the forecast tile, Ozone, Roads now, Precip next 6 h,
+   and the line of town temperatures under them.
 
    Flat square tiles in the pane style. A tile's colour is one custom property, --light-color,
    set from data-level; the pane's tab and the square block beside the words both read it.
    Colours are the status tokens, which carry meaning site-wide: never a page palette.
    Grey (--status-nodata) is the default, so a tile that has not loaded, or cannot, is grey.
+   A quiet tile (checked, nothing found) has no colour at all: an outlined block and no tab,
+   which leaves red, amber and the Roads light's green as the only colour in the row.
 
    Tokens only: this file's style-ratchet ceiling is zero. */
 
@@ -37,6 +40,18 @@
 .status-light[data-level="red"] { --light-color: var(--status-danger); }
 .status-light[data-level="amber"] { --light-color: var(--status-warning); }
 .status-light[data-level="green"] { --light-color: var(--status-good); }
+.status-light[data-level="quiet"] { --light-color: var(--status-quiet); }
+
+.status-light[data-level="quiet"] .status-light-block {
+    box-sizing: border-box;
+    border: 0.1rem solid var(--status-quiet-line);
+}
+
+/* "Not known" is said twice, in the grey block and in muted words, so that it cannot pass for
+   a quiet day. */
+.status-light[data-level="grey"] .status-light-text {
+    color: var(--color-text-muted);
+}
 
 /* The precipitation tile is a forecast, not a status: it keeps the page accent. It spans the
    row, with its three elevation bands side by side. */
@@ -70,6 +85,14 @@
 .precip-bands:hover .precip-band-value,
 .precip-bands:focus-visible .precip-band-value {
     text-decoration: underline;
+}
+
+/* Room at the end of the words for "Why", which shares their last line (below). When the
+   last line is full, this empty box wraps and "Why" takes a line of its own. */
+.status-light-line .status-light-text::after {
+    content: '';
+    display: inline-block;
+    width: 3.5rem;
 }
 
 .status-light-block {
@@ -112,15 +135,33 @@
     text-align: center;
 }
 
-/* "Why": the reason for the colour, one tap or click away. */
+/* "Why": the reason for the colour, one tap or click away. The word costs the tile no line
+   of its own: on a light it is drawn up onto the last line of the words, at the right; on
+   the precipitation tile, whose bands fill their row, it sits beside the tile's name. Neither
+   place is the top-right corner of a light, which the launch sash crosses. The reason opens
+   below the words. */
 .status-light-why {
+    /* Up by the tile's row gap and one line of the words, then centred on that line. */
+    margin-top: -1.52rem;
     color: var(--color-text-muted);
     font-size: 0.8rem;
 }
 
 .status-light-why summary {
-    cursor: pointer;
     width: fit-content;
+    margin-left: auto;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.status-precip .status-light-why {
+    margin-top: 0;
+}
+
+.status-precip .status-light-why summary {
+    position: absolute;
+    top: 1.25rem;
+    right: 1.25rem;
 }
 
 .status-light-why summary:hover,
@@ -142,10 +183,46 @@
     white-space: nowrap;
 }
 
-/* Current conditions sit under the lights at every width: three short tiles in a row, so a
-   phone shows all of it without the row turning into three screens of scrolling. */
-.headlines-dashboard .headline-items {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+/* Temperature now, town by town: one line of text under the tiles (two on a laptop, where the
+   column is narrow), not a row of tiles. The name is quiet and the number is not. */
+.town-temps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1rem;
+    padding: 0.15rem 0.1rem 0;
+}
+
+/* The towns flow in the same line as the "Now" label. */
+.town-temps-list {
+    display: contents;
+    list-style: none;
+}
+
+.town-temps-list[hidden] {
+    display: none;
+}
+
+.town-temp {
+    white-space: nowrap;
+    font-size: 0.95rem;
+}
+
+.town-temp-name {
+    color: var(--color-text-muted);
+}
+
+.town-temp-value {
+    color: var(--color-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.town-temps-stamp {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
 }
 
 @media screen and (max-width: 480px) {
@@ -162,12 +239,12 @@
         --pane-tab-inset: 0.75rem;
     }
 
-    .headlines-dashboard .headline-items {
-        gap: 0.625rem;
+    .status-precip .status-light-why summary {
+        top: 1rem;
+        right: 0.75rem;
     }
 
-    .headlines-dashboard .headline-item {
-        padding: 1rem 0.75rem 0.75rem;
-        --pane-tab-inset: 0.75rem;
+    .town-temps {
+        gap: 0.3rem 0.8rem;
     }
 }

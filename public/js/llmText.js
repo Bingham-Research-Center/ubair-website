@@ -48,8 +48,8 @@ export function describesLine(describes, now, placementKey) {
  * Everything one block shows, or null when it shows nothing.
  * `{ label, disclaimer, tabs }`, each tab `{ tier, label, paragraphs, meta, sources }`.
  */
-export function blockModel(placementKey, files, { now, chartGefs = null, chartClyfar = null } = {}) {
-    const text = placementText(placementKey, files, { now, chartGefs, chartClyfar });
+export function blockModel(placementKey, files, { now, chartGefs = null, chartClyfar = null, chartRunwayHrrr = null } = {}) {
+    const text = placementText(placementKey, files, { now, chartGefs, chartClyfar, chartRunwayHrrr });
     if (!text) return null;
     return {
         label: LLM_LABEL,
@@ -197,9 +197,10 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
         if (!files) return;
         const now = Date.now();
         const chartGefs = getChartGefs();
+        const chartRunwayHrrr = document.documentElement.dataset.chartRunwayHrrr;
         const chartClyfar = document.documentElement.dataset.chartClyfar;
         for (const container of containers) {
-            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs, chartClyfar });
+            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs, chartClyfar, chartRunwayHrrr });
             const model = modelForTier(whole, container.dataset.llmTier);
             // Redraw only when the words change, so a reader's chosen tab survives a refresh.
             const signature = model ? JSON.stringify(model.tabs.map((tab) => [tab.tier, tab.paragraphs, tab.meta])) : '';
@@ -208,18 +209,30 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
             renderLlmBlock(container, model);
         }
     };
+    // A block inside a part of the page that is hidden (a section of another view) is not
+    // wanted, and while no block is wanted nothing is asked: the aviation page has text for
+    // Forecasters alone, so its other readers cost the server no request.
+    const wanted = (container) => !container.parentElement?.closest('[hidden]');
+    let askedAtMs = null;
     const refresh = async () => {
+        if (!containers.some(wanted)) return;
+        askedAtMs = Date.now();
         files = await loadLlmFiles();
         draw();
     };
     // A page that names the tier on the block may change it: draw again from the files in hand.
     if (typeof MutationObserver !== 'undefined') {
         const observer = new MutationObserver(draw);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs', 'data-chart-clyfar'] });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs', 'data-chart-clyfar', 'data-chart-runway-hrrr'] });
         for (const container of containers) observer.observe(container, { attributes: true, attributeFilter: ['data-llm-tier'] });
     }
     refresh();
     setInterval(refresh, REFRESH_MS);
+    // The view tabs (weatherViews.js) can uncover a block: ask then, unless the answer in
+    // hand is newer than the timer would leave it.
+    document.addEventListener('weatherview', () => {
+        if (askedAtMs === null || Date.now() - askedAtMs >= REFRESH_MS) refresh();
+    });
 }
 
 if (typeof document !== 'undefined' && document.querySelector('[data-llm-placement]')) {
