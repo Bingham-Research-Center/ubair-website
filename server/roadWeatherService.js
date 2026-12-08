@@ -6,7 +6,7 @@ import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { CLOSED_STATUS, classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
-import { roadStationIsCurrent } from './statusLights.js';
+import { AHEAD_TOLERANCE_MS, roadStationIsCurrent } from './statusLights.js';
 import { routeOf } from './roadConditionRules.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
@@ -20,6 +20,8 @@ export const HELD_SECONDS = Object.freeze({ essential: 360, frequent: 360, infre
 export const RETRY_SECONDS = 60;
 const pending = new Map();
 const lastAttempt = new Map();
+// A station's time, kept while it is one that arrived ahead of the clock (`rememberFutureStamps`).
+const futureStamps = new Map();
 
 // Decode Google polyline encoding
 function decodePolyline(encoded) {
@@ -840,7 +842,21 @@ class RoadWeatherService {
             () => this.loadUDOTWeatherStations());
         // Only stations whose reading is current are returned, judged at the time of asking, so
         // a station that falls silent drops out even while the list is held (#419).
-        return stations.filter(station => roadStationIsCurrent(station, Date.now()));
+        return stations.filter(station => roadStationIsCurrent(station, Date.now())
+            && futureStamps.get(station.id) !== station.lastUpdated);
+    }
+
+    /**
+     * A reading that arrives stamped ahead of the clock cannot be dated. On 7 Dec 2026 UDOT
+     * sent 207 stations frozen at a time nearly five hours ahead: left out while that time was
+     * ahead, each would have counted as current for 55 minutes once the clock reached it. So
+     * the time is remembered, and the reading stays out until the station sends another (#543).
+     */
+    rememberFutureStamps(stations, now) {
+        for (const station of stations) {
+            if (Date.parse(station.lastUpdated) - now > AHEAD_TOLERANCE_MS) futureStamps.set(station.id, station.lastUpdated);
+            else if (futureStamps.get(station.id) !== station.lastUpdated) futureStamps.delete(station.id);
+        }
     }
 
     async loadUDOTWeatherStations() {
@@ -887,6 +903,7 @@ class RoadWeatherService {
                 condition: this.determineStationCondition(station)
             }));
 
+            this.rememberFutureStamps(processedStations, Date.now());
             return processedStations;
         } catch (error) {
             console.error('Error fetching UDOT weather stations:', error);
