@@ -58,10 +58,11 @@
                       "description": "The newest METAR or SPECI.",
                       "required": ["time", "raw"],
                       "properties": {
-                        "time": { "type": "string", "description": "The report's own time (obsTime), ISO UTC." },
+                        "time": { "type": "string", "description": "The report's own time, ISO UTC: from AWC's obsTime (Unix seconds), never reportTime, which KVEL's routine reports round to the hour." },
                         "raw": { "type": "string", "description": "rawOb, exactly as reported. Shown as plain text." },
                         "visibility_sm": { "type": ["number", "null"], "description": "Statute miles. \"10+\" or P6SM is sent as the number with visibility_at_least true." },
                         "visibility_at_least": { "type": "boolean" },
+                        "visibility_below": { "type": "boolean", "description": "true for a report of less than the number: M1/4SM is visibility_sm 0.25 with visibility_below true." },
                         "sky": {
                           "type": ["array", "null"],
                           "description": "The sky groups in order: [{ cover: FEW|SCT|BKN|OVC|VV|CLR|SKC, base_ft_agl: number|null }]. null when the report has no sky group at all.",
@@ -885,7 +886,8 @@
               },
               "airport": {
                 "type": "string",
-                "enum": ["KVEL"]
+                "enum": ["KVEL", "K74V", "K4V0", "KU69"],
+                "description": "The airport's weather station id. Each airport has its own product and file name (2.12.0)."
               },
               "name": { "type": "string" },
               "lat": { "type": "number" },
@@ -896,7 +898,7 @@
                 "description": "Degrees TRUE, top-level. Drives every column pair; series keys are derived from these values.",
                 "items": { "type": "integer", "minimum": 0, "maximum": 360 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 4
               },
               "init_time": {
                 "type": "string",
@@ -923,14 +925,10 @@
               },
               "series": {
                 "type": "object",
-                "description": "Every array MUST be index-aligned with valid_times; short arrays render as em-dashes, not errors. Per-runway keys are 'headwind_kt_' / 'crosswind_kt_' + String(heading).padStart(3,'0') for each heading in runway_headings_deg — currently _179 and _359.",
+                "description": "Every array MUST be index-aligned with valid_times; short arrays render as em-dashes, not errors. Per-runway keys are 'headwind_kt_' / 'crosswind_kt_' + String(heading).padStart(3,'0') for EVERY heading in runway_headings_deg: _179 and _359 at KVEL, _083 and _263 at K74V, _077 and _257 at K4V0, _090, _180, _270 and _360 at KU69.",
                 "required": [
                   "wind_speed_kt",
-                  "wind_dir_deg",
-                  "headwind_kt_179",
-                  "crosswind_kt_179",
-                  "headwind_kt_359",
-                  "crosswind_kt_359"
+                  "wind_dir_deg"
                 ],
                 "properties": {
                   "wind_speed_kt": { "type": "array", "items": { "type": ["number", "null"] } },
@@ -938,12 +936,12 @@
                   "gust_kt": { "type": "array", "items": { "type": ["number", "null"] } },
                   "ceiling_ft_agl": {
                     "type": "array",
-                    "description": "Optional (2.12.0). HRRR's ceiling at the step in feet ABOVE GROUND: 'HGT:cloud ceiling' (metres above sea level) less the model's surface height at the point, times 3.28084, to the nearest 100 ft. The string \"none\" where the model has no ceiling (HRRR writes a fill value there: never send the fill value). null where the step has no number.",
+                    "description": "Optional (2.12.0). HRRR's ceiling at the step in feet ABOVE GROUND: 'HGT:cloud ceiling' (metres above sea level, at every 15-minute step of subh to f18) less the model's surface height at the point ('HGT:surface' of the same step), times 3.28084, to the nearest 100 ft. HRRR leaves a point with no ceiling out of the message (a GRIB bitmap), so it decodes as missing: send the string \"none\" there ONLY when the message arrived, and null when it did not. null where the step has no number.",
                     "items": { "type": ["number", "string", "null"] }
                   },
                   "visibility_sm": {
                     "type": "array",
-                    "description": "Optional (2.12.0). HRRR's 'VIS:surface' (metres) in statute miles (÷ 1609.344), to 0.1 SM. null where the step has no number.",
+                    "description": "Optional (2.12.0). HRRR's 'VIS:surface' (metres) in statute miles (÷ 1609.344), to 0.1 SM; it runs to 90 km (55.9 SM), and the page shows anything over 10 as \"10+ SM\". null where the step has no number.",
                     "items": { "type": ["number", "null"] }
                   }
                 },
@@ -1021,7 +1019,7 @@
             "properties": {
               "model": { "type": "string", "enum": ["nbm"] },
               "product": { "type": "string", "enum": ["airport_flight_chances"] },
-              "nbm_version": { "type": "string", "description": "As the AWS path or bulletin gives it, e.g. \"5.0\". Shown on the page when present." },
+              "nbm_version": { "type": "string", "description": "Optional. Neither the AWS path nor the bulletin header gives one today: leave it out, never hard-code it. Shown on the page when present." },
               "init_time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
               "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
               "airports": {
@@ -1040,7 +1038,7 @@
                         "valid_times": { "type": "array", "items": { "type": "string" } },
                         "chance_pct": {
                           "type": "object",
-                          "description": "Each array index-aligned with valid_times; whole percent 0 to 100, null where the bulletin's column is blank. Keys: cig_mvfr (NBH MVC: ceiling at or below 3,000 ft), cig_ifr (IFC: below 1,000 ft), cig_lifr (LIC: below 500 ft), vis_mvfr (MVV: visibility at or below 5 mi), vis_ifr (IFV: below 3 mi), vis_lifr (LIV: below 1 mi).",
+                          "description": "Each array index-aligned with valid_times; whole percent 0 to 100, null where the bulletin has -99 (missing) or a blank. Keys: cig_mvfr (NBH MVC: ceiling at or below 3,000 ft), cig_ifr (IFC: below 1,000 ft), cig_lifr (LIC: below 500 ft), vis_mvfr (MVV: visibility at or below 5 mi), vis_ifr (IFV: below 3 mi), vis_lifr (LIV: below 1 mi).",
                           "additionalProperties": { "type": "array", "items": { "type": ["integer", "null"] } }
                         }
                       }
@@ -1060,7 +1058,7 @@
             }
           },
           "notes": [
-            "The bulletins are fixed-width, three characters a column after the five-character row name, and values run together (\"-88-88\"): split by column, never by whitespace.",
+            "The bulletins are fixed-width, three characters a column after the five-character row name, and values run together (\"-88-88\", \"-99-99\"): split by column, never by whitespace. NBH has only a UTC hour row (f01 to f25): roll the date over midnight from the header's date and run time. NBS has DT, UTC and FHR rows; send its FHR 27 to 72.",
             "Ceiling and visibility are separate chances. Their combined chance is not published, and the page never adds or multiplies them.",
             "No deterministic CIG, VIS or LCB is sent: the page reads the chances alone."
           ]
@@ -1093,7 +1091,7 @@
                     "lat": { "type": "number" },
                     "lon": { "type": "number" },
                     "valid_times": { "type": "array", "items": { "type": "string" } },
-                    "members": { "type": "array", "description": "How many members the step has (14 to f42, fewer later), index-aligned with valid_times.", "items": { "type": ["integer", "null"] } },
+                    "members": { "type": "array", "description": "How many members the step has, from the idx line's \"prob fcst 0/N\": 14 to f42, 13 to f48, 12 to f53, 6 to f60 (8 Dec 2026). Index-aligned with valid_times, which start at f01: REFS has no f00, and Herbie 2026.10 quietly turns a request for f00 into f01.", "items": { "type": ["integer", "null"] } },
                     "count": {
                       "type": "object",
                       "description": "Members meeting each threshold, index-aligned with valid_times, never above members. Keys as in nbm_airports, on REFS's own thresholds: cig_mvfr = ceiling below 3,000 ft, cig_ifr below 1,000, cig_lifr below 500; vis_mvfr = visibility below 5 mi, vis_ifr below 3, vis_lifr below 1.",
@@ -1105,7 +1103,8 @@
             }
           },
           "notes": [
-            "If the product gives percentages, count = percent × members / 100, which must come out whole: a step where it does not is sent as null, not rounded.",
+            "REFS packs its percentages to 0.5% (one member of 14 is stored as 7.0%), so count = percent × members / 100 is rounded to the nearest whole member when it lies within 0.05 of it (at 14 members it is never more than 0.035 off), and sent as null otherwise.",
+            "0% and 100% fit any number of members, so a step where fewer members contributed at the point than the idx line says can still read 0 or all of them.",
             "REFS's MVFR thresholds are strict (below 3,000 ft, below 5 mi) where the FAA's include 3,000 ft and 5 mi. The page says so.",
             "REFS takes each member's ceiling from its cloud base where total cloud is 50% or more, not from HRRR's ceiling field."
           ]

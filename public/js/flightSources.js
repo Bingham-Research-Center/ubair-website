@@ -97,9 +97,11 @@ export function sourcesSentence(t, rows, threshold, units = 'us') {
         if (cell.state === 'share') return `${row.label} ${cell.text}`;
         const said = cell.state === 'met' ? 'yes' : 'no';
         if (row.source === 'hrrr') {
+            // HRRR's visibility runs to 56 SM; a report stops at "10+", and so does this.
+            const seen = (sm) => (sm > 10 ? visibilityLabel(10, { units, brackets: false, atLeast: true }) : visibilityLabel(sm, { units, brackets: false }));
             const value = cell.value === 'none'
                 ? 'no ceiling'
-                : (threshold.kind === 'ceiling' ? heightLabel(cell.value, { units, brackets: false }) : visibilityLabel(cell.value, { units, brackets: false }));
+                : (threshold.kind === 'ceiling' ? heightLabel(cell.value, { units, brackets: false }) : seen(cell.value));
             return `HRRR ${said}${value ? ` (${value})` : ''}`;
         }
         return `${row.label} ${said}`;

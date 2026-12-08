@@ -92,6 +92,12 @@ describe('the Forecasters view: one threshold, every source', () => {
         expect(words).not.toMatch(/chance|probab|%/i);
     });
 
+    it('reads HRRR\'s visibility past 10 SM as "10+", as a report would', () => {
+        const far = { init: hrrr.init, steps: [{ t: at('2026-12-08T20:00:00Z'), span: 1, ceiling: 'none', visibility: 55.9, meets: { vis_mvfr: false } }] };
+        const rows = sourceRows({ threshold: thresholdById('vis_mvfr'), hrrr: far, nowMs: now });
+        expect(sourcesSentence(at('2026-12-08T20:00:00Z'), rows, thresholdById('vis_mvfr'))).toContain('HRRR no (10+ SM)');
+    });
+
     it('keeps a delayed source\'s row, empty and named so', () => {
         const rows = sourceRows({ threshold, nbm, nowMs: now, delays: { nbm: true } });
         expect(rows[0]).toMatchObject({ label: 'NBM (delayed)', delayed: true });

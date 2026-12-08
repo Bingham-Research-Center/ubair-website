@@ -529,7 +529,7 @@ function renderNow() {
         ? 'None'
         : (heightLabel(report?.ceiling, { units }) ?? 'Not known');
     box.append(figure('Ceiling', ceilingText, report?.ceiling === 'none' ? 'no broken or overcast layer reported' : 'above the ground'));
-    box.append(figure('Visibility', visibilityLabel(report?.visibility, { units, atLeast: report?.atLeast }) ?? 'Not known'));
+    box.append(figure('Visibility', visibilityLabel(report?.visibility, { units, atLeast: report?.atLeast, below: report?.below }) ?? 'Not known'));
 
     if (wind) {
         const other = units === 'metric' ? 'us' : 'metric';

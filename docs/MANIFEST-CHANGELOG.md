@@ -21,12 +21,26 @@ side, never blended. Everything here is declared before any producer sends it.
   NBM's calibrated chances at the four airports from the NBH (hourly to 25 h, six thresholds)
   and NBS (3-hourly to 72 h, the IFR thresholds) station bulletins, in whole percent.
 - **Added:** `forecasts.products.refs_airports` (`forecast_refs_airports_YYYYMMDD_HHMMZ.json`):
-  how many REFS members of how many meet each threshold, four runs a day to 60 h. A count,
-  never a chance.
+  how many REFS members of how many meet each threshold, four runs a day, f01 to f60 (14
+  members to f42, 13 to f48, 12 to f53, 6 to f60). A count, never a chance. REFS packs its
+  percentages to 0.5%, so a count is rounded to the nearest member when within 0.05 of it.
+- **Changed:** `hrrr_kvel_crosswind`'s schema serves all four airports: `airport` takes the
+  four ids, `runway_headings_deg` up to four ends, and only `wind_speed_kt` and `wind_dir_deg`
+  are required by name (each heading's head and cross keys follow its pattern).
 - **Added:** `observations.products`, with `map_obs` (the station feed, unchanged) and
   `airport_wx` (`airport_wx_YYYYMMDD_HHMMZ.json`): the four airports' newest METAR as
-  written, its sky groups and a ceiling that can say `"none"`, 12 hours of ceiling and
-  visibility, and KVEL's TAF, from the Aviation Weather Center's keyless Data API.
+  written, its sky groups and a ceiling that can say `"none"`, a visibility that can say "10
+  or more" or "less than" (M1/4SM), 12 hours of ceiling and visibility, and KVEL's TAF, from
+  the Aviation Weather Center's keyless Data API.
+
+### Checked against the real files first (8 Dec 2026)
+
+HRRR `subh` has `HGT:cloud ceiling`, `HGT:surface` and `VIS:surface` at every 15-minute step
+to f18, and leaves a point with no ceiling out of the message (a bitmap, never a fill value).
+REFS `prob` has exactly the six thresholds, ceilings above ground. The NBH and NBS bulletins
+hold all four airports and mark a missing value `-99`, with no version anywhere. AWC's METAR
+JSON gives `obsTime` in Unix seconds, `visib` as a number or `"10+"`, and `clouds` in feet
+above ground. The evidence is `docs/AVIATION-FEEDS-FINDINGS-dec08.md`.
 
 ### Why MINOR
 

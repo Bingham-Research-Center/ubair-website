@@ -161,6 +161,7 @@ export function reportNow({ feedRows, airportWx, id, nowMs }) {
             ceiling: ceilingValue(metar.ceiling_ft_agl),
             visibility: Number.isFinite(metar.visibility_sm) ? metar.visibility_sm : null,
             atLeast: metar.visibility_at_least === true,
+            below: metar.visibility_below === true,
             raw: typeof metar.raw === 'string' ? metar.raw : null,
             delayed: age(metar.time) > REPORT_DELAYED_MINUTES,
         };
@@ -168,7 +169,7 @@ export function reportNow({ feedRows, airportWx, id, nowMs }) {
     if (feedOk) {
         return {
             source: 'feed', time: feed.time, ceiling: feed.ceiling, visibility: feed.visibility,
-            atLeast: false, raw: null, delayed: age(feed.time) > REPORT_DELAYED_MINUTES,
+            atLeast: false, below: false, raw: null, delayed: age(feed.time) > REPORT_DELAYED_MINUTES,
         };
     }
     return null;

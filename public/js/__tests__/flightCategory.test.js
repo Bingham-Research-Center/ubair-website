@@ -2,6 +2,7 @@ import { describe, it, expect } from '@jest/globals';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { heightLabel, visibilityLabel } from '../met.js';
 import {
     categoryText, ceilingCategory, feedSky, flightCategory, hourlyReports, isNight, meetsThreshold, reportHistory, reportNow,
     sunAltitude, thresholdById, thresholdLabel, thresholdWords, visibilityCategory, THRESHOLDS,
@@ -85,6 +86,17 @@ describe('what the airports report', () => {
             },
         ],
     };
+
+    it('writes visibility as a METAR does, with "10+" and "less than a quarter"', () => {
+        expect(visibilityLabel(10, { atLeast: true })).toBe('10+ SM (16.1 km+)');
+        expect(visibilityLabel(0.25, { below: true })).toBe('<1/4 SM (<400 m)');
+        expect(visibilityLabel(1.5, { units: 'metric' })).toBe('2,400 m (1 1/2 SM)');
+        expect(heightLabel(2900)).toBe('2,900 ft (880 m)');
+        const fog = { airports: [{ id: 'KU69', latest: { time: '2026-12-08T13:15:00Z', raw: 'METAR KU69 081315Z AUTO 00000KT M1/4SM FG VV002 M12/M13 A3050', visibility_sm: 0.25, visibility_below: true, sky: [{ cover: 'VV', base_ft_agl: 200 }], ceiling_ft_agl: 200 }, history: [] }] };
+        const report = reportNow({ feedRows: [], airportWx: fog, id: 'KU69', nowMs: at('2026-12-08T13:30:00Z') });
+        expect(report).toMatchObject({ visibility: 0.25, below: true, ceiling: 200 });
+        expect(flightCategory(report.ceiling, report.visibility).category).toBe('LIFR');
+    });
 
     it('takes a recent METAR, which alone can say there is no ceiling', () => {
         const report = reportNow({ feedRows: [], airportWx, id: 'K4V0', nowMs: at('2026-12-08T19:30:00Z') });

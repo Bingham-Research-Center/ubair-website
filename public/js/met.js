@@ -162,14 +162,15 @@ function milesText(sm) {
 /**
  * Visibility, from statute miles: "10 SM (16 km)", "1/2 SM (800 m)". Under 5 km the metric
  * amount is in metres, to the hundred, as ICAO reports it. `atLeast` writes "10+ SM" for a
- * report of "10 or more".
+ * report of "10 or more"; `below` writes "<1/4 SM" for a report of less (M1/4SM).
  */
-export function visibilityLabel(miles, { atLeast = false, ...options } = {}) {
+export function visibilityLabel(miles, { atLeast = false, below = false, ...options } = {}) {
     if (!Number.isFinite(miles)) return null;
     const km = miles * 1.609344;
     const plus = atLeast ? '+' : '';
+    const less = below ? '<' : '';
     const metric = km < 5 ? `${thousands(Math.round(km * 10) * 100)} m` : `${oneDecimal(Math.round(km * 10) / 10)} km`;
-    return amountLabel(`${milesText(miles)}${plus} SM`, `${metric}${plus}`, options);
+    return amountLabel(`${less}${milesText(miles)}${plus} SM`, `${less}${metric}${plus}`, options);
 }
 
 /** A wind or a wind component, from knots: "12 kt (6 m/s)". Null for no number. */
