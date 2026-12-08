@@ -3,6 +3,7 @@ import { fetchLiveObservations } from './api.js';
 import { describeStation, homeStationIds, markerLayer } from './mapShared.js';
 import { LABEL_HEIGHT_PX, hazardShapes, labelWidth, mapKey, placeLabels, stationLabel, zoneRings } from './homeMapLayers.js';
 import { onStatusLights } from './homepage-lights.js';
+import { storeUnits, storedUnits, watchUnits } from './units.js';
 
 // The homepage map: ozone markers, with the weather a glance needs laid quietly over them.
 // Each station carries its air temperature as a small number, and an arrow where the wind is
@@ -49,7 +50,7 @@ let zoneOutlines;        // nws-zones.json `zones`: undefined until asked for, n
 let drawnShapes = [];    // those of them that are on the map
 let hazardDraw = 0;      // counts redraws, so a slow outline fetch cannot draw over a newer answer
 const hazardLayer = L.layerGroup().addTo(map);
-let useCelsius = false; // Default to Fahrenheit
+let useCelsius = storedUnits() === 'metric'; // U.S. until the reader chooses Metric, here or on another page
 let lastUnits = {}; // The feed's unit names, kept for rebuilding popups on a unit toggle
 const POPUP_OPTIONS = { maxWidth: 300, className: 'station-popup' };
 const AUTO_CYCLE_POPUP_DELAY_MS = 220;
@@ -87,7 +88,14 @@ function setupKioskControl() {
     const tempToggle = document.getElementById('temp-toggle');
     if (tempToggle) {
         tempToggle.addEventListener('click', toggleTemperature);
+        tempToggle.classList.toggle('active', !useCelsius);
     }
+    // The choice may be changed in another tab, or on a page the reader comes back from.
+    watchUnits((units) => {
+        if ((units === 'metric') === useCelsius) return;
+        useCelsius = units === 'metric';
+        showUnits();
+    });
 }
 
 function toggleKiosk() {
@@ -204,13 +212,14 @@ function stopKioskMode() {
 
 function toggleTemperature() {
     useCelsius = !useCelsius;
-    const toggleEl = document.getElementById('temp-toggle');
+    storeUnits(useCelsius ? 'metric' : 'us');
+    showUnits();
+}
 
-    if (useCelsius) {
-        toggleEl.classList.remove('active');  // Off = Celsius
-    } else {
-        toggleEl.classList.add('active');     // On = Fahrenheit
-    }
+/** Put the switch, the popups and the labels in the units chosen. */
+function showUnits() {
+    // The switch is on for U.S. and off for Metric.
+    document.getElementById('temp-toggle')?.classList.toggle('active', !useCelsius);
 
     // Close any open popups
     map.closePopup();
