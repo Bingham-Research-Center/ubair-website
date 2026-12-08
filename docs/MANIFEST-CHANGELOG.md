@@ -1,5 +1,35 @@
 # Data Manifest Change Log
 
+## Version 2.11.2 (2026-12-08)
+
+### Type: Patch - the tropopause file has a schedule
+
+**Summary:** the ADS-B hub sent its first `aircraft_tropopause_kvel_*` file to basinwx.dev
+at 05:00Z on 8 Dec 2026 (the 00Z analysis, by hand), and its cron now sends each analysis
+once `upper.sh` has succeeded (`brc-adsb-buffer` #2). The product's `frequency` changes from
+`ad-hoc` to a six-hourly cron expression, so the freshness check judges it.
+
+### Changes Made
+
+- **Changed:** `aircraft.products.tropopause_kvel.schedule.frequency`: `ad-hoc` →
+  `30 0,6,12,18 * * *`. The hub's own lines are `0 1`, `25 6`, `30 12` and `30 18` (UTC),
+  which no single expression holds. This one has the same six-hour interval, and the interval
+  is all the freshness check reads. The schedule's description gives the four real times.
+- **Changed:** `aircraft.producers`: the hub sends `x-client-hostname: brc-adsb-hub`, which
+  `UPLOAD_ALLOWED_HOSTS` lists on basinwx.dev only.
+
+### Why PATCH
+
+No field or file changes. An older site reads the product as `unscheduled`, as before.
+
+### For the producers
+
+- Nothing changes for the hub. A product reads `stale` only after two intervals (12 hours),
+  so one missed analysis still reads `fresh`. Checking each expected analysis by name would
+  change the monitor for every six-hourly product, not this one alone; it is not done here.
+- Sending to basinwx.com is John's decision. Prod's `.env` does not list `brc-adsb-hub`, so it
+  also needs a change there as root and a restart.
+
 ## Version 2.11.1 (2026-12-08)
 
 ### Type: Patch - when Rhiannon's aviation summary is shown

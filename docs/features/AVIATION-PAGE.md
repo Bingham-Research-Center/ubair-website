@@ -153,7 +153,10 @@ npm test -- --runInBand aviation tropopause aviationPage
 
 - **The tropopause is sent to basinwx.dev only** (John, 7 Dec 2026). The code is the same on
   both boxes; basinwx.com has no file, so the part is not on the page there. Sending the file
-  to `.com` is John's decision, not a side effect of a release.
+  to `.com` is John's decision, not a side effect of a release; prod's `.env` would also need
+  `brc-adsb-hub` in `UPLOAD_ALLOWED_HOSTS`. LADD is no obstacle: the file names no aircraft
+  and holds no position (John, 8 Dec 2026). The hub has sent it to `.dev` since 05:00Z on
+  8 Dec, four times a day after each analysis (manifest 2.11.2).
 - **The page holds no rule about folds.** Which ingredients count and at what thresholds, and
   when hexes are lit (`lit` in the file), are the hub's. `tropopause.test.js` fails if the
   script compares the count with a number, and if any sentence it can write grades a fold.

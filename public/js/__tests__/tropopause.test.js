@@ -44,8 +44,10 @@ describe('the file', () => {
         const claim = new RegExp(`^${product.filename.pattern.replace('YYYYMMDD_HHMMZ', '\\d{8}_\\d{4}Z').replace('.', '\\.')}$`);
         expect(claim.test(FIXTURE_NAME)).toBe(true);
         expect(FIXTURE_NAME.startsWith(TROPOPAUSE_PREFIX)).toBe(true);
-        // Not on a schedule the freshness check may judge until the hub's job has a cron line.
-        expect(product.schedule.frequency).toBe('ad-hoc');
+        // Six-hourly since the hub's cron began (8 Dec 2026, manifest 2.11.2). Its own four
+        // lines fit no one expression; this one has their interval, which is all the
+        // freshness check reads.
+        expect(product.schedule.frequency).toBe('30 0,6,12,18 * * *');
     });
 
     it('has every field the schema requires, and the page reads no other', () => {

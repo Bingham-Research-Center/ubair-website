@@ -12,6 +12,7 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
 |---|---|---|
 | **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews; no sudo, no route to prod | the newest `docs/NEXT-SESSION-HANDOFF-*.md` |
 | **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md`: §0 is every ask (P1–P32) and its state |
+| **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build the `aircraft` files and send them to `.dev`; no shell on either box, as for CHPC | the `aircraft` entry in `DATA_MANIFEST.json`; producer handoff §6 |
 | Prod box (root), JRL only | prod deploys ("Deploying" below). Any laptop or VM copy is for reading and drafting, never the source of truth | this file |
 
 ## The two boxes
@@ -27,8 +28,9 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
   A `git checkout` or `git pull` in a live repo changes what traffic sees at once, and a new
   route 404s until the restart. Never check out a branch there (use `git worktree add`), and
   pull only as a whole deploy. To read `dev`, use `git show origin/dev:<path>`.
-- **Ingest is public HTTPS from notchpeak1 to `www.` on both boxes** (no SSH tunnel): if
-  uploads stop, DNS, cert, nginx body limit and the app are the whole path.
+- **Ingest is public HTTPS to `www.`**, from notchpeak1 to both boxes and from the ADS-B hub
+  to `.dev` alone (no SSH tunnel): if uploads stop, DNS, cert, nginx body limit and the app
+  are the whole path.
 - **Before provisioning anything, read `docs/DEPLOYMENT.md`** (firewall default-Drop, certbot
   `--manual` trap, `.dev` SNI filtering, pm2 systemd unit).
 
@@ -41,7 +43,7 @@ without printing it: `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .e
 | Endpoint | What it tells you |
 |---|---|
 | `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200: brc-tools asks it before every upload. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted), though observations keep that green while one product misses |
-| `GET /api/monitoring/freshness` | per product: age of the newest file against the schedule the manifest declares. `unscheduled`, `dormant` (Clyfar out of season) and `no_data` are not "late"; `undeclared` names files the manifest does not list |
+| `GET /api/monitoring/freshness` | per product: age of the newest file against the schedule the manifest declares. `unscheduled`, `dormant` (Clyfar out of season) and `no_data` are not "late"; `undeclared` names files the manifest does not list. Stale only after two intervals, so one missed six-hourly file still reads fresh |
 | `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts (about two days) with source host, refusals also in `rejected`; kept across restarts, so compare `ts` with `startedAt` |
 | `GET /api/latest/:dataType?prefix=map_obs_` | the newest file of one product (`server/uploadIndex.js`; `&ext=.pdf` for an ending other than `.json`). Pages and routes ask this, never the full `/api/filelist` or a directory listing |
 
@@ -91,12 +93,18 @@ certificate is not a wildcard). `PREVIEW_MODE=true` in a preview's `.env` keeps 
 jobs off, so no quota is burned twice.
 
 ## Data pipeline
-CHPC `brc-tools` POSTs to `/api/upload/:dataType` with `x-api-key` from an allowed host
-(`UPLOAD_ALLOWED_HOSTS`, CHPC by default), fanned out to every URL in `BASINWX_API_URLS` (first
-primary, the rest best-effort mirrors); files are served at `/api/static/*`. The producer code
-is public (`brc-tools`, `clyfar`; the cron wrappers are in `brc-data-ops`): read it before
-asking CHPC what it does.
+CHPC `brc-tools` POSTs to `/api/upload/:dataType` with `x-api-key`, fanned out to every URL
+in `BASINWX_API_URLS` (first primary, the rest best-effort mirrors); files are served at
+`/api/static/*`. The ADS-B hub sends `aircraft` to `.dev` alone, once each analysis is made
+(four a day). The producer code is public (`brc-tools`, `clyfar`; the cron wrappers are in
+`brc-data-ops`) but for the hub's (`brc-adsb-buffer`, private; `gh` reads it): read it before
+asking a producer what it does.
 
+- **Who may upload is `UPLOAD_ALLOWED_HOSTS` in each box's `.env`:** the sender's
+  `x-client-hostname`, or failing that its reverse DNS, must match. Unset, it is
+  `.chpc.utah.edu`; `.dev` has `.chpc.utah.edu,brc-adsb-hub` (8 Dec 2026); prod does not list the hub.
+  Setting it replaces the default, so `.chpc.utah.edu` stays in it, and the app reads it at
+  start (the clean restart). It is a filter against mistakes; the key keeps strangers out.
 - Accepted dataTypes (`server/uploadPolicy.js`; any other name is a 400): `observations |
   metadata | outlooks | llm_outlooks | images | forecasts | road-forecast | llm_forecasts |
   aircraft`. Two are checked at upload and refused with every reason listed: `llm_forecasts`
@@ -207,7 +215,8 @@ The rules that cross pages, or cost most to break:
 - **Clyfar: a possibility is never called a probability, a chance or a percentage**, and a
   level has no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing.
 - **Aviation's tropopause file goes to `.dev` only**; sending it to `.com` is JRL's decision,
-  not a side effect of a release.
+  not a side effect of a release, and needs `brc-adsb-hub` in prod's `.env`. LADD is no
+  obstacle: the file names no aircraft and holds no position (JRL, 8 Dec 2026).
 
 ## Styling
 Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
