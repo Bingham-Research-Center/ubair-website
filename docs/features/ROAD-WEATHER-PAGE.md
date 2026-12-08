@@ -280,6 +280,48 @@ With alerts and incidents that is 80 an hour, 1.33 a minute against UDOT's limit
 no longer moves with traffic. The status email states the same figure
 (`calculateApiCallRate`). The tests are `server/__tests__/roadFeedsHeldCopy.test.js`.
 
+## Who asks Open-Meteo
+
+Open-Meteo is the backup weather behind the cards under the map: the wind in the Basin summary
+when no floor station reports, and the temperature, wind, precipitation and visibility added
+to the cards when a stretch or a camera is chosen. The page asks this box
+(`/api/road-weather/openmeteo/:lat/:lon`) and the box asks Open-Meteo (fix 5 of #540).
+
+- **Readings are given for the page's own places and no others:** the middle of each stretch
+  (where its HRRR forecast is read), each camera, and the summary's point
+  (`BASIN_SUMMARY_POINT`). On 8 Dec 2026 that was 30 stretches, 149 cameras and the one point:
+  180 places. They are read from the road answer last built, so they follow UDOT's lists and
+  nothing is kept by hand.
+- **A stretch has one point, wherever it is pressed.** A click used to ask about the spot under
+  the pointer, so no two readers shared an answer (37 road clicks in 13 days were 37 places).
+- **The address is looked up, never passed on.** Anything but two plain numbers is a 400,
+  numbers that are not one of the places a 404, and what goes to Open-Meteo is the place as
+  this box holds it, to three decimals (about 100 m).
+- **An answer is held 15 minutes, and so is a failure** (`OPEN_METEO_HELD_SECONDS`). Requests
+  for the same place that arrive together share one call. A place Open-Meteo refused is not
+  asked again any sooner, so a refusal never raises the rate. Until then the cards keep what
+  the stretch or the camera itself reports and add nothing: no reading is made up.
+- **The fire-weather coordinate route is gone** (`/api/fire-weather/forecast/:lat/:lon`). No
+  page called it, and it sent any numbers on to the NWS.
+
+What it costs the box, measured on 8 Dec 2026 with the dev box's road answer:
+
+| | Before | Now |
+|---|---|---|
+| Calls to Open-Meteo | one for each new pair of numbers, again after 5 minutes; no ceiling | at most 4 an hour for each place: 720 an hour |
+| A request for anywhere else | a call to Open-Meteo | refused in under 1 µs, no call |
+| A request for a place whose answer is held | not measured | 45 µs |
+| Answers held | one for every pair of numbers asked in 5 minutes | at most 180, about 6 kB each as JSON (1.1 kB compressed on the wire) |
+
+Open-Meteo's free allowance is under 10,000 calls a day, 5,000 an hour and 600 a minute. The
+hour's ceiling (720) and the minute's (180, every place asked at once) are inside it. The
+day's is not: all 180 places asked in every quarter hour, round the clock, would be 17,280. A
+30-minute hold would make it 8,640.
+
+The code is `readingPlaces`, `readingPlace` and `fetchOpenMeteoData` in
+`server/roadWeatherService.js` and `showRoadReadings` in `public/js/roads/RoadWeatherMap.js`;
+the tests are `server/__tests__/roadReadingsPlaces.test.js`.
+
 ## What changed in November 2026
 
 - **It stopped inventing roads (#336, v1.7.2).** When UDOT's feed failed, the page used to draw

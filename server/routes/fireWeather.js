@@ -71,30 +71,4 @@ router.get('/fire-weather/hotspots', async (req, res) => {
     }
 });
 
-router.get('/fire-weather/forecast/:lat/:lon', async (req, res) => {
-    try {
-        const lat = parseFloat(req.params.lat);
-        const lon = parseFloat(req.params.lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-            return res.status(400).json({ success: false, error: 'Invalid lat/lon' });
-        }
-        const forecast = await fireWeatherService.fetchNWSFireWeatherForecast(lat, lon);
-        if (!forecast) {
-            return res.status(502).json({ success: false, error: 'NWS forecast unavailable' });
-        }
-        res.json({
-            success: true,
-            timestamp: new Date().toISOString(),
-            ...forecast
-        });
-    } catch (error) {
-        console.error('Error fetching NWS fire forecast:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to fetch NWS fire forecast',
-            message: error.message
-        });
-    }
-});
-
 export default router;

@@ -327,17 +327,16 @@ class RoadWeatherMap {
         if (ROAD_LINE_INNER[level]) parts.push(part('road-line-inner', ROAD_LINE_INNER[level]));
         parts.push(ring(line[0]), ring(line[line.length - 1]), hit);
 
-        const choose = (point) => {
+        const choose = () => {
             this.selectRoad(segment.id);
-            this.showRoadReadings(segment, point);
+            this.showRoadReadings(segment);
         };
-        hit.on('click', (event) => choose(event.latlng));
+        hit.on('click', choose);
         hit.on('keydown', (event) => {
             const key = event.originalEvent?.key;
             if (key !== 'Enter' && key !== ' ') return;
             event.originalEvent.preventDefault();
-            const [lat, lng] = line[Math.floor(line.length / 2)];
-            choose({ lat, lng });
+            choose();
         });
         // Leaflet makes the path anew each time the layer goes onto the map.
         hit.on('add', () => {
@@ -416,8 +415,11 @@ class RoadWeatherMap {
         return [heading, status, facts, make('p', 'data-source', this.getRoadSourceLabel(segment))];
     }
 
-    // The summary cards under the map, for the stretch chosen and the weather at the point.
-    async showRoadReadings(segment, point) {
+    // The summary cards under the map, for the stretch chosen and the weather at its own point:
+    // the middle of UDOT's line, wherever the stretch was pressed. The server gives readings
+    // for the places this page shows and no others, so every reader asks about the same one.
+    async showRoadReadings(segment) {
+        const [lat, lng] = segment.coordinates[Math.floor(segment.coordinates.length / 2)];
         const locationData = {
             name: segment.name,
             sourceType: 'Road',
@@ -428,7 +430,7 @@ class RoadWeatherMap {
         updateConditionCardsWithLocation(locationData);
 
         try {
-            const weatherResponse = await fetch(`/api/road-weather/openmeteo/${point.lat}/${point.lng}`);
+            const weatherResponse = await fetch(`/api/road-weather/openmeteo/${lat}/${lng}`);
             if (weatherResponse.ok) {
                 const weatherData = await weatherResponse.json();
                 if (weatherData && weatherData.current) {
