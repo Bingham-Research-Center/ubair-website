@@ -86,7 +86,7 @@ function initializeMapReset() {
 
 /**
  * Initialize the units toggle button
- * Sets up event listener for Imperial/Metric switching
+ * Sets up event listener for U.S./Metric switching
  */
 function initializeUnitsToggle() {
     const unitsToggle = document.getElementById('units-toggle');
@@ -96,7 +96,7 @@ function initializeUnitsToggle() {
 
     const updateUnitsLabel = () => {
         const currentSystem = unitsSystem.getSystemName();
-        const nextSystem = currentSystem === 'Metric' ? 'Imperial' : 'Metric';
+        const nextSystem = currentSystem === 'Metric' ? 'U.S.' : 'Metric';
         unitsLabel.textContent = currentSystem;
         unitsToggle.setAttribute('aria-label', `Switch to ${nextSystem} units`);
     };

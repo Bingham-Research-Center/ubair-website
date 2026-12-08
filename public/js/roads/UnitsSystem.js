@@ -1,6 +1,6 @@
 /**
  * Units System for Science Mode Toggle
- * Handles conversion between Imperial and Metric units
+ * Handles conversion between U.S. and Metric units
  * Persists user preference in localStorage
  * Extracted from roads.js as part of refactoring
  */
@@ -9,11 +9,12 @@
 const fixedWithoutMinusZero = (value, digits) => value.toFixed(digits).replace(/^-(0(\.0+)?)$/, '$1');
 
 /**
- * Class to manage unit system conversions (Imperial ↔ Metric)
+ * Class to manage unit system conversions (U.S. ↔ Metric). The switch says "U.S.", the
+ * word the whole site uses (issue 552); "imperial" lives on only as the value kept in storage.
  */
 class UnitsSystem {
     constructor() {
-        // A browser that blocks storage throws on any read. The page then starts in imperial
+        // A browser that blocks storage throws on any read. The page then starts in U.S. units
         // and the switch works for the visit.
         try {
             this.isMetric = localStorage.getItem('unitsSystem') === 'metric';
@@ -160,19 +161,20 @@ class UnitsSystem {
     /**
      * Format a distance along the ground
      * @param {number|string} miles - Distance in miles
+     * @param {number} [digits=1] - Decimal places at most; 0 for a round limit ("within 16 km")
      * @returns {string} Formatted distance, with no trailing ".0"
      */
-    formatDistance(miles) {
+    formatDistance(miles, digits = 1) {
         const distance = parseFloat(miles);
         if (isNaN(distance)) return '--';
         return this.isMetric
-            ? `${Number((distance * 1.60934).toFixed(1))} km`
-            : `${Number(distance.toFixed(1))} mi`;
+            ? `${Number((distance * 1.60934).toFixed(digits))} km`
+            : `${Number(distance.toFixed(digits))} mi`;
     }
 
     /**
-     * Toggle between Imperial and Metric systems
-     * @returns {boolean} New metric state (true = metric, false = imperial)
+     * Toggle between U.S. and Metric systems
+     * @returns {boolean} New metric state (true = metric, false = U.S.)
      */
     toggle() {
         this.isMetric = !this.isMetric;
@@ -186,10 +188,10 @@ class UnitsSystem {
 
     /**
      * Get current system name
-     * @returns {string} "Metric" or "Imperial"
+     * @returns {string} "Metric" or "U.S.", as the switch prints it
      */
     getSystemName() {
-        return this.isMetric ? 'Metric' : 'Imperial';
+        return this.isMetric ? 'Metric' : 'U.S.';
     }
 
     /**

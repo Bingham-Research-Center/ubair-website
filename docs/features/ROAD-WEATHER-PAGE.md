@@ -129,8 +129,9 @@ milepost 50 made it say "Snow" for a dry Basin, with the wind taken from Monumen
 
 ## The units switch
 
-The page's switch turns its figures between imperial and metric
-(`public/js/roads/UnitsSystem.js`). Since #485:
+The page's switch turns its figures between U.S. and metric units
+(`public/js/roads/UnitsSystem.js`). It says "U.S." and "Metric", the words every switch on
+the site uses (#552); "Imperial" was its word until 8 Dec 2026. Since #485:
 
 - **A popup is in the units the switch is on when it opens.** A station's, a camera's and a
   pass's popup is put together at that moment, not when its marker is drawn. A click on the
@@ -139,7 +140,7 @@ The page's switch turns its figures between imperial and metric
   were fixed in miles and °F.
 - **No "-0".** 31.5 °F is -0.28 °C, which printed as "-0°C".
 - **The page loads where storage is blocked.** The choice is kept in `localStorage`. A browser
-  that refuses it starts in imperial, and the switch works for the visit. `UnitsSystem.js` is
+  that refuses it starts in U.S. units, and the switch works for the visit. `UnitsSystem.js` is
   the only roads script that touches storage, and `roadsUnits.test.js` holds it to that.
 - **The experimental toggle is gone.** It was hidden on 26 Aug 2026 but still read storage, so
   a browser that had ticked it showed a per-view breakdown in camera popups with no control to

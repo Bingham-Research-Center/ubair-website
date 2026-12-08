@@ -679,7 +679,7 @@ class RoadWeatherMap {
                 const rwisLine = detection.rwisData
                     ? (detection.rwisData.tooDistant || Number(detection.rwisData.distance) > 10
                         ? `<p class="rwis-info" style="font-size: 0.85em; color: #999; margin-top: 4px;">
-                               No RWIS within ${unitsSystem.formatDistance(10)}
+                               No RWIS within ${unitsSystem.formatDistance(10, 0)}
                            </p>`
                         : `<p class="rwis-info" style="font-size: 0.85em; color: #555; margin-top: 4px;">
                                <strong>Nearest RWIS:</strong> ${escapeHtml(detection.rwisData.stationName || '')} (${unitsSystem.formatDistance(detection.rwisData.distance)})<br>
