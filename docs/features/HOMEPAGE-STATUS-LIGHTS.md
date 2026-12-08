@@ -17,7 +17,7 @@ below, each station carries its temperature, an arrow shows where the wind is up
 ground a red or amber Weather or Roads light speaks for is drawn in.
 
 **Since:** version 1.7.5 (issue #403); the forecast tile since 1.7.7; the quiet level, the town
-temperatures and the map layers since 2.3.1 (7 Dec 2026). **Live at:** the homepage, `/`.
+temperatures and the map layers since 2.4.0 (7 Dec 2026). **Live at:** the homepage, `/`.
 
 ## How to read a tile
 

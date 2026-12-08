@@ -820,7 +820,7 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    own point; every answer held 15 minutes and joined. Camera clicks are most of the calls, so
    the longer hold matters more than the snap. A bounded number of calls an hour, whatever the
    traffic.
-6. **#533, merged into `dev` for v2.3.1:** a hidden tab asks for nothing.
+6. **#533, merged into `dev` for v2.4.0:** a hidden tab asks for nothing.
 7. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
    before an event, not during one.
 8. **A UDOT key per box** at the rotation, so the boxes do not share 10 calls a minute.
