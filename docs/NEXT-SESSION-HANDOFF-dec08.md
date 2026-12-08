@@ -69,8 +69,9 @@ the strip PR is staged (§3, §6).**
 - **Not yet confirmed on a real phone:** #539's return by the back button. Headless Chromium
   keeps no page for the back button, so the return was sent by hand (§6, step 2).
 - **The tropopause part shows on `.dev` since 05:00Z on 8 Dec,** when the hub's first file
-  arrived (§5). basinwx.com gets no `aircraft` file, by John's rule, so the part stays hidden
-  there after the release and `probe.py` goes on warning `aircraft missing` for `.com`.
+  arrived (§5). **Later on 8 Dec John decided basinwx.com takes the file too:** the hub sends
+  to both boxes (`brc-adsb-buffer` #3) and prod's `.env` lists `brc-adsb-hub`, so the part
+  shows on `.com` and `probe.py` reads `aircraft` fresh there (website #563).
 - **Two more parts wait for a producer's file,** hidden until it arrives: the discussion PDF
   (#550) and Rhiannon's summary (#551). Each was checked in a browser with a made-up file
   that never left the preview. §5 has what to tell the producers.
@@ -132,7 +133,7 @@ something now. **The website moves first:** a row marked "after" is not sent bef
 
 | Who | Say this | When | How to see it worked |
 |---|---|---|---|
-| **The ADS-B hub** (`brc-adsb-buffer`, the Linode `brc-linode-dev`) | **Done on 8 Dec; nothing to say.** Its first `aircraft_tropopause_kvel_*` file reached `.dev` at 05:00Z, sent by hand, and its cron has sent each analysis since (06Z at 06:25Z, 12Z at 12:30Z; brc-adsb-buffer #2). `/aviation?view=forecasters` on `.dev` draws it. Sending to basinwx.com is John's decision, and needs `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS` | — | `probe.py` on `.dev`: `aircraft` fresh, four files a day in the upload log. The product has its schedule since website #559 (manifest 2.11.2) |
+| **The ADS-B hub** (`brc-adsb-buffer`, the Linode `brc-linode-dev`) | **Done on 8 Dec; nothing to say.** Its first `aircraft_tropopause_kvel_*` file reached `.dev` at 05:00Z, sent by hand, and its cron has sent each analysis since (06Z at 06:25Z, 12Z at 12:30Z; brc-adsb-buffer #2). `/aviation?view=forecasters` on `.dev` draws it. On John's decision later that day it goes to basinwx.com too (brc-adsb-buffer #3; `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS`; website #563) | — | `probe.py` on both boxes: `aircraft` fresh, four files a day in the upload log. The product has its schedule since website #559 (manifest 2.11.2) |
 | **Ffion** (`brc-ffion`, with the Clyfar job) | Send the daily discussion as `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf` to `/api/upload/llm_outlooks` on both hosts, one a day, stamped `_1200Z` only. Nothing changes for `LLM-OUTLOOK-…` | Now: `.dev` reads it since 04:52Z on 8 Dec. basinwx.com is safe at any time, but links it only after v2.4.0 | `curl -s "https://www.basinwx.dev/api/latest/llm_outlooks?prefix=LLM-DISCUSSION-&ext=.pdf"` names it; the Forecasters view of `/forecast_air_quality` shows "Daily ozone discussion (PDF)" above "Run by run" |
 | **Rhiannon** (P3; no repo yet) | Write an `llm_forecast/1` file with persona `rhiannon` and the `expert` tier of `aviation.summary`. Set `describes.hrrr` to the `init_time` of the `forecast_hrrr_kvel_crosswind_*` file the text was written from, and write again when a new run lands: the page shows the text only beside that run | Now: `.dev` reads it since 04:52Z on 8 Dec. First file to `.dev` only | `curl -s https://www.basinwx.dev/api/llm-forecasts/latest` has a `rhiannon` file; `/aviation?view=forecasters` shows the block under the chart |
 | **brc-data-ops** | Schedule the Slurm job for `scripts/export_gefs_basin_precip.py` per GEFS cycle to both hosts, and send its cron line to the website (`gefs_precip` reads `unscheduled` on both boxes) | Any time | `probe.py`: `gefs_precip` fresh |
