@@ -99,10 +99,11 @@ describe('the forecast file', () => {
     let folder;
     const began = minutesAgo => new Date(Date.now() - minutesAgo * MIN).toISOString();
     // As an upload does it (replaceWithCopy in routes/dataUpload.js): a whole new file, in one step.
-    const send = body => {
+    const send = (body, written) => {
         const target = path.join(folder, 'latest.json');
         fs.writeFileSync(`${target}.part`, typeof body === 'string' ? body : JSON.stringify(body));
         fs.renameSync(`${target}.part`, target);
+        if (written) fs.utimesSync(target, written, written);
     };
 
     beforeEach(() => {
@@ -148,11 +149,14 @@ describe('the forecast file', () => {
     });
 
     it('a file that cannot be read is not used, and the good one after it is', () => {
-        send({ init_time: began(140), points: [] });
+        // The good file has the first one's size and the first one's time, as two files written
+        // within one tick of the disk's clock have: the run held from the first is not it.
+        const written = new Date(at('06:22'));
+        send({ init_time: began(140), points: [] }, written);
         expect(service.loadHRRRForecast()).not.toBeNull();
         send('{ "init_time": ');
         expect(service.loadHRRRForecast()).toBeNull();
-        send({ init_time: began(80), points: [] });
+        send({ init_time: began(80), points: [] }, written);
         expect(service.loadHRRRForecast().init_time).toBe(began(80));
     });
 
