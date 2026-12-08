@@ -918,19 +918,21 @@ class RoadWeatherMap {
     }
 
     startCameraCycle() {
-        const visible = Array.from(this.cameraMarkers.values()).filter(m => this.map.hasLayer(m));
-        if (visible.length === 0) return;
+        this.cameraCycleIndex = -1;
+        this.showNextTourCamera();
+        this.cameraCycleInterval = setInterval(() => this.showNextTourCamera(), 8000);
+    }
 
-        this.cameraCycleIndex = 0;
-        visible[0].openPopup();
-
-        this.cameraCycleInterval = setInterval(() => {
-            const current = Array.from(this.cameraMarkers.values()).filter(m => this.map.hasLayer(m));
-            if (current.length === 0) return;
-            this.map.closePopup();
-            this.cameraCycleIndex = (this.cameraCycleIndex + 1) % current.length;
-            current[this.cameraCycleIndex].openPopup();
-        }, 8000);
+    // One step of the tour. Switched on before the cameras are drawn, it used to stop for good
+    // with the switch still on: now a step with no camera to show waits for the next one. A
+    // hidden tab's tour waits too, since each popup asks the site for that camera's readings.
+    showNextTourCamera() {
+        if (document.hidden) return;
+        const cameras = Array.from(this.cameraMarkers.values()).filter(m => this.map.hasLayer(m));
+        if (cameras.length === 0) return;
+        this.map.closePopup();
+        this.cameraCycleIndex = (this.cameraCycleIndex + 1) % cameras.length;
+        cameras[this.cameraCycleIndex].openPopup();
     }
 
     stopCameraCycle() {
