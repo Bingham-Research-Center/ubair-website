@@ -12,7 +12,7 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
 |---|---|---|
 | **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews; no sudo, no route to prod | the newest `docs/NEXT-SESSION-HANDOFF-*.md` |
 | **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md`: §0 is every ask (P1–P32) and its state |
-| **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build the `aircraft` files and send them to `.dev`; no shell on either box, as for CHPC | the `aircraft` entry in `DATA_MANIFEST.json`; producer handoff §6 |
+| **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build the `aircraft` files and send them to both boxes; no shell on either, as for CHPC | the `aircraft` entry in `DATA_MANIFEST.json`; producer handoff §6 |
 | Prod box (root), JRL only | prod deploys ("Deploying" below). Any laptop or VM copy is for reading and drafting, never the source of truth | this file |
 
 ## The two boxes
@@ -28,9 +28,9 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
   A `git checkout` or `git pull` in a live repo changes what traffic sees at once, and a new
   route 404s until the restart. Never check out a branch there (use `git worktree add`), and
   pull only as a whole deploy. To read `dev`, use `git show origin/dev:<path>`.
-- **Ingest is public HTTPS to `www.`**, from notchpeak1 to both boxes and from the ADS-B hub
-  to `.dev` alone (no SSH tunnel): if uploads stop, DNS, cert, nginx body limit and the app
-  are the whole path.
+- **Ingest is public HTTPS to `www.`**, from notchpeak1 and from the ADS-B hub, each to both
+  boxes (no SSH tunnel): if uploads stop, DNS, cert, nginx body limit and the app are the
+  whole path.
 - **Before provisioning anything, read `docs/DEPLOYMENT.md`** (firewall default-Drop, certbot
   `--manual` trap, `.dev` SNI filtering, pm2 systemd unit).
 
@@ -95,14 +95,15 @@ jobs off, so no quota is burned twice.
 ## Data pipeline
 CHPC `brc-tools` POSTs to `/api/upload/:dataType` with `x-api-key`, fanned out to every URL
 in `BASINWX_API_URLS` (first primary, the rest best-effort mirrors); files are served at
-`/api/static/*`. The ADS-B hub sends `aircraft` to `.dev` alone, once each analysis is made
-(four a day). The producer code is public (`brc-tools`, `clyfar`; the cron wrappers are in
+`/api/static/*`. The ADS-B hub sends `aircraft` once each analysis is made (four a day), to
+`.dev` and then to `.com`, each tried whatever the other answered. The producer code is public (`brc-tools`, `clyfar`; the cron wrappers are in
 `brc-data-ops`) but for the hub's (`brc-adsb-buffer`, private; `gh` reads it): read it before
 asking a producer what it does.
 
 - **Who may upload is `UPLOAD_ALLOWED_HOSTS` in each box's `.env`:** the sender's
   `x-client-hostname`, or failing that its reverse DNS, must match. Unset, it is
-  `.chpc.utah.edu`; `.dev` has `.chpc.utah.edu,brc-adsb-hub` (8 Dec 2026); prod does not list the hub.
+  `.chpc.utah.edu`; both boxes have `.chpc.utah.edu,brc-adsb-hub` (`.dev` on 8 Dec 2026, prod
+  with its v2.4.0 deploy).
   Setting it replaces the default, so `.chpc.utah.edu` stays in it, and the app reads it at
   start (the clean restart). It is a filter against mistakes; the key keeps strangers out.
 - Accepted dataTypes (`server/uploadPolicy.js`; any other name is a 400): `observations |
@@ -214,9 +215,10 @@ The rules that cross pages, or cost most to break:
   (`whenNear.js`).
 - **Clyfar: a possibility is never called a probability, a chance or a percentage**, and a
   level has no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing.
-- **Aviation's tropopause file goes to `.dev` only**; sending it to `.com` is JRL's decision,
-  not a side effect of a release, and needs `brc-adsb-hub` in prod's `.env`. LADD is no
-  obstacle: the file names no aircraft and holds no position (JRL, 8 Dec 2026).
+- **Aviation's tropopause file goes to both boxes** (JRL, 8 Dec 2026; `.dev` alone before).
+  LADD is no obstacle: the file names no aircraft and holds no position. **Any further hub
+  product starts on `.dev` alone**, and `.com` is JRL's decision each time, not a side effect
+  of a release.
 
 ## Styling
 Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
