@@ -143,6 +143,17 @@ class RoadWeatherMap {
         this.map.getPane('roadRingPane').style.zIndex = 450;
     }
 
+    // The room a popup has: clear of the controls and the summary only where they cover the map.
+    // On a phone they sit outside it.
+    popupRoom() {
+        const map = this.map.getContainer().getBoundingClientRect();
+        const controls = document.getElementById('roads-map-controls').getBoundingClientRect();
+        const strip = document.querySelector('.conditions-overlay');
+        const top = Math.max(0, controls.bottom - map.top) + 12;
+        const bottom = strip && !strip.hidden ? Math.max(30, map.bottom - strip.getBoundingClientRect().top + 14) : 30;
+        return { top, bottom };
+    }
+
     resetView() {
         if (!this.map) return;
 
@@ -779,12 +790,7 @@ class RoadWeatherMap {
             marker.on('popupopen', () => {
                 if (this.controlActions) {
                     const popup = marker.getPopup();
-                    // Keep clear of the controls and summary only where they cover the map: on a phone they sit outside it.
-                    const map = this.map.getContainer().getBoundingClientRect();
-                    const controls = document.getElementById('roads-map-controls').getBoundingClientRect();
-                    const strip = document.querySelector('.conditions-overlay');
-                    const top = Math.max(0, controls.bottom - map.top) + 12;
-                    const bottom = strip && !strip.hidden ? Math.max(30, map.bottom - strip.getBoundingClientRect().top + 14) : 30;
+                    const { top, bottom } = this.popupRoom();
                     popup.options.autoPanPaddingTopLeft = [12, top];
                     popup.options.autoPanPaddingBottomRight = [12, bottom];
                     popup.options.maxHeight = Math.max(100, this.map.getSize().y - top - bottom - 52);
@@ -1181,6 +1187,11 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
                 zIndexOffset: 500
             });
 
+            // An event with no start time printed "Invalid Date". The times are in the form the
+            // line above them uses, in Mountain time.
+            const startTime = formatRoadReportTime(event.startDate);
+            const endTime = formatRoadReportTime(event.plannedEndDate);
+
             // Create popup content
             const popupContent = `
                 <div class="traffic-event-popup" style="max-width: 300px;">
@@ -1203,8 +1214,8 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
                     </div>
                     ${event.severity ? `<div style="margin-top: 10px; font-size: 12px; color: #666;"><strong>Severity:</strong> ${safeSeverity}</div>` : ''}
                     <div style="margin-top: 8px; font-size: 11px; color: #999;">
-                        <strong>Start:</strong> ${new Date(event.startDate).toLocaleString()}<br>
-                        ${event.plannedEndDate ? `<strong>End:</strong> ${new Date(event.plannedEndDate).toLocaleString()}` : ''}
+                        ${startTime ? `<strong>Start:</strong> ${startTime}<br>` : ''}
+                        ${endTime ? `<strong>End:</strong> ${endTime}` : ''}
                     </div>
                 </div>
             `;
