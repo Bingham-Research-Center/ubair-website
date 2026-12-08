@@ -168,6 +168,13 @@ Liquid keeps hundredths of an inch ("0.05 in (1.3 mm)"). The formatters are `sno
 `liquidLabel` in `public/js/met.js`; files stay metric. A chart's axis is in inches alone and
 its readout gives both. `/roads` keeps its own unit switch.
 
+**The units choice is one for the site** (JRL, 8 Dec 2026; #552): `public/js/units.js` keeps
+it in the browser's storage, never in the address, and every switch reads and sets that one
+choice. Where a reader has chosen Metric the order turns round ("11.7 cm (4.6 in)"). **Both
+amounts by default; one amount, in the switch's own unit, on a map that carries the switch
+and in a sentence that would hold two or more bracketed amounts.** `/forecast_weather` and
+the homepage tiles have no switch yet and print U.S. first.
+
 ## Pages
 Each page with rules of JRL's has a feature doc in `docs/features/`: each part, its cost, the
 code map and **his calls, which are his to change**. Read it before changing the page.

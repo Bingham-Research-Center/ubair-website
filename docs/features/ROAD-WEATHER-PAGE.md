@@ -139,6 +139,10 @@ the site uses (#552); "Imperial" was its word until 8 Dec 2026. Since #485:
 - **A camera popup's station line follows the switch.** Its distance and pavement temperature
   were fixed in miles and °F.
 - **No "-0".** 31.5 °F is -0.28 °C, which printed as "-0°C".
+- **The choice is the site's, not the page's.** It is kept under the key `unitsSystem`, which
+  the homepage map and `/live_aq` read and set too (`public/js/units.js`, since 2.4.0): Metric
+  chosen here is Metric there. This page reads it when it loads; it does not yet follow a
+  change made in another tab, as those two do.
 - **The page loads where storage is blocked.** The choice is kept in `localStorage`. A browser
   that refuses it starts in U.S. units, and the switch works for the visit. `UnitsSystem.js` is
   the only roads script that touches storage, and `roadsUnits.test.js` holds it to that.
