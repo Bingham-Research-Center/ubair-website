@@ -1,9 +1,9 @@
 import {
     buildForecastMapData,
     buildRouteForecastSummary,
+    forecastColumns,
     getForecastFreshness,
-    normalizeHRRRForecastResponse,
-    selectForecastDisplayIndices
+    normalizeHRRRForecastResponse
 } from './HRRRForecastModel.js';
 import { CorridorTable } from './CorridorTable.js';
 import { toMph } from '../met.js';
@@ -214,24 +214,31 @@ export class HRRRRoadForecastController {
         if (!retainingPreviousRun) {
             this.renderRouteUnavailable(message);
             this.renderMapUnavailable();
+            return;
         }
+        // The run that is kept loses its hours as the clock passes them.
+        this.renderMapHourButtons();
+        if (this.mapMode === 'forecast' && !window.roadWeatherMap?.holdForPopup?.()) this.applyMapMode();
     }
 
     renderMapHourButtons() {
         if (!this.forecast || !this.mapHours) return;
 
-        const selections = selectForecastDisplayIndices(this.forecast.forecast_hours);
-        if (!selections.some(selection => selection.index === this.selectedForecastIndex)) {
-            this.selectedForecastIndex = selections[0]?.index ?? 0;
+        // The hours still ahead of the clock, the same four the corridor table has columns for.
+        const hours = forecastColumns(this.forecast);
+        if (hours.length === 0) {
+            this.renderMapUnavailable();
+            return;
+        }
+        if (!hours.some(hour => hour.index === this.selectedForecastIndex)) {
+            this.selectedForecastIndex = hours[0].index;
         }
 
-        const buttons = selections.map(selection => {
-            const button = createElement('button', '', `+${selection.hour}h`);
+        const buttons = hours.map(hour => {
+            const button = createElement('button', '', hour.label);
             button.type = 'button';
-            button.dataset.hrrrForecastIndex = String(selection.index);
-            button.setAttribute('aria-label', `Show HRRR forecast for ${formatMountainHour(this.forecast.valid_times[selection.index])}, plus ${selection.hour} hours`);
-            const time = createElement('small', '', formatMountainHour(this.forecast.valid_times[selection.index]));
-            button.append(time);
+            button.dataset.hrrrForecastIndex = String(hour.index);
+            button.setAttribute('aria-label', `Show the HRRR forecast for ${hour.label}`);
             return button;
         });
 

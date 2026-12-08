@@ -2541,12 +2541,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     line-height: 1.05;
 }
 
-.hrrr-map-hours button small {
-    color: #64748b;
-    font-size: 0.58rem;
-    font-weight: 600;
-}
-
 .hrrr-map-hours-loading {
     padding: 0.45rem 0.65rem;
     color: #64748b;

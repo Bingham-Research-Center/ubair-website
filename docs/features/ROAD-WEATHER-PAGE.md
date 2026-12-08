@@ -173,6 +173,11 @@ no row. The fixed list it replaced had a "US-45" and put Duchesne to Price on SR
 - **The four forecast columns** are the model hours still ahead that fall nearest 1, 3, 6 and 12
   hours from now, each headed by its clock time. The file holds 12 hours and is served for 3,
   so the last column is the end of the run, 9 to 11 hours out.
+- **The map's hour buttons are the same four**, named the same way (`forecastColumns` in
+  `HRRRForecastModel.js` makes both). They used to count from the model's start, and a run
+  arrives about 80 minutes after it begins, so "+1h" was always an hour already past. The hour
+  in progress has no button: "Current conditions" reads it. With no hour left ahead the map's
+  forecast is unavailable.
 - **Incidents** reach a row by the route the server read from the event (`majorRoute`). The
   local roads row has none of its own: the advisories list under the table has them all.
 - **A feed that is down reads "No data"** in its own cells only. Road reports, incidents and
