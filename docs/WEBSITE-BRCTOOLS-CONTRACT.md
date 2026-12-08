@@ -345,7 +345,8 @@ tropopause over Vernal for the 72 hours before an upper-level analysis, as hexes
 probability, with GFS's tropopause and the fold ingredients of each analysis. Written and sent
 by `adsb_buffer/ops/website.py` in `brc-adsb-buffer`; schema and notes in
 `DATA_MANIFEST.json`; read by the Forecasters view of `/aviation`
-(`docs/features/AVIATION-PAGE.md`). **Sent to basinwx.dev only** until John says otherwise.
+(`docs/features/AVIATION-PAGE.md`). **Sent to both boxes** (John, 8 Dec 2026): `.dev` first, then `.com`, each tried whatever
+the other answered.
 The file carries no grade of a fold and the page writes none.
 
 ---

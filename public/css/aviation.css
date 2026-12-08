@@ -433,3 +433,359 @@ body[data-page-type="aviation"] .visually-hidden {
         grid-template-columns: 1fr;
     }
 }
+
+/* ── Airports: the picker shared by every view (aviation.js) ─────────────────────────────── */
+
+body[data-page-type="aviation"] .aviation-airports-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+body[data-page-type="aviation"] .aviation-airports-head h2 {
+    margin: 0;
+}
+
+body[data-page-type="aviation"] .aviation-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+}
+
+body[data-page-type="aviation"] .aviation-switch {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+body[data-page-type="aviation"] .aviation-toggle {
+    position: relative;
+    flex: none;
+    width: 2.9rem;
+    height: 1.55rem;
+    min-height: 0;   /* mobile.css gives every button 44px on a phone: this one is a switch */
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--grey-300);
+    cursor: pointer;
+    transition: background var(--motion-fast);
+}
+
+body[data-page-type="aviation"] .aviation-toggle[aria-checked="true"] {
+    background: var(--color-accent);
+}
+
+body[data-page-type="aviation"] .aviation-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+body[data-page-type="aviation"] .aviation-toggle-knob {
+    position: absolute;
+    top: 0.12rem;
+    left: 0.12rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: var(--color-surface);
+    transition: transform var(--motion-fast);
+}
+
+body[data-page-type="aviation"] .aviation-toggle[aria-checked="true"] .aviation-toggle-knob {
+    transform: translateX(1.34rem);
+}
+
+body[data-page-type="aviation"] .airport-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    gap: 0.6rem;
+}
+
+body[data-page-type="aviation"] .airport-choice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 0;
+    padding: 0.4rem 0.6rem 0.4rem 0.3rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--motion-fast);
+}
+
+body[data-page-type="aviation"] .airport-choice:hover,
+body[data-page-type="aviation"] .airport-choice:focus-visible {
+    border-color: var(--color-text);
+}
+
+body[data-page-type="aviation"] .airport-choice:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+body[data-page-type="aviation"] .airport-choice[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+body[data-page-type="aviation"] .airport-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+body[data-page-type="aviation"] .airport-choice-id {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+body[data-page-type="aviation"] .airport-choice-name {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* The runway diagram (runwayDiagram.js): runways in ink, the numbers bold beside their ends. */
+body[data-page-type="aviation"] .runway-diagram {
+    flex: none;
+    overflow: visible;
+}
+
+body[data-page-type="aviation"] .runway-strip {
+    stroke: var(--color-text);
+    stroke-width: 4;
+}
+
+body[data-page-type="aviation"] .runway-unpaved {
+    stroke: var(--color-text-muted);
+    stroke-width: 2;
+    stroke-dasharray: 3 2;
+}
+
+body[data-page-type="aviation"] .runway-number {
+    fill: var(--color-text);
+    font-size: 0.6rem;
+    font-weight: 700;
+}
+
+body[data-page-type="aviation"] .runway-number-favoured,
+body[data-page-type="aviation"] .runway-favoured-end {
+    fill: var(--color-accent);
+}
+
+body[data-page-type="aviation"] .runway-north {
+    fill: var(--color-text-muted);
+    font-size: 0.5rem;
+}
+
+body[data-page-type="aviation"] .runway-wind {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+/* A flight category: a ring for VFR, a dot for the rest, grey for not known; always named. */
+body[data-page-type="aviation"] .flight-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+body[data-page-type="aviation"] .flight-chip-mark {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: var(--flight-unknown);
+}
+
+body[data-page-type="aviation"] [data-category="VFR"] > .flight-chip-mark {
+    border-color: var(--flight-vfr);
+    background: transparent;
+}
+
+body[data-page-type="aviation"] [data-category="MVFR"] > .flight-chip-mark {
+    background: var(--flight-mvfr);
+}
+
+body[data-page-type="aviation"] [data-category="IFR"] > .flight-chip-mark {
+    background: var(--flight-ifr);
+}
+
+body[data-page-type="aviation"] [data-category="LIFR"] > .flight-chip-mark {
+    background: var(--flight-lifr);
+}
+
+body[data-page-type="aviation"] .now-value .flight-chip {
+    font-size: 1.3rem;
+}
+
+body[data-page-type="aviation"] .now-value .flight-chip-mark {
+    width: 1rem;
+    height: 1rem;
+}
+
+body[data-page-type="aviation"] .flight-legend {
+    margin-top: 0.75rem;
+}
+
+/* ── The chance of low cloud (flightRisk.js) and the three sources (flightSources.js) ───── */
+
+body[data-page-type="aviation"] .risk-span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0 0 0.75rem;
+}
+
+body[data-page-type="aviation"] .risk-span[hidden] {
+    display: none;
+}
+
+body[data-page-type="aviation"] .risk-chart,
+body[data-page-type="aviation"] .sources-chart {
+    min-height: 8rem;
+}
+
+body[data-page-type="aviation"] .risk-night {
+    fill: var(--flight-night);
+}
+
+body[data-page-type="aviation"] .risk-unknown {
+    fill: var(--flight-unknown);
+}
+
+body[data-page-type="aviation"] .risk-cell[data-category="MVFR"] {
+    fill: var(--flight-mvfr);
+    stroke: var(--flight-mvfr);
+}
+
+body[data-page-type="aviation"] .risk-cell[data-category="IFR"] {
+    fill: var(--flight-ifr);
+    stroke: var(--flight-ifr);
+}
+
+body[data-page-type="aviation"] .risk-cell[data-category="LIFR"] {
+    fill: var(--flight-lifr);
+    stroke: var(--flight-lifr);
+}
+
+/* Reported VFR, and "not met": a ring in the row's colour, never a block. */
+body[data-page-type="aviation"] .risk-cell[data-category="VFR"] {
+    fill: none;
+    stroke: var(--flight-vfr);
+    stroke-width: 2;
+}
+
+body[data-page-type="aviation"] .risk-cell.risk-not {
+    fill: none;
+    stroke-width: 1.5;
+}
+
+body[data-page-type="aviation"] .risk-cell:not(.risk-not):not([data-category="VFR"]) {
+    stroke: none;
+}
+
+body[data-page-type="aviation"] .risk-row-label {
+    fill: var(--color-text);
+}
+
+body[data-page-type="aviation"] .risk-key-scale {
+    display: inline-flex;
+    gap: 2px;
+}
+
+body[data-page-type="aviation"] .risk-key-scale > span {
+    width: 0.7rem;
+    height: 0.7rem;
+}
+
+body[data-page-type="aviation"] .risk-key-scale > [data-category="MVFR"] {
+    background: var(--flight-mvfr);
+}
+
+body[data-page-type="aviation"] .risk-key-scale > [data-category="IFR"] {
+    background: var(--flight-ifr);
+}
+
+body[data-page-type="aviation"] .risk-key-scale > [data-category="LIFR"] {
+    background: var(--flight-lifr);
+}
+
+body[data-page-type="aviation"] .chart-key.risk-key-unknown {
+    background: var(--flight-unknown);
+}
+
+body[data-page-type="aviation"] .chart-key.risk-key-night {
+    border: 1px solid var(--color-border);
+    background: var(--flight-night);
+}
+
+body[data-page-type="aviation"] .chart-key.risk-key-vfr,
+body[data-page-type="aviation"] .chart-key.risk-key-not {
+    border: 2px solid var(--flight-vfr);
+    background: transparent;
+}
+
+body[data-page-type="aviation"] .chart-key.risk-key-not {
+    border-color: var(--color-text-muted);
+}
+
+body[data-page-type="aviation"] .chart-key.risk-key-met {
+    background: var(--color-text-muted);
+}
+
+/* The threshold buttons carry their category's colour as a mark, not as their fill. */
+body[data-page-type="aviation"] #sources-threshold .strip-chip[data-category="MVFR"] {
+    border-left: 4px solid var(--flight-mvfr);
+}
+
+body[data-page-type="aviation"] #sources-threshold .strip-chip[data-category="IFR"] {
+    border-left: 4px solid var(--flight-ifr);
+}
+
+body[data-page-type="aviation"] #sources-threshold .strip-chip[data-category="LIFR"] {
+    border-left: 4px solid var(--flight-lifr);
+}
+
+/* The METAR and TAF as written. */
+body[data-page-type="aviation"] .aviation-raw {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+body[data-page-type="aviation"] .aviation-raw[hidden] {
+    display: none;
+}
+
+body[data-page-type="aviation"] .chart-key.risk-key-unknown,
+body[data-page-type="aviation"] .chart-key.risk-key-night,
+body[data-page-type="aviation"] .chart-key.risk-key-vfr,
+body[data-page-type="aviation"] .chart-key.risk-key-met,
+body[data-page-type="aviation"] .chart-key.risk-key-not {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+}
