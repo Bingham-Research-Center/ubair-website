@@ -1,7 +1,7 @@
 {
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-07",
+  "lastUpdated": "2026-12-08",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -181,7 +181,7 @@
       ]
     },
     "llm_outlooks": {
-      "description": "LLM-generated air quality outlook PDFs. Accepted by the upload route since launch and live on basinwx.com, but previously undocumented here. Consumed by public/js/forecast_air_quality.js, which lists /api/filelist/llm_outlooks, filters for .pdf, and links the newest as a download.",
+      "description": "LLM-generated air quality PDFs from the Clyfar job: the outlook with each run, and from 2.11.0 the daily ozone discussion for the 12Z run. Read by public/js/forecast_air_quality.js, which asks GET /api/latest/llm_outlooks?prefix=<name>&ext=.pdf for the newest file of each and links it as a download: the outlook in every view, the discussion in the Forecasters view only.",
       "format": "pdf",
       "endpoint": "/api/upload/llm_outlooks",
       "schedule": {
@@ -193,7 +193,12 @@
       },
       "filename": {
         "pattern": "LLM-OUTLOOK-YYYYMMDD_HHMMZ.pdf",
-        "example": "LLM-OUTLOOK-20260330_0600Z.pdf"
+        "example": "LLM-OUTLOOK-20260330_0600Z.pdf",
+        "discussion": {
+          "pattern": "LLM-DISCUSSION-YYYYMMDD_1200Z.pdf",
+          "example": "LLM-DISCUSSION-20261207_1200Z.pdf",
+          "rule": "One a day at most, for the 12Z run: the page links only a name that ends _1200Z.pdf, so a discussion stamped with another hour is linked nowhere, and while it is the newest one the link is not shown."
+        }
       },
       "validation": {
         "maxFileSize": "10MB",
@@ -201,7 +206,9 @@
       },
       "notes": [
         "Binary payload — no JSON schema applies, so chpc_uploader.py performs size/extension checks only.",
-        "The consumer sorts filenames lexically and takes the last, so the YYYYMMDD_HHMMZ stamp must stay zero-padded and fixed-width."
+        "The newest file is the one with the latest YYYYMMDD_HHMMZ stamp in its name (server/uploadIndex.js), so the stamp must stay zero-padded and fixed-width. A site older than 2.4.0 sorts every .pdf name as text and links the last: LLM-DISCUSSION sorts before LLM-OUTLOOK, so the discussion never takes the outlook's link there.",
+        "The folder is judged for freshness as one product on the outlook's schedule; a discussion counts as an arrival.",
+        "The .md beside each outlook PDF is sent too and is read by no page."
       ]
     },
     "images": {

@@ -43,7 +43,7 @@ without printing it: `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .e
 | `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200: brc-tools asks it before every upload. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted), though observations keep that green while one product misses |
 | `GET /api/monitoring/freshness` | per product: age of the newest file against the schedule the manifest declares. `unscheduled`, `dormant` (Clyfar out of season) and `no_data` are not "late"; `undeclared` names files the manifest does not list |
 | `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts (about two days) with source host, refusals also in `rejected`; kept across restarts, so compare `ts` with `startedAt` |
-| `GET /api/latest/:dataType?prefix=map_obs_` | the newest file of one product (`server/uploadIndex.js`). Pages and routes ask this, never the full `/api/filelist` or a directory listing |
+| `GET /api/latest/:dataType?prefix=map_obs_` | the newest file of one product (`server/uploadIndex.js`; `&ext=.pdf` for an ending other than `.json`). Pages and routes ask this, never the full `/api/filelist` or a directory listing |
 
 **Only pm2 may hold the app's port.** After any reboot check `ss -ltnp 'sport = :3000'` (3001
 on dev) and `ingest.ready`: a leftover systemd unit once took prod's port, and every upload
