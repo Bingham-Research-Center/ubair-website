@@ -166,7 +166,9 @@ JRL's rule for every page (5 Dec 2026): **inches first, the metric amount after 
 brackets**, as in "4.6 in (11.7 cm)", and **never more than one decimal place for snow**.
 Liquid keeps hundredths of an inch ("0.05 in (1.3 mm)"). The formatters are `snowLabel` and
 `liquidLabel` in `public/js/met.js`; files stay metric. A chart's axis is in inches alone and
-its readout gives both. `/roads` keeps its own unit switch.
+its readout gives both. **A units switch says "U.S." and "Metric"** (JRL, 8 Dec 2026: never
+"Imperial" or "°C / °F"), with U.S. the default. `/roads`, the homepage map and `/live_aq` each
+have their own switch until one choice for the site replaces them (#552).
 
 ## Pages
 Each page with rules of JRL's has a feature doc in `docs/features/`: each part, its cost, the
