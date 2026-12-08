@@ -59,9 +59,10 @@ describe('the roads units switch', () => {
         expect(units.formatTemperatureFromCelsius(-0.6)).toBe('-1°C');
     });
 
-    it('starts in imperial and still switches when storage is blocked', () => {
+    it('starts in U.S. units and still switches when storage is blocked', () => {
         const { units } = unitsFor({ blocked: true });
         expect(units.isMetric).toBe(false);
+        expect(units.getSystemName()).toBe('U.S.');
         expect(units.formatTemperature(32)).toBe('32°F');
         expect(units.toggle()).toBe(true);
         expect(units.formatTemperature(32)).toBe('0°C');
@@ -89,6 +90,7 @@ describe('the roads units switch', () => {
         units.toggle();
         expect(units.formatDistance(8)).toBe('12.9 km');
         expect(units.formatDistance(10)).toBe('16.1 km');
+        expect(units.formatDistance(10, 0)).toBe('16 km');
     });
 
     it('is the only roads script that touches storage', () => {
@@ -161,7 +163,7 @@ describe('a popup opened after the units switch', () => {
         map.renderTrafficCameras([camera], [{ ...detection, rwisData: { ...detection.rwisData, distance: 14, tooDistant: true } }]);
         expect(open()).toContain('No RWIS within 10 mi');
         units.toggle();
-        expect(open()).toContain('No RWIS within 16.1 km');
+        expect(open()).toContain('No RWIS within 16 km');
     });
 
     it('gives a pass in the new units', () => {
@@ -246,5 +248,21 @@ describe('the experimental road toggle', () => {
             read('RoadWeatherMap.js'), read('initialization.js'), css('roads.css'), css('roads-page.css'),
         ];
         for (const source of sources) expect(source).not.toMatch(/experimental|per-?view/i);
+    });
+});
+
+describe('the words on every units switch (#552)', () => {
+    const view = name => readFileSync(new URL(`../../../views/${name}.html`, import.meta.url), 'utf8');
+
+    it.each(['roads', 'index', 'live_aq'])('%s says "U.S." and "Metric", never "Imperial" or a bare °C and °F', (name) => {
+        const html = view(name);
+        expect(html).toMatch(/>U\.S\.</);
+        expect(html).not.toMatch(/Imperial/i);
+        expect(html).not.toMatch(/>\s*°[CF]\s*</);
+        expect(html).not.toMatch(/Celsius and Fahrenheit|°C \/ °F/);
+    });
+
+    it('the roads switch names the units it is on', () => {
+        expect(view('roads')).toContain('<span id="units-label">U.S.</span>');
     });
 });
