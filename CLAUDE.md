@@ -5,15 +5,18 @@ Leaflet/Plotly, vanilla JS frontend.
 
 ## Start here
 This file holds the rules that last. **Where things stand** (versions, open PRs, parked work,
-the test count, what to do next) is in the newest `docs/NEXT-SESSION-HANDOFF-*.md`. Read it
-before acting, and check it against `scripts/probe.py` and `gh pr list`.
+the test count, what to do next) is in the newest `docs/NEXT-SESSION-HANDOFF-*.md`. `git fetch`
+and read it from the branch (`git show origin/dev:<path>`): a live checkout lags its branch
+between deploys. Check it against `scripts/probe.py` and `gh pr list` before acting.
 
 | Where the session runs | What it can do | Read first |
 |---|---|---|
-| **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews; no sudo, no route to prod | the newest `docs/NEXT-SESSION-HANDOFF-*.md` |
-| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`) and hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md`: §0 is every ask (P1–P32) and its state |
-| **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build the `aircraft` files and send them to `.dev`; no shell on either box, as for CHPC | the `aircraft` entry in `DATA_MANIFEST.json`; producer handoff §6 |
-| Prod box (root), JRL only | prod deploys ("Deploying" below). Any laptop or VM copy is for reading and drafting, never the source of truth | this file |
+| **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews, headless Chromium; no sudo, no route to prod | the newest handoff |
+| **Prod box**: `/var/www/ubair-website` as root, JRL only | prod deploys; no route to the dev box | "Deploying" below |
+| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`), hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0: every ask (P1–P32) and its state |
+| **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build and send the `aircraft` files; no shell on either box | `aircraft` in `DATA_MANIFEST.json`; producer handoff §6 |
+
+A laptop or VM copy is for reading and drafting, never the source of truth.
 
 ## The two boxes
 | Role | Branch | Domain | pm2 app | Repo path | User |
@@ -22,285 +25,258 @@ before acting, and check it against `scripts/probe.py` and `gh pr list`.
 | Rehearsal mirror | `dev` | `www.basinwx.dev` | `basinwx-dev` (port 3001) | `/srv/ubair-website` | `deploy` |
 
 - **A fact about one box is not a fact about the other** (`docs/DEPLOYMENT.md` §1a is what is
-  deployed; §1b is a target only dev matches). **`.dev` is not a toy:** it takes the same CHPC
-  fan-out as `.com` and hosts stakeholder demos.
+  deployed; §1b a target only dev matches). **`.dev` is not a toy:** it takes the same uploads
+  as `.com` and hosts stakeholder demos.
 - **The app serves `public/` and `views/` off the working tree, but loads routes at start.**
-  A `git checkout` or `git pull` in a live repo changes what traffic sees at once, and a new
-  route 404s until the restart. Never check out a branch there (use `git worktree add`), and
-  pull only as a whole deploy. To read `dev`, use `git show origin/dev:<path>`.
-- **Ingest is public HTTPS to `www.`**, from notchpeak1 to both boxes and from the ADS-B hub
-  to `.dev` alone (no SSH tunnel): if uploads stop, DNS, cert, nginx body limit and the app
-  are the whole path.
+  A checkout or pull in a live repo changes what traffic sees at once, and a new route 404s
+  until the restart. Never check out a branch there (`git worktree add`); pull only as a
+  whole deploy.
+- **Ingest is public HTTPS to `www.`**, from notchpeak1 and from the hub, each to both boxes
+  (no SSH tunnel): if uploads stop, DNS, cert, nginx body limit and the app are the whole path.
 - **Before provisioning anything, read `docs/DEPLOYMENT.md`** (firewall default-Drop, certbot
   `--manual` trap, `.dev` SNI filtering, pm2 systemd unit).
 
 ## Checking a box
-Start with **`scripts/probe.py [host]`** (python3 only, runs anywhere; both boxes by default):
-DNS, cert, version against the newest tag, commit and start time, whether `npm install` ran,
-freshness per product and, with `DATA_UPLOAD_API_KEY` set, the last upload attempts. Set it
-without printing it: `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .env | cut -d= -f2-)" scripts/probe.py`.
+**`scripts/probe.py [host]`** first (python3 only; both boxes by default): DNS, cert, version
+against the newest tag, commit, start time, `npm install`, freshness per product and, with
+the key, the last uploads. Set the key without printing it:
+`DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .env | cut -d= -f2-)" scripts/probe.py`.
 
 | Endpoint | What it tells you |
 |---|---|
-| `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200: brc-tools asks it before every upload. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted), though observations keep that green while one product misses |
-| `GET /api/monitoring/freshness` | per product: age of the newest file against the schedule the manifest declares. `unscheduled`, `dormant` (Clyfar out of season) and `no_data` are not "late"; `undeclared` names files the manifest does not list. Stale only after two intervals, so one missed six-hourly file still reads fresh |
-| `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts (about two days) with source host, refusals also in `rejected`; kept across restarts, so compare `ts` with `startedAt` |
-| `GET /api/latest/:dataType?prefix=map_obs_` | the newest file of one product (`server/uploadIndex.js`; `&ext=.pdf` for an ending other than `.json`). Pages and routes ask this, never the full `/api/filelist` or a directory listing |
+| `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted) |
+| `GET /api/monitoring/freshness` | each product's newest file against its manifest schedule. `unscheduled`, `dormant` and `no_data` are not "late"; `undeclared` is a file the manifest does not list. Stale only after two intervals |
+| `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts with source host, refusals in `rejected`. Kept across restarts: compare `ts` with `startedAt` |
+| `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending). Pages and routes ask this, never `/api/filelist` or a directory listing |
+| `POST /api/upload/<a made-up dataType>` | with the key and `x-client-hostname: <name>`: 400 = that host is allowed, 403 = it is not, 401 = wrong key. Leaves one refused line in the log |
 
-**Only pm2 may hold the app's port.** After any reboot check `ss -ltnp 'sport = :3000'` (3001
-on dev) and `ingest.ready`: a leftover systemd unit once took prod's port, and every upload
-500ed for a day while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
+**Only pm2 may hold the app's port.** After a reboot check `ss -ltnp 'sport = :3000'` (3001 on
+dev) and `ingest.ready`: a stray systemd unit once held prod's port and every upload 500ed
+while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
 
 ## Deploying
 **A deploy is John's OK of its own.** An OK to merge is not an OK to deploy, on either box, and
 neither covers deleting a branch: ask for each by name.
 
-**`npm install` is part of every deploy:** `package-lock.json` is gitignored and the roads page
-serves Leaflet, markercluster and Font Awesome from `node_modules`. Skip it and those routes
-404 and `/api/health` reports `vendorAssets.ok: false`.
+1. Prod, as root: `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install`.
+   Dev, as deploy: `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`.
+   **`npm install` every time:** the lockfile is gitignored and `/roads` serves its libraries
+   from `node_modules` (skipped: 404s, and `vendorAssets.ok: false`). Never pipe a deploy
+   step: the pipe masks its exit code.
+2. Restart: `pm2 restart <app>` from JRL's own shell, or from Claude Code the clean restart:
 
-- Prod, as root: `cd /var/www/ubair-website && git pull --ff-only origin ops && npm install`,
-  then `pm2 restart ubair-site` from JRL's own shell, or the clean restart below from Claude Code.
-- Dev, as deploy: `cd /srv/ubair-website && git pull --ff-only origin dev && npm install`, then
-  `pm2 restart basinwx-dev` from JRL's own shell, or the clean restart below from Claude Code.
-- Then `probe.py`: `release matches newest tag` on prod, the new commit on dev. On dev, also
-  load the pages the change touched and list failed requests.
-- Never pipe a deploy step: the pipe masks its exit code.
+   ```bash
+   # dev, as deploy
+   pm2 delete basinwx-dev && env -i HOME=/home/deploy USER=deploy LOGNAME=deploy SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin bash -c 'cd /srv/ubair-website && pm2 start ecosystem.config.cjs'
+   # prod, as root (PM2_APP_NAME keeps the app's name, ubair-site)
+   pm2 delete ubair-site && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PM2_HOME=/root/.pm2 PM2_APP_NAME=ubair-site bash -c 'cd /var/www/ubair-website && pm2 start ecosystem.config.cjs'
+   ```
+3. `probe.py`: `release matches newest tag` on prod, the new commit on dev. Load the pages the
+   change touched and list failed requests (prod has no browser: load it from the dev box).
 
-**Never plain `pm2 start` or `pm2 restart` from a Claude Code shell.** pm2 copies the calling
-shell's environment, session token included, into the app and into `pm2 save`. Delete the app
-and start it from a scrubbed shell (a few seconds of downtime: retry the health check until the
-port binds):
-
-```bash
-# dev, as deploy
-pm2 delete basinwx-dev && env -i HOME=/home/deploy USER=deploy LOGNAME=deploy SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin bash -c 'cd /srv/ubair-website && pm2 start ecosystem.config.cjs'
-# prod, as root (PM2_APP_NAME keeps the app's name, ubair-site)
-pm2 delete ubair-site && env -i HOME=/root USER=root LOGNAME=root SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin PM2_HOME=/root/.pm2 PM2_APP_NAME=ubair-site bash -c 'cd /var/www/ubair-website && pm2 start ecosystem.config.cjs'
-```
-
-- Check for stray keys by name only (`pm2 jlist` and `pm2 env` print values):
+- **Never plain `pm2 start` or `pm2 restart` from a Claude Code shell:** pm2 copies the
+  shell's environment, session token included, into the app and into `pm2 save`. Check by
+  name only (`pm2 jlist` and `pm2 env` print values):
   `pm2 jlist | python3 -c "import json,sys; [print(a['name'], [k for k in a['pm2_env'] if 'CLAUDE' in k]) for a in json.load(sys.stdin)]"`
-- No `pm2 save` unless the reboot set should change: it writes every running app, previews
-  included, with its environment. The saved set is `regs-alpha` + `basinwx-dev` on dev and
-  `ubair-site` alone on prod.
+- No `pm2 save` unless the reboot set should change (it writes every running app, previews
+  included, with its environment). The set: `regs-alpha` + `basinwx-dev` on dev, `ubair-site`
+  on prod.
 
-## Branch previews (dev box)
-The recipe is `docs/howto/preview-a-branch.md`. **`theme.basinwx.dev` → port 3003 is the spare
-slot** (certificate and vhost in place, 502 while idle): start any branch there with no root
-work, and tear it down once `.dev` carries the change. Any other name needs root (the
-certificate is not a wildcard). `PREVIEW_MODE=true` in a preview's `.env` keeps its background
-jobs off, so no quota is burned twice.
+**Branch previews** (dev box; `docs/howto/preview-a-branch.md`): `theme.basinwx.dev` → port
+3003 is the spare slot (502 while idle), no root needed; any other name needs root. Tear it
+down once `.dev` carries the change. `PREVIEW_MODE=true` keeps a preview's background jobs off.
 
 ## Data pipeline
 CHPC `brc-tools` POSTs to `/api/upload/:dataType` with `x-api-key`, fanned out to every URL
 in `BASINWX_API_URLS` (first primary, the rest best-effort mirrors); files are served at
-`/api/static/*`. The ADS-B hub sends `aircraft` to `.dev` alone, once each analysis is made
-(four a day). The producer code is public (`brc-tools`, `clyfar`; the cron wrappers are in
-`brc-data-ops`) but for the hub's (`brc-adsb-buffer`, private; `gh` reads it): read it before
-asking a producer what it does.
+`/api/static/*`. The hub posts `aircraft` after each analysis (four a day) to `.dev`, then
+`.com`; its host list is in its code (`adsb_buffer/ops/website.py`), not an env var. **Read a
+producer's code before asking what it does:** `brc-tools` and `clyfar` are public, the cron
+wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 
+**Uploads**
 - **Who may upload is `UPLOAD_ALLOWED_HOSTS` in each box's `.env`:** the sender's
-  `x-client-hostname`, or failing that its reverse DNS, must match. Unset, it is
-  `.chpc.utah.edu`; `.dev` has `.chpc.utah.edu,brc-adsb-hub` (8 Dec 2026); prod does not list the hub.
-  Setting it replaces the default, so `.chpc.utah.edu` stays in it, and the app reads it at
-  start (the clean restart). It is a filter against mistakes; the key keeps strangers out.
-- Accepted dataTypes (`server/uploadPolicy.js`; any other name is a 400): `observations |
-  metadata | outlooks | llm_outlooks | images | forecasts | road-forecast | llm_forecasts |
-  aircraft`. Two are checked at upload and refused with every reason listed: `llm_forecasts`
-  (`public/js/llmForecast.js`) and an ozone outlook, any `.md` sent to `outlooks`
-  (`public/js/outlookTemplate.js`, the template `scripts/new-outlook.cjs` drafts from).
-- **Upload checks run while every other request waits.** Keep them linear in the file's size:
-  a pattern that retries a long run of spaces once took 4 s on a 40 KB outlook.
-- `DATA_MANIFEST.json` pins the forecast schemas and is the canonical contract, but nothing
-  enforces it: a `manifestVersion` bump never blocks an upload. **A new field or file is
-  declared there before the producer sends it**, with an entry in `docs/MANIFEST-CHANGELOG.md`.
+  `x-client-hostname`, or failing that its reverse DNS. Both boxes have
+  `.chpc.utah.edu,brc-adsb-hub` (8 Dec 2026). Setting it replaces the default
+  (`.chpc.utah.edu`), and the app reads it at start. A filter against mistakes; the key keeps
+  strangers out.
+- dataTypes (`server/uploadPolicy.js`; any other is a 400): `observations | metadata |
+  outlooks | llm_outlooks | images | forecasts | road-forecast | llm_forecasts | aircraft`.
+  Checked at upload, refused with every reason: `llm_forecasts` (`public/js/llmForecast.js`)
+  and any `.md` to `outlooks` (`public/js/outlookTemplate.js`).
+- **Upload checks run while every other request waits:** keep them linear in the file's size.
+- **`DATA_MANIFEST.json` is the contract, and nothing enforces it.** A new field or file is
+  declared there before the producer sends it, with an entry in `docs/MANIFEST-CHANGELOG.md`.
 - **The website moves first.** A file or field an older site would misread is sent only once
-  the release that reads it is on **both** boxes; the changelog entry says so.
-- **Observations arrive as raw SI and stay that way:** °C, m/s, Pa. `public/js/api.js` does
-  not convert, on purpose; each page converts at its display layer from the units the feed
-  states, with `public/js/met.js` (null for a unit it does not know; RH from dew point). Only
-  the roads unit switch (`roads/UnitsSystem.js`) has its own converters, and `met.test.js`
-  fails if another script grows one. A page that misses this prints Celsius labelled °F.
-- **Observations are keyed by station ID, never by display name** (merging by name once lent
-  one station's reading to another's marker). `public/js/config.js` places the stations the AQ
-  maps show; a reading older than 3 h is not shown, except co-op snow depth (30 h; `mapShared.js`).
-- **The maps read only the newest `map_obs_*` file.** A second observations producer must merge
-  into CHPC's file or agree its own prefix first, or the two take turns on the map (ask P24).
-- **No page uses the site's own Synoptic token**: everything shown comes from CHPC's files,
-  which carry Rangely `K4V0` and Colorado's `DNOC2` and `SURC2`; Wyoming is not requested.
-  Keyless sources for the edges (producer handoff §9) are not wired, by JRL's choice.
-- **A page view never sets the pace of an outside service.** UDOT is asked only by the timed
-  jobs (#524), NWS once per 5 min for every visitor. A request that can reach out joins one
-  already on its way, under a key from a bounded set, never raw coordinates from the address.
+  the release that reads it is on **both** boxes.
+- **A new hub product starts on `.dev` alone; `.com` is JRL's decision each time**, never a
+  side effect of a release. The tropopause file goes to both (JRL, 8 Dec 2026): it names no
+  aircraft and holds no position, so LADD is no obstacle.
+
+**Observations**
+- **Raw SI, and they stay that way** (°C, m/s, Pa). `public/js/api.js` does not convert; each
+  page converts at its display layer, from the units the feed states, with
+  `public/js/met.js`. Only `roads/UnitsSystem.js` has its own converters (`met.test.js` fails
+  if another script grows one). Miss this and a page prints Celsius labelled °F.
+- **Keyed by station ID, never by display name.** `public/js/config.js` places the stations
+  the AQ maps show. A reading older than 3 h is not shown (co-op snow depth: 30 h).
+- **The maps read only the newest `map_obs_*` file:** a second producer merges into CHPC's
+  file or agrees its own prefix first (P24).
+- **No page uses the site's own Synoptic token.** Everything comes from CHPC's files, which
+  carry `K4V0`, `DNOC2` and `SURC2`; Wyoming is not requested. Keyless sources for the edges
+  are not wired, by JRL's choice.
+- **Check the payload, not the manifest.** No file has the declared `relative_humidity`
+  (derive it with `met.js`). `visibility` is in statute miles. A `wind_gust` row can be hours
+  older than the station's others: read its `date_time`.
+
+**Forecast files** (all of it: producer handoff §0; `docs/features/WEATHER-FORECAST-PAGE.md`)
+- **Running totals:** HRRR `snowfall_1h_mm` since the run began (`runningTotalForHour` in
+  `public/js/hrrrFields.js`); `rainfall_1h_mm` is hourly. `road-forecast` `precip_1hr` is
+  hourly since 21 Nov 2026, a running total before: never sum or threshold across that date.
+- **Wind:** HRRR `wind_u/v` and waypoint directions are relative to true north; older runs,
+  to the model grid (about 7.5° off), and no file says which. A field with no GRIB message is
+  left out of that run.
+- **Three HRRR point files, never blended:** waypoints (US-40 towns, hourly, 18 h),
+  `points48` (to 48 h; only adds hours after the hourly run's last, and the page marks the
+  join) and `road-forecast` (17 points, 12 h; `/roads`, the snow line, the homepage tiles).
+  No code assumes how many stations a file has.
+- A precipitation amount on the homepage tile or the elevation table is new work with JRL's
+  thresholds.
+
+**What a request may do** (#540 tracks what still breaks these; `docs/DEPLOYMENT.md` §12)
+- **A page view never sets the pace of an outside service.** UDOT is asked only by timed
+  jobs, NWS once per 5 min for everyone. A request that can reach out joins one already on
+  its way, under a key from a bounded set, never raw coordinates from the address.
 - **No request rereads or rewrites a file that grows with traffic.** Counters live in memory,
-  bounded (a cap, then "other"), and are written on a timer, as `VisitorStore` does.
-- Issue #540 tracks what still breaks those two (the Open-Meteo and fire-weather coordinate
-  routes, the daily analytics summary) and what a surge costs (`docs/DEPLOYMENT.md` §12).
-- **Check the payload, not the manifest, before relying on a variable.** No observation file
-  has the declared `relative_humidity`: derive it with `met.js`. As delivered (5 Dec 2026;
-  `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0):
-  - `visibility` is **in statute miles**, the one variable not in SI. A `wind_gust` row can be
-    hours older than the station's other rows (sent only while gusting): read its `date_time`.
-  - HRRR `wind_u/v` and the waypoint directions are relative to true north; older runs, to the
-    model grid (about 7.5° off), and no file says which.
-  - Surface layers: `snowfall_1h_mm` is a running total since the run began
-    (`runningTotalForHour` in `public/js/hrrrFields.js` guards older runs); `rainfall_1h_mm` is
-    hourly; `wind_gust_10m_ms` is the gust at the valid time. A field with no GRIB message is
-    left out of that run.
-  - `road-forecast` `precip_1hr` is hourly since 21 Nov 2026 and a running total before: never
-    sum or threshold it across that date. An amount on the homepage precip tile or the weather
-    page's elevation table (`precip_type` only today) is new work with JRL's thresholds.
+  bounded, written on a timer (`VisitorStore`).
+
+**What a page may show**
+- **Never invent data.** A failed or missing fetch shows nothing or says unavailable, never a
+  plausible value. That includes "none": a failed alerts fetch is `unavailable`, not empty.
+- **Text from a file is never trusted as HTML:** markdown with raw HTML off, LLM text as plain
+  text.
 - **Derive in the browser only by a standard formula, from fields whose units the file
-  states**, and say so on the page (`public/js/mapLayers.js`: wind chill, totals, extremes).
-  Anything that needs a field we are not sent belongs at CHPC. JRL asks what a feature costs
-  the box before agreeing to it: measure, and put the numbers in the feature page.
-- **Three HRRR point files, none blended with another:**
-  - waypoints (towns along US-40, hourly, 18 h) feed the town views. A waypoint may carry
-    `route`: only `us40`, or none, is drawn into the side view's line along the highway
-    (`public/js/weatherPlaces.js`). No code assumes how many stations the file has.
-  - `points48` (the same places to 48 h, four runs a day) only adds hours after the hourly
-    run's last one (`server/pointRuns.js`); the page marks the join and names both runs.
-  - `road-forecast` (17 points, 12 h) feeds `/roads`, the snow line and the homepage tiles.
-    Nine towns are in it and the waypoints, with different heights (ask P13).
-- **Never invent data.** A failed or missing fetch shows nothing, or says it is unavailable; it
-  never falls back to a plausible value. That includes "none": a failed alerts fetch is
-  `unavailable`, not an empty list.
-- **Text from a file is never trusted as HTML.** Markdown is rendered with raw HTML off, and
-  LLM text is shown as plain text: both go into pages every visitor loads.
+  states**, and say so on the page. Anything needing a field we are not sent belongs at CHPC.
+- **JRL asks what a feature costs the box:** measure, and put the numbers in its feature doc.
 
 ## How amounts are shown
-JRL's rule for every page (5 Dec 2026): **inches first, the metric amount after it in
-brackets**, as in "4.6 in (11.7 cm)", and **never more than one decimal place for snow**.
-Liquid keeps hundredths of an inch ("0.05 in (1.3 mm)"). The formatters are `snowLabel` and
-`liquidLabel` in `public/js/met.js`; files stay metric. A chart's axis is in inches alone and
-its readout gives both. **A units switch says "U.S." and "Metric"** (JRL, 8 Dec 2026: never
-"Imperial" or "°C / °F"), with U.S. the default. `/roads`, the homepage map and `/live_aq`
-have one.
-
-**The units choice is one for the site** (JRL, 8 Dec 2026; #552): `public/js/units.js` keeps
-it in the browser's storage, never in the address, and every switch reads and sets that one
-choice. Where a reader has chosen Metric the order turns round ("11.7 cm (4.6 in)"). **Both
-amounts by default; one amount, in the switch's own unit, on a map that carries the switch
-and in a sentence that would hold two or more bracketed amounts.** `/forecast_weather` and
-the homepage tiles have no switch yet and print U.S. first.
+- **Inches first, metric after in brackets** ("4.6 in (11.7 cm)"); **one decimal at most for
+  snow**; liquid keeps hundredths ("0.05 in (1.3 mm)"). `snowLabel` and `liquidLabel` in
+  `public/js/met.js`. Files stay metric. A chart's axis is inches alone; its readout gives both.
+- **A units switch says "U.S." and "Metric"**, never "Imperial" or "°C / °F"; U.S. is the
+  default. **One choice for the site** (`public/js/units.js`, in browser storage, never in the
+  address; #552). On Metric the order turns round.
+- **Both amounts by default; one, in the switch's unit, on a map that carries the switch and
+  in a sentence that would hold two or more bracketed amounts.**
+- `/roads`, the homepage map and `/live_aq` have the switch; `/forecast_weather` and the
+  homepage tiles not yet (U.S. first).
+- **One exception: `/aviation`'s switch says "U.S. Aviation" and "Metric"** (JRL, 8 Dec 2026),
+  on the same stored choice: knots, feet above ground and statute miles, or m/s, metres and
+  kilometres (`toKnots`, `heightLabel`, `visibilityLabel`, `knotsLabel` in `met.js`).
 
 ## Pages
-Each page with rules of JRL's has a feature doc in `docs/features/`: each part, its cost, the
-code map and **his calls, which are his to change**. Read it before changing the page.
+Each page with rules of JRL's has a doc in `docs/features/`: each part, its cost, the code
+map and **his calls, which are his to change**. Read it before changing the page:
+`HOMEPAGE-STATUS-LIGHTS.md`, `ROAD-WEATHER-PAGE.md` (`/roads`), `WEATHER-FORECAST-PAGE.md`,
+`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`.
 
-| Page | Doc |
-|---|---|
-| Homepage: status lights, hazard map, town temperatures | `HOMEPAGE-STATUS-LIGHTS.md` |
-| `/roads` | `ROAD-WEATHER-PAGE.md` |
-| `/forecast_weather` | `WEATHER-FORECAST-PAGE.md` |
-| `/forecast_air_quality` (Clyfar) | `CLYFAR-FORECAST-PAGE.md` |
-| `/aviation` | `AVIATION-PAGE.md` |
-
-The rules that cross pages, or cost most to break:
 - **The server decides, the browser draws.** Each light is a pure function with a named
-  threshold in `server/statusLights.js`, changed only with JRL, in the constant and its test; a
-  broken source greys one tile only. **Grey means "not known":** a failed, missing or stale
-  source is never quiet or green. Quiet (no colour) is "checked, nothing found"; only Roads now
-  answers in green.
-- **The roads page and the roads light share `server/roadConditionRules.js`**, so they cannot
-  disagree; a UDOT report of a closure, ice or snow cover is not averaged down by the forecast.
-- **No threshold, colour band or graded sentence that JRL has not set:** not for "worse" hours
-  on a chart, not for an aviation fold. A page holds none of a producer's rules.
-- **The weather, Clyfar and aviation pages share three views** (Public, Industry, Forecasters;
-  `public/js/weatherViews.js`; kept in the address, nothing stored) and hand-built SVG charts
-  (`svgKit.js`, `chartStack.js`): a pointer reads one time in words; no zoom, no Plotly; a table,
-  where there is one, behind a closed disclosure. A hidden section never loads its data
-  (`whenNear.js`).
+  threshold in `server/statusLights.js`, changed only with JRL, in the constant and its test.
+  A broken source greys one tile only.
+- **Grey means "not known":** a failed, missing or stale source is never quiet or green.
+  Quiet (no colour) is "checked, nothing found"; only Roads answers in green.
+- **The roads page and the roads light share `server/roadConditionRules.js`.** A UDOT report
+  of a closure, ice or snow cover is not averaged down by the forecast.
+- **No threshold, colour band or graded sentence that JRL has not set.** A page holds none of
+  a producer's rules.
+- **Weather, Clyfar and aviation share three views** (Public, Industry, Forecasters;
+  `public/js/weatherViews.js`; in the address, nothing stored) **and hand-built SVG charts**
+  (`svgKit.js`, `chartStack.js`): a pointer reads one time in words; no zoom, no Plotly; any
+  table behind a closed disclosure. A hidden section never loads its data (`whenNear.js`).
 - **Clyfar: a possibility is never called a probability, a chance or a percentage**, and a
   level has no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing.
-- **Aviation's tropopause file goes to `.dev` only**; sending it to `.com` is JRL's decision,
-  not a side effect of a release, and needs `brc-adsb-hub` in prod's `.env`. LADD is no
-  obstacle: the file names no aircraft and holds no position (JRL, 8 Dec 2026).
+- **Aviation: no part is in two views** (the airport picker and the glossary sit outside the
+  tabs). **NBM is a chance, REFS a count of members, HRRR a yes or no:** never blended, never
+  called by each other's names. Runway numbers come from the FAA table in `airports.js`, never
+  from a heading. A ceiling the station feed does not send is not known, never "none".
+- **Nothing unfinished on `dev`:** no "Coming Soon", badges, disabled links or placeholder
+  text; an unready page lives on a branch, and a part that waits for data stays hidden until
+  it arrives. Agriculture and water are parked at tag `parked/pre-cleanup-2026-11-11`.
 
 ## Styling
 Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
 - **Raw colours, radii, shadows, gradients and fonts live only in
-  `public/css/theme/tokens.css`.** Everything else uses `var(--…)` semantic tokens; a page
-  restyles itself by setting knobs such as `--page-accent`, not by adding rules.
-  `styleRatchet.test.js` holds a per-file ceiling of raw values that may fall but not rise.
-- The look is **Ink + Teal**: flat square surfaces, cards as `.pane`, hover that changes
-  colour and never moves, fonts and icons served locally (no CDN). The UI is scaled to 85% by
-  `--root-font-size`: write lengths in `rem`, never CSS `zoom` (it breaks map and chart
-  pointers). Dark mode is a draft in the tokens, not switched on (#355).
-- **A colour that carries meaning never rides on a page's decorative palette.** Status, AQI,
-  confidence, fire-restriction, map-scale and precipitation colours have their own tokens. A
-  script that must draw in one reads it through `public/js/themeColours.js`; no script holds
-  a hex.
-- **Nothing unfinished on `dev`:** no "Coming Soon" overlays, badges, disabled links or
-  placeholder text (`removedPages.test.js`, `homepage.test.js`); a page that is not ready lives
-  on a branch. A part that waits for data stays hidden until the data arrives. Agriculture and
-  water are parked at tag `parked/pre-cleanup-2026-11-11`.
+  `public/css/theme/tokens.css`**; everything else uses `var(--…)`, and a page restyles itself
+  by setting knobs such as `--page-accent`. `styleRatchet.test.js` holds a per-file ceiling
+  that may fall but not rise (it reads a hash and three digits in a script comment as a
+  colour: write "issue 552").
+- **Ink + Teal:** flat square surfaces, cards as `.pane`, hover changes colour and never
+  moves, fonts and icons served locally. The UI is scaled to 85% by `--root-font-size`:
+  lengths in `rem`, never CSS `zoom`. Dark mode is a draft, not switched on (#355).
+- **A colour that carries meaning has its own token** (status, AQI, confidence, fire
+  restriction, map scale, precipitation), never a page's decorative palette. A script reads
+  it through `public/js/themeColours.js`; no script holds a hex.
 
 ## Protected branches
 **Never push directly to `dev`, `ops` or `main`.** Every change goes through a PR: merges,
 reverts and version bumps included. If a direct push seems warranted, confirm with JRL, then
 ask a **second time**.
 
-The rulesets require one approving review and self-approval is impossible, so every merge is
-`gh pr merge <N> --admin`. Claude may run it only with JRL's OK for **that PR, by number**,
-before it happens: never a batch, never inferred from an earlier OK. Without one, stage the PRs
-and end the message with their numbers in merge order. Merge commits carry both of us as
-`Co-Authored-By`. Run each merge as its own command, then post a terse PR comment saying what
-was verified (CI, `merge-tree`, tests).
-
-**Read Copilot's review if there is one:** look about five minutes after the last push, and do
-not wait on it (it often posts nothing). Run each claim before acting on it: its confidence does
-not track its accuracy, though it also catches real faults.
+- Every merge is `gh pr merge <N> --admin` (the rulesets want a review; self-approval is
+  impossible). Claude runs it only with JRL's OK for **that PR, by number**: never a batch,
+  never inferred from an earlier OK. Without one, stage the PRs and end the message with
+  their numbers in merge order.
+- Each merge is its own command, with `--match-head-commit` and both of us as
+  `Co-Authored-By`; then a terse PR comment on what was verified (CI, `merge-tree`, tests). A
+  post made as JRL ends "*Drafted with Claude.*"
+- A PR that describes what is not yet true (a producer still to send, a box still to deploy)
+  stays a draft, and its body lists what must hold before the merge.
+- **Copilot's review:** look about five minutes after the last push and do not wait on it.
+  Run each claim before acting on it: its confidence does not track its accuracy.
+- Another repo has its own rules: read its `AGENTS.md` before pushing there
+  (`brc-adsb-buffer` wants JRL's word first).
 
 ## Versioning & release train
-`dev` always carries the next version as `X.Y.Z-dev`; `ops` ships clean `X.Y.Z` with a
-lightweight `vX.Y.Z` tag on its tip, so the two boxes never report the same version.
-Release order: strip-`-dev` PR into `dev` → promotion PR (head `dev`, base `ops`, merge
-commit `Merge dev into ops: vX.Y.Z`) → tag `ops`, `gh release create vX.Y.Z` → deploy prod →
-`Merge ops into main: vX.Y.Z release` → reopen `dev` at the next `-dev`
-(`docs/DEPLOYMENT.md` §7a). Prod deploys need root, so `ops` can run ahead of what prod serves:
-`probe.py` says `deploy pending`, and the `main` merge waits for the deploy.
+`dev` carries the next version as `X.Y.Z-dev`; `ops` ships clean `X.Y.Z` with a lightweight
+`vX.Y.Z` tag on its tip, so the two boxes never report the same version
+(`docs/DEPLOYMENT.md` §7a).
 
-**The promotion PR's head is `dev` itself.** Whatever merges into `dev` while it is open
-ships with it, teammates' PRs included: re-read `git log origin/ops..origin/dev` before the
-merge. `.dev` is not deployed between the strip and the reopen.
+1. Strip-`-dev` PR into `dev` (squash).
+2. Promotion PR: head `dev`, base `ops`, merge commit `Merge dev into ops: vX.Y.Z`.
+3. Tag `ops`; `gh release create vX.Y.Z`.
+4. JRL deploys prod. Until then `probe.py` says `deploy pending`.
+5. `Merge ops into main: vX.Y.Z release` (merge commit), only after the deploy.
+6. Reopen PR: `dev` at the next `-dev` (squash). Then `.dev` is deployed, on its own OK.
 
-**Stacking trap.** Branch from `dev`, never from another PR's head: the strip and reopen PRs
-land as *squashes* (everything else as merge commits), so a stacked branch conflicts once the
-PR below merges. Work that builds on an open PR stays local until that PR merges, then is
-rebased with `git checkout -B <branch> origin/dev && git cherry-pick <sha>`.
-Check cleanliness by the *exit code* of `git merge-tree --write-tree HEAD origin/dev` (docs
-quote conflict markers, so never grep for them), pairwise when several PRs are open.
-
-## Secrets
-Loaded from `.env` (gitignored). Required: `DATA_UPLOAD_API_KEY`, `UDOT_API_KEY`. The app does
-not read `SYNOPTIC_API_TOKEN`; CHPC's token is the one that feeds the site. Never commit, never
-echo values to logs or chat. Share via password manager.
-
-## Doc naming (LLM-produced markdown)
-ALL-CAPS, 3–4 hyphen-separated words (`DEPLOYMENT-RUNBOOK.md`), never a sentence. Temporary or
-handoff docs append `-mmmDD` (`WEBSITE-BRCTOOLS-HANDOFF-apr27.md`) so their expiry is visible.
-Markdown only; code files follow their language's convention.
-
-## Reference (read on demand)
-- `docs/AGENT-INDEX.md` — map of everything in `docs/`
-- `docs/DEPLOYMENT.md` — bring-up runbook and chronic gotchas; §12 is what a surge costs and
-  where prod gives way, and issue #540 the fixes still open
-- Issue #253 (pinned) — ops follow-ups that need a box, an account or a decision
-- Outstanding work: GitHub Issues on the open release milestone; unmilestoned ideas go in
-  Discussions #342, not new issues
+- **The promotion PR's head is `dev` itself:** whatever merges into `dev` while it is open
+  ships with it. Re-read `git log origin/ops..origin/dev` before the merge. Between the strip
+  and the reopen `.dev` is not deployed and nothing else merges into `dev`.
+- **Stacking trap.** Branch from `dev`, never from another PR's head: the strip and reopen
+  land as squashes, so a stacked branch conflicts. Work that builds on an open PR stays local
+  until it merges, then `git checkout -B <branch> origin/dev && git cherry-pick <sha>`.
+- Check cleanliness by the *exit code* of `git merge-tree --write-tree HEAD origin/dev`
+  (never grep for conflict markers: docs quote them), pairwise when several PRs are open.
 
 ## Testing
-- `npm test` — Jest. **The suite on `dev` is green; any failure is new breakage.** Never
-  tolerate a red suite. First rule out staleness: run the same suite on `dev` before blaming a
-  change.
-- **On the dev box** (2 GB, one CPU): one heavy job at a time, Jest with `--runInBand`. In a
-  worktree, borrow the live packages without creating anything:
+- `npm test` (Jest). **The suite on `dev` is green; any failure is new breakage.** Rule out
+  staleness first: run the same suite on `dev`.
+- **Dev box (2 GB, one CPU): one heavy job at a time**, Jest or Chromium; JRL runs several
+  sessions here, so look for theirs first. In a worktree, borrow the live packages:
   `NODE_OPTIONS=--experimental-vm-modules node /srv/ubair-website/node_modules/jest/bin/jest.js --modulePaths=/srv/ubair-website/node_modules --runInBand`.
-  Only `iconNames.test.js` then fails; it needs a temporary `node_modules` symlink, removed
-  after (never `git add -A` with it present).
-- **A page change is checked in a browser,** at 390 px and 1366 px, listing failed requests,
-  console errors and sideways scroll. Headless Chromium runs on the dev box with no root; a
-  feature that waits for a producer's file is checked with a made-up answer, and the PR says so.
-- `npm run dev` — nodemon server. `npm run test-api` — loopback POST against the upload route.
+  Only `iconNames.test.js` then fails (it needs a temporary `node_modules` symlink: never
+  `git add -A` with it present). A name pattern matches the whole path, the worktree's folder
+  included.
+- **A page change is checked in a browser** at 390 px and 1366 px: failed requests, console
+  errors, sideways scroll. A feature that waits for a producer's file is checked with a
+  made-up answer, and the PR says so.
+- `npm run dev`: nodemon server. `npm run test-api`: loopback POST against the upload route.
+
+## Housekeeping
+- **Secrets** are in `.env` (gitignored); required: `DATA_UPLOAD_API_KEY`, `UDOT_API_KEY`.
+  The app does not read `SYNOPTIC_API_TOKEN`. Never commit them, never echo a value to logs
+  or chat; share by password manager.
+- **Doc names** (LLM-written markdown): ALL-CAPS, 3–4 hyphenated words, never a sentence; a
+  temporary or handoff doc ends `-mmmDD` (`NEXT-SESSION-HANDOFF-dec08.md`).
+- **Where else to look:** `docs/AGENT-INDEX.md` maps `docs/`. Issue #253 (pinned) holds ops
+  follow-ups that need a box, an account or a decision. Outstanding work is GitHub Issues on
+  the open milestone; unmilestoned ideas go in Discussions #342, not new issues.

@@ -97,9 +97,72 @@ describe('aviation page', () => {
     });
 
     test('colours its drawings from tokens: no script holds a colour', () => {
-        for (const file of ['public/js/aviation.js', 'public/js/tropopause.js']) {
+        for (const file of [
+            'public/js/aviation.js', 'public/js/tropopause.js', 'public/js/flightRisk.js', 'public/js/flightSources.js',
+            'public/js/runwayDiagram.js', 'public/js/flightCategory.js', 'public/js/flightGuidance.js', 'public/js/airports.js',
+        ]) {
             expect(read(file)).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
         }
+        // The flight categories have tokens of their own, and grey is "not known" (CLAUDE.md).
+        const tokens = read('public/css/theme/tokens.css');
+        for (const name of ['vfr', 'mvfr', 'ifr', 'lifr', 'unknown']) expect(tokens).toMatch(new RegExp(`--flight-${name}:`));
+        expect(read('public/css/aviation.css')).toMatch(/\.risk-unknown \{\s*fill: var\(--flight-unknown\)/);
+    });
+
+    // John, 8 Dec 2026: the three views share no panel. The airport picker above the tabs and the
+    // glossary below them are the page's, not a view's.
+    test('puts every part in one view, and none in two', () => {
+        const html = read('views/aviation.html');
+        const parts = [...html.matchAll(/\bdata-views="([^"]*)"/g)].map((match) => match[1].trim().split(/\s+/));
+        expect(parts.length).toBeGreaterThanOrEqual(5);
+        for (const views of parts) expect(views).toHaveLength(1);
+        for (const view of ['public', 'industry', 'forecasters']) expect(parts.flat()).toContain(view);
+        const panel = html.indexOf('id="weather-view-panel"');
+        expect(html.indexOf('id="airport-picker"')).toBeLessThan(panel);
+        expect(html.indexOf('id="about-heading"')).toBeGreaterThan(html.lastIndexOf('data-views='));
+        for (const id of ['crosswindChart', 'risk-chart', 'sources-chart', 'metar-text', 'tropopause']) {
+            expect(html.match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
+        }
+    });
+
+    test('keeps every forecast part hidden until this box holds its data', () => {
+        const html = read('views/aviation.html');
+        for (const id of ['crosswind', 'flight-risk', 'flight-sources', 'airport-reports']) {
+            expect(html).toMatch(new RegExp(`<section[^>]*id="${id}"[^>]*\\bhidden\\b`));
+            expect(html).not.toMatch(new RegExp(`<section[^>]*id="${id}"[^>]*data-views`));
+        }
+        for (const file of ['public/js/flightRisk.js', 'public/js/flightSources.js']) {
+            expect(read(file)).toMatch(/currentView\(\) !== '(industry|forecasters)'/);
+        }
+        expect(html).toContain('/public/js/flightRisk.js');
+        expect(html).toContain('/public/js/flightSources.js');
+    });
+
+    // John, 8 Dec 2026: this page's switch alone says "U.S. Aviation", and it is the site's one
+    // stored units choice, not one of its own.
+    test('has a units switch that says "U.S. Aviation" and "Metric", on the site\'s one choice', () => {
+        const html = read('views/aviation.html');
+        expect(html).toMatch(/<span>U\.S\. Aviation<\/span>\s*<button[^>]*role="switch"[^>]*id="aviation-units"[\s\S]*?<span>Metric<\/span>/);
+        expect(html).not.toMatch(/Imperial|°C \/ °F/);
+        expect(read('public/js/aviationState.js')).toMatch(/from '\.\/units\.js'/);
+        expect(read('public/js/aviationState.js')).not.toMatch(/localStorage/);
+    });
+
+    test('gives the FAA\'s definitions, and says a category is not a legal minimum', () => {
+        const html = read('views/aviation.html');
+        expect(html).toContain('AIM 7-1-7');
+        expect(html).toContain('14 CFR 91.155');
+        expect(html).toMatch(/not a legal minimum/);
+        expect(html).toMatch(/"CLR" means no cloud found at or below 12,000 ft/);
+    });
+
+    // REFS is a count of members, NBM a calibrated chance, HRRR one run's answer: never blended.
+    test('keeps the three sources apart in words, and adds nothing up', () => {
+        const scripts = ['public/js/flightSources.js', 'public/js/flightGuidance.js', 'public/js/flightRisk.js']
+            .map((file) => read(file).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+        expect(scripts).not.toMatch(/REFS[^\n]*(chance|probab)/i);
+        expect(scripts).not.toMatch(/(average|mean|blend)\w*\(/i);
+        expect(read('views/aviation.html')).toMatch(/never blended/);
     });
 
     test('is in the sidebar and carries a disclaimer', () => {
