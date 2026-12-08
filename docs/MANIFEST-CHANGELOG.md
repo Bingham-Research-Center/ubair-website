@@ -1,5 +1,36 @@
 # Data Manifest Change Log
 
+## Version 2.11.1 (2026-12-08)
+
+### Type: Patch - when Rhiannon's aviation summary is shown
+
+**Summary:** the Forecasters view of `/aviation` gets a block for the expert tier of
+`aviation.summary`, which Rhiannon writes. The page shows it only beside the runway run it
+describes. No field is new: `describes.hrrr` was already allowed. What is new is that the
+site reads it.
+
+### Changes Made
+
+- **Changed:** the description of `llm_forecasts` `describes`: the `rhiannon` tier of
+  `aviation.summary` is shown only while `describes.hrrr` is the `init_time` of the
+  `forecast_hrrr_kvel_crosswind_*` run the page is drawing. A text with no `hrrr`, or with
+  another run's, is not shown there.
+
+### Why PATCH
+
+A rule about display, for a tier no file has yet filled. Every file sent before is still
+valid, and Ffion's tiers are judged as before.
+
+### For the producers
+
+- **Rhiannon:** set `describes.hrrr` to the `init_time` of the crosswind file the text was
+  written from, as that file gives it (`2026-12-08T02:00:00Z`; `2026-12-08T02:00Z` reads the
+  same). The runway run changes every hour, so a text is on show for about an hour unless a
+  new one follows each run.
+- **Not before the release that reads it is on basinwx.dev,** and the first file goes to
+  `.dev` only. An older site ignores the tier: it has no block for it.
+- Nothing changes for Ffion.
+
 ## Version 2.11.0 (2026-12-08)
 
 ### Type: Minor - the daily ozone discussion, a second PDF in `llm_outlooks`
