@@ -11,7 +11,7 @@ function popupFor(detection) {
     const context = vm.createContext({
         console: { error() {} },
         document: { getElementById: () => ({}) },
-        unitsSystem: { formatTemperature: (value) => `${Math.round(value)}°F` },
+        unitsSystem: { formatTemperature: (value) => `${Math.round(value)}°F`, formatDistance: (miles) => `${miles} mi` },
         L: {
             divIcon: (value) => value,
             marker: () => ({ on() {}, bindPopup(html) { popups.push(html); } }),
@@ -25,7 +25,8 @@ function popupFor(detection) {
     map.map = { hasLayer: () => false };
     map.renderTrafficCameras([{ id: 175364, name: '200 N / SR-121 @ 300 W, RSV', lat: 40.30221, lng: -109.99724, views: [] }],
         [{ cameraId: '175364', ...detection }]);
-    return popups[0];
+    // The popup's text is built when it opens.
+    return popups[0]();
 }
 
 const skipped = {

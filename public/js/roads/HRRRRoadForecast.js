@@ -6,7 +6,7 @@ import {
     selectForecastDisplayIndices
 } from './HRRRForecastModel.js';
 import { CorridorTable } from './CorridorTable.js';
-import { toFahrenheit, toMph } from '../met.js';
+import { toMph } from '../met.js';
 
 const HRRR_ENDPOINT = '/api/road-weather/forecast';
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -38,13 +38,14 @@ function formatMountainHour(value) {
     return Number.isFinite(date.getTime()) ? mountainHourFormatter.format(date) : '--';
 }
 
+// The page's units switch (roads/UnitsSystem.js) holds the answer; storage may be blocked.
 function isMetricMode() {
-    return localStorage.getItem('unitsSystem') === 'metric';
+    return unitsSystem.isMetric;
 }
 
 function formatTemperatureFromCelsius(value) {
     if (!Number.isFinite(value)) return '--';
-    return isMetricMode() ? `${value.toFixed(0)}°C` : `${toFahrenheit(value, 'Celsius').toFixed(0)}°F`;
+    return unitsSystem.formatTemperatureFromCelsius(value);
 }
 
 function formatWindFromMetersPerSecond(value) {
