@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { fileState, placementText } from '../llmForecast.js';
 import { jest } from '@jest/globals';
-import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles, modelForTier } from '../llmText.js';
+import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles, modelForTier, mountLlmBlocks } from '../llmText.js';
 
 // Showing LLM forecast text (issue #405): when a block is drawn, when it is not, and what it
 // says. The fixtures were issued at 12:10Z (Ffion) and 12:00Z (Rhiannon) on 3 Dec 2026.
@@ -282,5 +282,72 @@ describe('modelForTier: a page that chooses the tier itself', () => {
         expect(source).toMatch(/attributeFilter: \['data-llm-tier'\]/);
         // A change of tier draws again; it does not ask the server again.
         expect(source).toMatch(/new MutationObserver\(draw\)/);
+    });
+});
+
+describe('a block in a hidden part of the page', () => {
+    const original = { document: global.document, fetch: global.fetch };
+    let listeners;
+    let uncovered;
+    const block = () => ({
+        dataset: { llmPlacement: 'aviation.summary', llmTier: 'expert' },
+        parentElement: { closest: (selector) => (selector === '[hidden]' && !uncovered ? {} : null) },
+        replaceChildren() {},
+        hidden: true,
+    });
+    const openView = () => listeners.weatherview.forEach((listener) => listener());
+    const settle = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        listeners = { weatherview: [] };
+        uncovered = false;
+        const blocks = [block()];
+        global.document = {
+            documentElement: { dataset: {} },
+            querySelectorAll: () => blocks,
+            addEventListener: (type, listener) => listeners[type].push(listener),
+        };
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ files: {} }) });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+        Object.assign(global, original);
+    });
+
+    test('asks for nothing while it is hidden, at the start or on the timer', async () => {
+        mountLlmBlocks();
+        await settle();
+        jest.advanceTimersByTime(11 * 60 * 1000);
+        openView(); // a change to another view that leaves it hidden
+        await settle();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('asks once when its view is opened, then on the timer, and not again for a quick return', async () => {
+        mountLlmBlocks();
+        uncovered = true;
+        openView();
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(global.fetch.mock.calls[0][0]).toBe('/api/llm-forecasts/latest');
+        openView();
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(5 * 60 * 1000);
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+        // Back on another view: the timer asks for nothing.
+        uncovered = false;
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    test('a block that is on show from the start is asked for at once, as on the other pages', async () => {
+        uncovered = true;
+        mountLlmBlocks();
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 });

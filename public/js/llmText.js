@@ -209,7 +209,14 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
             renderLlmBlock(container, model);
         }
     };
+    // A block inside a part of the page that is hidden (a section of another view) is not
+    // wanted, and while no block is wanted nothing is asked: the aviation page has text for
+    // Forecasters alone, so its other readers cost the server no request.
+    const wanted = (container) => !container.parentElement?.closest('[hidden]');
+    let askedAtMs = null;
     const refresh = async () => {
+        if (!containers.some(wanted)) return;
+        askedAtMs = Date.now();
         files = await loadLlmFiles();
         draw();
     };
@@ -221,6 +228,11 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
     }
     refresh();
     setInterval(refresh, REFRESH_MS);
+    // The view tabs (weatherViews.js) can uncover a block: ask then, unless the answer in
+    // hand is newer than the timer would leave it.
+    document.addEventListener('weatherview', () => {
+        if (askedAtMs === null || Date.now() - askedAtMs >= REFRESH_MS) refresh();
+    });
 }
 
 if (typeof document !== 'undefined' && document.querySelector('[data-llm-placement]')) {
