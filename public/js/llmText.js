@@ -48,8 +48,8 @@ export function describesLine(describes, now, placementKey) {
  * Everything one block shows, or null when it shows nothing.
  * `{ label, disclaimer, tabs }`, each tab `{ tier, label, paragraphs, meta, sources }`.
  */
-export function blockModel(placementKey, files, { now, chartGefs = null, chartClyfar = null } = {}) {
-    const text = placementText(placementKey, files, { now, chartGefs, chartClyfar });
+export function blockModel(placementKey, files, { now, chartGefs = null, chartClyfar = null, chartRunwayHrrr = null } = {}) {
+    const text = placementText(placementKey, files, { now, chartGefs, chartClyfar, chartRunwayHrrr });
     if (!text) return null;
     return {
         label: LLM_LABEL,
@@ -197,9 +197,10 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
         if (!files) return;
         const now = Date.now();
         const chartGefs = getChartGefs();
+        const chartRunwayHrrr = document.documentElement.dataset.chartRunwayHrrr;
         const chartClyfar = document.documentElement.dataset.chartClyfar;
         for (const container of containers) {
-            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs, chartClyfar });
+            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs, chartClyfar, chartRunwayHrrr });
             const model = modelForTier(whole, container.dataset.llmTier);
             // Redraw only when the words change, so a reader's chosen tab survives a refresh.
             const signature = model ? JSON.stringify(model.tabs.map((tab) => [tab.tier, tab.paragraphs, tab.meta])) : '';
@@ -215,7 +216,7 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
     // A page that names the tier on the block may change it: draw again from the files in hand.
     if (typeof MutationObserver !== 'undefined') {
         const observer = new MutationObserver(draw);
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs', 'data-chart-clyfar'] });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs', 'data-chart-clyfar', 'data-chart-runway-hrrr'] });
         for (const container of containers) observer.observe(container, { attributes: true, attributeFilter: ['data-llm-tier'] });
     }
     refresh();

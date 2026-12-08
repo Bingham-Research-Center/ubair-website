@@ -106,10 +106,17 @@ describe('placementText', () => {
         // Aviation: Ffion writes public and industry, Rhiannon the expert tier.
         const ffion = JSON.parse(JSON.stringify(FFION));
         ffion.placements['aviation.summary'] = { public: 'Calm at Vernal this morning.', industry: 'Calm, fog until 11 AM.' };
-        const both = placementText('aviation.summary', { ffion, rhiannon: RHIANNON }, { now: NOW });
+        const run = '2026-12-03T09:00Z';
+        const rhiannon = { ...RHIANNON, describes: { ...RHIANNON.describes, hrrr: run } };
+        const files = { ffion, rhiannon };
+        for (const chartRunwayHrrr of [null, '2026-12-03T10:00Z']) {
+            expect(placementText('aviation.summary', files, { now: NOW, chartRunwayHrrr }).tiers.map(t => t.tier))
+                .toEqual(['public', 'industry']);
+        }
+        const both = placementText('aviation.summary', files, { now: NOW, chartRunwayHrrr: run });
         expect(both.tiers.map((t) => `${t.tier}:${t.persona}`)).toEqual(['public:ffion', 'industry:ffion', 'expert:rhiannon']);
         // Seven hours on, Rhiannon's text has gone stale and Ffion's has not.
-        const later = placementText('aviation.summary', { ffion, rhiannon: RHIANNON }, { now: at('2026-12-03T19:30:00Z') });
+        const later = placementText('aviation.summary', files, { now: at('2026-12-03T19:30:00Z'), chartRunwayHrrr: run });
         expect(later.tiers.map((t) => t.tier)).toEqual(['public', 'industry']);
     });
 
