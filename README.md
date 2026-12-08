@@ -116,7 +116,7 @@ triage in `docs/DEPLOYMENT.md`.
   whole, and on a statewide-news day that alone would need about three cores); hold
   `/api/road-weather`'s answer between refreshes (83 ms of CPU per request today); snap and
   hold the Open-Meteo lookups longer (camera clicks use most of a free 10,000 a day, spent at
-  about 25,000 views). #533 (in v2.3.1) stops hidden tabs asking.
+  about 25,000 views). #533 (in v2.4.0) stops hidden tabs asking.
 - **Hostile traffic:** nginx has no per-address limits and long timeouts today; add them with
   the nginx change. Linode's free network protection stops floods, not abusive requests.
 - **UDOT is safe at any traffic:** only timed jobs call it, 80 calls an hour a box. Give each
