@@ -136,7 +136,7 @@ describe('temperature and wind conversions live in met.js', () => {
         expect(toWattsPerSquareMetre(undefined, 'W/m²')).toBeNull();
     });
 
-    // roads/UnitsSystem.js is the roads page's imperial and metric switch, fed by UDOT in °F.
+    // roads/UnitsSystem.js is the roads page's U.S. and Metric switch, fed by UDOT in °F.
     // It is the one copy left; this list may shrink and must not grow.
     test('no other script in public/js converts by its own arithmetic', () => {
         const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

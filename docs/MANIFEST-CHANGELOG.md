@@ -1,5 +1,38 @@
 # Data Manifest Change Log
 
+## Version 2.11.0 (2026-12-08)
+
+### Type: Minor - the daily ozone discussion, a second PDF in `llm_outlooks`
+
+**Summary:** `llm_outlooks` gets a second file: `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf`, Ffion's
+daily ozone discussion for the 12Z run. `/forecast_air_quality` links the newest one in its
+Forecasters view only; the outlook link every view has is unchanged. The page no longer lists
+the folder to find either file: it asks `GET /api/latest/llm_outlooks?prefix=<name>&ext=.pdf`,
+which now takes an ending (`.json` when none is given).
+
+### Changes Made
+
+- **Added:** `llm_outlooks.filename.discussion`: the pattern, an example and the rule that
+  only a name ending `_1200Z.pdf` is linked.
+- **Changed:** the description and notes of `llm_outlooks`, which described the old way of
+  choosing the link (list the folder, sort every `.pdf` name, take the last).
+- **Noted:** the `.md` sent beside each outlook PDF is read by no page.
+
+### Why MINOR
+
+A new file in a dataType the server already accepts. No file sent before is affected.
+
+### For the producers
+
+- **Not before v2.4.0 is on basinwx.dev; basinwx.com can follow at any time.** An older site
+  is safe: it links the last `.pdf` name in text order, and "LLM-DISCUSSION" sorts before
+  "LLM-OUTLOOK", so the discussion cannot take the outlook's link. It is simply not linked
+  there until that box has the release.
+- One file a day, stamped `_1200Z`, sent to `/api/upload/llm_outlooks` as the outlook is. A
+  discussion stamped with another hour is linked nowhere and hides the link while it is the
+  newest.
+- Nothing changes for the outlook.
+
 ## Version 2.10.0 (2026-12-07)
 
 ### Type: Minor - the first aircraft product: the tropopause over Vernal

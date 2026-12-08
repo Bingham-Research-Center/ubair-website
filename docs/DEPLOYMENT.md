@@ -746,7 +746,9 @@ second in the 14 days was 206 requests, from a scanner, with no 5xx.
   about **200 ms of CPU**. A homepage view: about 22 requests and 45 ms.
 - A `/roads` tab left open, in v2.3.0: `/api/road-weather` and three small reads every 5 min,
   hidden or not, about **0.3 ms of CPU a second per tab**. #533 stops hidden tabs.
-- **0.8 road clicks per view** (341 Open-Meteo lookups for 441 views), each one outside call.
+- **0.7 Open-Meteo lookups per view**, from three callers (13 days of browser requests, split
+  by coordinates on 8 Dec): camera clicks 0.62 a view (274, at 67 cameras), road clicks 0.08
+  (37, every one a new point) and the summary cards' fixed point (20).
 
 **Where it gives way, in order.** Assumed: the busiest minute carries three times the hour's
 average, and a tab stays open 15 minutes.
@@ -765,11 +767,13 @@ average, and a tab stays open 15 minutes.
    a statewide day it costs about 40 ms a request and can do about 26 a second against 70
    arriving: the core goes to it, its queue grows by about 45 entries (some 0.5 to 1 kB each) a
    second, and pm2's 512 MB restart clears the queue within a few hours but not the file.
-4. **Open-Meteo.** A road click asks for the exact point clicked: a new key every click, not
-   joined to a request already on its way. The free API allows under 10,000 calls a day, 5,000
-   an hour and 600 a minute, for non-commercial use. At 0.8 clicks a view the day runs out at
-   about **12,500 views**; past it the readings card says unavailable and nothing else fails.
-   The route takes any coordinates, so anyone can spend the allowance.
+4. **Open-Meteo.** The server holds an answer 5 min under its exact coordinates. A camera's
+   point and the fixed point are shared between visitors; a road click is a new point every
+   time. The free API allows under 10,000 calls a day, 5,000 an hour and 600 a minute, for
+   non-commercial use. By a simulation over the cameras' observed popularity, the day takes
+   about 1,500 calls at 2,000 views, 5,000 at 10,000 and 15,000 at 50,000, mostly cameras: it
+   runs out at about **25,000 views**. Past it the readings card says unavailable and nothing
+   else fails. The route takes any coordinates, so anyone can spend the allowance.
 5. **Map tiles.** A map view loads 20 to 40 tiles from `tile.openstreetmap.org`. Its policy sets
    no number and blocks heavy use without notice; a blocked site draws its lines on a blank map.
 6. **Not limits:** memory, but for the analytics queue (queued requests are small), and
@@ -812,9 +816,11 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    open tab to 0.03 ms a second.
 4. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
    `max-age`: a first view to about 30 ms.
-5. **Open-Meteo:** numbers only, inside the Basin box, snapped to the stretch's own point,
-   held 15 minutes and joined. A fixed number of calls an hour, whatever the traffic.
-6. **Merge #533:** a hidden tab asks for nothing.
+5. **Open-Meteo:** numbers only, inside the Basin box; a road click snapped to the stretch's
+   own point; every answer held 15 minutes and joined. Camera clicks are most of the calls, so
+   the longer hold matters more than the snap. A bounded number of calls an hour, whatever the
+   traffic.
+6. **#533, merged into `dev` for v2.3.1:** a hidden tab asks for nothing.
 7. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
    before an event, not during one.
 8. **A UDOT key per box** at the rotation, so the boxes do not share 10 calls a minute.

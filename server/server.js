@@ -213,11 +213,14 @@ app.get('/about/faq', (req, res) => res.redirect(302, '/about'));
 // fs.readdir on the per-type directory) instead.
 //
 // A page that wants one file should not ask for this list: on .com the observations list is
-// 99,000 names. GET /api/latest/:dataType?prefix= (below) names the newest file of a product,
-// and ?prefix= here trims the list to one family of files before it is sent.
+// 99,000 names. GET /api/latest/:dataType?prefix= (below) names the newest file of a product
+// (its .json, unless ?ext= names another ending), and ?prefix= here trims the list to one
+// family of files before it is sent.
 
 // A prefix is the start of a file name, nothing else.
 const FILE_PREFIX_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
+// The endings /api/latest can be asked for; .json when none is given.
+const LATEST_EXTENSIONS = new Set(['.json', '.md', '.pdf', '.png']);
 
 app.get('/api/filelist/:dataType', async (req, res) => {
     const { dataType } = req.params;
@@ -267,9 +270,14 @@ app.get('/api/latest/:dataType', async (req, res) => {
     if (!FILE_PREFIX_RE.test(prefix)) {
         return res.status(400).json({ error: 'prefix is required: the file name up to its time stamp, e.g. map_obs_' });
     }
+    // A product is a name and an ending: ?ext=.pdf asks for the newest PDF of that name.
+    const ext = req.query.ext === undefined ? '.json' : String(req.query.ext);
+    if (!LATEST_EXTENSIONS.has(ext)) {
+        return res.status(400).json({ error: `ext must be one of ${[...LATEST_EXTENSIONS].join(', ')}` });
+    }
     const index = getUploadIndex();
     await index.ready();
-    const newest = index.latest(dataType, prefix);
+    const newest = index.latest(dataType, prefix, ext);
     res.set('Cache-Control', 'no-store').json({ dataType, prefix, filename: newest?.filename ?? null });
 });
 
