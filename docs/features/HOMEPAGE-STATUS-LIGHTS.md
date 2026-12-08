@@ -191,7 +191,7 @@ hazard, figures are ink.**
 
 | On the map | What it is | Rule |
 |---|---|---|
-| A small number beside a station | Its air temperature, in the unit of the map's Metric / U.S. switch | Every station on the map with a reading under 3 hours old. Labels never overlap a marker or each other: one with no free side is left off (`placeLabels`) |
+| A small number beside a station | Its air temperature, in the unit of the map's Metric / U.S. switch. The switch sets the site's one units choice (`public/js/units.js`), so it opens as the reader left it on `/roads` or `/live_aq`; a station's popup gives snow depth as one amount, in that unit | Every station on the map with a reading under 3 hours old. Labels never overlap a marker or each other: one with no free side is left off (`placeLabels`) |
 | An arrow and a number | Wind speed, the arrow pointing the way the air is moving | Only from **10 mph** sustained (`MAP_WIND_MIN_MPH` in `public/js/homeMapLayers.js`): below that the map stays a map of temperature |
 | A red or amber line along a road | A stretch UDOT reports as not dry, in the Roads light's colour | One line per stretch the Roads light lists, along the surveyed centreline (`public/reference/road-lines.json`) |
 | A hatched area with a dashed edge | Where a National Weather Service alert applies, in the Weather light's colour | The alert's own polygon when the NWS drew one; otherwise the forecast zones and counties it names (`public/reference/nws-zones.json`, rebuilt by `scripts/build-nws-zones.py`) |
