@@ -1,15 +1,18 @@
 # Next Session Handoff — Dec 08
 
-Where things stood at 20:15Z on 8 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 21:50Z on 8 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py` and `gh pr list` before acting. Rules that last are in
 `CLAUDE.md`; this file holds only where things stand and is replaced by the next
 `*-HANDOFF-*.md`. It replaces `NEXT-SESSION-HANDOFF-dec06.md` (the v2.3.0 train, in git
 history).
 
-**v2.4.0 is on basinwx.com and its train is finished, but for the `.dev` deploy that follows
-the reopen. `dev` is open at 2.4.1-dev and holds nothing new. John decided on 8 Dec that the
-tropopause file goes to basinwx.com too: prod allows the hub, and the hub's sender
-(`brc-adsb-buffer` #3) is still to merge and be pulled on its Linode (§5, §6).**
+**v2.5.0 is being released.** It is one PR, #566: the aviation page's four airports, flight
+categories and three forecasts, in views that share no part (`docs/features/AVIATION-PAGE.md`;
+manifest 2.12.0). It merged on John's OK, `.dev` runs it since 21:40Z, and this file's PR is
+the strip. The producers' files it reads are asked for (P33 to P38, `NWP-PRODUCER-HANDOFF-nov20.md`
+§12) and not yet sent, so each forecast part stays hidden or says so. v2.4.0 stays on
+basinwx.com until John deploys v2.5.0. The tropopause file's move to basinwx.com still waits
+on the hub's sender (`brc-adsb-buffer` #3; §5, §6).
 
 ## 1. Where things stand
 
@@ -18,10 +21,23 @@ tropopause file goes to basinwx.com too: prod allows the hub, and the hub's send
 | `ops` | 2.4.0, tag `v2.4.0`, GitHub release | `0ade1fe` (#560, 8 Dec) |
 | www.basinwx.com | 2.4.0, manifest 2.11.2 (`probe.py`: `release matches newest tag v2.4.0`) | `0ade1fe`, started 8 Dec 19:28Z |
 | `main` | v2.4.0, the same tree as `ops` | `9f2b9f6` (#561, 8 Dec) |
-| `dev` | 2.4.1-dev, manifest 2.11.3 | `bccb28d` (#562, the reopen), plus this file's PR (#563) |
-| www.basinwx.dev | 2.4.0-dev, manifest 2.11.2, until its next deploy | `bd5df56`, started 8 Dec 16:36Z |
+| `dev` | 2.5.0 once this strip PR merges (2.4.1-dev before it), manifest 2.12.0 | `ffc314e` (#566), plus this PR |
+| www.basinwx.dev | 2.4.1-dev, manifest 2.12.0: the tree v2.5.0 is cut from | `ffc314e`, started 8 Dec 21:40Z |
 
-- **The train, all on 8 Dec, each merge on John's OK by number:** #558 (strip), #560
+- **The v2.5.0 train, each step on John's OK by number:** #566 merged, `.dev` deployed and
+  checked at 21:40Z (`probe.py` ok; `/aviation` in every view at Vernal, Roosevelt and
+  Duchesne, and the homepage, `/forecast_weather`, `/live_aq`, `/roads` and
+  `/forecast_air_quality`, in headless Chromium: no failed request, console error or sideways
+  scroll). Next: this strip, the promotion (`dev` into `ops`), the tag and release, John's
+  deploy of prod, `ops` into `main`, the reopen at 2.5.1-dev. Between this strip and the
+  reopen nothing else merges into `dev`: #557, #564 and #565 wait for 2.5.1-dev.
+- **The suite: 2,051 tests in 131 suites, green** on #566's head, on the dev box with
+  `iconNames` running.
+- **The producers (v2.5.0):** brc-tools #106 (tasks A1 to A11 in `WISHLIST-TASKS.md`) and
+  brc-data-ops #14 (cron rows O22 to O28) merged on John's OK. Every new file goes to
+  basinwx.dev first, and to basinwx.com once `probe.py` shows manifest 2.12.0 there.
+  `probe.py` warns `no_data` for the six new products until they arrive.
+- **v2.4.0's train, all on 8 Dec:** #558 (strip), #560
   (promotion), tag and release at 16:44Z, John's deploy of prod at 19:28Z, #561 (`ops` into
   `main`), #562 (reopen).
 - **Prod's deploy was checked from both sides.** On the box: pm2 holds port 3000, no session
@@ -44,6 +60,12 @@ tropopause file goes to basinwx.com too: prod allows the hub, and the hub's send
 - `main` and `ops` are the same tree. `ops` is "ahead" of `dev`, and `main` of `ops`, by the
   release merge commits alone, one more each release.
 - `theme.basinwx.dev` (port 3003) is idle (502).
+
+## 2. What v2.5.0 ships
+
+| PR | What |
+|---|---|
+| #566 | **Aviation:** Vernal, Roosevelt, Rangely and Duchesne above the tabs, each with an FAA runway diagram (Detailed adds the wind) and the category it reports; U.S. Aviation or Metric units. Public: now in words and the crosswind. Industry: NBM's chances of a low ceiling or low visibility, hour by hour, over the wind. Forecasters: NBM, REFS and HRRR side by side for one threshold, the METAR and Vernal's TAF, Rhiannon's summary, the tropopause. Manifest 2.12.0 declares every file it reads |
 
 ## 2. What v2.4.0 shipped
 
