@@ -66,9 +66,10 @@ the strip PR is staged (§3, §6).**
 
 - **Not yet confirmed on a real phone:** #539's return by the back button. Headless Chromium
   keeps no page for the back button, so the return was sent by hand (§6, step 2).
-- **The tropopause part shows on neither box.** It waits for the hub's first `aircraft`
-  upload (§5): `probe.py` warns `aircraft missing` on both. It stays hidden until then.
-- **Two links wait for a producer's file,** hidden until it arrives: the discussion PDF
+- **The tropopause part shows on `.dev` since 05:00Z on 8 Dec,** when the hub's first file
+  arrived (§5). basinwx.com gets no `aircraft` file, by John's rule, so the part stays hidden
+  there after the release and `probe.py` goes on warning `aircraft missing` for `.com`.
+- **Two more parts wait for a producer's file,** hidden until it arrives: the discussion PDF
   (#550) and Rhiannon's summary (#551). Each was checked in a browser with a made-up file
   that never left the preview. §5 has what to tell the producers.
 - **Manifest 2.10.0 to 2.11.1** (the tropopause file, the discussion PDF, the rule for
@@ -86,7 +87,8 @@ green) and ran on `theme.basinwx.dev`: at 390 px and 1366 px the homepage, `/liv
 **Staged for John's OK by number:** the strip PR for v2.4.0, `chore/strip-dev-2.4.0`
 (`gh pr list` has its number). It also brought this file up to the deploy. Michael opened
 #557 (a closure drawn on top, and popups clear of the controls) as a draft late on 8 Dec:
-not reviewed, and not part of what `.dev` ran.
+not reviewed, and not part of what `.dev` ran. John's other session opened #559 (the hub's
+schedule as manifest 2.11.2, and the hub in `CLAUDE.md`): docs, the manifest and one test.
 
 **Set aside by John on 8 Dec, still open:**
 
@@ -127,8 +129,7 @@ something now. **The website moves first:** a row marked "after" is not sent bef
 
 | Who | Say this | When | How to see it worked |
 |---|---|---|---|
-| **The ADS-B hub** (`brc-adsb-buffer`) | Send the first `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json` to `https://www.basinwx.dev/api/upload/aircraft`, **`.dev` only**, with the CHPC upload key and the header `x-client-hostname: brc-adsb-hub` (a hub that says `localhost` is refused) | Now: `.dev` reads it, and `brc-adsb-hub` has been allowed there since 04:41Z on 8 Dec | `probe.py` stops warning `aircraft missing` on `.dev`; `curl -s "https://www.basinwx.dev/api/latest/aircraft?prefix=aircraft_tropopause_kvel_"` names the file; `/aviation?view=forecasters` shows "Tropopause over Vernal" |
-| The hub, next | Put the job on its schedule (00, 06, 12 and 18Z analyses) and send the cron line to the website, so the manifest can give the product a `frequency`. Sending to basinwx.com is John's decision, not a side effect | After the first file is seen on the page | Four files a day in the upload log |
+| **The ADS-B hub** (`brc-adsb-buffer`, the Linode `brc-linode-dev`) | **Done on 8 Dec; nothing to say.** Its first `aircraft_tropopause_kvel_*` file reached `.dev` at 05:00Z, sent by hand, and its cron sends each analysis from the 06Z one on (brc-adsb-buffer #2). `/aviation?view=forecasters` on `.dev` draws it. Sending to basinwx.com is John's decision, and needs `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS` | — | `probe.py` on `.dev`: `aircraft` fresh, four files a day in the upload log. Website #559 gives the product its schedule (manifest 2.11.2) |
 | **Ffion** (`brc-ffion`, with the Clyfar job) | Send the daily discussion as `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf` to `/api/upload/llm_outlooks` on both hosts, one a day, stamped `_1200Z` only. Nothing changes for `LLM-OUTLOOK-…` | Now: `.dev` reads it since 04:52Z on 8 Dec. basinwx.com is safe at any time, but links it only after v2.4.0 | `curl -s "https://www.basinwx.dev/api/latest/llm_outlooks?prefix=LLM-DISCUSSION-&ext=.pdf"` names it; the Forecasters view of `/forecast_air_quality` shows "Daily ozone discussion (PDF)" above "Run by run" |
 | **Rhiannon** (P3; no repo yet) | Write an `llm_forecast/1` file with persona `rhiannon` and the `expert` tier of `aviation.summary`. Set `describes.hrrr` to the `init_time` of the `forecast_hrrr_kvel_crosswind_*` file the text was written from, and write again when a new run lands: the page shows the text only beside that run | Now: `.dev` reads it since 04:52Z on 8 Dec. First file to `.dev` only | `curl -s https://www.basinwx.dev/api/llm-forecasts/latest` has a `rhiannon` file; `/aviation?view=forecasters` shows the block under the chart |
 | **brc-data-ops** | Schedule the Slurm job for `scripts/export_gefs_basin_precip.py` per GEFS cycle to both hosts, and send its cron line to the website (`gefs_precip` reads `unscheduled` on both boxes) | Any time | `probe.py`: `gefs_precip` fresh |
@@ -156,7 +157,7 @@ something now. **The website moves first:** a row marked "after" is not sent bef
 5. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences are
    written on the server with °F and mph in them (`server/statusLights.js`), so the answer
    has to carry both or carry numbers apart from words: a design of its own.
-6. **Tell the producers** (§5): `.dev` reports 2.4.0-dev, so all three can be told now.
+6. **Tell the producers** (§5): the hub is done; Ffion and Rhiannon can be told now.
 7. **Dead rules** left by #522: `.road-popup` and `.color-box` in `roads.css` and
    `roads-page.css` match nothing (#489; easy).
 8. **`RoadWeatherMap.js` is 1,835 lines** with 63 inline styles and about 50 raw colours; six
