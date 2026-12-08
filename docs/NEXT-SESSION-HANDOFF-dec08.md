@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 08
 
-Where things stood at 05:01Z on 8 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 16:45Z on 8 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py` and `gh pr list` before acting. Rules that last are in
 `CLAUDE.md`; this file holds only where things stand and is replaced by the next
 `*-HANDOFF-*.md`. It replaces `NEXT-SESSION-HANDOFF-dec06.md` (the v2.3.0 train, in git
@@ -19,11 +19,12 @@ the strip PR is staged (§3, §6).**
 | `ops` | 2.3.0, tag `v2.3.0` | `28cc32b` (#529, 6 Dec) |
 | www.basinwx.com | 2.3.0, manifest 2.9.0 (`probe.py`: `release matches newest tag v2.3.0`) | `28cc32b`, started 6 Dec 22:39Z |
 | `main` | v2.3.0, the same tree as `ops` | `ff99f01` (#531, 6 Dec) |
-| `dev` | 2.4.0-dev, manifest 2.11.1 (2.4.0 once the strip PR merges) | `83bc27c` (#554, the last merge of 8 Dec) |
-| www.basinwx.dev | 2.4.0-dev, manifest 2.11.1 | `83bc27c`, started 8 Dec 04:52Z |
+| `dev` | 2.4.0-dev, manifest 2.11.2 (2.4.0 once the strip PR merges) | `bd5df56` (#559, the last merge before the strip) |
+| www.basinwx.dev | 2.4.0-dev, manifest 2.11.2 | `bd5df56`, started 8 Dec 16:36Z |
 
-- **`.dev` was deployed at `83bc27c` at 04:52Z on John's OK,** with `npm install` and the
-  clean restart. After it: `probe.py` ok (2.4.0-dev, manifest 2.11.1); in headless Chromium at
+- **`.dev` was deployed at `83bc27c` at 04:52Z and again at `bd5df56` at 16:36Z (after #559),
+  each on John's OK,** with `npm install` and the clean restart. After each: `probe.py` ok
+  (2.4.0-dev; manifest 2.11.2 after the second, with `aircraft` fresh); in headless Chromium at
   390 px and 1366 px, the homepage, `/live_aq`, `/roads`, `/forecast_weather`, and `/aviation`
   and `/forecast_air_quality` in all three views, with no failed request, console error or
   sideways scroll. The two links that wait for a producer's file stay hidden and ask for
@@ -31,7 +32,8 @@ the strip PR is staged (§3, §6).**
 - **It is not deployed again before the release,** so basinwx.com gets what `.dev` ran. A PR
   merged into `dev` before the strip changes that: deploy and look again first.
 - **The suite on `dev` at `83bc27c`: 1,998 tests in 126 suites, green** (`npm test` on the
-  dev box, in the live checkout, where `iconNames` can run).
+  dev box, in the live checkout, where `iconNames` can run). #559 after it changed one test's
+  expected value, and its own run of the suite was green at the same count.
 - **An earlier restart, at 04:41Z, was John's other session, not a deploy:** `brc-adsb-hub`
   was added to `UPLOAD_ALLOWED_HOSTS` in the dev box's `.env` for the hub's first `aircraft`
   upload (§5). The upload log shows that session's two checks, both refused as intended (a
@@ -87,8 +89,9 @@ green) and ran on `theme.basinwx.dev`: at 390 px and 1366 px the homepage, `/liv
 **Staged for John's OK by number:** the strip PR for v2.4.0, `chore/strip-dev-2.4.0`
 (`gh pr list` has its number). It also brought this file up to the deploy. Michael opened
 #557 (a closure drawn on top, and popups clear of the controls) as a draft late on 8 Dec:
-not reviewed, and not part of what `.dev` ran. John's other session opened #559 (the hub's
-schedule as manifest 2.11.2, and the hub in `CLAUDE.md`): docs, the manifest and one test.
+not reviewed, and not part of what `.dev` ran. #559 (the hub's schedule as manifest 2.11.2,
+and the hub in `CLAUDE.md`) merged on John's OK at 16:35Z and is in what `.dev` runs. The
+promotion PR is #560.
 
 **Set aside by John on 8 Dec, still open:**
 
@@ -129,7 +132,7 @@ something now. **The website moves first:** a row marked "after" is not sent bef
 
 | Who | Say this | When | How to see it worked |
 |---|---|---|---|
-| **The ADS-B hub** (`brc-adsb-buffer`, the Linode `brc-linode-dev`) | **Done on 8 Dec; nothing to say.** Its first `aircraft_tropopause_kvel_*` file reached `.dev` at 05:00Z, sent by hand, and its cron sends each analysis from the 06Z one on (brc-adsb-buffer #2). `/aviation?view=forecasters` on `.dev` draws it. Sending to basinwx.com is John's decision, and needs `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS` | — | `probe.py` on `.dev`: `aircraft` fresh, four files a day in the upload log. Website #559 gives the product its schedule (manifest 2.11.2) |
+| **The ADS-B hub** (`brc-adsb-buffer`, the Linode `brc-linode-dev`) | **Done on 8 Dec; nothing to say.** Its first `aircraft_tropopause_kvel_*` file reached `.dev` at 05:00Z, sent by hand, and its cron has sent each analysis since (06Z at 06:25Z, 12Z at 12:30Z; brc-adsb-buffer #2). `/aviation?view=forecasters` on `.dev` draws it. Sending to basinwx.com is John's decision, and needs `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS` | — | `probe.py` on `.dev`: `aircraft` fresh, four files a day in the upload log. The product has its schedule since website #559 (manifest 2.11.2) |
 | **Ffion** (`brc-ffion`, with the Clyfar job) | Send the daily discussion as `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf` to `/api/upload/llm_outlooks` on both hosts, one a day, stamped `_1200Z` only. Nothing changes for `LLM-OUTLOOK-…` | Now: `.dev` reads it since 04:52Z on 8 Dec. basinwx.com is safe at any time, but links it only after v2.4.0 | `curl -s "https://www.basinwx.dev/api/latest/llm_outlooks?prefix=LLM-DISCUSSION-&ext=.pdf"` names it; the Forecasters view of `/forecast_air_quality` shows "Daily ozone discussion (PDF)" above "Run by run" |
 | **Rhiannon** (P3; no repo yet) | Write an `llm_forecast/1` file with persona `rhiannon` and the `expert` tier of `aviation.summary`. Set `describes.hrrr` to the `init_time` of the `forecast_hrrr_kvel_crosswind_*` file the text was written from, and write again when a new run lands: the page shows the text only beside that run | Now: `.dev` reads it since 04:52Z on 8 Dec. First file to `.dev` only | `curl -s https://www.basinwx.dev/api/llm-forecasts/latest` has a `rhiannon` file; `/aviation?view=forecasters` shows the block under the chart |
 | **brc-data-ops** | Schedule the Slurm job for `scripts/export_gefs_basin_precip.py` per GEFS cycle to both hosts, and send its cron line to the website (`gefs_precip` reads `unscheduled` on both boxes) | Any time | `probe.py`: `gefs_precip` fresh |
