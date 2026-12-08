@@ -9,6 +9,7 @@ page's three views, chosen by tabs, and opens on **Public**.
 | **Now** | all | What is the wind on the runway this minute? | The newest KVEL observation in the site's feed |
 | **Crosswind forecast** | all | How hard will it blow across the runway, and when? | The HRRR model at KVEL in 15-minute steps (`forecast_hrrr_kvel_crosswind_*`) |
 | the same chart, a second panel | Industry, Forecasters | What is the wind itself doing: speed, gusts, direction? | The same file |
+| **LLM forecast** (when there is one) | Forecasters | What does the runway forecast add up to, in a forecaster's words? | The producer's text for this page (`aviation.summary`, expert tier), shown only beside the HRRR run it describes |
 | **Tropopause over Vernal** | Forecasters | Where has the tropopause been for three days, and are the ingredients of a tropopause fold there? | The ADS-B hub's upper-level analysis (`aircraft_tropopause_kvel_*`), with GFS beside it |
 | **Reading the numbers** | all | What do the words mean? | Fixed text |
 
@@ -107,6 +108,11 @@ in headless Chromium.
   `<path>`, so 16 rows of 46 or 47 hexes cost five shade paths, one for no data, one outline
   and two lines. A whole redraw takes about 5 ms, layout included; changing view redraws
   the wind chart in about 6 ms.
+- **Public and Industry never ask for the LLM text.** `llmText.js` asks
+  `/api/llm-forecasts/latest` only while a block is on show: when the Forecasters view is
+  opened, then every five minutes while it stays open. The text is shown only while its
+  `describes.hrrr` is the init time of the run the chart is drawing (the page publishes that
+  as `data-chart-runway-hrrr`), so a summary of an older run goes when a new run lands.
 - **The server does no work for it.** The newest file is found in the upload index
   (`/api/latest/aircraft?prefix=aircraft_tropopause_kvel_`) and served as a static file.
 
@@ -129,6 +135,7 @@ All in `public/css/theme/tokens.css`; no script holds a colour (`aviationPage.te
 | Runway arithmetic, the steps, the sentence, the wind chart | `public/js/aviation.js`: `windComponents`, `summariseRunway`, `crosswindSteps`, `stepSentence`, `stepTicks`, `gustRuns` (pure, tested) and the drawing |
 | The tropopause: reading the file, shades, the sentences, the hex chart, the lamps | `public/js/tropopause.js`: `tropopauseView`, `tropopauseNotice`, `shadeOf`, `likeliestAt`, `slotSentence`, `analysisSentence`, `synopticTicks`, `hexPath` (pure, tested) and the drawing |
 | Panels on one time axis with one pointer | `public/js/chartStack.js`, `public/js/svgKit.js` (the weather page's) |
+| The LLM summary | `public/js/llmText.js` (`mountLlmBlocks`), with the matching rule in `placementText` (`public/js/llmForecast.js`); `llmText.test.js` |
 | The three views | `public/js/weatherViews.js`, with the weather page's ids (`weather-view-tabs`, `weather-view-panel`) |
 | Styles | `public/css/aviation.css` (tokens only), with `weather-charts.css` and `weather-views.css` |
 | Tests | `public/js/__tests__/aviation.test.js`, `public/js/__tests__/tropopause.test.js` (on a real file from the hub), `server/__tests__/aviationPage.test.js` |
@@ -179,5 +186,7 @@ npm test -- --runInBand aviation tropopause aviationPage
   hostname in `UPLOAD_ALLOWED_HOSTS` on the dev box. Until then `.dev` shows only a file sent
   by hand, and the product's `frequency` in the manifest is `ad-hoc`.
 - **Gusts in "Now".** The live feed carries none for KVEL.
-- **An LLM summary.** The placement `aviation.summary` exists in the LLM contract; no file
-  fills it and the page has no block for it.
+- **The LLM summary's file.** The Forecasters view has a block for `aviation.summary`
+  (expert tier, Rhiannon's), but no producer sends a Rhiannon file yet, so the block is not
+  shown on either box. Public and Industry have no block: Ffion's tiers of that placement
+  are shown nowhere.

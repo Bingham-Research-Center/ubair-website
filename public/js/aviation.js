@@ -491,6 +491,7 @@ function draw(width) {
 function renderForecast(payload, wind, nowMs) {
     const stamp = document.getElementById('forecastStamp');
     const box = document.getElementById('crosswindChart');
+    delete document.documentElement.dataset.chartRunwayHrrr;
     if (!payload) {
         state = null;
         if (stamp) stamp.textContent = 'The latest HRRR runway-wind forecast is not available right now.';
@@ -508,6 +509,7 @@ function renderForecast(payload, wind, nowMs) {
             ? `${model} run ${zuluLabel(payload.init_time)}${issued}. The ${steps.length} steps from now on, 15 minutes apart.`
             : `${model} run ${zuluLabel(payload.init_time)}${issued} has no steps left in the future. The forecast comes back when the next run lands.`;
     }
+    if (steps.length >= 2 && payload.init_time) document.documentElement.dataset.chartRunwayHrrr = payload.init_time;
     state = { payload, wind, nowMs };
     if (!box) return;
     if (redraw) redraw();

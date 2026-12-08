@@ -15,6 +15,7 @@
 
     <link rel="stylesheet" href="/public/css/main.css">
     <link rel="stylesheet" href="/public/css/weather-views.css">
+    <link rel="stylesheet" href="/public/css/llm-text.css">
     <link rel="stylesheet" href="/public/css/weather-charts.css">
     <link rel="stylesheet" href="/public/css/aviation.css">
 </head>
@@ -66,6 +67,10 @@
                 <div id="crosswindChart" class="aviation-chart crosswind-chart"></div>
                 <p class="chart-readout" id="crosswindReadout"></p>
             </section>
+
+            <div data-views="forecasters" hidden>
+                <section class="llm-block pane" data-llm-placement="aviation.summary" data-llm-tier="expert" aria-label="KVEL runway-wind summary" hidden></section>
+            </div>
 
             <!-- Aloft: Forecasters. The wrapper belongs to the view; the section inside it is
                  shown by tropopause.js once this box holds an analysis, and not before. -->
@@ -140,6 +145,7 @@
 
     <script type="module" src="/public/js/loadSidebar.js"></script>
     <script type="module" src="/public/js/loadFooter.js"></script>
+    <script type="module" src="/public/js/llmText.js"></script>
     <script type="module" src="/public/js/weatherViews.js"></script>
     <script type="module" src="/public/js/aviation.js"></script>
     <script type="module" src="/public/js/tropopause.js"></script>

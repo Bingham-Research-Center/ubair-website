@@ -1,5 +1,5 @@
 {
-  "version": "2.11.0",
+  "version": "2.11.1",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-08",
   "dataTypes": {
@@ -1470,7 +1470,7 @@
           },
           "describes": {
             "type": "object",
-            "description": "The inputs the text describes and their times, e.g. gefs (cycle), hrrr (init), obs_through, aircraft_through. A block is hidden when it describes an older GEFS cycle than the chart beside it.",
+            "description": "The inputs the text describes and their times, e.g. gefs (cycle), hrrr (init), obs_through, aircraft_through. A block is hidden when it describes an older GEFS cycle than the chart beside it. The rhiannon tier of aviation.summary is shown only while hrrr is the init_time of the forecast_hrrr_kvel_crosswind run the page is drawing (compared as times, to the minute): a text with no hrrr, or another run's, is not shown there.",
             "minProperties": 1,
             "additionalProperties": {
               "type": "string",
