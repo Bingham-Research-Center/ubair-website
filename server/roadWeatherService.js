@@ -339,6 +339,9 @@ class RoadWeatherService {
             // so a changed time or size is a whole new file.
             const { mtimeMs, size } = fs.statSync(filePath);
             if (this.hrrrFile?.mtimeMs !== mtimeMs || this.hrrrFile?.size !== size) {
+                // Let go of the run held before the read: if this file cannot be read, the next
+                // one is read even when it has the old run's size and time.
+                this.hrrrFile = null;
                 this.hrrrFile = { mtimeMs, size, forecast: JSON.parse(fs.readFileSync(filePath, 'utf8')) };
             }
             const { forecast } = this.hrrrFile;
