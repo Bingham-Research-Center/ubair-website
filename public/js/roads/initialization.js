@@ -35,17 +35,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
     roadWeatherMap.init();
 
-    // Set up state management after map initialization with a small delay
-    setTimeout(() => {
-        if (roadWeatherMap.map) {
-            // Initialize auto-save functionality
-            window.mapStateManager.initAutoSave(roadWeatherMap.map);
+    // Set up state management after map initialization with a small delay. The map waits for
+    // its box to have a size, so this waits for the map.
+    setTimeout(function whenMapIsReady() {
+        if (!roadWeatherMap.map) {
+            setTimeout(whenMapIsReady, 100);
+            return;
+        }
+        // Initialize auto-save functionality
+        window.mapStateManager.initAutoSave(roadWeatherMap.map);
 
-            // Restore state if coming back from webcam viewer
-            if (window.mapStateManager.shouldRestoreState()) {
-                console.log('Restoring map state from previous session');
-                window.mapStateManager.restoreMapState(roadWeatherMap.map);
-            }
+        // Restore state if coming back from webcam viewer
+        if (window.mapStateManager.shouldRestoreState()) {
+            console.log('Restoring map state from previous session');
+            window.mapStateManager.restoreMapState(roadWeatherMap.map);
         }
     }, 100);
 
