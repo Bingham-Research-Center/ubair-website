@@ -159,4 +159,11 @@ describe('/api/traffic-events/map', () => {
         expect(closure.encodedPolyline).toBe(line);
         expect(roadwork).not.toHaveProperty('encodedPolyline');
     });
+
+    it('sends UDOT\'s text whole: cut at 100 characters, a closure lost what was open the other way', async () => {
+        const description = 'Crash, NB US-40 at MP 142.5 (1000 S, Vernal). Closed. US-40 NB: Closed. US-40 SB: Left Lane (of 2 Lanes) Closed.';
+        const [closure] = await mapEvents([{ ...EVENTS[0], description }]);
+        expect(closure.description).toBe(description);
+        expect(closure).not.toHaveProperty('shortDescription');
+    });
 });

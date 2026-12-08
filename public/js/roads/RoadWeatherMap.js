@@ -141,6 +141,10 @@ class RoadWeatherMap {
         // The rings at the ends of the road stretches sit above every road line.
         this.map.createPane('roadRingPane');
         this.map.getPane('roadRingPane').style.zIndex = 450;
+
+        // A popup bound with `keepClear` opens clear of the controls. Leaflet alone keeps it inside the
+        // map's box, and the controls cover the top of that box.
+        this.map.on('popupopen', ({ popup }) => { if (popup.options.keepClear) this.clearOfControls(popup); });
     }
 
     // The room a popup has: clear of the controls and the summary only where they cover the map.
@@ -152,6 +156,15 @@ class RoadWeatherMap {
         const top = Math.max(0, controls.bottom - map.top) + 12;
         const bottom = strip && !strip.hidden ? Math.max(30, map.bottom - strip.getBoundingClientRect().top + 14) : 30;
         return { top, bottom };
+    }
+
+    // An open popup is moved clear of the controls and the summary, and scrolls inside that room.
+    clearOfControls(popup) {
+        const { top, bottom } = this.popupRoom();
+        popup.options.autoPanPaddingTopLeft = [12, top];
+        popup.options.autoPanPaddingBottomRight = [12, bottom];
+        popup.options.maxHeight = Math.max(100, this.map.getSize().y - top - bottom - 52);
+        popup.update();
     }
 
     resetView() {
@@ -515,7 +528,8 @@ class RoadWeatherMap {
                 </div>
             </div>
         `, {
-            maxWidth: 300
+            maxWidth: 300,
+            keepClear: true
         });
 
         // Add click handler for weather station marker
@@ -789,12 +803,7 @@ class RoadWeatherMap {
             // Simple solution: wait for images to load then adjust position
             marker.on('popupopen', () => {
                 if (this.controlActions) {
-                    const popup = marker.getPopup();
-                    const { top, bottom } = this.popupRoom();
-                    popup.options.autoPanPaddingTopLeft = [12, top];
-                    popup.options.autoPanPaddingBottomRight = [12, bottom];
-                    popup.options.maxHeight = Math.max(100, this.map.getSize().y - top - bottom - 52);
-                    popup.update();
+                    this.clearOfControls(marker.getPopup());
                     return;
                 }
                 setTimeout(() => {
@@ -1152,10 +1161,19 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
             if (!event.latitude || !event.longitude) return;
             const safeDisplayColor = sanitizeHexColor(event.displayColor, '#6c757d');
             const iconClass = getTrafficEventIconClass(event);
-            const safeEventName = escapeHtml(event.name || 'Traffic Event');
-            const safeRoadwayName = escapeHtml(event.roadwayName || 'Unknown roadway');
+            const title = event.name || 'Traffic Event';
+            const safeEventName = escapeHtml(title);
+            // UDOT names most events after their road, and its location line says where ("3750
+            // North" is work on SR-87). A line that only repeats the title is left out.
+            const unlessTitle = (text) => {
+                const line = String(text || '').trim();
+                return line && line.toLowerCase() !== title.trim().toLowerCase() ? escapeHtml(line) : '';
+            };
+            const safeRoadwayName = unlessTitle(event.roadwayName || 'Unknown roadway');
+            const safeLocation = unlessTitle(event.location);
             const safeEventType = escapeHtml(formatEventType(event.eventType) || 'Unknown');
-            const safeDescription = escapeHtml(event.shortDescription || event.description || 'No details available');
+            // UDOT's whole text. `shortDescription` is from a server started before it was sent whole.
+            const safeDescription = escapeHtml(event.description || event.shortDescription || 'No details available');
             const safeSeverity = escapeHtml(event.severity || '');
 
             // Create custom icon based on event type
@@ -1186,7 +1204,8 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
                     iconSize: [30, 30],
                     iconAnchor: [15, 15]
                 }),
-                zIndexOffset: 500
+                // A full closure is on top of every other marker: a pass is at 1500, a plow at 2000.
+                zIndexOffset: event.isFullClosure ? 2500 : 500
             });
 
             // An event with no start time printed "Invalid Date". The times are in the form the
@@ -1201,18 +1220,15 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
                     <h4 style="margin: 0 0 10px 0; color: ${safeDisplayColor};">
                         ${safeEventName}
                     </h4>
-                    <div style="margin-bottom: 8px;">
-                        <strong>Road:</strong> ${safeRoadwayName}
-                    </div>
+                    ${safeRoadwayName ? `<div style="margin-bottom: 8px;"><strong>Road:</strong> ${safeRoadwayName}</div>` : ''}
+                    ${safeLocation ? `<div style="margin-bottom: 8px;"><strong>Where:</strong> ${safeLocation}</div>` : ''}
                     <div style="margin-bottom: 8px;">
                         <strong>Type:</strong> ${safeEventType}
                     </div>
                     ${event.isFullClosure ? '<div style="color: #dc2626; font-weight: bold; margin-bottom: 8px;">FULL CLOSURE</div>' : ''}
                     <div style="margin-bottom: 8px;">
                         <strong>Description:</strong><br>
-                        <div style="background: #f8f9fa; padding: 8px; border-radius: 4px; font-size: 14px; margin-top: 4px;">
-                            ${safeDescription}
-                        </div>
+                        <div style="background: #f8f9fa; padding: 8px; border-radius: 4px; font-size: 14px; margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere;">${safeDescription}</div>
                     </div>
                     ${event.severity ? `<div style="margin-top: 10px; font-size: 12px; color: #666;"><strong>Severity:</strong> ${safeSeverity}</div>` : ''}
                     <div style="margin-top: 8px; font-size: 11px; color: #999;">
@@ -1222,7 +1238,8 @@ RoadWeatherMap.prototype.addTrafficEventsToMap = function(events) {
                 </div>
             `;
 
-            marker.bindPopup(popupContent);
+            // The full width: Leaflet sizes a popup by its longest unbroken line, and the text now wraps.
+            marker.bindPopup(popupContent, { keepClear: true, minWidth: 300 });
             marker.addTo(this.map);
 
             this.trafficEventMarkers.set(event.id, marker);
@@ -1286,7 +1303,7 @@ RoadWeatherMap.prototype.addRoadClosureOverlays = function(events) {
                         </div>
                     `;
 
-                    closureOverlay.bindPopup(popupContent);
+                    closureOverlay.bindPopup(popupContent, { keepClear: true });
                     this.closureOverlays.set(event.id, L.layerGroup([closureOverlay, squares]).addTo(this.map));
                 }
             } catch (error) {
@@ -1476,7 +1493,7 @@ RoadWeatherMap.prototype.renderSnowPlows = function(plows) {
             </div>
         `;
 
-        marker.bindPopup(popupContent);
+        marker.bindPopup(popupContent, { keepClear: true });
         marker.addTo(this.map);
         this.snowPlowMarkers.set(plow.id, marker);
 
@@ -1673,7 +1690,8 @@ RoadWeatherMap.prototype.renderMountainPasses = function(passes) {
         `;
 
         marker.bindPopup(popupContent, {
-            maxWidth: 350
+            maxWidth: 350,
+            keepClear: true
         });
 
         marker.addTo(this.map);
@@ -1813,7 +1831,8 @@ RoadWeatherMap.prototype.renderRestAreas = function(restAreas) {
         `;
 
         marker.bindPopup(popupContent, {
-            maxWidth: 320
+            maxWidth: 320,
+            keepClear: true
         });
 
         marker.addTo(this.map);
