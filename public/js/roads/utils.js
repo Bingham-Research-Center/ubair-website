@@ -105,10 +105,6 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
 }
 
 /**
- * Build a compact route-level incident summary. Full event details remain in
- * the Travel Advisories section to avoid repeating long descriptions.
- */
-/**
  * UDOT's event type in words: "accidentsAndIncidents" is "Accidents and incidents". The card
  * and the map's popup each split it their own way and printed "accidents And Incidents".
  */
@@ -117,6 +113,10 @@ function formatEventType(value) {
     return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * Build a compact route-level incident summary. Full event details remain in
+ * the Travel Advisories section to avoid repeating long descriptions.
+ */
 function createRouteIncidentSummary(routeName, events) {
     const safeRouteName = escapeHtml(routeName);
     if (!Array.isArray(events) || events.length === 0) {

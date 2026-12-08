@@ -134,6 +134,11 @@ describe('travel advisory presentation', () => {
         expect(html).toBe('Expect delays.Use caution Mon.Fri 7 a.m.to 5 p.m.');
     });
 
+    it('makes no link from a word that is also an address ending', () => {
+        const text = 'Questions? Contact.us for more.info about the closure.';
+        expect(contacts(text)).toBe(text);
+    });
+
     it('still links an address with no "https://" that starts "www." or ends as an address does', () => {
         const html = contacts('udotinput.utah.gov/sr87slopepreservation, www.example.travel/x and UDOT.Utah.GOV.');
         expect(html).toContain('href="https://udotinput.utah.gov/sr87slopepreservation"');

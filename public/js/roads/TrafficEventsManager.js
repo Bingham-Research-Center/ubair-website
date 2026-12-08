@@ -70,11 +70,12 @@ function normalizeAdvisoryFragment(text) {
  * Escape the feed as text, then add only http(s), email, and telephone links.
  * - An address with no "https://" is a link only if it starts "www." or ends in a common
  *   ending: a missing space after a full stop ("delays.Use", "Mon.Fri") made links before.
+ *   "us" and "info" are not among the endings: both are words ("Contact.us", "more.info").
  * - An email or a bare address starts only where a word starts, so a long run of one
  *   character is read once, not once from every character in it (2 s on 40 kB).
  */
 function linkAdvisoryContacts(text) {
-    const tokens = /(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/[^\s<>"|]+|(?<![a-z0-9.-])(?:www\.(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:gov|com|org|net|edu|us|info))(?![a-z0-9-])(?::\d+)?(?:\/[^\s<>"|]*)?|(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:ext\.?|x)\s*\d+)?(?!\d)/gi;
+    const tokens = /(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/[^\s<>"|]+|(?<![a-z0-9.-])(?:www\.(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:gov|com|org|net|edu))(?![a-z0-9-])(?::\d+)?(?:\/[^\s<>"|]*)?|(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:ext\.?|x)\s*\d+)?(?!\d)/gi;
     let html = '';
     let cursor = 0;
     for (const match of text.matchAll(tokens)) {
