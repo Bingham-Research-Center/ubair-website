@@ -18,7 +18,7 @@ the send to both hosts are still to come.
 
 ---
 
-## 0. Every ask, as of 1 Dec 2026 (P30 to P32 added 4 Dec; P11 to P13 and P30 to P32 restated 5 Dec; P13, P20, P31 and P32 again at 19:00Z that day, P13 at 20:15Z; P3 and P6 on 8 Dec)
+## 0. Every ask, as of 1 Dec 2026 (P30 to P32 added 4 Dec; P11 to P13 and P30 to P32 restated 5 Dec; P13, P20, P31 and P32 again at 19:00Z that day, P13 at 20:15Z; P3 and P6 on 8 Dec; P33 to P38 added 8 Dec)
 
 "Checked" says how the state is known: **5 Dec** = read that day from the files on `.dev`, or
 from CHPC's note of that day (brc-tools `19d5c72`, brc-data-ops `ab05925`); **today** = read on 1 Dec from the files on `.dev`,
@@ -39,7 +39,7 @@ of that hour and from the files on both boxes.
 | **P4** (year-round) | GEFS percentiles **and member files** outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March. **Since website 2.1.0 the weather page draws both** (the band from the percentiles, the 31 lines from the members: §11), so when they stop the GEFS charts on `/forecast_weather` say "unavailable" and draw nothing | 4 Dec | O12; website #409 |
 | **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | **The 48-hour half is scheduled, 5 Dec.** `forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json` (John's name) goes to both hosts at 02:10, 08:10, 14:10 and 20:10 UTC: the same 17 stations and `route` field as the hourly file, 49 hourly steps, about 105 KB (CHPC's note of 19:00Z). **The first file, the 18Z run of 5 Dec, reached both boxes at 20:12Z** (104,793 bytes, 17 stations, 49 steps), and the join was seen with real data at 20:15Z on `.dev` and `.com`, at 390 px and 1366 px: the town chart runs 47 hours ahead with the join marked, the side view's hour slider reaches 48, and no request failed. That first join was between two files of the same run (the 18Z hourly file reaches 18 hours, the 18Z long file the rest), and the page's source line names that one run twice: true, and odd to read, for about an hour after each long file lands. Website 2.1.0 reads it (`server/pointRuns.js`): the newest hourly run, then this run's later hours after a marked line; a run older than 15 hours is left off. Keep ids, variable names and unit spellings identical to the hourly file: the join is by id and by variable. **To ask CHPC:** its note says the cron line "moves an hour with the clocks" under MDT. If that is an hour earlier by UTC, the job starts about 70 minutes after the run, and a run's 48th hour reaches S3 105 to 117 minutes after it begins: what does the job send then? **Still open:** one product in place of two | 5 Dec | — |
 | **P18** | Cold-pool fields: 700 hPa temperature, boundary-layer height, a model sounding | Open | carried | — |
-| **P19** | Aviation (§7) | Open. The crosswind file is still 6 h at 15 minutes | today | website #411 |
+| **P19** | Aviation (§7) | **Asks 1, 2, 3 and 6 are now P33 to P37** (8 Dec, §12). Asks 4 and 5 (winds and temperature aloft over KVEL, the freezing level, surface pressure) stay open | 8 Dec | website #411 |
 | **P20 / R3** | Retire the five meteogram PNGs per cycle | **The website's side is done; they still arrive.** 2.1.0 is on basinwx.com since 18:02Z on 5 Dec and no page on either box reads a meteogram PNG. Clyfar's own job sends them (`export/to_basinwx.py`) and Clyfar is frozen. clyfar PR #27 (draft, 5 Dec) stops them at upload, with a test; it waits on John, and then on a pull of the checkout CHPC runs. Until then five PNGs a run land on both boxes and are read by nothing | 5 Dec | clyfar #27; website #409 |
 | **P21** | Fruitland `QFL` in the observation request (§9) | Open. Not in the feed or the metadata | today | — |
 | **P22** | NO and NO2 where reported (§9) | Open. Only `NOx_concentration` arrives | today | — |
@@ -50,6 +50,12 @@ of that hour and from the files on both boxes.
 | **P29** | The Wyoming edge (§9) | Open. No Wyoming station is requested; `K33U` (Dutch John) is requested and never arrives | today | — |
 | **P30** | Name the waypoints for the places, not their stations (§11) | **Done for Jensen:** `split_mountain` is named "Jensen" in the file from the 01Z run of 5 Dec, id unchanged (seen in the file on `.dev`). **`little_red_fox` is to leave the file** (John, 5 Dec): 13 stations, Duchesne then Myton. **Done:** the file has 13 from the 02Z run of 5 Dec, on both boxes (brc-tools #100 `--exclude`, brc-data-ops #6). The website names no fixed number of stations | 5 Dec | — |
 | **P32** | Precipitation in the GEFS export, with threshold probabilities (§11) | **Declared, not scheduled, and read by no page.** One file a run, `forecast_gefs_precip_YYYYMMDD_HHMMZ.json`: one Basin value, the mean of the GEFS grid cells whose model terrain is below 1,850 m (nine cells to +240 h, three after); snowfall as the liquid in six-hour windows where a cell's snow flag averages 0.5 or more, at a fixed 10:1; the share of the 31 members at or over 0.01, 0.1 and 0.4 in of precipitation and 1 and 4 in of snow, per day (John's choices, 5 Dec). The method is brc-tools PR #101 (open, `9c2c6cf`). **One real file is on `.dev` only** (`forecast_gefs_precip_20261204_1800Z.json`, 36 kB, sent by hand at 04:05Z on 5 Dec). The website sent nine comments on the first draft and CHPC answered each in the file; **all nine were checked against that file and hold**: every share recounts from the member totals, each date is the Mountain date of its day's middle, daily totals are the sums of their windows, and the run stamp is the string Clyfar's files use. Nothing more is asked of the file. **Manifest 2.8.0 declares it** (`forecasts.products.gefs_precip`, with what a reader must know in its notes) with the `frequency` `ad-hoc` until a job exists. **Next, at CHPC:** merge brc-tools #101; write the Slurm job (brc-data-ops O12: a run is 12 to 15 minutes and about 4,000 byte-range requests, never on a login node); send to both hosts; tell the website the cron line. It can be scheduled once `.dev` reports manifest 2.8.0. **Next, on the website:** a chart of the chance of rain or snow is new work; which amounts it shows is John's | 5 Dec | brc-tools #101; O12 |
+| **P33** | **The crosswind file for Roosevelt, Rangely and Duchesne** (§12) | Declared (manifest 2.12.0: `hrrr_k74v_crosswind`, `hrrr_k4v0_crosswind`, `hrrr_ku69_crosswind`); not sent. Needs the airports in `lookups.toml` with the FAA's runway numbers, and the series labels taken from them, not from the heading | 8 Dec | brc-tools `WISHLIST-TASKS.md`, aviation A1 to A5 |
+| **P34** | **HRRR ceiling and visibility in every crosswind file, to 18 h** (§12) | Declared (2.12.0: optional `ceiling_ft_agl`, with `"none"` for no ceiling, and `visibility_sm`); not sent | 8 Dec | the same, A3 and A4 |
+| **P35** | **NBM's chances at the four airports, hourly** (§12) | Declared (2.12.0: `nbm_airports`, from the NBH and NBS bulletins); not sent | 8 Dec | the same, A6 |
+| **P36** | **REFS member counts at the four airports, four runs a day** (§12) | Declared (2.12.0: `refs_airports`); not sent | 8 Dec | the same, A7 |
+| **P37** | **The airports' METARs and KVEL's TAF, every 10 minutes** (§12) | Declared (2.12.0: `observations.products.airport_wx`, from aviationweather.gov's keyless Data API); not sent | 8 Dec | the same, A8 |
+| **P38** | The cron lines for P33 to P37, sent back to the website, so each product gets a `frequency` | Open | 8 Dec | brc-data-ops `docs/OPS-BACKLOG.md` |
 | **R4** | Prune old files on both boxes | The pruner from website #428 exists and has never been run; it waits on John's keep-window | carried | website #168 (was A9) |
 | **A6** | Prove that a failed upload is loud: a non-zero exit, no index, and a person told (§10) | Open. The code now raises and prints an alert; nobody has shown that a person receives it | carried | O14 |
 | Missed Clyfar cycles | `llm_outlooks` skipped 7 of 40 cycles from 20 Nov 18Z to 30 Nov 12Z (24 Nov 00, 06, 12Z; 28 Nov 12Z; 29 Nov 06, 12Z; 30 Nov 00Z) | Not explained. The Slurm logs on CHPC say whether the model stage or the checks failed | today | — |
@@ -696,3 +702,26 @@ day; regrouped by repo the same evening from the notchpeak1 session that opened 
 §10 added on 1 Dec 2026, when the ingest handoff, CHPC's reply, the open-asks ledger and the
 dashboard plan were folded in and deleted. §11 and P30 to P32 added on 4 Dec 2026 from the
 weather page redesign.</sub>
+
+## 12. The aviation page's airports and flight categories (8 Dec; P33 to P38)
+
+John's calls of 8 Dec 2026 for `/aviation` (website 2.5.0, manifest 2.12.0;
+`docs/features/AVIATION-PAGE.md`): four airports, the flight category each reports, and the
+chance of a low ceiling or low visibility from NBM, REFS and HRRR side by side, never blended.
+**The step-by-step tasks are in brc-tools `WISHLIST-TASKS.md`** (the aviation section, A1 to
+A8) and the cron lines in brc-data-ops `docs/OPS-BACKLOG.md`.
+
+- **The airports:** KVEL, K74V, K4V0 and KU69, as the observation feed and the NBM bulletins
+  name them. All four already send ceiling (metres) and visibility (statute miles) in the feed.
+  The FAA's runway numbers, true headings and threshold positions (NASR, cycle of 26 Nov 2026)
+  are in the website's `public/js/airports.js`: use them, never the heading divided by ten
+  (which names Roosevelt's 07/25 "08/26" and Duchesne's 17/35 "18/36").
+- **"none" is not null.** A ceiling is a number of feet above ground, the string `"none"` (a
+  sky with no broken, overcast or obscured layer), or null (no number). The page draws the
+  first two and greys the third; never send a fill value, and never send null for a clear sky.
+- **The order:** each file to basinwx.dev first, as soon as it is right; to basinwx.com once
+  `scripts/probe.py` shows manifest 2.12.0 there. Then send each cron line back (P38).
+- **Not asked:** a blended or "combined" chance (the page shows the three apart until each is
+  scored at these airports), AWC's own `fltCat` (the page works the category out), and
+  anything from GEFS (nothing calibrated reaches past about three days).
+

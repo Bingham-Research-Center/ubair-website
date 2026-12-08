@@ -111,6 +111,73 @@ export function toKilometres(value, unit) {
     return miles === null ? null : miles * 1.609344;
 }
 
+// ── Aviation units ────────────────────────────────────────────────────────────────────────
+// METARs and TAFs give wind in knots, cloud heights in feet above ground and visibility in
+// statute miles. The aviation page's switch says "U.S. Aviation" and "Metric" (John, 8 Dec
+// 2026, the one exception to the "U.S." wording): U.S. Aviation is those units, Metric is m/s,
+// metres and kilometres. The site's rule on brackets holds: both amounts, the chosen one first,
+// and one amount alone in a sentence that would hold several.
+
+const KNOTS_PER_UNIT = {
+    'kt': 1, 'kts': 1, 'knot': 1, 'knots': 1,
+    'm/s': 1.943844, 'meters/second': 1.943844, 'm s-1': 1.943844,
+    'mph': 0.868976, 'miles/hour': 0.868976,
+    'km/h': 0.539957, 'kph': 0.539957,
+};
+const FEET_PER_METRE = 1 / 0.3048;
+
+/** A speed in knots. Null for a unit it does not know, rather than a guess. */
+export function toKnots(value, unit) {
+    if (!Number.isFinite(value)) return null;
+    const factor = KNOTS_PER_UNIT[String(unit ?? '').trim().toLowerCase()];
+    return factor === undefined ? null : value * factor;
+}
+
+/** A height in feet: the feed states cloud ceilings in metres ("Meters"). */
+export function toFeet(value, unit) {
+    if (!Number.isFinite(value)) return null;
+    if (unit === 'Feet' || unit === 'feet' || unit === 'ft') return value;
+    if (unit === 'Meters' || unit === 'meters' || unit === 'm') return value * FEET_PER_METRE;
+    return null;
+}
+
+const thousands = (n) => Math.round(n).toLocaleString('en-US');
+
+/** A ceiling or other height above ground, from feet: "2,900 ft (880 m)". Null for no number. */
+export function heightLabel(feet, options) {
+    if (!Number.isFinite(feet)) return null;
+    const metres = feet / FEET_PER_METRE;
+    return amountLabel(`${thousands(Math.round(feet / 100) * 100)} ft`, `${thousands(Math.round(metres / 10) * 10)} m`, options ?? undefined);
+}
+
+// Statute miles as a METAR writes them below 3: quarters and halves, not decimals.
+const FRACTIONS = { 0.25: '1/4', 0.5: '1/2', 0.75: '3/4' };
+function milesText(sm) {
+    const whole = Math.floor(sm);
+    const part = Math.round((sm - whole) * 4) / 4;
+    if (sm < 3 && FRACTIONS[part] && Math.abs(sm - whole - part) < 0.01) return whole ? `${whole} ${FRACTIONS[part]}` : FRACTIONS[part];
+    return oneDecimal(sm);
+}
+
+/**
+ * Visibility, from statute miles: "10 SM (16 km)", "1/2 SM (800 m)". Under 5 km the metric
+ * amount is in metres, to the hundred, as ICAO reports it. `atLeast` writes "10+ SM" for a
+ * report of "10 or more".
+ */
+export function visibilityLabel(miles, { atLeast = false, ...options } = {}) {
+    if (!Number.isFinite(miles)) return null;
+    const km = miles * 1.609344;
+    const plus = atLeast ? '+' : '';
+    const metric = km < 5 ? `${thousands(Math.round(km * 10) * 100)} m` : `${oneDecimal(Math.round(km * 10) / 10)} km`;
+    return amountLabel(`${milesText(miles)}${plus} SM`, `${metric}${plus}`, options);
+}
+
+/** A wind or a wind component, from knots: "12 kt (6 m/s)". Null for no number. */
+export function knotsLabel(knots, options) {
+    if (!Number.isFinite(knots)) return null;
+    return amountLabel(`${Math.round(knots)} kt`, `${Math.round(knots / 1.943844)} m/s`, options ?? undefined);
+}
+
 /**
  * Relative humidity from temperature and dew point, via the Magnus formula.
  *

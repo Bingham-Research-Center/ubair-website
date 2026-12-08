@@ -428,4 +428,39 @@ describe('the real manifest', () => {
         // latest.json is the server's copy, not an upload.
         expect(freshness['road-forecast']).toMatchObject({ latestFile: 'road_forecast_20261121_0722Z.json', totalFiles: 1 });
     });
+
+    // Manifest 2.12.0: the airports' METAR file shares the directory with the station feed.
+    // It must not keep a dead feed looking fresh (probe.py reads map_obs's own age).
+    test('a fresh airport file does not hide a dead station feed', async () => {
+        monitor = await makeMonitor(real.dataTypes);
+        const MIN = 60 * 1000;
+        writeFile(monitor, 'observations', 'map_obs_20261208_1500Z.json', 300 * MIN);
+        writeFile(monitor, 'observations', 'airport_wx_20261208_1950Z.json', 4 * MIN);
+
+        const { observations } = await monitor.checkDataFreshness();
+
+        expect(observations.status).toBe('stale');
+        expect(observations.staleProducts).toEqual(['map_obs']);
+        expect(observations.products.map_obs).toMatchObject({ status: 'stale', ageMinutes: 300 });
+        // Declared before its first file, with no schedule yet: reported, never judged.
+        expect(observations.products.airport_wx.status).toBe('unscheduled');
+        expect(observations.undeclared).toBeUndefined();
+    });
+
+    test('declares every new aviation file before a producer sends one', async () => {
+        monitor = await makeMonitor(real.dataTypes);
+        const MIN = 60 * 1000;
+        for (const name of [
+            'forecast_hrrr_k74v_crosswind_20261209_1800Z.json', 'forecast_hrrr_k4v0_crosswind_20261209_1800Z.json',
+            'forecast_hrrr_ku69_crosswind_20261209_1800Z.json', 'forecast_nbm_airports_20261209_1800Z.json',
+            'forecast_refs_airports_20261209_1200Z.json',
+        ]) writeFile(monitor, 'forecasts', name, 10 * MIN);
+
+        const { forecasts } = await monitor.checkDataFreshness();
+
+        expect(forecasts.undeclared).toBeUndefined();
+        for (const product of ['hrrr_k74v_crosswind', 'hrrr_k4v0_crosswind', 'hrrr_ku69_crosswind', 'nbm_airports', 'refs_airports']) {
+            expect(forecasts.products[product]).toMatchObject({ status: 'unscheduled', totalFiles: 1 });
+        }
+    });
 });
