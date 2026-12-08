@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 08
 
-Where things stood at 20:00Z on 8 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 20:15Z on 8 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py` and `gh pr list` before acting. Rules that last are in
 `CLAUDE.md`; this file holds only where things stand and is replaced by the next
 `*-HANDOFF-*.md`. It replaces `NEXT-SESSION-HANDOFF-dec06.md` (the v2.3.0 train, in git
@@ -29,9 +29,10 @@ tropopause file goes to basinwx.com too: prod allows the hub, and the hub's send
   `probe.py` ok; in headless Chromium at 390 px and 1366 px the homepage, `/live_aq`,
   `/roads`, and `/forecast_weather`, `/aviation` and `/forecast_air_quality` in their views,
   with no failed request, console error or sideways scroll.
-- **`.dev` runs v2.4.0's code under the label 2.4.0-dev.** It was last deployed at `bd5df56`
-  (16:36Z), before the strip. **Its next deploy is John's OK of its own** and brings
-  2.4.1-dev and whatever `dev` then holds; nothing a visitor sees changes with it.
+- **`.dev` is deployed straight after this file's PR merges, on John's OK of 8 Dec.**
+  `probe.py` then reports 2.4.1-dev, manifest 2.11.3 and #563's merge commit. If it still
+  says 2.4.0-dev at `bd5df56`, the deploy did not happen: ask John before doing it. Nothing a
+  visitor sees changes with it: `.dev` already ran v2.4.0's code.
 - **Prod's `.env` has `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,brc-adsb-hub`** since that deploy.
   Checked at 19:35Z from the dev box: a POST as `brc-adsb-hub` to a made-up dataType answers
   400 (allowed), as `localhost` 403. Those two lines are in prod's refused log.
@@ -87,12 +88,14 @@ green) and ran on `theme.basinwx.dev`: at 390 px and 1366 px the homepage, `/liv
 **Then the train:** #558, #560, #561 and #562 (§1), and #559 before it (the hub's schedule as
 manifest 2.11.2).
 
+**#563 (this file's PR)** merged on John's OK: the tropopause decision in the docs and
+manifest 2.11.3, `CLAUDE.md` made terser, the README rewritten for a junior developer.
+
 **Open:**
 
 | PR | What | State |
 |---|---|---|
-| #563 `docs/tropopause-to-prod` | The tropopause decision in the docs and manifest 2.11.3; `CLAUDE.md` made terser; the README rewritten for a junior developer; this file | For John's OK by number. Its docs say the hub sends to both boxes, which is true once `brc-adsb-buffer` #3 is pulled |
-| `brc-adsb-buffer` #3 | The hub's sender posts to `.dev`, then `.com` | Ready for review. Only its website tests ran (3 passed): the full suite runs on the Linode. Merged and pulled there, on John's word |
+| `brc-adsb-buffer` #3 | The hub's sender posts to `.dev`, then `.com` | **Open at 20:15Z, and no hub upload had reached basinwx.com.** John ran the steps on the Linode at about 20:00Z; from outside nothing showed they finished. Only its website tests ran on the dev box (3 passed): the full suite runs on the Linode |
 | #557 `fix/roads-incident-popup` | Michael: a closure drawn on top, popups clear of the controls | His draft; not reviewed |
 
 **Set aside by John on 8 Dec, still open:**
@@ -110,18 +113,17 @@ Ffion on current Clyfar), and the older #17, #18, #25, #26.
 
 - **The hub's step** (§6, step 1): `brc-adsb-buffer` #3 on the Linode, then the first file
   to basinwx.com.
-- **A `.dev` deploy** after #563 merges, by name.
-- **Delete `/root/.env.ubair-backup-2026-12-08` on prod** once content with the deploy: it
-  holds the secrets.
 - **#539 on a phone** (§6, step 2).
 - **Which metric wind unit** (#552): on Metric the two AQ maps print m/s and `/roads` prints
   km/h. Part 2 of the switch needs one answer.
 - **How often Rhiannon writes** (#551): her summary shows only beside the run it describes,
   and the runway run changes every hour. Written every three hours it would show for about
   one hour in three (§5).
-- **Branches, each to delete on John's word by name:** `chore/reopen-dev-2.4.1` (merged as
-  #562), and `docs/tropopause-to-prod` after #563. Michael's eight merged `fix/roads-*`
-  branches are his.
+- **Branches:** on John's word of 8 Dec, `chore/reopen-dev-2.4.1`, `docs/tropopause-to-prod`
+  and the eight merged `fix/roads-*` branches are deleted after this PR merges.
+  `fix/roads-incident-popup` stays: it is the head of Michael's open #557.
+- **On prod, `/root/.env.ubair-backup-2026-12-08` holds the secrets.** John said on 8 Dec he
+  would delete it; that cannot be seen from the dev box.
 - **Set aside on 8 Dec, still John's:** #451 (is the email wanted this season, and whose SMTP
   server) and #401 (tell Quinten before it is closed).
 - **Carried from 6 Dec, not rechecked:** Ffion's text is on basinwx.com on a schedule (keep
@@ -152,8 +154,12 @@ something now. **The website moves first:** a row marked "after" is not sent bef
 
 ## 6. Next steps: easy or important
 
-1. **The tropopause on basinwx.com** (important; the hub's row in §5). A 403 from the send
-   means prod's `.env` lost the hub; a 401, that the hub's key is not prod's.
+1. **The tropopause on basinwx.com** (important; the hub's row in §5). First ask
+   `probe.py www.basinwx.com`: if `aircraft` is fresh it is done. If not, look at
+   `brc-adsb-buffer` #3: while it is open the hub still sends to `.dev` alone, and a `send
+   --host` there fails before it sends anything (the old sender has no such option). A 403
+   from the new sender means prod's `.env` lost the hub; a 401, that the hub's key is not
+   prod's.
 2. **#539 on a phone** (easy): on basinwx.dev open `/roads`, press "HRRR forecast", go to
    another page, press back. The hour buttons should still work.
 3. **#555's numbers into `docs/DEPLOYMENT.md` §12** (easy). Timed on `.dev` on 8 Dec: 30
