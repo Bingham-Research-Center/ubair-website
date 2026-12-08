@@ -34,7 +34,7 @@ of that hour and from the files on both boxes.
 |---|---|---|---|---|
 | **P2** | **Ffion tabs run**: one `llm_forecast/1` file per run, 4×/day (§3) | **The gate for v2.0.0.** `brc-ffion` exists on GitHub (private). Its PR #1 adds `python -m ffion tabs`, which reads the files the website serves and writes `home.summary` and `weather.discussion` at three levels; a file made on the dev box passed the website's validator. **First run done, 1 Dec:** `llm_forecast_ffion_20261201_0247Z.json` came from notchpeak1 to `.dev` only at 02:49Z, was accepted first time, and shows in both placements at all three levels. Do not repeat it as a rehearsal. **Still open:** John's word that the hold is lifted; then unpin so the file goes to both hosts (§1); then the 4×/day schedule. `.com` has never had an `llm_forecasts` file | today | brc-ffion #1; O10; website #406, #408 |
 | **P3** | **Rhiannon run**, expert tiers only | No repo and no spec. It will run on the ADS-B Linode (`brc-linode-dev`), because aircraft data never reaches CHPC. That Linode uploads to `.dev` since 8 Dec (P6) | 8 Dec | O11; website #410, #411 |
-| **P6** | The hub pushes aircraft products to `aircraft` (§6) | **The first product flows to `.dev`:** `tropopause_kvel`, first file at 05:00Z on 8 Dec (the 00Z analysis, by hand), then four a day by the hub's cron after each `upper.sh` (`brc-adsb-buffer` #2). The hub sends `x-client-hostname: brc-adsb-hub`, which `.dev` alone allows. basinwx.com is John's decision, and needs `brc-adsb-hub` in prod's `.env` (root) and a restart. A further product is declared in the manifest first | 8 Dec | website #412 |
+| **P6** | The hub pushes aircraft products to `aircraft` (§6) | **The first product flows to both boxes:** `tropopause_kvel`, first file to `.dev` at 05:00Z on 8 Dec (the 00Z analysis, by hand), then four a day by the hub's cron after each `upper.sh` (`brc-adsb-buffer` #2). John's decision of 8 Dec sends it to basinwx.com too: the hub posts to `.dev`, then `.com` (`brc-adsb-buffer` #3), as `x-client-hostname: brc-adsb-hub`, which both boxes' `.env` allow. A further product is declared in the manifest first, starts on `.dev` alone, and reaches `.com` on John's decision | 8 Dec | website #412 |
 | **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Not started; after 2.0.0 | carried | website #413 |
 | **P4** (year-round) | GEFS percentiles **and member files** outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March. **Since website 2.1.0 the weather page draws both** (the band from the percentiles, the 31 lines from the members: §11), so when they stop the GEFS charts on `/forecast_weather` say "unavailable" and draw nothing | 4 Dec | O12; website #409 |
 | **P5 / P13** | One point product in place of waypoints and `road-forecast`, 48 h on 00/06/12/18Z | **The 48-hour half is scheduled, 5 Dec.** `forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json` (John's name) goes to both hosts at 02:10, 08:10, 14:10 and 20:10 UTC: the same 17 stations and `route` field as the hourly file, 49 hourly steps, about 105 KB (CHPC's note of 19:00Z). **The first file, the 18Z run of 5 Dec, reached both boxes at 20:12Z** (104,793 bytes, 17 stations, 49 steps), and the join was seen with real data at 20:15Z on `.dev` and `.com`, at 390 px and 1366 px: the town chart runs 47 hours ahead with the join marked, the side view's hour slider reaches 48, and no request failed. That first join was between two files of the same run (the 18Z hourly file reaches 18 hours, the 18Z long file the rest), and the page's source line names that one run twice: true, and odd to read, for about an hour after each long file lands. Website 2.1.0 reads it (`server/pointRuns.js`): the newest hourly run, then this run's later hours after a marked line; a run older than 15 hours is left off. Keep ids, variable names and unit spellings identical to the hourly file: the join is by id and by variable. **To ask CHPC:** its note says the cron line "moves an hour with the clocks" under MDT. If that is an hour earlier by UTC, the job starts about 70 minutes after the run, and a run's 48th hour reaches S3 105 to 117 minutes after it begins: what does the job send then? **Still open:** one product in place of two | 5 Dec | — |
@@ -194,7 +194,7 @@ Settled on 1 Dec for P2 (the detail is in brc-ffion PR #1):
 
 | # | Ask | State |
 |---|---|---|
-| **P6** | The hub pushes its best aircraft products to `aircraft` (§6) | The tropopause over Vernal to `.dev` since 8 Dec (§0); more to come |
+| **P6** | The hub pushes its best aircraft products to `aircraft` (§6) | The tropopause over Vernal to `.dev` since 8 Dec, and to `.com` on John's decision of that day (§0); more to come |
 | **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Open, L; likely after 2.0.0 |
 
 ## 3. The `llm_forecast/1` file (P2, P3)
@@ -393,10 +393,10 @@ None is needed for the fixes to work; these use them or tidy up after them.
   `aircraft_<product>_YYYYMMDD_HHMMZ.json`. Both boxes accept it; send the first to `.dev` (§1).
 - **Hostname.** The hub is not on CHPC, so its uploads need its name on a box's allowlist.
   It sends the fixed `x-client-hostname: brc-adsb-hub` (`socket.gethostname()` prints
-  `localhost` on that Linode), and since 8 Dec 2026 `.dev`'s `.env` has
-  `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,brc-adsb-hub`. Prod's does not: adding it there needs
-  root and a restart (the app reads `.env` at start), and goes with John's decision to send
-  the file there. Setting the variable replaces the default, so `.chpc.utah.edu` stays in it.
+  `localhost` on that Linode), and both boxes' `.env` have
+  `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,brc-adsb-hub`: `.dev` since 8 Dec 2026, prod with its
+  v2.4.0 deploy, on John's decision of 8 Dec to send the tropopause file there. The app reads
+  `.env` at start. Setting the variable replaces the default, so `.chpc.utah.edu` stays in it.
 - **Key.** The hub uses the same upload key as CHPC. The hostname is a filter against
   mistakes, not a second lock.
 - **Schema.** The first product, `tropopause_kvel`, is pinned in the manifest (2.10.0) and

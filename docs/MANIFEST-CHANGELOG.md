@@ -1,5 +1,39 @@
 # Data Manifest Change Log
 
+## Version 2.11.3 (2026-12-08)
+
+### Type: Patch - the tropopause file goes to basinwx.com too
+
+**Summary:** John decided on 8 Dec 2026 that basinwx.com takes
+`aircraft_tropopause_kvel_*` as well as basinwx.dev. The file, its schema and its schedule do
+not change; the manifest's notes on who sends it, and where, do.
+
+### Changes Made
+
+- **Changed:** `aircraft.producers`: `UPLOAD_ALLOWED_HOSTS` lists `brc-adsb-hub` on both
+  boxes, not on basinwx.dev alone.
+- **Changed:** `aircraft.products.tropopause_kvel.schedule.description`: each analysis goes
+  to basinwx.dev and then to basinwx.com (`brc-adsb-buffer` #3).
+
+### Why PATCH
+
+No field or file changes.
+
+### The order it was done in (the website moves first)
+
+1. basinwx.com runs v2.4.0, the release whose `/aviation` reads the file. An older release
+   accepts the file and shows nothing.
+2. Prod's `.env` gets `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,brc-adsb-hub`, as root, read at the
+   restart of that deploy. Without it the hub is refused with a 403.
+3. The hub pulls `brc-adsb-buffer` #3: its sender posts to `www.basinwx.dev`, then
+   `www.basinwx.com`, and tries each whatever the other answered.
+
+### For the producers
+
+- Nothing changes in the file. The hub's log has one line a host for each analysis.
+- **This decision is for this product.** A further `aircraft` product is declared here first,
+  starts on basinwx.dev alone, and reaches basinwx.com on John's decision.
+
 ## Version 2.11.2 (2026-12-08)
 
 ### Type: Patch - the tropopause file has a schedule

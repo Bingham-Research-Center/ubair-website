@@ -151,12 +151,13 @@ npm test -- --runInBand aviation tropopause aviationPage
 
 ## Things to know before changing it
 
-- **The tropopause is sent to basinwx.dev only** (John, 7 Dec 2026). The code is the same on
-  both boxes; basinwx.com has no file, so the part is not on the page there. Sending the file
-  to `.com` is John's decision, not a side effect of a release; prod's `.env` would also need
-  `brc-adsb-hub` in `UPLOAD_ALLOWED_HOSTS`. LADD is no obstacle: the file names no aircraft
-  and holds no position (John, 8 Dec 2026). The hub has sent it to `.dev` since 05:00Z on
-  8 Dec, four times a day after each analysis (manifest 2.11.2).
+- **The tropopause is sent to both boxes** (John, 8 Dec 2026; to basinwx.dev alone on his
+  call of 7 Dec, until then). The hub sends each analysis to `.dev` and then to `.com`, four
+  times a day, and tries each whatever the other answered (`brc-adsb-buffer` #3; manifest
+  2.11.3). It took three things to reach `.com`, none of them a side effect of a release:
+  v2.4.0 on the box, `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS`, and the hub's second
+  host. LADD is no obstacle: the file names no aircraft and holds no position (John, 8 Dec
+  2026). A box with no file, or none newer than 13 hours, shows no tropopause part.
 - **The page holds no rule about folds.** Which ingredients count and at what thresholds, and
   when hexes are lit (`lit` in the file), are the hub's. `tropopause.test.js` fails if the
   script compares the count with a number, and if any sentence it can write grades a fold.
@@ -184,10 +185,6 @@ npm test -- --runInBand aviation tropopause aviationPage
 
 ## Not here yet
 
-- **The hub's job that sends the file.** The exporter is written and tested on a branch of
-  `brc-adsb-buffer`; it needs a line in the hub's schedule, the upload key, and the hub's
-  hostname in `UPLOAD_ALLOWED_HOSTS` on the dev box. Until then `.dev` shows only a file sent
-  by hand, and the product's `frequency` in the manifest is `ad-hoc`.
 - **Gusts in "Now".** The live feed carries none for KVEL.
 - **The LLM summary's file.** The Forecasters view has a block for `aviation.summary`
   (expert tier, Rhiannon's), but no producer sends a Rhiannon file yet, so the block is not
