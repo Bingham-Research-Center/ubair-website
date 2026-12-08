@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 08
 
-Where things stood at 06:15Z on 8 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 16:45Z on 8 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py` and `gh pr list` before acting. Rules that last are in
 `CLAUDE.md`; this file holds only where things stand and is replaced by the next
 `*-HANDOFF-*.md`. It replaces `NEXT-SESSION-HANDOFF-dec06.md` (the v2.3.0 train, in git
@@ -9,8 +9,8 @@ history).
 **v2.3.0 is on basinwx.com and its train is finished. `dev` holds the next release, v2.4.0:
 the aviation page's three views, the shorter homepage, nine roads fixes, the first part of
 the one units choice, and the links for two producer files that do not arrive yet. Nothing
-of v2.4.0 is on `ops`: the release is John's to call, and its strip PR is the next step
-(§6).**
+of v2.4.0 is on `ops`: the release is John's to call. All of it runs on basinwx.dev, and
+the strip PR is staged (§3, §6).**
 
 ## 1. Where things stand
 
@@ -19,29 +19,31 @@ of v2.4.0 is on `ops`: the release is John's to call, and its strip PR is the ne
 | `ops` | 2.3.0, tag `v2.3.0` | `28cc32b` (#529, 6 Dec) |
 | www.basinwx.com | 2.3.0, manifest 2.9.0 (`probe.py`: `release matches newest tag v2.3.0`) | `28cc32b`, started 6 Dec 22:39Z |
 | `main` | v2.3.0, the same tree as `ops` | `ff99f01` (#531, 6 Dec) |
-| `dev` | 2.4.0-dev, manifest 2.11.1 | `bd4ae04` (#551), plus this file's PR (#554), which is the last of 8 Dec |
-| www.basinwx.dev | 2.3.1-dev, manifest 2.10.0, until the deploy below | `1f9a30c`, started 8 Dec 04:41Z |
+| `dev` | 2.4.0-dev, manifest 2.11.2 (2.4.0 once the strip PR merges) | `bd5df56` (#559, the last merge before the strip) |
+| www.basinwx.dev | 2.4.0-dev, manifest 2.11.2 | `bd5df56`, started 8 Dec 16:36Z |
 
-- **`.dev` is deployed next, on John's OK of 8 Dec, as soon as this PR has merged.** Until
-  then it runs `1f9a30c`, deployed at 00:36Z. `probe.py` says which: after the deploy it
-  reports 2.4.0-dev, manifest 2.11.1 and this PR's merge commit. If it still says 2.3.1-dev,
-  the deploy did not happen: ask John before doing it.
-- **It was restarted at 04:41Z by John's other session, not by a deploy:** `brc-adsb-hub`
+- **`.dev` was deployed at `83bc27c` at 04:52Z and again at `bd5df56` at 16:36Z (after #559),
+  each on John's OK,** with `npm install` and the clean restart. After each: `probe.py` ok
+  (2.4.0-dev; manifest 2.11.2 after the second, with `aircraft` fresh); in headless Chromium at
+  390 px and 1366 px, the homepage, `/live_aq`, `/roads`, `/forecast_weather`, and `/aviation`
+  and `/forecast_air_quality` in all three views, with no failed request, console error or
+  sideways scroll. The two links that wait for a producer's file stay hidden and ask for
+  nothing that fails.
+- **It is not deployed again before the release,** so basinwx.com gets what `.dev` ran. A PR
+  merged into `dev` before the strip changes that: deploy and look again first.
+- **The suite on `dev` at `83bc27c`: 1,998 tests in 126 suites, green** (`npm test` on the
+  dev box, in the live checkout, where `iconNames` can run). #559 after it changed one test's
+  expected value, and its own run of the suite was green at the same count.
+- **An earlier restart, at 04:41Z, was John's other session, not a deploy:** `brc-adsb-hub`
   was added to `UPLOAD_ALLOWED_HOSTS` in the dev box's `.env` for the hub's first `aircraft`
-  upload (§5). The upload log shows that session's two checks at 04:41Z, both refused as
-  intended (a 403 from `localhost`, a 400 for an unknown dataType).
-- **The suite: 1,998 tests in 126 suites, green,** on a trial merge of `dev` with the five
-  PRs of §3 before any of them merged (the dev box, with `iconNames` running). The tree is
-  what `dev` now holds, but for the manifest note added to #551 after it (the manifest's
-  text and its changelog; no script).
+  upload (§5). The upload log shows that session's two checks, both refused as intended (a
+  403 from `localhost`, a 400 for an unknown dataType).
 - **The next release is 2.4.0, not 2.3.1:** `dev` holds new features (§2), and each release
   with a feature has been a minor one.
 - `main` and `ops` are the same tree. `ops` is 22 commits "ahead" of `dev` and `main` 20
   ahead of `ops`: those are the release merge commits, one more each release, and nothing else.
-- **`theme.basinwx.dev` (port 3003) ran that trial merge** and is taken down after the
-  deploy: it answers 502 while idle. If it still answers, take it down
-  (`docs/howto/preview-a-branch.md`; its `public/api/static` is a real folder of links, so
-  remove it with `rm -r`, not `rm`).
+- `theme.basinwx.dev` (port 3003) is idle again: the trial merge of the day's last five PRs
+  ran there and was taken down after the deploy.
 
 ## 2. What `dev` holds for v2.4.0
 
@@ -66,9 +68,10 @@ of v2.4.0 is on `ops`: the release is John's to call, and its strip PR is the ne
 
 - **Not yet confirmed on a real phone:** #539's return by the back button. Headless Chromium
   keeps no page for the back button, so the return was sent by hand (§6, step 2).
-- **The tropopause part shows on neither box.** It waits for the hub's first `aircraft`
-  upload (§5): `probe.py` warns `aircraft missing` on both. It stays hidden until then.
-- **Two links wait for a producer's file,** hidden until it arrives: the discussion PDF
+- **The tropopause part shows on `.dev` since 05:00Z on 8 Dec,** when the hub's first file
+  arrived (§5). basinwx.com gets no `aircraft` file, by John's rule, so the part stays hidden
+  there after the release and `probe.py` goes on warning `aircraft missing` for `.com`.
+- **Two more parts wait for a producer's file,** hidden until it arrives: the discussion PDF
   (#550) and Rhiannon's summary (#551). Each was checked in a browser with a made-up file
   that never left the preview. §5 has what to tell the producers.
 - **Manifest 2.10.0 to 2.11.1** (the tropopause file, the discussion PDF, the rule for
@@ -78,13 +81,17 @@ of v2.4.0 is on `ops`: the release is John's to call, and its strip PR is the ne
 
 **Merged on 8 Dec, each on John's OK for that PR by number, with an audit comment:** #548,
 #536, #537, #539, #545, #546, #547 and #553 in the first batch; then #550, #556, #555, #551
-and this file's PR, #554. The last five were merged together on the dev box first (1,998
-tests green) and run on `theme.basinwx.dev`: at 390 px and 1366 px the homepage, `/live_aq`,
+and #554 (this file). The last five were merged together on the dev box first (1,998 tests
+green) and ran on `theme.basinwx.dev`: at 390 px and 1366 px the homepage, `/live_aq`,
 `/roads`, `/aviation` and `/forecast_air_quality` in all three views, and
 `/forecast_weather`, loaded with no failed request, console error or sideways scroll.
 
-**To come:** the strip PR for v2.4.0, opened once the `.dev` deploy has been checked. It also
-brings §1 of this file up to date. `gh pr list` shows it.
+**Staged for John's OK by number:** the strip PR for v2.4.0, `chore/strip-dev-2.4.0`
+(`gh pr list` has its number). It also brought this file up to the deploy. Michael opened
+#557 (a closure drawn on top, and popups clear of the controls) as a draft late on 8 Dec:
+not reviewed, and not part of what `.dev` ran. #559 (the hub's schedule as manifest 2.11.2,
+and the hub in `CLAUDE.md`) merged on John's OK at 16:35Z and is in what `.dev` runs. The
+promotion PR is #560.
 
 **Set aside by John on 8 Dec, still open:**
 
@@ -106,9 +113,8 @@ Ffion on current Clyfar), and the older #17, #18, #25, #26.
 - **How often Rhiannon writes** (#551): her summary shows only beside the run it describes,
   and the runway run changes every hour. Written every three hours it would show for about
   one hour in three (§5).
-- **Branches:** John named five to delete on 8 Dec, and they go after this PR merges
-  (`fix/roads-units-us-label`, `review/ffion-discussion-slot`, `trial/rhiannon-forecasters`,
-  `feat/units-one-choice`, `docs/handoff-dec08`). Michael's `fix/roads-*` branches are his.
+- **Branches:** the five John named on 8 Dec are deleted. `chore/strip-dev-2.4.0` goes after
+  its merge, on his word. Michael's `fix/roads-*` branches are his.
 - **Set aside on 8 Dec, still John's:** #451 (is the email wanted this season, and whose SMTP
   server) and #401 (tell Quinten before it is closed).
 - **Carried from 6 Dec, not rechecked:** Ffion's text is on basinwx.com on a schedule (keep
@@ -126,10 +132,9 @@ something now. **The website moves first:** a row marked "after" is not sent bef
 
 | Who | Say this | When | How to see it worked |
 |---|---|---|---|
-| **The ADS-B hub** (`brc-adsb-buffer`) | Send the first `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json` to `https://www.basinwx.dev/api/upload/aircraft`, **`.dev` only**, with the CHPC upload key and the header `x-client-hostname: brc-adsb-hub` (a hub that says `localhost` is refused) | Now: `.dev` reads it, and `brc-adsb-hub` has been allowed there since 04:41Z on 8 Dec | `probe.py` stops warning `aircraft missing` on `.dev`; `curl -s "https://www.basinwx.dev/api/latest/aircraft?prefix=aircraft_tropopause_kvel_"` names the file; `/aviation?view=forecasters` shows "Tropopause over Vernal" |
-| The hub, next | Put the job on its schedule (00, 06, 12 and 18Z analyses) and send the cron line to the website, so the manifest can give the product a `frequency`. Sending to basinwx.com is John's decision, not a side effect | After the first file is seen on the page | Four files a day in the upload log |
-| **Ffion** (`brc-ffion`, with the Clyfar job) | Send the daily discussion as `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf` to `/api/upload/llm_outlooks` on both hosts, one a day, stamped `_1200Z` only. Nothing changes for `LLM-OUTLOOK-…` | Once `.dev` reports 2.4.0-dev. basinwx.com is safe at any time, but links it only after v2.4.0 | `curl -s "https://www.basinwx.dev/api/latest/llm_outlooks?prefix=LLM-DISCUSSION-&ext=.pdf"` names it; the Forecasters view of `/forecast_air_quality` shows "Daily ozone discussion (PDF)" above "Run by run" |
-| **Rhiannon** (P3; no repo yet) | Write an `llm_forecast/1` file with persona `rhiannon` and the `expert` tier of `aviation.summary`. Set `describes.hrrr` to the `init_time` of the `forecast_hrrr_kvel_crosswind_*` file the text was written from, and write again when a new run lands: the page shows the text only beside that run | Once `.dev` reports 2.4.0-dev; first file to `.dev` only | `curl -s https://www.basinwx.dev/api/llm-forecasts/latest` has a `rhiannon` file; `/aviation?view=forecasters` shows the block under the chart |
+| **The ADS-B hub** (`brc-adsb-buffer`, the Linode `brc-linode-dev`) | **Done on 8 Dec; nothing to say.** Its first `aircraft_tropopause_kvel_*` file reached `.dev` at 05:00Z, sent by hand, and its cron has sent each analysis since (06Z at 06:25Z, 12Z at 12:30Z; brc-adsb-buffer #2). `/aviation?view=forecasters` on `.dev` draws it. Sending to basinwx.com is John's decision, and needs `brc-adsb-hub` in prod's `UPLOAD_ALLOWED_HOSTS` | — | `probe.py` on `.dev`: `aircraft` fresh, four files a day in the upload log. The product has its schedule since website #559 (manifest 2.11.2) |
+| **Ffion** (`brc-ffion`, with the Clyfar job) | Send the daily discussion as `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf` to `/api/upload/llm_outlooks` on both hosts, one a day, stamped `_1200Z` only. Nothing changes for `LLM-OUTLOOK-…` | Now: `.dev` reads it since 04:52Z on 8 Dec. basinwx.com is safe at any time, but links it only after v2.4.0 | `curl -s "https://www.basinwx.dev/api/latest/llm_outlooks?prefix=LLM-DISCUSSION-&ext=.pdf"` names it; the Forecasters view of `/forecast_air_quality` shows "Daily ozone discussion (PDF)" above "Run by run" |
+| **Rhiannon** (P3; no repo yet) | Write an `llm_forecast/1` file with persona `rhiannon` and the `expert` tier of `aviation.summary`. Set `describes.hrrr` to the `init_time` of the `forecast_hrrr_kvel_crosswind_*` file the text was written from, and write again when a new run lands: the page shows the text only beside that run | Now: `.dev` reads it since 04:52Z on 8 Dec. First file to `.dev` only | `curl -s https://www.basinwx.dev/api/llm-forecasts/latest` has a `rhiannon` file; `/aviation?view=forecasters` shows the block under the chart |
 | **brc-data-ops** | Schedule the Slurm job for `scripts/export_gefs_basin_precip.py` per GEFS cycle to both hosts, and send its cron line to the website (`gefs_precip` reads `unscheduled` on both boxes) | Any time | `probe.py`: `gefs_precip` fresh |
 | **brc-data-ops** | The 48-hour points cron under MDT starts before the 48th hour is on S3 | Before March | — |
 | **clyfar** | Stop the five meteogram PNGs a run (clyfar #27, waiting on John), then John's call on the 62 heatmap PNGs a run that no page reads | Any time | `probe.py` uploads list shows no `meteogram_*` |
@@ -146,15 +151,16 @@ something now. **The website moves first:** a row marked "after" is not sent bef
    `git log origin/ops..origin/dev` first.
 2. **#539 on a phone** (easy): on basinwx.dev open `/roads`, press "HRRR forecast", go to
    another page, press back. The hour buttons should still work.
-3. **#555 on `.dev`** (easy): 30 requests to `/api/road-weather` a second apart should show
-   two slow ones. The numbers go on #540 and into `docs/DEPLOYMENT.md` §12.
+3. **#555's numbers into `docs/DEPLOYMENT.md` §12** (easy). Timed on `.dev` on 8 Dec: 30
+   requests a second apart gave two builds (205 and 105 ms) and 28 held answers at a median
+   of 15 ms. §12 still has its estimate; prod's own numbers come after the release.
 4. **#552, part 2** (important): the switch on `/forecast_weather`, Public and Industry: the
    town tiles and table, the chart axes and readouts, the map layers and keys. Needs John's
    metric wind unit first (§4).
 5. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences are
    written on the server with °F and mph in them (`server/statusLights.js`), so the answer
    has to carry both or carry numbers apart from words: a design of its own.
-6. **Tell the producers** (§5): the hub now; Ffion and Rhiannon once `.dev` reports 2.4.0-dev.
+6. **Tell the producers** (§5): the hub is done; Ffion and Rhiannon can be told now.
 7. **Dead rules** left by #522: `.road-popup` and `.color-box` in `roads.css` and
    `roads-page.css` match nothing (#489; easy).
 8. **`RoadWeatherMap.js` is 1,835 lines** with 63 inline styles and about 50 raw colours; six
