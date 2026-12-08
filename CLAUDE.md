@@ -170,6 +170,9 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   in a sentence that would hold two or more bracketed amounts.**
 - `/roads`, the homepage map and `/live_aq` have the switch; `/forecast_weather` and the
   homepage tiles not yet (U.S. first).
+- **One exception: `/aviation`'s switch says "U.S. Aviation" and "Metric"** (JRL, 8 Dec 2026),
+  on the same stored choice: knots, feet above ground and statute miles, or m/s, metres and
+  kilometres (`toKnots`, `heightLabel`, `visibilityLabel`, `knotsLabel` in `met.js`).
 
 ## Pages
 Each page with rules of JRL's has a doc in `docs/features/`: each part, its cost, the code
@@ -192,6 +195,10 @@ map and **his calls, which are his to change**. Read it before changing the page
   table behind a closed disclosure. A hidden section never loads its data (`whenNear.js`).
 - **Clyfar: a possibility is never called a probability, a chance or a percentage**, and a
   level has no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing.
+- **Aviation: no part is in two views** (the airport picker and the glossary sit outside the
+  tabs). **NBM is a chance, REFS a count of members, HRRR a yes or no:** never blended, never
+  called by each other's names. Runway numbers come from the FAA table in `airports.js`, never
+  from a heading. A ceiling the station feed does not send is not known, never "none".
 - **Nothing unfinished on `dev`:** no "Coming Soon", badges, disabled links or placeholder
   text; an unready page lives on a branch, and a part that waits for data stays hidden until
   it arrives. Agriculture and water are parked at tag `parked/pre-cleanup-2026-11-11`.

@@ -1,5 +1,74 @@
 # Data Manifest Change Log
 
+## Version 2.12.0 (2026-12-08)
+
+### Type: Minor - four airports, flight categories and three forecasts for /aviation
+
+**Summary:** John's calls of 8 Dec 2026 for the aviation page (website 2.5.0): four airports
+(Vernal KVEL, Roosevelt K74V, Rangely K4V0, Duchesne KU69), the flight category each
+reports, and the chance of a low ceiling or low visibility from three forecasts shown side by
+side, never blended. Everything here is declared before any producer sends it.
+
+### Changes Made
+
+- **Added:** `forecasts.products.hrrr_k74v_crosswind`, `hrrr_k4v0_crosswind`,
+  `hrrr_ku69_crosswind`: the KVEL crosswind file for the other three airports, same schema.
+  Duchesne has four runway ends (17/35 and the dirt 08/26), north written as 360.
+- **Added:** optional series `ceiling_ft_agl` and `visibility_sm` in every crosswind file:
+  HRRR's ceiling above ground (feet; the string `"none"` for no ceiling, null for no number)
+  and visibility (statute miles). Runs may reach 18 h.
+- **Added:** `forecasts.products.nbm_airports` (`forecast_nbm_airports_YYYYMMDD_HHMMZ.json`):
+  NBM's calibrated chances at the four airports from the NBH (hourly to 25 h, six thresholds)
+  and NBS (3-hourly to 72 h, the IFR thresholds) station bulletins, in whole percent.
+- **Added:** `forecasts.products.refs_airports` (`forecast_refs_airports_YYYYMMDD_HHMMZ.json`):
+  how many REFS members of how many meet each threshold, four runs a day, f01 to f60 (14
+  members to f42, 13 to f48, 12 to f53, 6 to f60). A count, never a chance. REFS packs its
+  percentages to 0.5%, so a count is rounded to the nearest member when within 0.05 of it.
+- **Changed:** `hrrr_kvel_crosswind`'s schema serves all four airports: `airport` takes the
+  four ids, `runway_headings_deg` up to four ends, and only `wind_speed_kt` and `wind_dir_deg`
+  are required by name (each heading's head and cross keys follow its pattern).
+- **Added:** `observations.products`, with `map_obs` (the station feed, unchanged) and
+  `airport_wx` (`airport_wx_YYYYMMDD_HHMMZ.json`): the four airports' newest METAR as
+  written, its sky groups and a ceiling that can say `"none"`, a visibility that can say "10
+  or more" or "less than" (M1/4SM), 12 hours of ceiling and visibility, and KVEL's TAF, from
+  the Aviation Weather Center's keyless Data API.
+
+### Checked against the real files first (8 Dec 2026)
+
+HRRR `subh` has `HGT:cloud ceiling`, `HGT:surface` and `VIS:surface` at every 15-minute step
+to f18, and leaves a point with no ceiling out of the message (a bitmap, never a fill value).
+REFS `prob` has exactly the six thresholds, ceilings above ground. The NBH and NBS bulletins
+hold all four airports and mark a missing value `-99`, with no version anywhere. AWC's METAR
+JSON gives `obsTime` in Unix seconds, `visib` as a number or `"10+"`, and `clouds` in feet
+above ground. The evidence is `docs/AVIATION-FEEDS-FINDINGS-dec08.md`.
+
+### Why MINOR
+
+New files and new optional fields; nothing an older site reads changes. An older site ignores
+the new series and never asks for the new files.
+
+### The thresholds, one set for every source
+
+`cig_mvfr` ceiling at or below 3,000 ft, `cig_ifr` below 1,000, `cig_lifr` below 500;
+`vis_mvfr` visibility at or below 5 SM, `vis_ifr` below 3, `vis_lifr` below 1 (AIM 7-1-7).
+NBM's MVC, IFC, LIC, MVV, IFV and LIV are exactly these. REFS's MVFR pair is strict (below
+3,000 ft, below 5 mi), and the page says so.
+
+### "none" is not null
+
+A ceiling of `"none"` is a reported or modelled sky with no broken, overcast or obscured
+layer; `null` is no number. The page draws the first as no ceiling and the second as not known
+(grey). The station feed has no way to say "none", which is why `airport_wx` exists.
+
+### The order it is done in (the website moves first)
+
+1. Website 2.5.0, which reads every file here, on basinwx.dev.
+2. The producers send to basinwx.dev only (brc-tools `WISHLIST-TASKS.md`, the aviation
+   section; cron lines in brc-data-ops). Each part of the page appears as its file arrives.
+3. Website 2.5.0 on basinwx.com; then the producers add basinwx.com. Until then `.com` lists
+   the files as undeclared and draws nothing from them.
+4. Each product's `frequency` here, once its cron line is sent back.
+
 ## Version 2.11.3 (2026-12-08)
 
 ### Type: Patch - the tropopause file goes to basinwx.com too
