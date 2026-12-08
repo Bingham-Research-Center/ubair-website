@@ -6,7 +6,7 @@
 // every conversion goes through met.js, and a value in a unit it does not know is left out
 // rather than shown with a guessed label.
 
-import { toCelsius, toFahrenheit, toMetresPerSecond, toMillimetres, toMph } from './met.js';
+import { snowLabel, toCelsius, toFahrenheit, toMetresPerSecond, toMillimetres, toMph } from './met.js';
 
 const TIME_ZONE = 'America/Denver';
 
@@ -117,8 +117,8 @@ function weatherRows(measurements, units, imperial) {
     const snow = measurements['Snow Depth'];
     if (hasValue(snow)) {
         const mm = toMillimetres(snow, units['Snow Depth']);
-        // Inches first, with the metric depth in brackets; the metric display gives centimetres alone.
-        if (mm !== null) rows.push(['Snow depth', imperial ? `${formatNumber(mm / 25.4)} in (${formatNumber(mm / 10)} cm)` : `${formatNumber(mm / 10)} cm`]);
+        // One amount, in the unit the map's switch is on: the switch sits on the map itself.
+        if (mm !== null) rows.push(['Snow depth', snowLabel(mm / 25.4, { units: imperial ? 'us' : 'metric', brackets: false })]);
     }
 
     return rows;
@@ -168,7 +168,7 @@ const DAILY_AFTER_MINUTES = 180;
  * @param {string} options.lastReportAt the station's newest report of any age
  * @param {string} options.notReportingSince last day Synoptic held data (config.js)
  * @param {Array}  options.companions stations on the same spot: { name, measurements, observedAt, shownAt }
- * @param {boolean} options.imperial  °F, mph and inches (default) or °C, m/s and cm
+ * @param {boolean} options.imperial  °F, mph and inches (default) or °C, m/s and cm: one amount, never both
  * @param {boolean} options.isRoadStation adds a link to the road weather page
  */
 export function createStationPopup(stationName, measurements = {}, {

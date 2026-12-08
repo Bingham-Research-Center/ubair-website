@@ -91,4 +91,69 @@ describe('travel advisory presentation', () => {
         expect(html).not.toContain('" onclick="');
         expect(manager.createEventCard({ roadwayName: '<script>alert(1)</script>', description: '<img src=x onerror=alert(1)>' })).not.toContain('<script>');
     });
+
+    // #487: seen live, SR-87 roadwork was titled only "3750 North".
+    it('says where the work is when UDOT gives a location', () => {
+        const html = manager.createEventCard({ roadwayName: '3750 North', location: 'SR-87 near Altamont', eventType: 'roadwork' });
+        expect(html).toContain('<h3 class="event-title">3750 North</h3>');
+        expect(html).toContain('<span><strong>Where:</strong> SR-87 near Altamont</span>');
+        expect(html.indexOf('Where:')).toBeLessThan(html.indexOf('Type:'));
+    });
+
+    it('leaves the location out when there is none or it only repeats the title', () => {
+        expect(manager.createEventCard({ roadwayName: 'US 40' })).not.toContain('Where:');
+        expect(manager.createEventCard({ roadwayName: 'US 40', location: '  ' })).not.toContain('Where:');
+        expect(manager.createEventCard({ roadwayName: 'US 40', location: 'US-40' })).not.toContain('Where:');
+        expect(manager.createEventCard({ roadwayName: 'US 40', location: '<b>Myton</b>' })).toContain('<strong>Where:</strong> &lt;b&gt;Myton&lt;/b&gt;');
+    });
+
+    it('prints the type in words, the same on the card, the map popup and the route summary', () => {
+        const type = vm.runInContext('formatEventType', context);
+        expect(['accidentsAndIncidents', 'roadwork', 'specialEvents', '', undefined].map(type))
+            .toEqual(['Accidents and incidents', 'Roadwork', 'Special events', '', '']);
+        expect(manager.createEventCard({ roadwayName: 'US 40', eventType: 'accidentsAndIncidents' }))
+            .toContain('<span><strong>Type:</strong> Accidents and incidents</span>');
+        expect(manager.createEventCard({ roadwayName: 'US 40', eventType: 'Unknown' })).not.toContain('Type:');
+        expect(vm.runInContext('createRouteIncidentSummary', context)('US-40', [{ eventType: 'accidentsAndIncidents', description: 'Crash at milepost 110' }]))
+            .toContain('<strong>Accidents and incidents:</strong>');
+
+        const popups = [];
+        const map = vm.createContext({ console, Intl, document: { getElementById: () => null },
+            L: { divIcon: value => value, marker: () => ({ bindPopup: content => popups.push(content), addTo() {} }) } });
+        for (const name of ['utils', 'RoadWeatherMap']) vm.runInContext(readFileSync(new URL(`../roads/${name}.js`, import.meta.url), 'utf8'), map);
+        const roadMap = vm.runInContext('new RoadWeatherMap("road-map")', map);
+        roadMap.map = { removeLayer() {} };
+        roadMap.addRoadClosureOverlays = () => {};
+        roadMap.addTrafficEventsToMap([{ id: 1, latitude: 40.3, longitude: -110, eventType: 'accidentsAndIncidents', startDate: '2026-12-07T15:00:00Z' }, { id: 2, latitude: 40.3, longitude: -110 }]);
+        expect(popups[0]).toContain('<strong>Type:</strong> Accidents and incidents');
+        expect(popups[1]).toContain('<strong>Type:</strong> Unknown');
+    });
+
+    it('makes no link from a full stop with no space after it', () => {
+        const html = contacts('Expect delays.Use caution Mon.Fri 7 a.m.to 5 p.m.');
+        expect(html).toBe('Expect delays.Use caution Mon.Fri 7 a.m.to 5 p.m.');
+    });
+
+    it('makes no link from a word that is also an address ending', () => {
+        const text = 'Questions? Contact.us for more.info about the closure.';
+        expect(contacts(text)).toBe(text);
+    });
+
+    it('still links an address with no "https://" that starts "www." or ends as an address does', () => {
+        const html = contacts('udotinput.utah.gov/sr87slopepreservation, www.example.travel/x and UDOT.Utah.GOV.');
+        expect(html).toContain('href="https://udotinput.utah.gov/sr87slopepreservation"');
+        expect(html).toContain('href="https://www.example.travel/x"');
+        expect(html).toContain('href="https://UDOT.Utah.GOV"');
+        expect(html).toMatch(/<\/a>\.$/);
+    });
+
+    it('reads a long run of one character once, not once from every character in it', () => {
+        for (const run of ['a', '.', 'a.', '-']) {
+            const text = run.repeat(40000 / run.length);
+            const started = performance.now();
+            expect(contacts(text)).toBe(text);
+            // About half a millisecond; it was 2 seconds for "a" and 2.7 for "a.".
+            expect(performance.now() - started).toBeLessThan(250);
+        }
+    });
 });

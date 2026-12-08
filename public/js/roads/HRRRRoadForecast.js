@@ -6,7 +6,7 @@ import {
     selectForecastDisplayIndices
 } from './HRRRForecastModel.js';
 import { CorridorTable } from './CorridorTable.js';
-import { toFahrenheit, toMph } from '../met.js';
+import { toMph } from '../met.js';
 
 const HRRR_ENDPOINT = '/api/road-weather/forecast';
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -38,13 +38,14 @@ function formatMountainHour(value) {
     return Number.isFinite(date.getTime()) ? mountainHourFormatter.format(date) : '--';
 }
 
+// The page's units switch (roads/UnitsSystem.js) holds the answer; storage may be blocked.
 function isMetricMode() {
-    return localStorage.getItem('unitsSystem') === 'metric';
+    return unitsSystem.isMetric;
 }
 
 function formatTemperatureFromCelsius(value) {
     if (!Number.isFinite(value)) return '--';
-    return isMetricMode() ? `${value.toFixed(0)}°C` : `${toFahrenheit(value, 'Celsius').toFixed(0)}°F`;
+    return unitsSystem.formatTemperatureFromCelsius(value);
 }
 
 function formatWindFromMetersPerSecond(value) {
@@ -138,7 +139,8 @@ export class HRRRRoadForecastController {
         window.addEventListener('roads-map:layers-rendered', this.handleMapLayersRendered);
         await Promise.all([this.corridorTable.init(), this.load()]);
         document.getElementById('units-toggle')?.addEventListener('click', this.handleUnitsToggle);
-        this.refreshTimer = window.setInterval(() => {
+        // `everyWhileVisible` is the page's own (roads/utils.js): a hidden tab asks for nothing.
+        this.refreshTimer = everyWhileVisible(() => {
             this.load({ isRefresh: true });
             this.corridorTable.refresh({ refresh: true });
         }, this.refreshIntervalMs);
@@ -192,7 +194,10 @@ export class HRRRRoadForecastController {
 
         this.renderRouteForecasts();
         this.renderMapHourButtons();
-        if (this.mapMode === 'forecast') this.applyMapMode();
+        // Drawing the map's forecast layer again closes a popup on it. While the reader has one
+        // open the layer waits: the map redraws when the popup closes, and this layer with it
+        // (`handleMapLayersRendered`).
+        if (this.mapMode === 'forecast' && !window.roadWeatherMap?.holdForPopup?.()) this.applyMapMode();
     }
 
     renderUnavailable(message, retainingPreviousRun = false) {
@@ -326,6 +331,14 @@ export class HRRRRoadForecastController {
 
         const mapData = buildForecastMapData(this.forecast, this.selectedForecastIndex);
         const layerGroup = window.L.layerGroup();
+        // A popup keeps clear of the map's controls only where they cover the map. A fixed 300 px
+        // on the left was for controls that a phone now has above the map, and left no room.
+        const keepClear = ({ popup }) => {
+            const { top, bottom } = roadWeatherMap.popupRoom();
+            popup.options.autoPanPaddingTopLeft = [12, top];
+            popup.options.autoPanPaddingBottomRight = [12, bottom];
+            popup.update();
+        };
 
         mapData.routes.forEach(route => {
             route.segments.forEach(segment => {
@@ -341,8 +354,9 @@ export class HRRRRoadForecastController {
                 );
                 line.bindPopup(
                     this.createForecastPopup(route.routeName, segment.worstPointName, segment.forecast, segment.hazard, mapData),
-                    { maxWidth: 300, autoPanPaddingTopLeft: [300, 130], autoPanPaddingBottomRight: [40, 80] }
+                    { maxWidth: 300 }
                 );
+                line.on('popupopen', keepClear);
                 line.addTo(layerGroup);
             });
 
@@ -356,8 +370,9 @@ export class HRRRRoadForecastController {
                 });
                 marker.bindPopup(
                     this.createForecastPopup(route.routeName, point.name, point.forecast, point.hazard, mapData),
-                    { maxWidth: 300, autoPanPaddingTopLeft: [300, 130], autoPanPaddingBottomRight: [40, 80] }
+                    { maxWidth: 300 }
                 );
+                marker.on('popupopen', keepClear);
                 marker.addTo(layerGroup);
             });
         });
@@ -531,6 +546,10 @@ function bootHRRRRoadForecast() {
     const controller = new HRRRRoadForecastController();
     window.hrrrRoadForecastController = controller;
     controller.init();
+    // A page the back button brings back is the one `pagehide` tore down: start it again.
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) controller.init();
+    });
 }
 
 if (document.readyState === 'loading') {

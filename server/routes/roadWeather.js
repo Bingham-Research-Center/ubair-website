@@ -13,7 +13,7 @@ export function setRoadWeatherService(service) {
 
 router.get('/road-weather', async (req, res) => {
     try {
-        const data = await roadWeatherService.getCompleteRoadData();
+        const data = await roadWeatherService.getHeldRoadData();
         res.json(data);
     } catch (error) {
         console.error('Error in /road-weather endpoint:', error);

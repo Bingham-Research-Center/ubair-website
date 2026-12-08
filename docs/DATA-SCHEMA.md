@@ -59,7 +59,7 @@ it at startup.)
 ## API Endpoints
 - **Upload:** `POST /api/upload/:dataType` (CHPC only)
 - **Fetch data:** `GET /api/static/{filename}`
-- **Newest file:** `GET /api/latest/:dataType?prefix=<name up to the time stamp>` (1.7.9)
+- **Newest file:** `GET /api/latest/:dataType?prefix=<name up to the time stamp>` (1.7.9); `&ext=.pdf` (or `.md`, `.png`) for a file that is not JSON (2.4.0)
 - **File list:** `GET /api/filelist/:dataType` (dynamic listing of the per-data-type directory; `?prefix=` trims it)
 
 > The older `/api/filelist.json` route was removed in 2026-04 because it

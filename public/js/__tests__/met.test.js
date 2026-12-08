@@ -29,6 +29,26 @@ describe('amounts as the site prints them', () => {
         expect(liquidLabel(0.01)).toBe('0.01 in (0.3 mm)');
     });
 
+    // John, 8 Dec 2026 (issue 552): a reader on Metric gets the metric amount first, and a map
+    // that carries the units switch gives one amount alone.
+    test('on Metric the order turns round, with the same rounding', () => {
+        expect(snowLabel(4.6, { units: 'metric' })).toBe('11.7 cm (4.6 in)');
+        expect(liquidLabel(0.05, { units: 'metric' })).toBe('1.3 mm (0.05 in)');
+        expect(snowLabel(4.6, { units: 'us' })).toBe('4.6 in (11.7 cm)');
+    });
+
+    test('brackets off gives the one amount in the units chosen', () => {
+        expect(snowLabel(4.6, { brackets: false })).toBe('4.6 in');
+        expect(snowLabel(4.6, { units: 'metric', brackets: false })).toBe('11.7 cm');
+        expect(liquidLabel(0.05, { brackets: false })).toBe('0.05 in');
+        expect(liquidLabel(0.05, { units: 'metric', brackets: false })).toBe('1.3 mm');
+    });
+
+    test('used as a callback, where the second argument is an index, it prints as before', () => {
+        expect([4.6, 1].map(snowLabel)).toEqual(['4.6 in (11.7 cm)', '1 in (2.5 cm)']);
+        expect(liquidLabel(0.05, null)).toBe('0.05 in (1.3 mm)');
+    });
+
     test('no number, no label', () => {
         for (const none of [null, undefined, NaN, Infinity]) {
             expect(snowLabel(none)).toBeNull();
@@ -136,7 +156,7 @@ describe('temperature and wind conversions live in met.js', () => {
         expect(toWattsPerSquareMetre(undefined, 'W/m²')).toBeNull();
     });
 
-    // roads/UnitsSystem.js is the roads page's imperial and metric switch, fed by UDOT in °F.
+    // roads/UnitsSystem.js is the roads page's U.S. and Metric switch, fed by UDOT in °F.
     // It is the one copy left; this list may shrink and must not grow.
     test('no other script in public/js converts by its own arithmetic', () => {
         const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

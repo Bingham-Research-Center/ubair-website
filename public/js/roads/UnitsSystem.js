@@ -1,16 +1,26 @@
 /**
  * Units System for Science Mode Toggle
- * Handles conversion between Imperial and Metric units
+ * Handles conversion between U.S. and Metric units
  * Persists user preference in localStorage
  * Extracted from roads.js as part of refactoring
  */
 
+// toFixed prints a small negative as "-0": 31.5 °F is -0.28 °C.
+const fixedWithoutMinusZero = (value, digits) => value.toFixed(digits).replace(/^-(0(\.0+)?)$/, '$1');
+
 /**
- * Class to manage unit system conversions (Imperial ↔ Metric)
+ * Class to manage unit system conversions (U.S. ↔ Metric). The switch says "U.S.", the
+ * word the whole site uses (issue 552); "imperial" lives on only as the value kept in storage.
  */
 class UnitsSystem {
     constructor() {
-        this.isMetric = localStorage.getItem('unitsSystem') === 'metric';
+        // A browser that blocks storage throws on any read. The page then starts in U.S. units
+        // and the switch works for the visit.
+        try {
+            this.isMetric = localStorage.getItem('unitsSystem') === 'metric';
+        } catch {
+            this.isMetric = false;
+        }
         // Keep the kiosk's existing precision; the roads page uses whole degrees.
         this.temperatureDigits = document.body?.dataset.pageType === 'roads' ? 0 : 1;
     }
@@ -27,9 +37,9 @@ class UnitsSystem {
 
         if (this.isMetric) {
             const celsius = (temp - 32) * 5/9;
-            return `${celsius.toFixed(this.temperatureDigits)}°C`;
+            return `${fixedWithoutMinusZero(celsius, this.temperatureDigits)}°C`;
         }
-        return `${temp.toFixed(this.temperatureDigits)}°F`;
+        return `${fixedWithoutMinusZero(temp, this.temperatureDigits)}°F`;
     }
 
     /**
@@ -43,10 +53,10 @@ class UnitsSystem {
         if (isNaN(temp)) return '--';
 
         if (this.isMetric) {
-            return `${temp.toFixed(this.temperatureDigits)}°C`;
+            return `${fixedWithoutMinusZero(temp, this.temperatureDigits)}°C`;
         }
         const fahrenheit = temp * 9/5 + 32;
-        return `${fahrenheit.toFixed(this.temperatureDigits)}°F`;
+        return `${fixedWithoutMinusZero(fahrenheit, this.temperatureDigits)}°F`;
     }
 
     /**
@@ -149,21 +159,39 @@ class UnitsSystem {
     }
 
     /**
-     * Toggle between Imperial and Metric systems
-     * @returns {boolean} New metric state (true = metric, false = imperial)
+     * Format a distance along the ground
+     * @param {number|string} miles - Distance in miles
+     * @param {number} [digits=1] - Decimal places at most; 0 for a round limit ("within 16 km")
+     * @returns {string} Formatted distance, with no trailing ".0"
+     */
+    formatDistance(miles, digits = 1) {
+        const distance = parseFloat(miles);
+        if (isNaN(distance)) return '--';
+        return this.isMetric
+            ? `${Number((distance * 1.60934).toFixed(digits))} km`
+            : `${Number(distance.toFixed(digits))} mi`;
+    }
+
+    /**
+     * Toggle between U.S. and Metric systems
+     * @returns {boolean} New metric state (true = metric, false = U.S.)
      */
     toggle() {
         this.isMetric = !this.isMetric;
-        localStorage.setItem('unitsSystem', this.isMetric ? 'metric' : 'imperial');
+        try {
+            localStorage.setItem('unitsSystem', this.isMetric ? 'metric' : 'imperial');
+        } catch {
+            // Storage is blocked or full: the choice lasts for this visit.
+        }
         return this.isMetric;
     }
 
     /**
      * Get current system name
-     * @returns {string} "Metric" or "Imperial"
+     * @returns {string} "Metric" or "U.S.", as the switch prints it
      */
     getSystemName() {
-        return this.isMetric ? 'Metric' : 'Imperial';
+        return this.isMetric ? 'Metric' : 'U.S.';
     }
 
     /**

@@ -2,6 +2,7 @@ import { createStationIcon, createStationPopup } from './mapUtils.js';
 import { fetchLiveObservations } from './api.js';
 import { HOME_STATIONS } from './config.js';
 import { describeStation, liveAqStationIds, markerLayer } from './mapShared.js';
+import { storeUnits, storedUnits, watchUnits } from './units.js';
 
 // Initialize the map centered on Uintah Basin
 const map = L.map('map').setView([40.3033, -109.7], 9.5);
@@ -20,7 +21,7 @@ let mapKioskMoveEndHandler = null;
 let currentStationIndex = 0;
 let markers = [];
 let cycleMarkers = [];
-let useCelsius = false; // Default to Fahrenheit (matches homepage default)
+let useCelsius = storedUnits() === 'metric'; // U.S. until the reader chooses Metric, here or on another page
 let lastUnits = {}; // Cache units for popup rebuilds
 const AUTO_CYCLE_PAN_OFFSET_PX = { x: 130, y: 20 };
 const AUTO_CYCLE_PAN_DURATION_S = 0.8;
@@ -98,26 +99,31 @@ function setupKioskControl() {
 
 function setupUnitToggle() {
     const toggle = document.getElementById('unit-toggle');
-    if (toggle) {
-        toggle.addEventListener('click', function() {
-            useCelsius = !useCelsius;
-            if (useCelsius) {
-                this.classList.remove('active');
-                this.setAttribute('aria-checked', 'true');
-            } else {
-                this.classList.add('active');
-                this.setAttribute('aria-checked', 'false');
+    if (!toggle) return;
+    // The switch is on for U.S. and off for Metric; aria-checked answers its label, "Metric units".
+    const show = () => {
+        toggle.classList.toggle('active', !useCelsius);
+        toggle.setAttribute('aria-checked', String(useCelsius));
+        // Rebuild all popups with new units
+        map.closePopup();
+        markers.forEach(marker => {
+            if (marker.options.station) {
+                marker.bindPopup(popupFor(marker.options.station), getPopupOptions());
             }
-
-            // Rebuild all popups with new units
-            map.closePopup();
-            markers.forEach(marker => {
-                if (marker.options.station) {
-                    marker.bindPopup(popupFor(marker.options.station), getPopupOptions());
-                }
-            });
         });
-    }
+    };
+    toggle.addEventListener('click', () => {
+        useCelsius = !useCelsius;
+        storeUnits(useCelsius ? 'metric' : 'us');
+        show();
+    });
+    // The choice may be changed in another tab, or on a page the reader comes back from.
+    watchUnits((units) => {
+        if ((units === 'metric') === useCelsius) return;
+        useCelsius = units === 'metric';
+        show();
+    });
+    show();
 }
 
 function fixUSULogo() {

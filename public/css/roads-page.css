@@ -159,7 +159,7 @@ body[data-page-type="roads"] :is(
     .metric-status, .road-status, .station-status, .confidence-badge,
     .alert-severity, .event-status > span, .event-title h4 > span,
     .camera-monitored-badge, .monitored-badge, .estimated-badge,
-    .experimental-toggle-container, .click-overlay,
+    .click-overlay,
     .leaflet-popup-content span[style*="border-radius"]
 ) {
     box-sizing: border-box;
@@ -267,7 +267,7 @@ body[data-page-type="roads"] .leaflet-popup-content div[style*="border-radius"] 
 
 body[data-page-type="roads"] .camera-image-container { background: none; }
 
-body[data-page-type="roads"] :is(.leaflet-popup-tip, .data-source, .per-view-breakdown) {
+body[data-page-type="roads"] :is(.leaflet-popup-tip, .data-source) {
     border-color: var(--roads-border) !important;
 }
 

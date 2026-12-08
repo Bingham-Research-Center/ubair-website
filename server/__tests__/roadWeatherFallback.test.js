@@ -154,7 +154,7 @@ describe('road weather availability', () => {
     it('returns a 503 with availability and last-good time when assembly fails', async () => {
         const { default: router, setRoadWeatherService } = await import('../routes/roadWeather.js');
         setRoadWeatherService({ lastRoadConditionsUpdate: updated,
-            getCompleteRoadData: jest.fn().mockRejectedValue(new Error('assembly failed')) });
+            getHeldRoadData: jest.fn().mockRejectedValue(new Error('assembly failed')) });
         const response = { status: jest.fn().mockReturnThis(), json: jest.fn() };
         await router.stack.find(layer => layer.route?.path === '/road-weather').route.stack[0].handle({}, response);
         expect(response.status).toHaveBeenCalledWith(503);

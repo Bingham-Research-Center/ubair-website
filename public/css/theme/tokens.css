@@ -110,6 +110,10 @@
     --ember-rust: #51231b;
     --ember-spark: #f2b3a3;
 
+    /* The fold lamps on /aviation: an orange that stays apart from the blue hexes under it for
+       colour-blind readers, the pair the snow and mix colours already make. */
+    --lamp-orange: #eb6834;
+
     /* 2. Semantic */
 
     --color-bg: var(--grey-100);
@@ -147,6 +151,11 @@
     --status-info: var(--blue-500);
     --status-info-soft: var(--blue-200);
     --status-nodata: var(--grey-400);
+    /* "Checked, nothing found" on a homepage light that watches for something uncommon. It
+       carries no colour, so red, amber and Roads' green are the only colour in the row: the
+       block is an outline and the pane's tab is not drawn. Grey stays "not known". */
+    --status-quiet: transparent;
+    --status-quiet-line: var(--color-text-muted);
 
     /* Fire restrictions. These mean something, so they do not follow the page palette. */
     --restriction-stage-1: var(--orange-500);
@@ -223,6 +232,20 @@
     --scale-cloud-4: var(--grey-600);
     --scale-cloud-5: var(--grey-700);
 
+    /* The tropopause chart on /aviation (public/js/tropopause.js). A hex's shade is the
+       probability that the tropopause is in it, in the cold scale's five steps; a hex with no
+       data is grey, which is not on that scale. The model's lines and a lit lamp are two hues
+       that stay apart from the blue and from each other. They mean something, so they do not
+       follow a page palette. */
+    --tropopause-1: var(--scale-cold-1);
+    --tropopause-2: var(--scale-cold-2);
+    --tropopause-3: var(--scale-cold-3);
+    --tropopause-4: var(--scale-cold-4);
+    --tropopause-5: var(--scale-cold-5);
+    --tropopause-nodata: var(--grey-200);
+    --tropopause-model: var(--red-600);
+    --fold-lamp: var(--lamp-orange);
+
     /* Kinds of precipitation, where they are told apart by colour as well as by a word and
        an icon. Checked as a set for colour-blind readers: snow blue, rain green, a mix orange. */
     --precip-snow: #2a78d6;
@@ -246,6 +269,8 @@
     --shadow-card: 0 0 0 1px var(--color-border);
     --shadow-card-hover: 0 0 0 1px var(--color-brand-soft);
     --shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.14);
+    /* A halo in the surface colour, so small figures laid on a map read over any tile. */
+    --halo-surface: 0 0 2px var(--color-surface), 0 0 2px var(--color-surface), 0 0 2px var(--color-surface), 0 0 3px var(--color-surface);
 
     --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'Courier New', monospace;

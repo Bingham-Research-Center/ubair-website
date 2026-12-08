@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/public/css/main.css">
     <link rel="stylesheet" href="/public/css/index.css">
     <link rel="stylesheet" href="/public/css/status-lights.css">
+    <link rel="stylesheet" href="/public/css/home-map.css">
     <link rel="stylesheet" href="/public/css/llm-text.css">
     <link rel="stylesheet" href="/public/css/outlooks.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -43,7 +44,9 @@
         <div class="headlines-dashboard">
             <!-- Status lights: filled by homepage-lights.js from /api/status-lights. Every colour
                  comes from a rule in server/statusLights.js. A tile stays grey until its data
-                 loads, and goes grey again when a source fails: grey means "not known". -->
+                 loads, and goes grey again when a source fails: grey means "not known". A tile
+                 that was checked and found nothing is "quiet" and carries no colour; only
+                 Roads now answers in green. -->
             <div class="status-lights" id="status-lights" aria-label="Basin status">
                 <div class="status-light pane" id="light-weather" data-level="grey">
                     <span class="status-light-label">Weather now</span>
@@ -74,28 +77,13 @@
                 </div>
             </div>
 
-            <!-- Current conditions: filled by homepage-current.js from the latest observation -->
-            <div class="headline-items">
-                <div class="headline-item pane">
-                    <div class="headline-text">
-                        <span class="headline-label">Temperature</span>
-                        <span class="headline-value" id="current-temp">--</span>
-                    </div>
-                </div>
-                <div class="headline-item pane">
-                    <div class="headline-text">
-                        <span class="headline-label">Humidity</span>
-                        <span class="headline-value" id="current-rh">--</span>
-                    </div>
-                </div>
-                <div class="headline-item pane">
-                    <div class="headline-text">
-                        <span class="headline-label">Wind</span>
-                        <span class="headline-value" id="current-wind">--</span>
-                    </div>
-                </div>
+            <!-- Temperature now, town by town: filled by homepage-current.js from the latest
+                 observation file. A town with no current reading is left out. -->
+            <div class="town-temps" aria-label="Air temperature now, by town">
+                <span class="status-light-label">Now</span>
+                <ul class="town-temps-list" id="town-temps" hidden></ul>
+                <p class="town-temps-stamp" id="town-temps-stamp">Loading the latest observations…</p>
             </div>
-            <p class="headline-stamp" id="current-stamp">Loading the latest observation…</p>
         </div>
     </div>
 
@@ -121,16 +109,19 @@
                             </div>
                         </div>
                         <label for="kiosk-switch" class="auto-cycle-label">Auto-cycle</label>
-                        <label for="temp-toggle">°C</label>
-                        <div class="kiosk-switch active" id="temp-toggle" title="Toggle between Celsius and Fahrenheit">
+                        <label for="temp-toggle">Metric</label>
+                        <div class="kiosk-switch active" id="temp-toggle" title="Switch between Metric and U.S. units">
                             <div class="switch-slider"></div>
                         </div>
-                        <label for="temp-toggle">°F</label>
+                        <label for="temp-toggle">U.S.</label>
                     </div>
                 </div>
                 
                 <!-- The same legend as Live AQ, drawn by index_map.js (legendMarkup in mapUtils.js). -->
                 <div class="home-map-legend" id="aq-legend"></div>
+                <!-- What else is on the map just now (temperatures, wind, hazard areas): one line
+                     each, drawn by index_map.js, hidden while there is nothing to explain. -->
+                <div class="map-key" id="map-key" hidden></div>
             </div>
 
             <!-- Right column: the LLM forecast summary, when there is one, above the outlook. -->
@@ -163,6 +154,19 @@
     </section>
 
 </main>
+
+<!-- The hatching that marks a National Weather Service alert area on the map. The map's own
+     shapes point at these by id; the line colours are the status tokens (home-map.css). -->
+<svg class="hazard-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+        <pattern id="hazard-hatch-amber" class="hazard-amber" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+            <line class="hazard-hatch" x1="0" y1="0" x2="0" y2="7"/>
+        </pattern>
+        <pattern id="hazard-hatch-red" class="hazard-red" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
+            <line class="hazard-hatch" x1="0" y1="0" x2="0" y2="7"/>
+        </pattern>
+    </defs>
+</svg>
 
 <!-- Load Leaflet JS -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

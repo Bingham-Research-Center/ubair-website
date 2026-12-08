@@ -28,7 +28,6 @@ document.addEventListener('DOMContentLoaded', function() {
     roadWeatherMap = new RoadWeatherMap('road-map', {
         center: [40.3033, -109.7],
         zoom: 10
-        // No refreshInterval needed - server handles background refresh
     });
 
     // Make globally accessible for state management
@@ -36,17 +35,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
     roadWeatherMap.init();
 
-    // Set up state management after map initialization with a small delay
-    setTimeout(() => {
-        if (roadWeatherMap.map) {
-            // Initialize auto-save functionality
-            window.mapStateManager.initAutoSave(roadWeatherMap.map);
+    // Set up state management after map initialization with a small delay. The map waits for
+    // its box to have a size, so this waits for the map.
+    setTimeout(function whenMapIsReady() {
+        if (!roadWeatherMap.map) {
+            setTimeout(whenMapIsReady, 100);
+            return;
+        }
+        // Initialize auto-save functionality
+        window.mapStateManager.initAutoSave(roadWeatherMap.map);
 
-            // Restore state if coming back from webcam viewer
-            if (window.mapStateManager.shouldRestoreState()) {
-                console.log('Restoring map state from previous session');
-                window.mapStateManager.restoreMapState(roadWeatherMap.map);
-            }
+        // Restore state if coming back from webcam viewer
+        if (window.mapStateManager.shouldRestoreState()) {
+            console.log('Restoring map state from previous session');
+            window.mapStateManager.restoreMapState(roadWeatherMap.map);
         }
     }, 100);
 
@@ -68,9 +70,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize map reset control
     initializeMapReset();
-
-    // Initialize experimental road AI toggle
-    initializeExperimentalRoadToggle();
 });
 
 /**
@@ -87,7 +86,7 @@ function initializeMapReset() {
 
 /**
  * Initialize the units toggle button
- * Sets up event listener for Imperial/Metric switching
+ * Sets up event listener for U.S./Metric switching
  */
 function initializeUnitsToggle() {
     const unitsToggle = document.getElementById('units-toggle');
@@ -97,7 +96,7 @@ function initializeUnitsToggle() {
 
     const updateUnitsLabel = () => {
         const currentSystem = unitsSystem.getSystemName();
-        const nextSystem = currentSystem === 'Metric' ? 'Imperial' : 'Metric';
+        const nextSystem = currentSystem === 'Metric' ? 'U.S.' : 'Metric';
         unitsLabel.textContent = currentSystem;
         unitsToggle.setAttribute('aria-label', `Switch to ${nextSystem} units`);
     };
@@ -134,7 +133,7 @@ function refreshUnitsDisplays() {
  * Prevents unnecessary API calls when toggling units
  */
 async function smartRefreshRoutes() {
-    // Close any open popups to avoid stale unit displays
+    // An open popup holds the old units; each popup's text is built when it next opens.
     if (window.roadWeatherMap && window.roadWeatherMap.map) {
         window.roadWeatherMap.map.closePopup();
     }
@@ -153,15 +152,6 @@ async function smartRefreshRoutes() {
         smartRefreshUS191(data),
         smartRefreshBasinRoads(data)
     ]);
-
-    // Refresh map components that show units (but reuse existing markers)
-    if (window.roadWeatherMap) {
-        // Only refresh station popups, not reload all data
-        refreshStationPopups();
-
-        // Reload mountain passes with new units (these come from different API)
-        window.roadWeatherMap.loadMountainPasses();
-    }
 }
 
 /**
@@ -273,57 +263,4 @@ async function smartRefreshBasinRoads(data) {
             </div>
         `;
     }
-}
-
-/**
- * Refresh station popups when units change
- * Closes any open popups to prevent displaying stale unit data
- */
-function refreshStationPopups() {
-    // Refresh any open weather station popups with new units
-    if (window.roadWeatherMap && window.roadWeatherMap.stationMarkers) {
-        window.roadWeatherMap.stationMarkers.forEach((marker, stationId) => {
-            if (marker.isPopupOpen()) {
-                marker.closePopup();
-            }
-        });
-    }
-}
-
-const EXPERIMENTAL_ROAD_MODE_KEY = 'roadsExperimentalMode';
-
-/**
- * Initialize the experimental road AI toggle
- * Enables per-view camera breakdown in camera popups
- */
-function initializeExperimentalRoadToggle() {
-    const experimentalToggle = document.getElementById('experimental-road-toggle');
-    const experimentalStatus = document.getElementById('experimental-road-status');
-
-    if (!experimentalToggle) return;
-
-    const isEnabled = localStorage.getItem(EXPERIMENTAL_ROAD_MODE_KEY) === 'true';
-    experimentalToggle.checked = isEnabled;
-
-    if (experimentalStatus) {
-        experimentalStatus.textContent = isEnabled ? 'Enabled' : 'Disabled';
-    }
-
-    if (window.roadWeatherMap) {
-        window.roadWeatherMap.experimentalRoadMode = isEnabled;
-    }
-
-    experimentalToggle.addEventListener('change', function() {
-        const enabled = this.checked;
-        localStorage.setItem(EXPERIMENTAL_ROAD_MODE_KEY, enabled ? 'true' : 'false');
-
-        if (experimentalStatus) {
-            experimentalStatus.textContent = enabled ? 'Enabled' : 'Disabled';
-        }
-
-        if (window.roadWeatherMap) {
-            window.roadWeatherMap.experimentalRoadMode = enabled;
-            window.roadWeatherMap.loadRoadWeatherData();
-        }
-    });
 }
