@@ -18,6 +18,10 @@ const cache = new NodeCache({ stdTTL: 300 });
 export const HELD_SECONDS = Object.freeze({ essential: 360, frequent: 360, infrequent: 1020 });
 // With no copy held a page request asks UDOT itself, but not this soon after the last attempt.
 export const RETRY_SECONDS = 60;
+// How long one built answer to /api/road-weather is served (#540). The build is most of what a
+// view of the roads page costs the box: this makes it four a minute at most, however many
+// views there are, and a station that leaves the feed leaves the page at most this much later.
+export const ROAD_DATA_HELD_SECONDS = 15;
 const pending = new Map();
 const lastAttempt = new Map();
 // A station's time, kept while it is one that arrived ahead of the clock (`rememberFutureStamps`).
@@ -85,6 +89,8 @@ class RoadWeatherService {
         this.snowDetectionService = new SnowDetectionService();
         this.cameraAnalysisScheduler = cameraAnalysisScheduler;
         this.lastRoadConditionsUpdate = null;
+        this.heldRoadData = null;
+        this.roadDataBuild = null;
         this.uintahBasinBounds = {
             north: 41.0,    // Expanded north to include more mountain areas
             south: 39.5,    // Expanded south for broader coverage
@@ -656,6 +662,26 @@ class RoadWeatherService {
             console.error('Error getting complete road data:', error);
             throw error;
         }
+    }
+
+    /**
+     * What /api/road-weather sends: `getCompleteRoadData`'s answer, built at most once in
+     * ROAD_DATA_HELD_SECONDS. Requests that arrive during a build wait for that build. The time
+     * counts from the build's start, when its inputs were read. A build that fails is not held.
+     */
+    getHeldRoadData() {
+        const held = this.heldRoadData;
+        if (held && Date.now() - held.began < ROAD_DATA_HELD_SECONDS * 1000) return Promise.resolve(held.data);
+        if (!this.roadDataBuild) {
+            const began = Date.now();
+            this.roadDataBuild = this.getCompleteRoadData()
+                .then(data => {
+                    this.heldRoadData = { data, began };
+                    return data;
+                })
+                .finally(() => { this.roadDataBuild = null; });
+        }
+        return this.roadDataBuild;
     }
 
     async analyzeCamerasForSnow(cameras, weatherStations = [], hrrrForecast = null) {
