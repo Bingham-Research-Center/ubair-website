@@ -296,6 +296,9 @@ John's calls of 8 Dec 2026, his to change:
   holds the two apart.
 - **The 13-hour limit** (`STALE_AFTER_HOURS`) is a first guess, two missed analyses. It is
   John's number to change.
+- **Rhiannon writes every three hours** (John, 9 Dec 2026). Her `aviation.summary` shows
+  only beside the KVEL run its `describes.hrrr` names, and that run changes every hour, so
+  the text shows about one hour in three. John accepted that gap when he chose the cadence.
 - **A gust is "to the knot".** The gust line and "gusting 9" appear only where the gust
   rounds above the sustained wind, the rule the table used. HRRR's sub-hourly gust sometimes
   comes out below the wind; it is floored at the wind.
