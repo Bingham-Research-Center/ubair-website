@@ -93,6 +93,24 @@ export function columnSentence(column, { span = 'day', units = 'us' } = {}) {
     return parts.length ? `${when}, NBM's chance of a ${parts.join('; ')}.` : `${when}: NBM gives no chance for this hour.`;
 }
 
+/**
+ * Which keys and notes the part shows, from what its chart draws: `reported` is the reported
+ * columns drawn. A key for something not drawn, or a note about a source that is not there,
+ * only takes the room (John, 9 Dec 2026). Called with nothing, it shows nothing.
+ */
+export function riskKeys({ chances = false, reported = [], wind = false, night = false } = {}) {
+    const unknownReport = reported.some((column) => !column.category);
+    return {
+        scale: chances,
+        unknown: chances || unknownReport,
+        unknownText: chances ? 'Not given' : 'Not known',
+        night: (chances || reported.length > 0) && night,
+        vfr: reported.length > 0,
+        nbmNote: chances,
+        windNote: wind,
+    };
+}
+
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
 
 let span = 'day';
@@ -101,6 +119,21 @@ let redraw = null;
 let data = null;   // { airport, nbm, reported, payload, nowMs, delayed }
 
 const IDLE = 'Point at the chart, or tap it, for one hour.';
+
+/** Shows the legend's keys and the notes that `riskKeys` names, and the legend only if any. */
+function showKeys(keys) {
+    const legend = document.getElementById('risk-legend');
+    if (legend) {
+        const items = [...legend.querySelectorAll('[data-key]')];
+        for (const item of items) item.hidden = !keys[item.dataset.key];
+        const unknown = legend.querySelector('[data-key="unknown"] [data-key-text]');
+        if (unknown) unknown.textContent = keys.unknownText;
+        legend.hidden = items.every((item) => item.hidden);
+    }
+    document.getElementById('risk-caveat-nbm')?.toggleAttribute('hidden', !keys.nbmNote);
+    document.getElementById('risk-caveat-wind')?.toggleAttribute('hidden', !keys.windNote);
+    document.getElementById('risk-caveat')?.toggleAttribute('hidden', !keys.nbmNote && !keys.windNote);
+}
 
 function nightRects({ group, x, top, bottom }, columns, airport) {
     for (const column of columns) {
@@ -154,10 +187,18 @@ function draw(width) {
 
     const { times, xDomain } = chartSpan(columns, windSteps);
     if (times.length < 2) {
+        // Nothing to draw: no box, key or note is left taking the room.
+        showKeys(riskKeys());
         box.replaceChildren();
         if (readout) readout.textContent = '';
         return;
     }
+    showKeys(riskKeys({
+        chances: forecast.length > 0,
+        reported: pastCols,
+        wind: windSteps.length >= 2,
+        night: columns.some((column) => isNight(airport.lat, airport.lon, column.t)),
+    }));
     const panels = [];
     if (pastCols.length) {
         panels.push(rowsPanel({
@@ -236,14 +277,17 @@ async function render() {
     if (!nbm && !crosswind && !reported.length) parts.push(`This site has no forecast for ${airport.name} (${airport.id}) yet.`);
     if (stamp) stamp.textContent = parts.join(' ');
 
-    // The heading and the note say what is drawn: with no chances here, the chart is the wind.
+    // The heading says what is drawn: with no chances and no reports, the chart is the wind.
+    // The keys and the notes follow what the chart draws (`showKeys`, from `draw`).
     const chances = Boolean(nbm && !delayed);
+    const windOnly = Boolean(crosswind) && !chances && !reported.length;
     const heading = document.getElementById('risk-heading');
-    if (heading) heading.lastChild.textContent = chances || reported.length ? ' Low cloud and poor visibility, hour by hour' : ' The wind, hour by hour';
-    document.getElementById('risk-caveat-nbm')?.toggleAttribute('hidden', !chances);
+    if (heading) {
+        heading.lastChild.textContent = windOnly ? ' The wind, hour by hour' : ' Low cloud and poor visibility, hour by hour';
+        heading.querySelector('i')?.setAttribute('class', windOnly ? 'fas fa-wind' : 'fas fa-cloud');
+    }
     const spanBox = document.getElementById('risk-span');
     if (spanBox) spanBox.hidden = !nbm || delayed;
-    document.getElementById('risk-legend')?.toggleAttribute('hidden', !(nbm && !delayed) && !reported.length);
     section.hidden = false;
     const box = document.getElementById('risk-chart');
     if (!box) return;

@@ -1,8 +1,6 @@
-import { buildRouteForecastSummary, HRRR_HAZARD_LEVELS } from './HRRRForecastModel.js';
+import { AHEAD_HOURS, buildRouteForecastSummary, forecastColumns, HRRR_HAZARD_LEVELS } from './HRRRForecastModel.js';
 import { toMph } from '../met.js';
 
-// The forecast columns are the model hours still ahead that fall nearest these, counted from now.
-const AHEAD_HOURS = [1, 3, 6, 12];
 const LEVELS = { unavailable: -1, clear: 0, caution: 1, danger: 2 };
 const LEVEL_LABELS = { unavailable: 'No data', clear: 'Clear', caution: 'Caution', danger: 'Hazard' };
 // The colour the shared rule gave UDOT's report (server/roadConditionRules.js), as a table level.
@@ -12,34 +10,12 @@ const REPORT_LEVELS = { red: 'danger', yellow: 'caution', green: 'clear' };
 export const KIND_ORDER = ['closed', 'ice', 'snow-covered', 'restriction', 'snow', 'wet', 'dry', 'unknown'];
 const noData = description => ({ level: 'unavailable', text: 'No data', ...(description && { description }) });
 const roadKey = value => String(value).toLowerCase().replace(/[^a-z0-9]/g, '');
-const clockHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric' });
 
 function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
-}
-
-/**
- * The four forecast columns, each named by its clock time. Hours counted from the model's
- * start ("+1h") were in the past once a run was an hour or two old.
- */
-export function forecastColumns(forecast, now = Date.now()) {
-    const ahead = (forecast?.valid_times || [])
-        .map((validTime, index) => ({
-            hour: Number(forecast.forecast_hours[index]), validTime,
-            hoursAhead: (Date.parse(validTime) - now) / 3600000
-        }))
-        .filter(period => period.hoursAhead > 0);
-    const columns = [];
-    AHEAD_HOURS.forEach(target => {
-        const nearest = ahead.filter(period => !columns.includes(period))
-            .sort((a, b) => Math.abs(a.hoursAhead - target) - Math.abs(b.hoursAhead - target))[0];
-        if (nearest) columns.push(nearest);
-    });
-    return columns.sort((a, b) => a.hoursAhead - b.hoursAhead)
-        .map(({ hour, validTime }) => ({ hour, validTime, label: clockHour.format(new Date(validTime)) }));
 }
 
 export function forecastStatus(period) {

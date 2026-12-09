@@ -15,17 +15,21 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { NARROW_PX, drawStack, labelEvery, stackLayout } from './chartStack.js';
+import { elevationLabel, fromUnits, inUnits } from './met.js';
 import { mountainClock, mountainWeekday, sameMountainDay } from './mountainTime.js';
 import { drawAtWidth, svg, svgText, ticksBetween } from './svgKit.js';
+import { onUnitsChange, pageUnits } from './weatherUnits.js';
 
 export const TYPE_WORDS = { snow: 'Snow', rain: 'Rain', mix: 'Mix', dry: 'Dry' };
 // Font Awesome names, the same as the homepage tile and the table by elevation band.
 export const TYPE_ICONS = { snow: ['fa-snowflake'], rain: ['fa-cloud-rain'], mix: ['fa-cloud-rain', 'fa-snowflake'], dry: [] };
 
-const feet = (ft) => `${Math.round(ft).toLocaleString('en-US')} ft`;
-
-/** One hour's rain-to-snow range in words. `line` is what `snowLineAt` returned. */
-export function snowLineSentence(line) {
+/**
+ * One hour's rain-to-snow range in words. `line` is what `snowLineAt` returned. Heights in feet,
+ * or in metres on Metric (`units`).
+ */
+export function snowLineSentence(line, units = 'us') {
+    const feet = (ft) => elevationLabel(ft, { units });
     switch (line?.kind) {
         case 'between':
             return `Snow from about ${feet(line.highFt)} up; rain or a mix at ${feet(line.lowFt)} and below.`;
@@ -54,7 +58,7 @@ export function inSnowLineRange(line, elevationFt) {
  *              each cell is `{ type, words, icons, inRange }`
  *   sentences  one per hour: where rain turns to snow, in words
  */
-export function hillsideView(body) {
+export function hillsideView(body, units = 'us') {
     if (body?.status !== 'ok' || !Array.isArray(body.hours) || body.hours.length === 0
         || !Array.isArray(body.places) || body.places.length === 0) {
         return null;
@@ -70,7 +74,7 @@ export function hillsideView(body) {
     });
     const rows = places.map((place) => ({
         name: String(place.name ?? ''),
-        elevation: feet(place.elevationFt),
+        elevation: elevationLabel(place.elevationFt, { units }),
         cells: body.hours.map((_, i) => {
             const type = place.types[i];
             const known = Object.hasOwn(TYPE_WORDS, type);
@@ -82,7 +86,7 @@ export function hillsideView(body) {
             };
         }),
     }));
-    return { columns, rows, sentences: body.hours.map((_, i) => snowLineSentence(lines[i])) };
+    return { columns, rows, sentences: body.hours.map((_, i) => snowLineSentence(lines[i], units)) };
 }
 
 const WET = ['snow', 'rain', 'mix'];
@@ -101,8 +105,8 @@ const extent = (heights) => (heights.length > 0 ? [Math.min(...heights), Math.ma
  *   places   every forecast point, highest first: `{ name, elevationFt }`
  *   lowFt, highFt   the lowest and highest point
  */
-export function snowLevelView(body) {
-    const table = hillsideView(body);
+export function snowLevelView(body, units = 'us') {
+    const table = hillsideView(body, units);
     if (!table) return null;
     const places = body.places.filter((place) => Number.isFinite(place?.elevationFt) && Array.isArray(place.types));
     const lines = Array.isArray(body.snowLine) ? body.snowLine : [];
@@ -160,6 +164,7 @@ function element(tag, className, text) {
 }
 
 let shown = null;   // the view on the chart now
+let shownBody = null;   // the answer it was drawn from, kept to draw again in other units
 let redraw = null;
 
 const IDLE = 'Point at the chart, or tap it, for one hour.';
@@ -170,7 +175,8 @@ function draw(width) {
     if (!box || !shown) return;
     const view = shown;
     const narrow = width < NARROW_PX;
-    // Room on the left for a height in feet; on a wide screen, room on the right for place names.
+    const units = pageUnits();
+    // Room on the left for a height; on a wide screen, room on the right for place names.
     const margins = { left: narrow ? 44 : 52, right: narrow ? 12 : 150 };
     const frame = stackLayout(width, [], margins);
     const times = view.hours.map((hour) => hour.t);
@@ -180,12 +186,16 @@ function draw(width) {
     const highFt = Math.ceil((view.highFt + 300) / 500) * 500;
     const every = labelEvery(times.length + 1, frame.right - frame.left, 52);
 
+    // The chart is drawn in feet. On Metric its ticks sit every 250 metres, labelled in metres.
+    const ticks = units === 'metric'
+        ? ticksBetween(inUnits('height', lowFt, units), inUnits('height', highFt, units), 250).map((m) => fromUnits('height', m, units))
+        : ticksBetween(lowFt, highFt, 1000);
     const panel = {
-        title: 'Height (ft)',
+        title: units === 'metric' ? 'Height (m)' : 'Height (ft)',
         height: narrow ? 240 : 290,
         domain: [lowFt, highFt],
-        ticks: ticksBetween(lowFt, highFt, 1000).filter((ft) => ft >= lowFt && ft <= highFt),
-        tickLabel: (tick) => tick.toLocaleString('en-US'),
+        ticks: ticks.filter((ft) => ft >= lowFt && ft <= highFt),
+        tickLabel: (tick) => Math.round(inUnits('height', tick, units)).toLocaleString('en-US'),
         draw({ group, x, y, right }) {
             // A fill between the lowest and highest point of its kind; one point alone still shows.
             const fill = (className, range, cx) => {
@@ -233,9 +243,9 @@ function draw(width) {
 }
 
 /** The same answer point by point, as a table behind "Show every forecast point". */
-function drawTable(body) {
+function drawTable(body, units) {
     const wrap = document.getElementById('hillside-wrap');
-    const view = hillsideView(body);
+    const view = hillsideView(body, units);
     if (!wrap || !view) return;
 
     const table = element('table', 'hillside');
@@ -311,7 +321,9 @@ export function showSnowLevel(body) {
     const readout = document.getElementById('snow-level-readout');
     if (!box || !now || !note) return;
 
-    const view = snowLevelView(body);
+    shownBody = body;
+    const units = pageUnits();
+    const view = snowLevelView(body, units);
     if (!view) {
         shown = null;
         box.replaceChildren();
@@ -326,10 +338,13 @@ export function showSnowLevel(body) {
     shown = view;
     if (redraw) redraw();
     else redraw = drawAtWidth(box, draw);
-    drawTable(body);
+    drawTable(body, units);
     if (legend) legend.hidden = false;
     if (numbers) numbers.hidden = false;
     now.textContent = `${view.hours[0].label}: ${view.hours[0].sentence}`;
     note.textContent = `${body.detail} Each mark is a forecast point where the model has precipitation in that hour; an hour with none is `
         + 'left blank. The grey band is where rain turns to snow: it is known only as a range between two forecast points.';
 }
+
+// The reader's units changed: the sentences, the table and the scale beside the chart.
+onUnitsChange(() => { if (shownBody) showSnowLevel(shownBody); });

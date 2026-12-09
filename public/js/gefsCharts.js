@@ -17,22 +17,49 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { NARROW_PX, drawStack, stackLayout } from './chartStack.js';
-import { inchesToCentimetres, oneDecimal, toFahrenheit, toHectopascals, toInches, toMph, toWattsPerSquareMetre } from './met.js';
+import {
+    fromUnits, inchesToCentimetres, oneDecimal, toCelsius, toFahrenheit, toHectopascals, toInches, toMetresPerSecond, toMillimetres, toMph,
+    toWattsPerSquareMetre,
+} from './met.js';
 import { modelRunLabel, mountainClock, mountainDay, mountainHour } from './mountainTime.js';
 import { drawAtWidth, svg, ticksBetween } from './svgKit.js';
+import { onUnitsChange, pageUnits } from './weatherUnits.js';
 import { whenNear } from './whenNear.js';
 
 const HOUR = 60 * 60 * 1000;
 
-/** The variables the producer sends, in the order the Forecasters view stacks them. */
+/**
+ * The variables the producer sends, in the order the Forecasters view stacks them. `bracket`
+ * is the other unit a snow amount is also given in, in brackets after its own.
+ */
 export const GEFS_VARIABLES = Object.freeze([
-    { key: 'temp', name: 'temperature', title: 'Temperature (°F)', convert: toFahrenheit, unit: '°F', digits: 0, fromZero: false },
+    { key: 'temp', name: 'temperature', title: 'Temperature (°F)', convert: toFahrenheit, unit: '°F', digits: 0, fromZero: false, freezing: 32 },
     { key: 'snow', name: 'snow on the ground', title: 'Snow on the ground (in)', convert: toInches, unit: ' in', digits: 1, fromZero: true,
-        metric: Object.freeze({ unit: ' cm', convert: inchesToCentimetres }) },
+        bracket: Object.freeze({ unit: ' cm', convert: inchesToCentimetres }) },
     { key: 'wind', name: 'wind', title: 'Wind speed (mph)', convert: toMph, unit: ' mph', digits: 0, fromZero: true },
     { key: 'mslp', name: 'pressure', title: 'Sea-level pressure (hPa)', convert: toHectopascals, unit: ' hPa', digits: 0, fromZero: false },
     { key: 'solar', name: 'sunshine', title: 'Sunshine reaching the ground (W/m²)', convert: toWattsPerSquareMetre, unit: ' W/m²', digits: 0, fromZero: true },
 ].map((variable) => Object.freeze(variable)));
+
+const toCentimetres = (value, unit) => {
+    const mm = toMillimetres(value, unit);
+    return mm === null ? null : mm / 10;
+};
+
+/**
+ * The same variables for a reader who has chosen Metric (issue 552): °C, snow in centimetres
+ * with inches in brackets, wind in m/s. Pressure and sunshine are metric already. Only the
+ * Industry view can be in metric: the Forecasters view stays in U.S. units.
+ */
+export const GEFS_METRIC_VARIABLES = Object.freeze(GEFS_VARIABLES.map((variable) => Object.freeze({
+    temp: { ...variable, title: 'Temperature (°C)', convert: toCelsius, unit: '°C', freezing: 0 },
+    snow: { ...variable, title: 'Snow on the ground (cm)', convert: toCentimetres, unit: ' cm',
+        bracket: Object.freeze({ unit: ' in', convert: (cm) => fromUnits('snow', cm, 'metric') }) },
+    wind: { ...variable, title: 'Wind speed (m/s)', convert: toMetresPerSecond, unit: ' m/s' },
+}[variable.key] ?? variable)));
+
+/** The variables in 'us' or 'metric' units. */
+export const gefsVariables = (units = 'us') => (units === 'metric' ? GEFS_METRIC_VARIABLES : GEFS_VARIABLES);
 
 /** What the Industry view shows. */
 export const INDUSTRY_PAIR = Object.freeze(['temp', 'snow']);
@@ -55,18 +82,18 @@ const convertAll = (values, times, variable, unit) =>
     times.map((_, i) => variable.convert(Array.isArray(values) ? values[i] : null, unit));
 
 /**
- * The percentiles in display units, or null when there is nothing to draw:
- * `{ run, initMs, times, variables: { [key]: { p10, p50, p90 } } }`, one value per time, null
- * where the file has none. A variable the file does not carry, or states in a unit met.js does
- * not know, is not in `variables`.
+ * The percentiles in display units (`units`, 'us' or 'metric'), or null when there is nothing
+ * to draw: `{ run, initMs, times, units, variables: { [key]: { p10, p50, p90 } } }`, one value
+ * per time, null where the file has none. A variable the file does not carry, or states in a
+ * unit met.js does not know, is not in `variables`.
  */
-export function gefsView(body) {
+export function gefsView(body, units = 'us') {
     if (gefsNotice(body) !== null) return null;
     const doc = body.forecast;
     const times = (Array.isArray(doc.forecast_times) ? doc.forecast_times : []).map((time) => Date.parse(time));
     if (times.length < 2 || !times.every(Number.isFinite)) return null;
     const variables = {};
-    for (const variable of GEFS_VARIABLES) {
+    for (const variable of gefsVariables(units)) {
         const sent = doc.weather_percentiles?.[variable.key];
         const unit = doc.metadata?.variables?.[variable.key]?.units;
         if (!sent || variable.convert(1, unit) === null) continue;
@@ -74,7 +101,7 @@ export function gefsView(body) {
         if (bands.p50.some((value) => value !== null)) variables[variable.key] = bands;
     }
     if (Object.keys(variables).length === 0) return null;
-    return { run: body.run, initMs: Date.parse(doc.metadata?.init_datetime), times, variables };
+    return { run: body.run, initMs: Date.parse(doc.metadata?.init_datetime), times, units: units === 'metric' ? 'metric' : 'us', variables };
 }
 
 /**
@@ -92,7 +119,7 @@ export function chartedRun(view, chartOnShow) {
  * its times: lines from one run are never drawn behind a band from another.
  */
 export function memberLines(membersBody, view, key) {
-    const variable = GEFS_VARIABLES.find((candidate) => candidate.key === key);
+    const variable = gefsVariables(view?.units).find((candidate) => candidate.key === key);
     if (!variable || !view || membersBody?.status !== 'ok' || membersBody.run !== view.run) return [];
     const times = (Array.isArray(membersBody.times) ? membersBody.times : []).map((time) => Date.parse(time));
     if (times.length !== view.times.length || times.some((time, i) => time !== view.times[i])) return [];
@@ -146,26 +173,27 @@ const amount = (value, variable) => value.toFixed(variable.digits);
 
 /**
  * One time in words, for the pointer: "Tue 9, 11 AM: temperature 28 to 36°F in most runs,
- * middle 31°F; snow on the ground 0.4 to 2.1 in, middle 0.8 in."
+ * middle 31°F; snow on the ground 0.4 to 2.1 in, middle 0.8 in (1 to 5.3 cm, middle 2 cm)."
+ * In the units the view was built in.
  */
 export function stepSentence(view, keys, index) {
     const t = view.times[index];
     if (!Number.isFinite(t)) return '';
     const parts = [];
     for (const key of keys) {
-        const variable = GEFS_VARIABLES.find((candidate) => candidate.key === key);
+        const variable = gefsVariables(view.units).find((candidate) => candidate.key === key);
         const bands = view.variables[key];
         if (!variable || !bands || ![bands.p10[index], bands.p50[index], bands.p90[index]].every(Number.isFinite)) continue;
         const [low, middle, high] = [bands.p10[index], bands.p50[index], bands.p90[index]].map((value) => amount(value, variable));
         const range = low === high ? `${low}${variable.unit}` : `${low} to ${high}${variable.unit}`;
-        // Inches first, then the same three numbers in the metric unit, in brackets.
-        let metric = '';
-        if (variable.metric) {
-            const [lowM, middleM, highM] = [bands.p10[index], bands.p50[index], bands.p90[index]]
-                .map((value) => oneDecimal(variable.metric.convert(value)));
-            metric = ` (${lowM === highM ? lowM : `${lowM} to ${highM}`}${variable.metric.unit}, middle ${middleM}${variable.metric.unit})`;
+        // The chosen unit first, then the same three numbers in the other, in brackets.
+        let other = '';
+        if (variable.bracket) {
+            const [lowB, middleB, highB] = [bands.p10[index], bands.p50[index], bands.p90[index]]
+                .map((value) => oneDecimal(variable.bracket.convert(value)));
+            other = ` (${lowB === highB ? lowB : `${lowB} to ${highB}`}${variable.bracket.unit}, middle ${middleB}${variable.bracket.unit})`;
         }
-        parts.push(`${variable.name} ${range}${parts.length === 0 ? ' in most runs' : ''}, middle ${middle}${variable.unit}${metric}`);
+        parts.push(`${variable.name} ${range}${parts.length === 0 ? ' in most runs' : ''}, middle ${middle}${variable.unit}${other}`);
     }
     const when = `${mountainDay(t)}, ${mountainClock(t)}`;
     return parts.length ? `${when}: ${parts.join('; ')}.` : `${when}: the run has no values for this time.`;
@@ -228,17 +256,20 @@ function panelFor(variable, view, lines, narrow, height) {
                 for (let i = first; i <= last; i += 1) points.push(at(i, bands.p50[i]));
                 group.append(svg('polyline', { class: 'town-chart-line', points: points.join(' ') }));
             }
-            if (variable.key === 'temp' && ticks[0] < 32 && ticks.at(-1) > 32) {
-                group.append(svg('line', { class: 'chart-freezing', x1: x(view.times[0]), x2: x(view.times.at(-1)), y1: y(32), y2: y(32) }));
+            const freezing = variable.freezing;
+            if (Number.isFinite(freezing) && ticks[0] < freezing && ticks.at(-1) > freezing) {
+                group.append(svg('line', { class: 'chart-freezing', x1: x(view.times[0]), x2: x(view.times.at(-1)), y1: y(freezing), y2: y(freezing) }));
             }
         },
     };
 }
 
 function drawChart(chart, width) {
-    const view = gefsView(percentiles);
+    // Each chart is on one view only, so the page's units are the chart's: the Forecasters
+    // view's ensemble is always in U.S. units.
+    const view = gefsView(percentiles, pageUnits());
     if (!view) return;
-    const variables = GEFS_VARIABLES.filter((variable) => chart.keys.includes(variable.key) && view.variables[variable.key]);
+    const variables = gefsVariables(view.units).filter((variable) => chart.keys.includes(variable.key) && view.variables[variable.key]);
     if (variables.length === 0) return;
     const narrow = width < NARROW_PX;
     const frame = stackLayout(width, []);
@@ -357,4 +388,5 @@ if (typeof document !== 'undefined') {
     }
     // weatherViews.js has hidden or shown the sections by the time it says the view changed.
     document.addEventListener('weatherview', publishRun);
+    onUnitsChange(() => { if (percentiles) showAll(); });
 }

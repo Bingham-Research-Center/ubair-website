@@ -15,19 +15,22 @@
 import { runningTotalForHour, sliceFieldForHour } from './hrrrFields.js';
 import {
     DEFAULT_LAYER,
-    SCALES,
     availableLayers,
     fitGrid,
     formatValue,
     layerByKey,
     layerGroups,
+    layerNote,
+    layerValues,
     legendBands,
     rasterise,
+    scaleFor,
     valueAt,
 } from './mapLayers.js';
-import { liquidLabel, snowLabel, toMph } from './met.js';
+import { liquidLabel, snowLabel, temperatureLabel, toMph, windSpeedLabel } from './met.js';
 import { bandRgb, cssRgb, tokenRgb } from './themeColours.js';
 import { firstHourFromNow, modelRunLabel, mountainTime } from './mountainTime.js';
+import { onUnitsChange, pageUnits } from './weatherUnits.js';
 import { whenNear } from './whenNear.js';
 
 const API_FORECASTS = '/api/static/forecasts';
@@ -62,6 +65,7 @@ const surfaceState = {
     layerKey: DEFAULT_LAYER,
     lastOfGroup: {},    // the layer last shown under each of the picker's buttons
     values: [],         // the field on the map now, in the layer's display units
+    units: 'us',        // the units those values are in (weatherUnits.js)
     hourIndex: 0,
     fromHour: 0,        // the hour under way: earlier hours of the run are history
     showWind: true,
@@ -97,6 +101,12 @@ document.addEventListener('weatherview', (event) => {
         if (runSelect) runSelect.value = '0';
         selectSurfaceRun(0);
     }
+});
+
+// The reader's units changed (weatherUnits.js): the bands, the key, the readout and the notes
+// are drawn again from the run already in hand.
+onUnitsChange(() => {
+    if (surfaceState.payload && weatherMap && surfaceState.fit) renderSurfaceForecast();
 });
 
 // For a wall screen: ?kiosk=1 starts the map playing by itself, slowly, once it has loaded.
@@ -426,10 +436,13 @@ function renderSurfaceForecast() {
         return;
     }
 
-    const scale = SCALES[layer.scale];
+    // The reader's units: on Metric the map has metric bands of its own (mapLayers.js).
+    const units = pageUnits();
+    const scale = scaleFor(layer.scale, units);
     const [rows, cols] = payload.grid.shape;
-    const values = layer.values(payload, surfaceState.hourIndex, surfaceState.fromHour);
+    const values = layerValues(layer, payload, surfaceState.hourIndex, surfaceState.fromHour, units);
     surfaceState.values = values;
+    surfaceState.units = units;
     if (!values.some(value => Number.isFinite(value))) {
         renderNoSurfaceData(`${layer.label}: this run has no values for this hour`);
         return;
@@ -454,12 +467,12 @@ function renderSurfaceForecast() {
     updateTimeControls(payload, layer);
     updateCurrentDisplay(payload, layer);
     updateLegend(layer, scale, values);
-    updateSpecialConditions(payload);
+    updateSpecialConditions(payload, units);
     updateMapSource(payload);
     updateReadout(null);
 
     const note = document.getElementById('layer-note');
-    if (note) note.textContent = `${layer.note} Colour bands are drawn between model points about 6 km apart, so nothing narrower than that shows.`;
+    if (note) note.textContent = `${layerNote(layer, units)} Colour bands are drawn between model points about 6 km apart, so nothing narrower than that shows.`;
     setForecastStatus(`Showing ${layer.label.toLowerCase()}${layer.wholeRun ? `, ${runWindowLabel(payload)}` : ` for ${hourLabel(payload)}`}.`);
 }
 
@@ -547,7 +560,7 @@ function renderWindVectors(payload, hourIndex) {
             const icon = L.divIcon({ className: 'wind-vector-icon', html: arrow, iconSize: [18, 18], iconAnchor: [9, 9] });
 
             const marker = L.marker([lat, lon], { icon, keyboard: false });
-            marker.bindTooltip(`Wind: ${msToMph(speed).toFixed(0)} mph`);
+            marker.bindTooltip(`Wind: ${windSpeedLabel(msToMph(speed), { units: surfaceState.units })}`);
             windLayerGroup.addLayer(marker);
         }
     }
@@ -590,7 +603,7 @@ function updateReadout(position) {
     const { col, row } = surfaceState.fit.toGrid(position.lat, position.lng);
     const value = valueAt(surfaceState.values, rows, cols, col, row);
     readout.textContent = Number.isFinite(value)
-        ? `${layer.label}: ${formatValue(SCALES[layer.scale], value)}`
+        ? `${layer.label}: ${formatValue(scaleFor(layer.scale, surfaceState.units), value)}`
         : 'Outside the area the model run covers.';
 }
 
@@ -620,9 +633,9 @@ function updateLegend(layer, scale, values) {
         swatch.className = 'map-legend-swatch';
         swatch.setAttribute('aria-hidden', 'true');
         swatch.style.backgroundColor = cssRgb(bandRgb(band.colour));
-        // A rain or snow band reads "1 to 3 in (2.5 to 7.6 cm)": the metric part is set quieter.
+        // A rain or snow band reads "1 to 3 in (2.5 to 7.6 cm)": the bracketed part is set quieter.
         const text = document.createElement('span');
-        const cut = scale.metric ? band.label.indexOf(' (') : -1;
+        const cut = scale.bracket ? band.label.indexOf(' (') : -1;
         if (cut > 0) {
             const metric = document.createElement('span');
             metric.className = 'map-legend-metric';
@@ -639,7 +652,7 @@ function updateLegend(layer, scale, values) {
 
 // What stands out across the map at the selected hour. Each line is a count or a peak over the
 // grid points shown, said as that: no Basin-wide average, which would describe no real place.
-function updateSpecialConditions(payload) {
+function updateSpecialConditions(payload, units) {
     const conditions = document.getElementById('special-conditions');
     if (!conditions) return;
 
@@ -657,16 +670,17 @@ function updateSpecialConditions(payload) {
 
     const items = [];
     if (freezingFraction >= 0.5) {
-        items.push(renderConditionBlock('alert', 'Freezing:', `${Math.round(freezingFraction * 100)}% of the map's grid points are at or below 32°F.`));
+        items.push(renderConditionBlock('alert', 'Freezing:',
+            `${Math.round(freezingFraction * 100)}% of the map's grid points are at or below ${temperatureLabel(32, { units })}.`));
     }
     if (mmToIn(snowTotal) >= 1.0) {
-        items.push(renderConditionBlock('alert', 'Snow:', `up to ${snowLabel(mmToIn(snowTotal))} since this run began, somewhere on the map.`));
+        items.push(renderConditionBlock('alert', 'Snow:', `up to ${snowLabel(mmToIn(snowTotal), { units })} since this run began, somewhere on the map.`));
     }
     if (maxRain >= 0.5) {
-        items.push(renderConditionBlock('note', 'Rain:', `up to ${liquidLabel(mmToIn(maxRain))} in the hour, somewhere on the map.`));
+        items.push(renderConditionBlock('note', 'Rain:', `up to ${liquidLabel(mmToIn(maxRain), { units })} in the hour, somewhere on the map.`));
     }
     if (maxWind >= 10.0) {
-        items.push(renderConditionBlock('note', 'Wind:', `up to ${msToMph(maxWind).toFixed(0)} mph somewhere on the map.`));
+        items.push(renderConditionBlock('note', 'Wind:', `up to ${windSpeedLabel(msToMph(maxWind), { units })} somewhere on the map.`));
     }
 
     if (!items.length) {

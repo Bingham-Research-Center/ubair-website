@@ -200,3 +200,27 @@ describe('summary and labels', () => {
         expect(runLine(oneRun, NOW)).toBe(runLine(RUN, NOW));
     });
 });
+
+describe('in metric units (issue 552)', () => {
+    test('the sentence converts the unrounded numbers, then rounds once', () => {
+        const summary = {
+            hours: 15, lowF: 28, lowAt: '2026-11-20T13:00:00Z', highF: 39, highAt: '2026-11-20T20:00:00Z', maxWindMph: 12, wetHours: 5,
+            exact: { lowF: 27.6, highF: 38.7, maxWindMph: 12.4 },
+        };
+        expect(summarySentence('Vernal', summary, NOW, 'metric')).toBe('Vernal, next 15 hours: low -2°C around Fri 6 AM, high 4°C around Fri 1 PM. '
+            + 'Wind up to 6 m/s. Precipitation in 5 of the 15 hours.');
+        // U.S. is as it was.
+        expect(summarySentence('Vernal', summary, NOW)).toContain('low 28°F around Fri 6 AM, high 39°F around Fri 1 PM. Wind up to 12 mph.');
+    });
+
+    test('townSummary keeps the unrounded numbers for that', () => {
+        const summary = townSummary(townHours(RUN, 'vernal', NOW));
+        expect(Math.round(summary.exact.lowF)).toBe(summary.lowF);
+        expect(Math.round(summary.exact.maxWindMph)).toBe(summary.maxWindMph);
+    });
+
+    test('the table: °C, m/s and millimetres first', () => {
+        expect([tempLabel(36.14, 'metric'), windLabel(8, 'SW', 'metric'), windLabel(1, 'N', 'metric'), precipLabel(0.0315, 'metric')])
+            .toEqual(['2°C', 'SW 4 m/s', 'Calm', '0.8 mm (0.03 in)']);
+    });
+});

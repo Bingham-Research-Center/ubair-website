@@ -260,3 +260,21 @@ describe('the module', () => {
         expect(source).not.toMatch(/status-|amber|danger|warning/i);
     });
 });
+
+describe('the chart\'s words in metric units (issue 552)', () => {
+    const NOW_MS = Date.parse('2026-11-20T05:00:00Z');
+    const series = { forecast: [{ t: NOW_MS, f: 29 }], measured: [{ t: NOW_MS, f: 26.6 }], nowMs: NOW_MS };
+
+    test('the pointer reads °C, m/s and millimetres first', () => {
+        expect(stackSentence(series, [{ t: NOW_MS, tempF: 29, windMph: 6, windDeg: 270, precipIn: 0.05 }], 0, null, 'metric'))
+            .toBe('10 PM: forecast -2°C, measured -3°C; wind W 3 m/s; 1.3 mm (0.05 in) of precipitation.');
+        expect(hourSentence(series, 0, 'metric')).toBe('10 PM: forecast -2°C, measured -3°C.');
+    });
+
+    test('a miss is a difference of temperature: 4 °F is 2 °C, not -16', () => {
+        const rows = [{ differenceF: 4 }, { differenceF: 3.5 }, { differenceF: 5 }];
+        expect(verdictSentence(rows, 'Vernal Regional', 'metric'))
+            .toBe('Over the 3 hours compared so far, the forecast has run about 2°C warmer than Vernal Regional measured.');
+        expect(verdictSentence(rows, 'Vernal Regional')).toContain('about 4°F warmer');
+    });
+});

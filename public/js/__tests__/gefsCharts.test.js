@@ -1,5 +1,6 @@
 import fs from 'fs';
 import {
+    GEFS_METRIC_VARIABLES,
     GEFS_UNAVAILABLE,
     GEFS_VARIABLES,
     INDUSTRY_PAIR,
@@ -245,5 +246,23 @@ describe('the run the LLM text is compared with', () => {
     test('is nothing when the chart cannot be drawn or its run time cannot be read', () => {
         expect(chartedRun(null, true)).toBeNull();
         expect(chartedRun({ initMs: NaN }, true)).toBeNull();
+    });
+});
+
+describe('in metric units, for the Industry view (issue 552)', () => {
+    test('°C, centimetres of snow and m/s; pressure and sunshine as they are', () => {
+        expect(GEFS_METRIC_VARIABLES.map((variable) => variable.title)).toEqual([
+            'Temperature (°C)', 'Snow on the ground (cm)', 'Wind speed (m/s)', 'Sea-level pressure (hPa)', 'Sunshine reaching the ground (W/m²)',
+        ]);
+        const view = gefsView(OK, 'metric');
+        expect(view.units).toBe('metric');
+        expect(view.variables.temp.p50).toEqual([null, 0, 1, -2, -4]);
+        expect(view.variables.snow.p50).toEqual([null, 2.54, 2.54, 5.08, 5.08]);
+        expect(gefsView(OK).units).toBe('us');
+    });
+
+    test('the pointer gives centimetres first and inches in brackets', () => {
+        expect(stepSentence(gefsView(OK, 'metric'), ['temp', 'snow'], 1)).toBe(`${mountainDay(INIT + 3 * HOUR)}, 2 AM: `
+            + 'temperature -5 to 5°C in most runs, middle 0°C; snow on the ground 0.0 to 5.1 cm, middle 2.5 cm (0 to 2 in, middle 1 in).');
     });
 });

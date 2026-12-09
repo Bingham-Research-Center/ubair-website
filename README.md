@@ -77,13 +77,13 @@ Words you do not know are in the [glossary](docs/features/PLAIN-WORDS-GLOSSARY.m
 | **Road weather** | UDOT conditions, cameras and stations with a 12-hour forecast. Advisory only | [ROAD-WEATHER-PAGE](docs/features/ROAD-WEATHER-PAGE.md) |
 | **Clyfar** | Our ozone model: how possible each level of ozone is, day by day, for two weeks | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
 | **Ozone outlooks** | Wintertime ozone forecasts written by people, checked against a template when sent | [SOP-outlook-upload](docs/SOP-outlook-upload.md) |
-| **Aviation** | The wind across the runway at Vernal; for forecasters, where aircraft place the tropopause | [AVIATION-PAGE](docs/features/AVIATION-PAGE.md) |
+| **Aviation** | Four airports: what each reports now, its crosswind, and the chance of low cloud or poor visibility; for forecasters, three forecasts side by side and the tropopause | [AVIATION-PAGE](docs/features/AVIATION-PAGE.md) |
 | **Weather alerts** | Official NWS alerts for every page. A failed check never reads as "no alerts" | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) |
 | **LLM forecast text** | Forecast text written by a language model, in three versions, labelled as such | [LLM-FORECAST-TEXT](docs/features/LLM-FORECAST-TEXT.md) |
 | **Data upload** | Who may send data to the site, what they may send, and what is refused | [DATA-UPLOAD-PATH](docs/features/DATA-UPLOAD-PATH.md) |
 
 Three pages (weather, Clyfar, aviation) come in three views: Public, Industry and
-Forecasters. Every units switch says "U.S." and "Metric".
+Forecasters. Every units switch says "U.S." and "Metric" ("U.S. Aviation" on the aviation page).
 
 ## Is the site working?
 ```bash
@@ -123,7 +123,8 @@ measurements and the steps: [DEPLOYMENT §12](docs/DEPLOYMENT.md).
 - **Synoptic**: live weather observations (EPA, Utah DAQ, Union Pacific and others)
 - **UBAIR sensors**: research monitors run by Trevor O'Neil and Seth Lyman at the Bingham
   Research Center (not on Synoptic since late 2025; the maps say "not reporting since")
-- **NOAA models**: HRRR and GEFS, free from the [NCEP product portal](https://www.nco.ncep.noaa.gov/pmb/products/gens/)
+- **NOAA models**: HRRR, GEFS, the National Blend of Models and the RRFS ensemble (REFS), free from the [NCEP product portal](https://www.nco.ncep.noaa.gov/pmb/products/gens/)
+- **Aviation Weather Center**: the airports' METARs and Vernal's TAF, as written
 - **UDOT**: road conditions and cameras, under fair-use limits (advisory only)
 - **ADS-B aircraft reports**: the tropopause over Vernal, on the aviation page
 

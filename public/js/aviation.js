@@ -353,6 +353,33 @@ export function reportCategoryWords(report) {
     return { words: categoryText(result) ?? 'Not known', category: result.category, atLeast: result.atLeast };
 }
 
+/**
+ * The runway figures under "Now at", `[{ label, value, detail }]`: each runway's crosswind, and
+ * its headwind only when there is one. Calm, or a wind straight across, has no headwind to give,
+ * and a figure of "—" would only take the room.
+ */
+export function runwayFigures(airport, wind, units = 'us') {
+    const figures = [];
+    for (const runway of airport.runways) {
+        const ends = runway.ends.map((end) => end.trueHeading);
+        const summary = summariseRunway(ends, windComponents(wind.speedKt, wind.dirDeg, ends[0]), wind.speedKt);
+        const label = runway.ends.map((end) => end.designator).join('/');
+        figures.push({
+            label: `Crosswind, Rwy ${label}`,
+            value: summary ? knotsLabel(summary.cross, { units }) : '—',
+            detail: summary?.crossFrom ? `from the ${COMPASS_WORDS[summary.crossFrom] ?? summary.crossFrom}` : '',
+        });
+        if (summary?.favoured) {
+            figures.push({
+                label: `Headwind, Rwy ${label}`,
+                value: knotsLabel(Math.abs(summary.head), { units }),
+                detail: `on Rwy ${endName(summary.favoured, airport)}`,
+            });
+        }
+    }
+    return figures;
+}
+
 // ---- drawing ------------------------------------------------------------------------------
 
 function el(tag, className, text) {
@@ -364,7 +391,13 @@ function el(tag, className, text) {
 
 function figure(label, value, detail) {
     const box = el('div', 'now-figure');
-    box.append(el('span', 'now-label', label), el('span', 'now-value', value));
+    const shown = el('span', 'now-value');
+    // "2,900 ft (880 m)": the other unit's bracket is kept whole, and goes to the next line
+    // when it must, never split inside it.
+    const at = value.indexOf(' (');
+    if (at > 0) shown.append(value.slice(0, at), ' ', el('span', 'now-other', value.slice(at + 1)));
+    else shown.textContent = value;
+    box.append(el('span', 'now-label', label), shown);
     if (detail) box.append(el('span', 'now-detail', detail));
     return box;
 }
@@ -534,15 +567,7 @@ function renderNow() {
     if (wind) {
         const other = units === 'metric' ? 'us' : 'metric';
         box.append(figure('Wind', windLabel(wind.dirDeg, wind.speedKt, units), Math.round(wind.speedKt) === 0 ? '' : speedWords(wind.speedKt, other)));
-        for (const runway of airport.runways) {
-            const ends = runway.ends.map((end) => end.trueHeading);
-            const summary = summariseRunway(ends, windComponents(wind.speedKt, wind.dirDeg, ends[0]), wind.speedKt);
-            const label = runway.ends.map((end) => end.designator).join('/');
-            box.append(figure(`Crosswind, Rwy ${label}`, summary ? knotsLabel(summary.cross, { units }) : '—',
-                summary?.crossFrom ? `from the ${COMPASS_WORDS[summary.crossFrom] ?? summary.crossFrom}` : ''));
-            box.append(figure(`Headwind, Rwy ${label}`, summary?.favoured ? knotsLabel(Math.abs(summary.head), { units }) : '—',
-                summary?.favoured ? `on Rwy ${endName(summary.favoured, airport)}` : 'calm or straight across'));
-        }
+        for (const one of runwayFigures(airport, wind, units)) box.append(figure(one.label, one.value, one.detail));
     }
 }
 

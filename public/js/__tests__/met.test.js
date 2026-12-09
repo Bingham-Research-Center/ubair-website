@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
-    feelsLikeColdF, inchesToCentimetres, inchesToMillimetres, liquidLabel, oneDecimal, snowLabel, toFahrenheit, toHectopascals, toInches,
-    toKilometres, toMiles, toMph, toWattsPerSquareMetre, windChillF,
+    DISPLAY_UNITS, elevationLabel, feelsLikeColdF, fromUnits, inUnits, inchesToCentimetres, inchesToMillimetres, liquidLabel, oneDecimal, snowLabel, toFahrenheit, toHectopascals, toInches,
+    temperatureChangeLabel, temperatureLabel, toKilometres, toMiles, toMph, toWattsPerSquareMetre, windChillF, windSpeedLabel, windSpeedShown,
 } from '../met.js';
 import { mountainHour } from '../mountainTime.js';
 
@@ -176,5 +176,41 @@ describe('temperature and wind conversions live in met.js', () => {
         walk(root);
         expect(found.filter((file) => !allowed.has(file))).toEqual([]);
         expect(found).toContain('met.js');
+    });
+});
+
+// Issue 552, part 2: the weather page holds U.S. units and writes them in the reader's.
+describe('the units switch: a U.S. number in the reader\'s units', () => {
+    test('Metric is °C, m/s for wind, mm of liquid, cm of snow and metres', () => {
+        expect(DISPLAY_UNITS.metric).toEqual({ temp: '°C', wind: 'm/s', liquid: 'mm', snow: 'cm', height: 'm' });
+        expect(inUnits('temp', 32, 'metric')).toBeCloseTo(0, 9);
+        expect(inUnits('temp', -40, 'metric')).toBeCloseTo(-40, 9);
+        expect(inUnits('tempChange', 9, 'metric')).toBeCloseTo(5, 9);
+        expect(inUnits('wind', 22.3694, 'metric')).toBeCloseTo(10, 4);
+        expect(inUnits('liquid', 1, 'metric')).toBeCloseTo(25.4, 9);
+        expect(inUnits('snow', 1, 'metric')).toBeCloseTo(2.54, 9);
+        expect(inUnits('height', 1000, 'metric')).toBeCloseTo(304.8, 9);
+    });
+
+    test('U.S. is the number itself, and a missing number or an unknown kind is null', () => {
+        expect(inUnits('temp', 28.6, 'us')).toBe(28.6);
+        expect(inUnits('temp', null, 'metric')).toBeNull();
+        expect(inUnits('furlongs', 1, 'metric')).toBeNull();
+    });
+
+    test('fromUnits undoes inUnits, for placing a metric tick on a chart drawn in U.S. units', () => {
+        for (const kind of ['temp', 'tempChange', 'wind', 'liquid', 'snow', 'height']) {
+            expect(fromUnits(kind, inUnits(kind, 37.5, 'metric'), 'metric')).toBeCloseTo(37.5, 9);
+        }
+        expect(fromUnits('temp', 0, 'metric')).toBeCloseTo(32, 9);
+    });
+
+    test('labels, whole degrees and whole speeds, U.S. by default', () => {
+        expect([temperatureLabel(28.4), temperatureLabel(28.4, { units: 'metric' }), temperatureLabel(null)]).toEqual(['28°F', '-2°C', null]);
+        expect([temperatureChangeLabel(4), temperatureChangeLabel(4, { units: 'metric' })]).toEqual(['4°F', '2°C']);
+        expect([windSpeedLabel(12), windSpeedLabel(12, { units: 'metric' })]).toEqual(['12 mph', '5 m/s']);
+        // Calm is judged in the unit shown: 1 mph is 0.4 m/s.
+        expect([windSpeedShown(1), windSpeedShown(1, 'metric')]).toEqual([1, 0]);
+        expect([elevationLabel(5320), elevationLabel(5320, { units: 'metric' }), elevationLabel(null)]).toEqual(['5,320 ft', '1,620 m', null]);
     });
 });

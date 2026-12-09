@@ -148,11 +148,12 @@ describe('weather forecast page', () => {
     test('snow on the map is a total since the run began, never a rate', async () => {
         // The file's snowfall_1h_mm is a running total (public/js/hrrrFields.js). Until 1.7.6 the
         // map and its notes showed it as inches per hour: 20 in/hr in the Uintas on 19 Nov 2026.
-        const { SCALES, layerByKey } = await import('../../public/js/mapLayers.js');
+        const { METRIC_SCALES, SCALES, layerByKey } = await import('../../public/js/mapLayers.js');
         const snow = layerByKey('snowfall_1h_mm');
         expect(snow).toMatchObject({ label: 'Snow since the run began', runningTotal: true });
         expect(SCALES[snow.scale].unit).toBe('in');
-        expect(script).toMatch(/snowLabel\(mmToIn\(snowTotal\)\)\} since this run began, somewhere on the map/);
+        expect(METRIC_SCALES[snow.scale].unit).toBe('cm');
+        expect(script).toMatch(/snowLabel\(mmToIn\(snowTotal\), \{ units \}\)\} since this run began, somewhere on the map/);
         for (const text of [script, layers]) {
             expect(text).not.toMatch(/sliceFieldForHour\(payload, 'snowfall_1h_mm'/);
         }

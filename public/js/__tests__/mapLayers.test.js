@@ -3,6 +3,7 @@ import {
     DEFAULT_LAYER,
     LAYER_GROUPS,
     MAP_LAYERS,
+    METRIC_SCALES,
     SCALES,
     availableLayers,
     bandIndex,
@@ -12,9 +13,12 @@ import {
     layerAvailable,
     layerByKey,
     layerGroups,
+    layerNote,
+    layerValues,
     legendBands,
     rampColour,
     rasterise,
+    scaleFor,
     valueAt,
 } from '../mapLayers.js';
 
@@ -349,5 +353,58 @@ describe('valueAt and rasterise', () => {
         const scale = { edges: [1], colours: [null, { ramp: 'x', t: 1 }], unit: '', decimals: 0 };
         const picture = rasterise([NaN, NaN, NaN, NaN], 2, 2, 2, scale, [null, [1, 1, 1, 255]]);
         expect(Array.from(picture.data).every((byte) => byte === 0)).toBe(true);
+    });
+});
+
+// Issue 552: a reader who has chosen Metric gets bands of their own at round metric numbers.
+// The edges are proposed for John to set; these tests hold the shape, not his numbers.
+describe('the metric scales', () => {
+    test('one for every U.S. scale, each in its metric unit, with one colour per band', () => {
+        expect(Object.keys(METRIC_SCALES).sort()).toEqual(Object.keys(SCALES).sort());
+        expect(Object.fromEntries(Object.entries(METRIC_SCALES).map(([key, scale]) => [key, scale.unit]))).toEqual({
+            temperature: '°C', freezing: '°C', wind: 'm/s', rainRate: 'mm/hr', rainTotal: 'mm', snowTotal: 'cm', snowDepth: 'cm', percent: '%', humidity: '%',
+        });
+        for (const scale of Object.values(METRIC_SCALES)) {
+            expect(scale.colours).toHaveLength(scale.edges.length + 1);
+            expect([...scale.edges].sort((a, b) => a - b)).toEqual(scale.edges);
+        }
+        expect(scaleFor('wind', 'metric')).toBe(METRIC_SCALES.wind);
+        expect(scaleFor('wind')).toBe(SCALES.wind);
+    });
+
+    test('temperature: freezing sits inside the grey band, as 32 °F does on the U.S. scale', () => {
+        const grey = (scale) => scale.colours.findIndex((colour) => colour?.ramp === 'freezing');
+        expect(bandIndex(METRIC_SCALES.temperature, 0)).toBe(grey(METRIC_SCALES.temperature));
+        expect(bandIndex(SCALES.temperature, 32)).toBe(grey(SCALES.temperature));
+        expect(bandLabel(METRIC_SCALES.temperature, grey(METRIC_SCALES.temperature))).toBe('−1 to 2 °C');
+        // Each arm ends on its darkest step.
+        expect(METRIC_SCALES.temperature.colours[0]).toEqual({ ramp: 'cold', t: 1 });
+        expect(METRIC_SCALES.temperature.colours.at(-1)).toEqual({ ramp: 'warm', t: 1 });
+        expect(METRIC_SCALES.freezing.edges).toEqual([0]);
+    });
+
+    test('a rain or snow band gives its own unit first and inches in brackets', () => {
+        expect(bandLabel(METRIC_SCALES.rainTotal, 3)).toBe('6 to 12 mm (0.24 to 0.47 in)');
+        expect(bandLabel(METRIC_SCALES.snowDepth, 2)).toBe('7.5 to 15 cm (3 to 5.9 in)');
+        expect(formatValue(METRIC_SCALES.snowDepth, 11.7)).toBe('11.7 cm (4.6 in)');
+        expect(formatValue(METRIC_SCALES.rainTotal, 6.35)).toBe('6.3 mm (0.25 in)');
+        expect(formatValue(METRIC_SCALES.temperature, -2.4)).toBe('−2 °C');
+        // The U.S. scales read as they did.
+        expect(bandLabel(SCALES.snowTotal, 2)).toBe('0.5 to 1 in (1.3 to 2.5 cm)');
+        expect(formatValue(SCALES.snowDepth, 4.6)).toBe('4.6 in (11.7 cm)');
+    });
+
+    test('layerValues converts a layer to the units of its scale; percentages stay as they are', () => {
+        const payload = run();
+        expect(rounded(layerValues(layerByKey('temperature'), payload, 0, 0, 'metric'))).toEqual(rounded(values('temperature', payload, 0).map(fToC)));
+        expect(rounded(layerValues(layerByKey('wind_speed'), payload, 0, 0, 'metric'), 2)).toEqual([2.24, 8.94]);
+        expect(layerValues(layerByKey('temperature'), payload, 0, 0)).toEqual(values('temperature', payload, 0));
+    });
+
+    test('a note that names a number names it in the reader\'s units', () => {
+        expect(layerNote(layerByKey('below_freezing'), 'metric')).toBe('Where the model\'s air temperature is below 0 °C at this hour.');
+        expect(layerNote(layerByKey('feels_like'), 'metric')).toContain('Above 10 °C, or in a wind under 1.3 m/s');
+        expect(layerNote(layerByKey('feels_like'))).toContain('Above 50 °F, or in a wind under 3 mph');
+        expect(layerNote(layerByKey('humidity'), 'metric')).toBe(layerByKey('humidity').note);
     });
 });

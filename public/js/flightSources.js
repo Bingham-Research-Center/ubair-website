@@ -109,6 +109,50 @@ export function sourcesSentence(t, rows, threshold, units = 'us') {
     return `${localLabel(iso)} (${zuluLabel(iso)}), ${thresholdWords(threshold, units)}: ${parts.length ? parts.join('; ') : 'nothing for this hour'}.`;
 }
 
+// The shaded rows' key, by which of the two sources are drawn. One source per line: the page's
+// test holds that no line naming the members' source calls it anything but a count.
+const SHADE_WORDS = {
+    nbm: "NBM's chance: the darker, the likelier",
+    refs: "REFS's share of members: the darker, the more",
+    both: "NBM's chance, or REFS's share of members: the darker, the more",
+};
+
+/**
+ * Which keys the legend shows, and their words, from the rows drawn: a key names only the
+ * sources on the chart (John, 9 Dec 2026). `night` is whether any cell is drawn at night.
+ */
+export function sourceKeys(rows, { night = false } = {}) {
+    const drawn = rows.filter((row) => !row.delayed);
+    const yesNo = drawn.filter((row) => row.source === 'reported' || row.source === 'hrrr');
+    const states = (list) => list.flatMap((row) => [...row.cells.values()].map((cell) => cell.state));
+    const shaded = drawn.filter((row) => row.source === 'nbm' || row.source === 'refs').map((row) => row.source);
+    const names = yesNo.map((row) => row.label).join(' or ');
+    const met = states(yesNo).includes('met');
+    return {
+        met,
+        metText: `${names}: met`,
+        not: states(yesNo).includes('not'),
+        // Beside "met" it needs no names; alone, it says whose it is.
+        notText: met ? 'Not met' : `${names}: not met`,
+        shade: shaded.length > 0,
+        shadeText: SHADE_WORDS[shaded.length > 1 ? 'both' : (shaded[0] ?? 'both')],
+        unknown: rows.some((row) => row.delayed) || states(drawn).includes('unknown'),
+        night,
+    };
+}
+
+/** Airports for which the Weather Service issues a TAF: of these four, Vernal alone. */
+const TAF_AIRPORTS = new Set(['KVEL']);
+
+/**
+ * The line over the TAF, or null for none: an airport that is issued no TAF gets no line, and
+ * Vernal's missing TAF is said to be missing, never that it is not issued.
+ */
+export function tafLine(airport, taf, nowMs) {
+    if (taf?.raw) return `The TAF issued ${zuluLabel(taf.issued)}${ageSuffix(taf.issued, nowMs)}.`;
+    return TAF_AIRPORTS.has(airport.id) ? `No current TAF for ${airport.name} on this site.` : null;
+}
+
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
 
 let thresholdId = THRESHOLDS[0].id;
@@ -117,6 +161,22 @@ let redraw = null;
 let data = null;   // { airport, rows, nowMs }
 
 const IDLE = 'Point at the chart, or tap it, for one hour.';
+
+/** Shows the legend's keys that `sourceKeys` names, in its words, and the legend only if any. */
+function showKeys(keys) {
+    const legend = document.getElementById('sources-legend');
+    if (!legend) return;
+    const items = [...legend.querySelectorAll('[data-key]')];
+    for (const item of items) item.hidden = !keys[item.dataset.key];
+    const words = (key, text) => { const span = legend.querySelector(`[data-key="${key}"] [data-key-text]`); if (span) span.textContent = text; };
+    words('met', keys.metText);
+    words('not', keys.notText);
+    words('shade', keys.shadeText);
+    legend.hidden = items.every((item) => item.hidden);
+}
+
+/** Whether `t` falls in the night at the airport (civil twilight). */
+const nightAt = (airport, t) => isNight(airport.lat, airport.lon, t);
 
 function draw(width) {
     const box = document.getElementById('sources-chart');
@@ -128,10 +188,13 @@ function draw(width) {
     const rows = sourceRows({ threshold, reported, nbm, refs, hrrr, nowMs, delays });
     const times = sourceTimes(rows);
     if (times.length < 2) {
+        showKeys(sourceKeys([]));
         box.replaceChildren();
         if (readout) readout.textContent = rows.length ? 'No source gives this threshold for the hours ahead.' : '';
         return;
     }
+    const night = rows.some((row) => [...row.cells.keys()].some((t) => nightAt(airport, t)));
+    showKeys(sourceKeys(rows, { night }));
     const narrow = width < NARROW_PX;
     const rowHeight = 20;
     const panel = {
@@ -141,10 +204,15 @@ function draw(width) {
         ticks: [],
         tickLabel: () => '',
         draw({ group, x, left, top }) {
-            for (const t of times) {
-                if (!isNight(airport.lat, airport.lon, t)) continue;
-                group.append(svg('rect', { class: 'risk-night', x: x(t - HOUR / 2), y: top, width: Math.max(0, x(t + HOUR / 2) - x(t - HOUR / 2)), height: rowHeight * rows.length }));
-            }
+            // Night behind each row's own hours only: shaded across a row with nothing in it,
+            // the band would read as something there (John, 9 Dec 2026).
+            rows.forEach((row, r) => {
+                for (const [t, cell] of row.cells) {
+                    if (!nightAt(airport, t)) continue;
+                    const half = (cell.span * HOUR) / 2;
+                    group.append(svg('rect', { class: 'risk-night', x: x(t - half), y: top + r * rowHeight, width: Math.max(0, x(t + half) - x(t - half)), height: rowHeight }));
+                }
+            });
             rows.forEach((row, r) => {
                 const y = top + r * rowHeight;
                 group.append(svgText(row.label, { class: 'chart-tick risk-row-label', x: left - 6, y: y + rowHeight / 2 + 4, 'text-anchor': 'end' }));
@@ -194,7 +262,10 @@ function renderReports(reports, airport, nowMs) {
     const metarStamp = document.getElementById('metar-stamp');
     const taf = document.getElementById('taf-text');
     const tafStamp = document.getElementById('taf-stamp');
-    if (metar) metar.textContent = entry.latest?.raw ?? '';
+    if (metar) {
+        metar.textContent = entry.latest?.raw ?? '';
+        metar.hidden = !entry.latest?.raw;
+    }
     if (metarStamp) {
         metarStamp.textContent = entry.latest?.time
             ? `The newest METAR, ${zuluLabel(entry.latest.time)}${ageSuffix(entry.latest.time, nowMs)}.`
@@ -203,9 +274,8 @@ function renderReports(reports, airport, nowMs) {
     if (taf && tafStamp) {
         taf.textContent = entry.taf?.raw ?? '';
         taf.hidden = !entry.taf?.raw;
-        tafStamp.textContent = entry.taf?.raw
-            ? `The TAF issued ${zuluLabel(entry.taf.issued)}${ageSuffix(entry.taf.issued, nowMs)}.`
-            : `No TAF is issued for ${airport.name}: of these four airports only Vernal has one.`;
+        // Empty for an airport that is issued no TAF: the stamp then takes no room (aviation.css).
+        tafStamp.textContent = tafLine(airport, entry.taf, nowMs) ?? '';
     }
 }
 
