@@ -1,5 +1,26 @@
 # Data Manifest Change Log
 
+## Version 2.12.2 (2026-12-09)
+
+### Type: Patch - Clyfar's schedules in UTC
+
+**Summary:** CHPC moved Clyfar's crontab line behind a wrapper (backlog O8): one line fires
+at both Mountain hours and the wrapper submits only at 04, 10, 16 and 22 UTC. So Clyfar runs
+at 04:15, 10:15, 16:15 and 22:15 UTC all year, and no longer an hour early from 14 March
+under MDT. The eight schedules that named the Mountain-time line now state it in UTC.
+
+### Changes Made
+
+| Schedule | `frequency` | `timezone` |
+|---|---|---|
+| `llm_outlooks`, `forecasts` (the fallback), and the products `possibility_heatmap`, `exceedance_probabilities`, `percentile_scenarios`, `clustering_summary`, `gefs_weather_percentiles`, `gefs_weather_members` | `15 3,9,15,21 * * *` → `15 4,10,16,22 * * *` | `America/Denver` → `UTC` |
+
+Each description now names the UTC times. Under MST these are the same instants as before.
+
+### Why PATCH
+
+No field or file changes, and the interval the freshness check uses stays at 360 minutes.
+
 ## Version 2.12.1 (2026-12-09)
 
 ### Type: Patch - the aviation files and GEFS precipitation have their schedules

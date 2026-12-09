@@ -1,5 +1,5 @@
 {
-  "version": "2.12.1",
+  "version": "2.12.2",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-09",
   "dataTypes": {
@@ -268,9 +268,9 @@
       "format": "pdf",
       "endpoint": "/api/upload/llm_outlooks",
       "schedule": {
-        "frequency": "15 3,9,15,21 * * *",
-        "description": "Produced by the Clyfar job in ozone season (its crontab line on notchpeak1; the files land about 20 minutes later). Dormant out of season: the 2025-26 season ended 2026-03-30 0600Z and the 2026-27 one began with the 2026-11-20 1800Z run.",
-        "timezone": "America/Denver",
+        "frequency": "15 4,10,16,22 * * *",
+        "description": "Produced by the Clyfar job in ozone season, submitted at 04:15, 10:15, 16:15 and 22:15 UTC all year (CHPC backlog O8, from 2026-12-09); the files land about 20 minutes later. Dormant out of season: the 2025-26 season ended 2026-03-30 0600Z and the 2026-27 one began with the 2026-11-20 1800Z run.",
+        "timezone": "UTC",
         "seasonal": true,
         "automation": "automatic"
       },
@@ -325,9 +325,9 @@
       "format": "json",
       "endpoint": "/api/upload/forecasts",
       "schedule": {
-        "frequency": "15 3,9,15,21 * * *",
-        "description": "Clyfar's crontab line on notchpeak1 (Mountain time: the crontab sets no CRON_TZ), in ozone season only. Four jobs write to this directory; each product below carries its own schedule and freshness is judged product by product. This entry is the fallback for a product that states none.",
-        "timezone": "America/Denver",
+        "frequency": "15 4,10,16,22 * * *",
+        "description": "Clyfar's job on notchpeak1, in ozone season only: submitted at 04:15, 10:15, 16:15 and 22:15 UTC all year (one crontab line fires at both Mountain hours and its wrapper submits only at these UTC hours; CHPC backlog O8, from 2026-12-09). Four jobs write to this directory; each product below carries its own schedule and freshness is judged product by product. This entry is the fallback for a product that states none.",
+        "timezone": "UTC",
         "seasonal": true,
         "automation": "automatic",
         "gefsRuns": "00Z, 06Z, 12Z, 18Z",
@@ -343,9 +343,9 @@
             "Read by GET /api/clyfar-forecast and /api/clyfar-forecast/members (server/clyfarForecast.js), which fold a run's files into two answers for /forecast_air_quality."
           ],
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -449,9 +449,9 @@
         "exceedance_probabilities": {
           "description": "Ensemble consensus for threshold exceedance (1 file)",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -522,9 +522,9 @@
         "percentile_scenarios": {
           "description": "Per-member defuzzified ozone values in ppb (31 files)",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -1118,9 +1118,9 @@
         "clustering_summary": {
           "description": "Clyfar's scenario clusters for one run: the 31 members grouped by their ozone outlook, each cluster with a representative member. Read by public/js/forecast_air_quality.js (the scenario buttons on /forecast_air_quality, which list it through /api/filelist/forecasts?prefix=forecast_clustering_summary_). Built by Clyfar's utils/scenario_clustering.build_clustering_summary. Arrived from 2026-02 with no entry here until 2.5.0 (P28).",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -1167,9 +1167,9 @@
         "gefs_weather_percentiles": {
           "description": "The 10th, 50th and 90th percentiles across Clyfar's 31 members of its Basin-representative GEFS weather (snow depth, sea-level pressure, wind speed, solar radiation, temperature), one file per run. Read by /forecast_weather since website 2.1.0 (public/js/gefsCharts.js, through GET /api/weather-forecast/gefs): drawn as a band from p10 to p90 with p50 as a line, in place of the meteogram PNGs. A run older than 30 hours is not shown. No entry here until 2.5.0 (P28).",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -1216,9 +1216,9 @@
           "description": "The same GEFS weather series for each of Clyfar's 31 members, one file each (about 10 KB). Read by /forecast_weather since website 2.1.0: the Forecasters view draws each member as a line behind the percentile band (GET /api/weather-forecast/gefs/members folds the 31 files into one answer). A member whose file is missing, or is from another run than the percentiles, is left out. Declared in 2.5.0 (P28).",
           "fieldsRead": ["metadata.init_datetime", "metadata.member", "metadata.variables", "forecast_times", "weather"],
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
