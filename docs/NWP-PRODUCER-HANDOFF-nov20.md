@@ -18,7 +18,7 @@ the send to both hosts are still to come.
 
 ---
 
-## 0. Every ask, as of 1 Dec 2026 (P30 to P32 added 4 Dec; P11 to P13 and P30 to P32 restated 5 Dec; P13, P20, P31 and P32 again at 19:00Z that day, P13 at 20:15Z; P3 and P6 on 8 Dec; P33 to P38 added 8 Dec)
+## 0. Every ask, as of 1 Dec 2026 (P30 to P32 added 4 Dec; P11 to P13 and P30 to P32 restated 5 Dec; P13, P20, P31 and P32 again at 19:00Z that day, P13 at 20:15Z; P3 and P6 on 8 Dec; P33 to P38 added 8 Dec; P3's cadence on 9 Dec)
 
 "Checked" says how the state is known: **5 Dec** = read that day from the files on `.dev`, or
 from CHPC's note of that day (brc-tools `19d5c72`, brc-data-ops `ab05925`); **today** = read on 1 Dec from the files on `.dev`,
@@ -33,7 +33,7 @@ of that hour and from the files on both boxes.
 | Ask | What | State | Checked | Tracked in |
 |---|---|---|---|---|
 | **P2** | **Ffion tabs run**: one `llm_forecast/1` file per run, 4×/day (§3) | **The gate for v2.0.0.** `brc-ffion` exists on GitHub (private). Its PR #1 adds `python -m ffion tabs`, which reads the files the website serves and writes `home.summary` and `weather.discussion` at three levels; a file made on the dev box passed the website's validator. **First run done, 1 Dec:** `llm_forecast_ffion_20261201_0247Z.json` came from notchpeak1 to `.dev` only at 02:49Z, was accepted first time, and shows in both placements at all three levels. Do not repeat it as a rehearsal. **Still open:** John's word that the hold is lifted; then unpin so the file goes to both hosts (§1); then the 4×/day schedule. `.com` has never had an `llm_forecasts` file | today | brc-ffion #1; O10; website #406, #408 |
-| **P3** | **Rhiannon run**, expert tiers only | No repo and no spec. It will run on the ADS-B Linode (`brc-linode-dev`), because aircraft data never reaches CHPC. That Linode uploads to `.dev` since 8 Dec (P6) | 8 Dec | O11; website #410, #411 |
+| **P3** | **Rhiannon run**, expert tiers only | No repo and no spec. It will run on the ADS-B Linode (`brc-linode-dev`), because aircraft data never reaches CHPC. That Linode uploads to `.dev` since 8 Dec (P6). **Every 3 h** (John, 9 Dec 2026): the page shows `aviation.summary` only beside the KVEL HRRR run its `describes.hrrr` names, so the text shows about one hour in three, and that is accepted | 9 Dec | O11; website #410, #411, #551 |
 | **P6** | The hub pushes aircraft products to `aircraft` (§6) | **The first product flows to both boxes:** `tropopause_kvel`, first file to `.dev` at 05:00Z on 8 Dec (the 00Z analysis, by hand), then four a day by the hub's cron after each `upper.sh` (`brc-adsb-buffer` #2). John's decision of 8 Dec sends it to basinwx.com too: the hub posts to `.dev`, then `.com` (`brc-adsb-buffer` #3), as `x-client-hostname: brc-adsb-hub`, which both boxes' `.env` allow. A further product is declared in the manifest first, starts on `.dev` alone, and reaches `.com` on John's decision | 8 Dec | website #412 |
 | **P7** | Fused inversion product (HRRR + aircraft + pseudo-profile) | Not started; after 2.0.0 | carried | website #413 |
 | **P4** (year-round) | GEFS percentiles **and member files** outside the ozone season | Open. Flows now with the Clyfar job; stops in spring. Needed before about March. **Since website 2.1.0 the weather page draws both** (the band from the percentiles, the 31 lines from the members: §11), so when they stop the GEFS charts on `/forecast_weather` say "unavailable" and draw nothing | 4 Dec | O12; website #409 |
