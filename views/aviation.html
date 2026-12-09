@@ -104,8 +104,9 @@
             </div>
 
             <!-- Industry: the chance of a low ceiling and of low visibility, hour by hour, over the
-                 wind, with one pointer (flightRisk.js). The section says so when this box has no
-                 forecast for the airport. -->
+                 wind, with one pointer (flightRisk.js). Each key and note is shown only for what
+                 the chart draws; with nothing for the airport the section is its heading and one
+                 line (John, 9 Dec 2026). -->
             <div class="aviation-view" data-views="industry" hidden>
                 <section class="aviation-panel pane" id="flight-risk" aria-labelledby="risk-heading" hidden>
                     <h2 id="risk-heading"><i class="fas fa-cloud" aria-hidden="true"></i> Low cloud and poor visibility, hour by hour</h2>
@@ -115,14 +116,14 @@
                         <button type="button" class="strip-chip" data-span="days" aria-pressed="false">Next 3 days (IFR)</button>
                     </div>
                     <ul class="chart-legend" id="risk-legend" hidden>
-                        <li><span class="risk-key-scale" aria-hidden="true"><span data-category="MVFR"></span><span data-category="IFR"></span><span data-category="LIFR"></span></span>Where MVFR, IFR and LIFR begin: the darker, the likelier</li>
-                        <li><span class="chart-key risk-key-unknown" aria-hidden="true"></span>Not given</li>
-                        <li><span class="chart-key risk-key-night" aria-hidden="true"></span>Night (civil twilight)</li>
-                        <li><span class="chart-key risk-key-vfr" aria-hidden="true"></span>Reported VFR</li>
+                        <li data-key="scale" hidden><span class="risk-key-scale" aria-hidden="true"><span data-category="MVFR"></span><span data-category="IFR"></span><span data-category="LIFR"></span></span>Where MVFR, IFR and LIFR begin: the darker, the likelier</li>
+                        <li data-key="unknown" hidden><span class="chart-key risk-key-unknown" aria-hidden="true"></span><span data-key-text>Not given</span></li>
+                        <li data-key="night" hidden><span class="chart-key risk-key-night" aria-hidden="true"></span>Night (civil twilight)</li>
+                        <li data-key="vfr" hidden><span class="chart-key risk-key-vfr" aria-hidden="true"></span>Reported VFR</li>
                     </ul>
                     <div id="risk-chart" class="aviation-chart risk-chart"></div>
                     <p class="chart-readout" id="risk-readout"></p>
-                    <p class="aviation-caveat"><span id="risk-caveat-nbm" hidden>Experimental on this site. The chances are the National Blend of Models' (NOAA), calibrated against what airports report, for a ceiling and for the visibility apart: the chance of either is not their sum. Past 25 hours the Blend gives only the IFR thresholds. </span>The wind is the HRRR model's.</p>
+                    <p class="aviation-caveat" id="risk-caveat" hidden><span id="risk-caveat-nbm" hidden>Experimental on this site. The chances are the National Blend of Models' (NOAA), calibrated against what airports report, for a ceiling and for the visibility apart: the chance of either is not their sum. Past 25 hours the Blend gives only the IFR thresholds. </span><span id="risk-caveat-wind" hidden>The wind is the HRRR model's.</span></p>
                 </section>
             </div>
 
@@ -133,11 +134,13 @@
                     <h2 id="sources-heading"><i class="fas fa-layer-group" aria-hidden="true"></i> Three forecasts, one threshold</h2>
                     <p class="aviation-stamp" id="sources-stamp"></p>
                     <div class="risk-span" id="sources-threshold" role="group" aria-label="Threshold"></div>
-                    <ul class="chart-legend">
-                        <li><span class="chart-key risk-key-met" aria-hidden="true"></span>Reported or HRRR: met</li>
-                        <li><span class="chart-key risk-key-not" aria-hidden="true"></span>Not met</li>
-                        <li><span class="risk-key-scale" aria-hidden="true"><span data-category="MVFR"></span></span>NBM's chance, or REFS's share of members: the darker, the more</li>
-                        <li><span class="chart-key risk-key-unknown" aria-hidden="true"></span>Not known</li>
+                    <!-- Each key names only the sources the chart draws (flightSources.js). -->
+                    <ul class="chart-legend" id="sources-legend" hidden>
+                        <li data-key="met" hidden><span class="chart-key risk-key-met" aria-hidden="true"></span><span data-key-text>Reported or HRRR: met</span></li>
+                        <li data-key="not" hidden><span class="chart-key risk-key-not" aria-hidden="true"></span><span data-key-text>Not met</span></li>
+                        <li data-key="shade" hidden><span class="risk-key-scale" aria-hidden="true"><span data-category="MVFR"></span></span><span data-key-text>NBM's chance, or REFS's share of members: the darker, the more</span></li>
+                        <li data-key="unknown" hidden><span class="chart-key risk-key-unknown" aria-hidden="true"></span>Not known</li>
+                        <li data-key="night" hidden><span class="chart-key risk-key-night" aria-hidden="true"></span>Night (civil twilight)</li>
                     </ul>
                     <div id="sources-chart" class="aviation-chart sources-chart"></div>
                     <p class="chart-readout" id="sources-readout"></p>
@@ -147,7 +150,7 @@
                 <section class="aviation-panel pane" id="airport-reports" aria-labelledby="reports-heading" hidden>
                     <h2 id="reports-heading"><i class="fas fa-file-lines" aria-hidden="true"></i> As reported</h2>
                     <p class="aviation-stamp" id="metar-stamp"></p>
-                    <pre class="aviation-raw" id="metar-text"></pre>
+                    <pre class="aviation-raw" id="metar-text" hidden></pre>
                     <p class="aviation-stamp" id="taf-stamp"></p>
                     <pre class="aviation-raw" id="taf-text" hidden></pre>
                     <p class="aviation-caveat">From the Aviation Weather Center, as written. Not a briefing.</p>

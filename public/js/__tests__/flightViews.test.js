@@ -3,11 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { airportById } from '../airports.js';
-import { endName, favouredEnd, runwayPairs, stepSentence } from '../aviation.js';
+import { endName, favouredEnd, runwayFigures, runwayPairs, stepSentence } from '../aviation.js';
 import { thresholdById } from '../flightCategory.js';
 import { nbmAt, refsAt } from '../flightGuidance.js';
-import { chartSpan, columnSentence, riskColumns } from '../flightRisk.js';
-import { sourceRows, sourcesSentence, sourceTimes } from '../flightSources.js';
+import { chartSpan, columnSentence, riskColumns, riskKeys } from '../flightRisk.js';
+import { sourceKeys, sourceRows, sourcesSentence, sourceTimes, tafLine } from '../flightSources.js';
 
 // The Industry view (one source, every threshold) and the Forecasters view (one threshold,
 // every source), and the runway names they use.
@@ -153,5 +153,53 @@ describe('the Forecasters view: one threshold, every source', () => {
         expect(Math.max(...sourceTimes(rows))).toBe(at('2026-12-09T19:00:00Z'));
         const ifr = sourceRows({ threshold: thresholdById('cig_ifr'), nbm, nowMs: now });
         expect(Math.max(...sourceTimes(ifr))).toBe(at('2026-12-11T18:00:00Z'));
+    });
+
+    // A key names only the sources drawn (John, 9 Dec 2026).
+    it('names in its key only the sources it draws', () => {
+        expect(sourceKeys(sourceRows({ threshold, hrrr, nowMs: now })))
+            .toMatchObject({ met: true, metText: 'HRRR: met', not: false, shade: false, unknown: false, night: false });
+        const all = sourceKeys(sourceRows({ threshold, nbm, refs, hrrr, nowMs: now }), { night: true });
+        expect(all).toMatchObject({ met: true, shade: true, night: true });
+        expect(all.shadeText).toBe("NBM's chance, or REFS's share of members: the darker, the more");
+        expect(sourceKeys(sourceRows({ threshold, nbm, nowMs: now })).shadeText).toBe("NBM's chance: the darker, the likelier");
+        expect(sourceKeys(sourceRows({ threshold, refs, nowMs: now })).shadeText).toBe("REFS's share of members: the darker, the more");
+        // A delayed source draws a grey row and nothing shaded.
+        expect(sourceKeys(sourceRows({ threshold, nbm, nowMs: now, delays: { nbm: true } }))).toMatchObject({ shade: false, unknown: true });
+        expect(sourceKeys([])).toMatchObject({ met: false, not: false, shade: false, unknown: false, night: false });
+        // HRRR with no hour that meets the threshold: "Not met" alone says whose it is.
+        const never = { init: hrrr.init, steps: [{ t: at('2026-12-08T20:00:00Z'), span: 1, ceiling: 'none', visibility: 10, meets: { cig_mvfr: false } }] };
+        expect(sourceKeys(sourceRows({ threshold, hrrr: never, nowMs: now }))).toMatchObject({ met: false, not: true, notText: 'HRRR: not met' });
+        expect(sourceKeys(sourceRows({ threshold, hrrr, nowMs: now })).notText).toBe('Not met');
+    });
+
+    it('gives no TAF line for an airport that is issued none, and says when Vernal\'s is missing', () => {
+        expect(tafLine(airportById('K74V'), null, now)).toBeNull();
+        expect(tafLine(airportById('KU69'), undefined, now)).toBeNull();
+        expect(tafLine(airportById('KVEL'), null, now)).toBe('No current TAF for Vernal Regional on this site.');
+        expect(tafLine(airportById('KVEL'), { raw: 'TAF KVEL 081721Z 0818/0918 VRB03KT P6SM SKC', issued: '2026-12-08T17:21:00Z' }, now))
+            .toMatch(/^The TAF issued 1721Z \(/);
+    });
+});
+
+describe('nothing empty takes room (John, 9 Dec 2026)', () => {
+    it('gives a runway\'s headwind only when there is one', () => {
+        const kvel = airportById('KVEL');
+        expect(runwayFigures(kvel, { dirDeg: 0, speedKt: 0 }).map((one) => one.label)).toEqual(['Crosswind, Rwy 17/35']);
+        // Straight across a runway that lies north and south: no end is favoured.
+        expect(runwayFigures(kvel, { dirDeg: 270, speedKt: 10 }).map((one) => one.label)).toEqual(['Crosswind, Rwy 17/35']);
+        const down = runwayFigures(kvel, { dirDeg: 350, speedKt: 12 });
+        expect(down.map((one) => one.label)).toEqual(['Crosswind, Rwy 17/35', 'Headwind, Rwy 17/35']);
+        expect(down[1]).toMatchObject({ value: '12 kt (6 m/s)', detail: 'on Rwy 35' });
+    });
+
+    it('shows a key or a note in the Industry part only for what its chart draws', () => {
+        expect(riskKeys()).toMatchObject({ scale: false, unknown: false, night: false, vfr: false, nbmNote: false, windNote: false });
+        const reported = [{ t: 0, category: 'VFR' }, { t: 1, category: null }];
+        expect(riskKeys({ reported, wind: true, night: true }))
+            .toMatchObject({ scale: false, unknown: true, unknownText: 'Not known', night: true, vfr: true, nbmNote: false, windNote: true });
+        // The wind alone has no rows, and night is shaded only behind rows.
+        expect(riskKeys({ wind: true, night: true })).toMatchObject({ night: false, vfr: false, unknown: false, windNote: true });
+        expect(riskKeys({ chances: true })).toMatchObject({ scale: true, unknown: true, unknownText: 'Not given', nbmNote: true, windNote: false });
     });
 });
