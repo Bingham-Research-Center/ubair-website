@@ -53,6 +53,27 @@ export function riskColumns({ reported = [], nbm = null, span = 'day', nowMs }) 
     return [...past, ...ahead.map((step) => ({ ...step, kind: 'forecast' }))];
 }
 
+/**
+ * The times the pointer reads and the axis's two ends: `{ times, xDomain }`. Each column leaves
+ * half of itself at either end. The wind widens the axis wherever it runs past the columns, as
+ * it does after "now" when there are no chances to draw (no NBM file, or a run too old to show):
+ * its whole hours join the columns' times, so the pointer still reads one hour. With no
+ * columns, the wind alone: every step, from the first to the last.
+ */
+export function chartSpan(columns, windSteps = []) {
+    if (columns.length === 0) {
+        const times = windSteps.map((step) => step.t);
+        return { times, xDomain: [times[0], times.at(-1)] };
+    }
+    const start = columns[0].t - (columns[0].span * HOUR) / 2;
+    const end = columns.at(-1).t + (columns.at(-1).span * HOUR) / 2;
+    const hours = (keep) => windSteps.filter((step) => step.t % HOUR === 0 && keep(step.t)).map((step) => step.t);
+    return {
+        times: [...hours((t) => t < start), ...columns.map((column) => column.t), ...hours((t) => t > end)],
+        xDomain: [Math.min(start, windSteps[0]?.t ?? start), Math.max(end, windSteps.at(-1)?.t ?? end)],
+    };
+}
+
 /** One column in words, for the line under the chart (one amount each, in the chosen units). */
 export function columnSentence(column, { span = 'day', units = 'us' } = {}) {
     const iso = new Date(column.t).toISOString();
@@ -131,7 +152,7 @@ function draw(width) {
     const pair = payload ? runwayPairs(payload.runway_headings_deg, airport).find((one) => one.label !== null) : null;
     const windSteps = SPANS[span].wind && pair ? crosswindSteps(payload, pair.ends, nowMs) : [];
 
-    const times = columns.length >= 2 ? columns.map((column) => column.t) : windSteps.map((step) => step.t);
+    const { times, xDomain } = chartSpan(columns, windSteps);
     if (times.length < 2) {
         box.replaceChildren();
         if (readout) readout.textContent = '';
@@ -165,11 +186,6 @@ function draw(width) {
         panels.push(windPanel({ steps: windSteps, height: narrow ? 96 : 108, arrowTimes: arrows }));
     }
 
-    const firstSpan = columns[0]?.span ?? 0.25;
-    const lastSpan = columns.at(-1)?.span ?? 0.25;
-    const xDomain = columns.length >= 2
-        ? [times[0] - (firstSpan * HOUR) / 2, times.at(-1) + (lastSpan * HOUR) / 2]
-        : [times[0], times.at(-1)];
     const margins = { left: narrow ? 66 : 78 };
     drawStack({
         box, width, times, panels, margins, xDomain, nowMs,
