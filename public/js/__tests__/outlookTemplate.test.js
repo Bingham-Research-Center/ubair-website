@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import {
     DAY_BLOCKS,
     MAX_OUTLOOK_BYTES,
+    OUTLOOK_KINDS,
     VALID_CONFIDENCE,
     VALID_RISK,
     buildOutlookDraft,
@@ -13,6 +14,7 @@ import {
     issuedLine,
     mountainNowParts,
     outlookFilename,
+    outlookKind,
     outlookRisk,
     validateOutlook,
 } from '../outlookTemplate.js';
@@ -30,10 +32,10 @@ const FILE = 'outlook_20260306_1300.md';
 const NOW = Date.parse('2026-03-06T20:05:00Z'); // 1.05pm Mountain time that day
 
 /** The draft with every placeholder filled in, as a forecaster would leave it. */
-function filled({ risks = ['NO', 'LOW', 'SOME'], confidences = ['HIGH', 'MEDIUM', 'LOW'], parts = PARTS } = {}) {
+function filled({ risks = ['NO', 'LOW', 'SOME'], confidences = ['HIGH', 'MEDIUM', 'LOW'], parts = PARTS, kind } = {}) {
     let riskIndex = 0;
     let confidenceIndex = 0;
-    return buildOutlookDraft(parts)
+    return buildOutlookDraft(parts, kind ? { kind } : undefined)
         .replace('[SUMMARY]', 'quiet for now')
         .replace(/\[NO\/LOW\/SOME\/MODERATE\/HIGH\]/g, () => risks[riskIndex++])
         .replace(/\[LOW\/MEDIUM\/HIGH\]/g, () => confidences[confidenceIndex++])
@@ -330,6 +332,34 @@ describe('validateOutlook', () => {
     });
 });
 
+describe('the two kinds: Official Outlook and Interim Update', () => {
+    test('a draft is an Official Outlook unless asked for an Interim Update', () => {
+        expect(buildOutlookDraft(PARTS).split('\n')[0]).toBe(`## Uintah Basin Winter Ozone: **${OUTLOOK_KINDS.official}**`);
+        expect(buildOutlookDraft(PARTS, { kind: 'interim' }).split('\n')[0]).toBe('## Uintah Basin Winter Ozone: **Interim Update**');
+        expect(() => buildOutlookDraft(PARTS, { kind: 'special' })).toThrow();
+    });
+
+    test('an Interim Update meets the same template, and passes the same check', () => {
+        expect(validateOutlook(filled({ kind: 'interim' }), { filename: FILE, now: NOW })).toEqual({ ok: true, errors: [], warnings: [] });
+    });
+
+    test('outlookKind reads the title only, in any case', () => {
+        expect(outlookKind(filled())).toBe('official');
+        expect(outlookKind(filled({ kind: 'interim' }))).toBe('interim');
+        expect(outlookKind(filled().replace('**Official Outlook**', '**interim update**'))).toBe('interim');
+        // A discussion that mentions one is not one.
+        expect(outlookKind(filled().replace('Nothing more to add.', 'An Interim Update may follow on Friday.'))).toBe('official');
+        expect(outlookKind('')).toBe('official');
+        expect(outlookKind(undefined)).toBe('official');
+    });
+
+    test('outlooks written before the two kinds existed read as official', () => {
+        for (const name of ['outlook_20240205_1115.md', 'outlook_20240315_0930.md', 'outlook_20241230_1430.md']) {
+            expect(outlookKind(sample(name))).toBe('official');
+        }
+    });
+});
+
 describe('scripts/new-outlook.cjs', () => {
     const script = path.join(repoRoot, 'scripts', 'new-outlook.cjs');
     // A UTC machine, as both boxes are: the draft must still be stamped in Mountain time.
@@ -369,7 +399,21 @@ describe('scripts/new-outlook.cjs', () => {
         expect(ready.stdout).toContain(`python -m brc_tools.download.push_outlook ${path.join(dir, outlookFilename(parts))}`);
     });
 
-    test('a path with a space or a quote is printed so that a shell reads it as one file', () => {
+    test('--interim drafts an Interim Update, and --validate names the kind', () => {
+        const made = run('20260306', '1300', '--out', dir, '--interim');
+        expect(made.status).toBe(0);
+        expect(made.stdout).toContain('(Interim Update)');
+        const draftPath = path.join(dir, 'draft_20260306_1300.md');
+        expect(outlookKind(fs.readFileSync(draftPath, 'utf8'))).toBe('interim');
+        fs.writeFileSync(draftPath, filled({ kind: 'interim' }));
+        const checked = run('--validate', draftPath);
+        expect(checked.status).toBe(0);
+        expect(checked.stdout).toContain('Interim Update: website only, never emailed');
+        fs.writeFileSync(draftPath, filled());
+        expect(run('--validate', draftPath).stdout).toContain('Official Outlook: emailed when the outlook mailer is on');
+    });
+
+        test('a path with a space or a quote is printed so that a shell reads it as one file', () => {
         const spaced = path.join(dir, "John's outlooks");
         const made = run('20260306', '1300', '--out', spaced);
         expect(made.status).toBe(0);

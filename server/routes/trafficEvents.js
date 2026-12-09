@@ -171,7 +171,8 @@ router.get('/traffic-events/map', async (req, res) => {
             plannedEndDate: event.plannedEndDate,
             roadwayName: event.roadwayName,
             severity: event.severity,
-            shortDescription: event.description.substring(0, 100) + (event.description.length > 100 ? '...' : '')
+            // Whole. Cut at 100 characters, a closure's popup lost which direction was still open.
+            description: event.description
         }));
 
         res.json({

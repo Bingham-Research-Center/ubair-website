@@ -2,7 +2,9 @@
 /**
  * Outlook authoring helper: draft, check, and name an ozone outlook ready to send.
  *
- *   node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR]   Write a draft (now, by default)
+ *   node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR] [--interim]
+ *                                                                Write a draft (now, by default);
+ *                                                                --interim titles it an Interim Update
  *   node scripts/new-outlook.cjs --validate <file>               Check a draft_… or outlook_YYYYMMDD_HHMM.md file
  *   node scripts/new-outlook.cjs --publish  <draft>              Check it, name it, print the push command
  *
@@ -22,7 +24,9 @@ const LIVE_OUTLOOKS_DIR = path.join(__dirname, '..', 'public', 'api', 'static', 
 
 const USAGE = `Outlook helper: draft, check, and name an ozone outlook ready to send.
 
-  node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR]   Write a draft (now, Mountain time, by default)
+  node scripts/new-outlook.cjs [YYYYMMDD] [HHMM] [--out DIR] [--interim]
+                                                               Write a draft (now, Mountain time, by default).
+                                                               --interim: an Interim Update, website only, never emailed
   node scripts/new-outlook.cjs --validate <file>               Check a draft_… or outlook_YYYYMMDD_HHMM.md file
   node scripts/new-outlook.cjs --publish  <draft>              Check it, name it, print the push command
 `;
@@ -51,12 +55,15 @@ function sameDirectory(a, b) {
 // ── draft ────────────────────────────────────────────────────────────
 
 async function draft(args) {
-    const { buildOutlookDraft, draftFilename, mountainNowParts } = await loadTemplate();
+    const { OUTLOOK_KINDS, buildOutlookDraft, draftFilename, mountainNowParts } = await loadTemplate();
 
     let outDir = process.cwd();
+    let kind = 'official';
     const positional = [];
     for (let i = 0; i < args.length; i += 1) {
-        if (args[i] === '--out') {
+        if (args[i] === '--interim') {
+            kind = 'interim';
+        } else if (args[i] === '--out') {
             outDir = args[i + 1];
             i += 1;
         } else {
@@ -82,7 +89,7 @@ async function draft(args) {
 
     let body;
     try {
-        body = buildOutlookDraft(parts);
+        body = buildOutlookDraft(parts, { kind });
     } catch {
         return fail(`${[dateStamp, timeStamp].filter(Boolean).join(' ')} is not a real date and time`);
     }
@@ -94,7 +101,7 @@ async function draft(args) {
     const outFile = path.join(outDir, draftFilename(parts));
     if (fs.existsSync(outFile)) return fail(`${outFile} already exists`);
     fs.writeFileSync(outFile, body);
-    console.log(`✓ Created ${outFile}`);
+    console.log(`✓ Created ${outFile} (${OUTLOOK_KINDS[kind]})`);
     console.log(`  Fill in every [PLACEHOLDER], then: node scripts/new-outlook.cjs --publish ${shellQuote(outFile)}`);
     return 0;
 }
@@ -114,8 +121,11 @@ async function check(file) {
         console.error(`✗ File not found: ${file}`);
         return false;
     }
-    const { validateOutlook } = await loadTemplate();
-    const result = validateOutlook(fs.readFileSync(file, 'utf8'), { filename: issuedName(file), now: Date.now() });
+    const { OUTLOOK_KINDS, outlookKind, validateOutlook } = await loadTemplate();
+    const markdown = fs.readFileSync(file, 'utf8');
+    const result = validateOutlook(markdown, { filename: issuedName(file), now: Date.now() });
+    const kind = outlookKind(markdown);
+    console.log(`  ${OUTLOOK_KINDS[kind]}: ${kind === 'interim' ? 'website only, never emailed' : 'emailed when the outlook mailer is on'}`);
     for (const warning of result.warnings) console.log(`  ⚠ ${warning}`);
     for (const error of result.errors) console.log(`  ✗ ${error}`);
     console.log(result.ok

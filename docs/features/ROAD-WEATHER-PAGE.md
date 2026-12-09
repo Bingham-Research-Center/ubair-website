@@ -116,6 +116,34 @@ Center (UGRC, CC BY 4.0, credited on the map).
   the stretches from basinwx.dev, and prints each one with the reason for any it skips.
   `roadLines.test.js` holds the file to the 4 Dec 2026 stretches.
 
+## The map on the HRRR forecast
+
+"HRRR forecast" takes the road report's lines off the map and draws the forecast for the hour
+chosen: a dot at each point in the forecast file, and US-40 as a dashed line in the forecast's
+colours.
+
+- **The line is US-40's own.** The stretches UDOT reports on US-40 are put end to end as the
+  map draws them (the surveyed centreline, above). Each forecast point is put where the road
+  passes nearest to it, and the road between two neighbouring points takes the worse of the
+  two. No two points are joined by a straight line: on the evening of 7 Dec 2026 such lines
+  were 337 km long, 308 km of it more than 300 m from any road on the map.
+- **The join begins with the stretch nearest the forecast's points.** The road report files
+  I-80 either side of Silver Creek Junction under US-40 as well (`extractRouteNumber` reads
+  "US 40" in UDOT's names for them), and a line begun there runs along I-80 and never reaches
+  the Basin.
+- **Only US-40 is drawn as a line** (`FORECAST_CORRIDOR_ROADS` in `HRRRForecastModel.js`). The
+  file's "us191" group is Vernal, Maeser, Ouray and a point named Indian Canyon Summit. Ouray
+  is 24.9 km from any road UDOT reports on and the last is 18.9 km from US-191, so joined in
+  the file's order they drew a line no road follows. They are dots now, as the "Local Basin
+  Roads" points always were.
+- **The road before the first point and after the last has no forecast** and is not drawn:
+  US-40 is coloured from Daniels Summit to the Colorado line. A point need not sit on the road:
+  Strawberry is 4.5 km from it, and Dinosaur 5.1 km past the end of UDOT's line.
+- **Until the road report has arrived the points stand alone.** The line is drawn when the
+  map's own lines are.
+- **What it costs:** nothing is fetched for it. The line is made in the browser from the
+  stretches already on the page.
+
 ## What the Basin summary speaks for
 
 The four cards above the map (road surface, visibility, precipitation, wind) summarise the
@@ -369,6 +397,7 @@ the same files, each needs `dev` merged into it first.
 | The page | `views/roads.html`, `public/js/roads/` (the map is `RoadWeatherMap.js`) |
 | The page's five-minute timers (see "When the map redraws") | `everyWhileVisible` in `utils.js`; the map's `startAutoRefresh`, `refreshLayers` and `holdForPopup` in `RoadWeatherMap.js`; tests `roadWeatherMap.refresh.test.js`, `roadsPageTimers.test.js` |
 | How a stretch is drawn, and its box | `renderRoadSegment`, `selectRoad` and `roadBoxContent` in `RoadWeatherMap.js`; the look in `public/css/roads-map.css`; tests `roadLineLook.test.js` |
+| The forecast on the map | `forecastAlongRoad` and `joinRoadLines` in `HRRRForecastModel.js`; `renderForecastMapLayer` in `HRRRRoadForecast.js`; tests `hrrrRoadForecastModel.test.js`, `roadsForecastReturn.test.js` |
 | How confidence levels work | `docs/HOW_IT_WORKS.md`, `docs/CONFIDENCE_TAXONOMY.md` |
 | Every fallback path and why it stays or went | `docs/ROADS-FALLBACK-AUDIT-sep29.md` |
 | Tests | `server/__tests__/roadWeatherFallback.test.js`, `roadMajorRoutes.test.js`, and `public/js/__tests__/road*.test.js` |
