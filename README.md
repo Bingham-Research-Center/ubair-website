@@ -133,7 +133,7 @@ measurements and the steps: [DEPLOYMENT §12](docs/DEPLOYMENT.md).
 - Dr. John R. Lawson (lead)
 - Michael Davies (undergraduate RA)
 - Derek Meanea (UX/UI, video)
-- Quinten Baldwin, Braxton Wilcken-Pond (sports & viz contributors)
+- Quinten Baldwin (sports & viz); Braxton Wilcken-Pond started the sports page (April 2026)
 - Luke Neilson (high-school RA, onboarding)
 - Elspeth Montague (former high-school RA)
 
