@@ -1,5 +1,41 @@
 # Data Manifest Change Log
 
+## Version 2.12.1 (2026-12-09)
+
+### Type: Patch - the aviation files and GEFS precipitation have their schedules
+
+**Summary:** CHPC's lines for the six aviation families are installed (producer asks P33 to
+P37; CHPC backlog O22 to O27) and every one goes to both boxes since O27 went live at 14:41Z
+on 9 Dec 2026. The GEFS precipitation job has run on its line since 6 Dec (P32). This is
+P38: each product's `frequency` changes from `ad-hoc` to CHPC's installed line, in UTC, so
+the freshness check judges it instead of reporting it `unscheduled`.
+
+### Changes Made
+
+| Product | `frequency` (UTC) | CHPC's line (Mountain) |
+|---|---|---|
+| `observations.products.airport_wx` | `*/10 * * * *` | `*/10 * * * *` |
+| `forecasts.products.hrrr_k74v_crosswind`, `hrrr_k4v0_crosswind`, `hrrr_ku69_crosswind` | `55 * * * *` | `55 * * * *`, the KVEL job: one fetch, KVEL sent first |
+| `forecasts.products.nbm_airports` | `25 * * * *` | `25 * * * *` |
+| `forecasts.products.refs_airports` | `10 4,10,16,22 * * *` | `10 3,4,9,10,15,16,21,22 * * *`; the wrapper submits only at 04, 10, 16 and 22 UTC, so MST and MDT alike |
+| `forecasts.products.gefs_precip` | `5 1,7,13,19 * * *` | `5 0,6,12,18 * * *` under MST (CHPC moves it an hour with the clocks, backlog O5) |
+
+Each gains `"timezone": "UTC"` where it had none, and a description of where its line comes
+from. The three crosswind files went to basinwx.dev only from 06:05Z by a separate job at
+`5 * * * *`; that job and its line are gone since O27.
+
+### Why PATCH
+
+No field or file changes. An older site reads the products as before.
+
+### For the producers
+
+- A product reads `stale` after two intervals: 20 minutes for `airport_wx` (a failed or empty
+  answer from the Aviation Weather Center sends nothing), 2 hours for the hourly files, 12
+  hours for REFS and GEFS precipitation.
+- The tests that pinned these products as `ad-hoc` or `unscheduled`
+  (`server/__tests__/dataMonitorFreshness.test.js`) now expect each interval.
+
 ## Version 2.12.0 (2026-12-08)
 
 ### Type: Minor - four airports, flight categories and three forecasts for /aviation
