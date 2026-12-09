@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 09
 
-Where things stood at 09:30Z on 9 Dec 2026, for John and for the next agent on either website
+Where things stood at 10:00Z on 9 Dec 2026, for John and for the next agent on either website
 box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
 with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec09.md`. CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0 instead. Check every line against `scripts/probe.py` and
@@ -8,10 +8,12 @@ with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec09.md`. CHPC sessions sta
 things stand, and the next `*-HANDOFF-*.md` replaces it (the v2.4.0 to v2.5.1 trains are in
 git history).
 
-**v2.5.1 is out, and `dev` is open at 2.5.2-dev.** basinwx.com has run v2.5.1 since 08:20Z on
-9 Dec, `main` mirrors it, and `.dev` runs the reopen. The open PRs and what each waits for are
-in §2. The new airport files reach `.dev` only. Now that prod runs v2.5.1, each may go to
-basinwx.com on John's call (§4).
+**v2.5.1 is out, and `dev` has moved on at 2.5.2-dev.** basinwx.com has run v2.5.1 since 08:20Z
+on 9 Dec, and `main` mirrors it. Six PRs merged into `dev` after it, on John's OK in the merge
+Q&A (§2): the aviation tidy, the U.S./Metric switch on `/forecast_weather`, the roads hour
+buttons and dead CSS, the `airport_wx` ignore line and a DEPLOYMENT note. `.dev` is deployed
+with them once this file's PR merges, on John's OK. The new airport files reach `.dev` only.
+Now that prod runs v2.5.1, each may go to basinwx.com on John's call (§4).
 
 ## 1. Where things stand
 
@@ -20,8 +22,8 @@ basinwx.com on John's call (§4).
 | `ops` | 2.5.1, tag `v2.5.1`, GitHub release (08:08Z) | `84f5f8f` (#579) |
 | www.basinwx.com | 2.5.1, manifest 2.12.0 (`probe.py`: `release matches newest tag v2.5.1`) | `84f5f8f`, started 08:20:39Z |
 | `main` | v2.5.1, the same tree as `ops` | `cc4871e` (#580) |
-| `dev` | 2.5.2-dev, manifest 2.12.0 | `8f982b9` (#581), plus this file's PR |
-| www.basinwx.dev | 2.5.2-dev, manifest 2.12.0 | `8f982b9`, started 08:30:00Z |
+| `dev` | 2.5.2-dev, manifest 2.12.0 | `a840729` (#575, 09:55Z), plus this file's PR |
+| www.basinwx.dev | 2.5.2-dev, manifest 2.12.0 | `8f982b9` since 08:30:00Z; deployed at this file's merge, on John's OK (`probe.py` says whether) |
 
 - **v2.5.1 carries #557, #564, #565 and #577:** road popups and closures, the road forecast
   along US-40, the Interim Update outlook kind, and the aviation Industry axis.
@@ -39,40 +41,56 @@ basinwx.com on John's call (§4).
   same reason.
 - **Tidied on John's word:** the merged worktrees and branches of #577, #578 and #581, and
   eight old local branches already in `dev`.
-- **The suite:** 2,077 tests in 132 suites, green on `dev` (dev box, `iconNames` with the
-  symlink). #583's branch has 2,081.
+- **The suite:** 2,115 tests in 134 suites, green on a trial merge of `dev` with the six PRs
+  below and this file's (dev box, `iconNames` with the symlink): the tree `dev` now has, plus
+  docs.
 - **Files on basinwx.com that the manifest does not list:** `probe.py www.basinwx.com` names
   `test_obs.json` (observations) and `clustering_summary.json` (forecasts). John's to keep or
   delete (prod only).
 
-## 2. Open pull requests
+## 2. Pull requests
+
+**Merged into `dev` on 9 Dec, after v2.5.1** (each on John's OK by number, in the merge Q&A,
+each with an audit comment):
+
+| PR | Who | What | Merge |
+|---|---|---|---|
+| #583 | Claude | `/aviation`: nothing empty takes room (headwind only when there is one, keys only for what is drawn, no TAF line where none is issued, no empty chart boxes) | `8c3f94d` |
+| #582 | the ops session | `.gitignore` for `airport_wx_*.json`. Prod has the same line in `.git/info/exclude` as a stopgap, to delete once this reaches `ops` | `6742871` |
+| #573 | Claude | Part of #489: dead roads popup and legend CSS gone; ratchet lowered | `bd78465` |
+| #574 | Claude | `DEPLOYMENT.md` §12 fix 3, #555 measured on `.dev` (the gzip call stays open, §3) | `5e4323b` |
+| #567 | Michael | `/roads`: the map's hour buttons are hours still ahead, the corridor table's four | `41c45a1` |
+| #575 | Claude | #552 part 2: the U.S./Metric switch on `/forecast_weather`, with the metric map bands as proposed (accepted by John) and its `CLAUDE.md` lines | `a840729` |
+
+They were checked as one trial merge first: `npm test` (2,115), then the changed pages over
+live `.dev` at 390 and 1366 px in U.S. and Metric (`/`, `/live_aq`, `/roads`,
+`/forecast_weather` in three views, `/aviation`). There was no failed request, console error
+or sideways scroll. On Metric, the only °F or mph left are in the LLM text, shown as written.
+
+**Open:**
 
 | PR | Who | What | State |
 |---|---|---|---|
-| #583 `fix/aviation-hide-empty` | Claude | `/aviation`: nothing empty takes room (headwind only when there is one, keys only for what is drawn, no TAF line where none is issued, no empty chart boxes) | Ready |
-| this file's | Claude | This handoff; `CLAUDE.md` and the README brought up to date and trimmed | Ready; merge last |
-| #582 `chore/gitignore-airport-wx` | the ops session | `.gitignore` for `airport_wx_*.json`. Prod has the same line in `.git/info/exclude` as a stopgap, to delete once this ships | Ready |
-| #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Ready, CI green; not yet reviewed from the dev box |
-| #567 `fix/roads-forecast-hours-ahead` | Michael | The map's forecast hours are hours still ahead, the corridor table's four | Ready (no longer a draft), CI green; not yet reviewed |
-| #573 `chore/roads-dead-popup-css` | Claude | Part of #489: dead popup and legend rules gone; ratchet lowered | Ready |
-| #574 `docs/deployment-held-road-numbers` | Claude | `DEPLOYMENT.md` §12 fix 3, #555 measured on `.dev` | Ready; John's gzip call (§3) |
-| #575 `feat/units-weather-page` | Claude | #552 part 2: the U.S./Metric switch on `/forecast_weather`, with its `CLAUDE.md` lines | Ready but for John's bands (§3) |
+| this file's | Claude | This handoff; `CLAUDE.md` and the README brought up to date and trimmed | Merge last, then the `.dev` deploy |
+| #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Waits: John asked why the site uses Open-Meteo at all (§3) |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
 | #401 `quinten-changes` | Quinten | His draft | Nothing left to land; tell Quinten before closing |
 
-`git merge-tree --write-tree` exits 0 for #583 against `dev` and against #573, #574 and #575.
-This file's PR leaves `CLAUDE.md`'s units lines to #575.
-
 ## 3. What needs John
 
-- **Merges, each by number** (the merge Q&A of 9 Dec).
-- **The metric map bands in #575** (its table), then its merge.
+- **Open-Meteo, and so #576:** John asked why the site uses it. It answers `/roads`'
+  camera and road clicks and the summary cards' fallback, through
+  `/api/road-weather/openmeteo/:lat/:lon`, and `/fire`'s fire-weather numbers at the Basin's
+  middle (`server/fireWeatherService.js`). It is free, keyless and non-commercial, under
+  10,000 calls a day. Keep it and bound it (#576), or replace the roads lookups with CHPC's
+  HRRR points.
 - **#574's call:** hold the gzipped bytes of `/api/road-weather` too? A held answer costs
   14.4 ms of CPU on `.dev`, about 12 of it JSON and gzip again per request. Holding the bytes
   would make it about 2.
-- **Which airport files go to basinwx.com, each on its own OK** (§4). Before #583 ships there,
-  a part with no file shows an empty box and notes that apply to nothing. Hidden, not broken.
-- **On prod, once #582 ships:** delete the `airport_wx` line from `.git/info/exclude`.
+- **Which airport files go to basinwx.com, each on its own OK** (§4). Until #583 reaches `ops`,
+  a part with no file there shows an empty box and notes that apply to nothing. Hidden, not
+  broken.
+- **On prod, once #582 reaches `ops`:** delete the `airport_wx` line from `.git/info/exclude`.
 - **#539 on a phone:** on either site, open `/roads`, press "HRRR forecast", go to another
   page, press back. The hour buttons should still work.
 - **Set aside, still John's:** #451 (is the email wanted this season, and whose SMTP server)
@@ -125,8 +143,10 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; the airports 
 
 ## 5. Next steps
 
-1. **The merges John OKs,** then a `.dev` deploy for them, on its own OK.
-2. **#575** once John sets the bands. Its `CLAUDE.md` lines ride with it.
+1. **The `.dev` deploy** after this file's PR (John's OK, 9 Dec), then the next release when
+   John wants one: the six PRs in §2 are its content so far.
+2. **#576,** once John decides on Open-Meteo (§3). Michael offered a small follow-up to #567:
+   drop the "+3h" from the roads caption and popup title.
 3. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
    and mph from the server (`server/statusLights.js`), so this is a design of its own. Road
    tiles take km/h on Metric.
