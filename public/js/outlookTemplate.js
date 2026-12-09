@@ -26,6 +26,15 @@ export const CONFIDENCE_WORDS = Object.freeze(['LOW', 'MEDIUM', 'MODERATE', 'HIG
 export const VALID_RISK = Object.freeze(RISK_WORDS.map((word) => `${word} ${RISK_PHRASE}`));
 export const VALID_CONFIDENCE = Object.freeze(CONFIDENCE_WORDS.map((word) => `${word} CONFIDENCE`));
 
+/**
+ * The two kinds of outlook, as the title line names them. An Official Outlook is the full
+ * issue, and is emailed when a box's outlook mailer is on. An Interim Update is the same
+ * template, issued between full outlooks for the website only: it replaces the current outlook
+ * on the pages and the homepage tile, and is never emailed. outlookKind() reads which one a
+ * file is.
+ */
+export const OUTLOOK_KINDS = Object.freeze({ official: 'Official Outlook', interim: 'Interim Update' });
+
 /** An outlook is a page of prose; anything near this size is not one. */
 export const MAX_OUTLOOK_BYTES = 500 * 1024;
 
@@ -75,8 +84,9 @@ export function issuedLine({ year, month, day, hour, minute }) {
  * and a [PLACEHOLDER] wherever the forecaster writes. validateOutlook refuses it until every
  * placeholder is gone.
  */
-export function buildOutlookDraft(parts) {
+export function buildOutlookDraft(parts, { kind = 'official' } = {}) {
     if (!isRealTime(parts)) throw new Error('buildOutlookDraft needs a real Mountain date and time');
+    if (!Object.hasOwn(OUTLOOK_KINDS, kind)) throw new Error(`Unknown outlook kind: ${kind}`);
     const { year, month, day } = parts;
     // Calendar arithmetic in UTC, so the machine's own time zone never moves a date.
     const dayLabel = (offset) => {
@@ -93,7 +103,7 @@ export function buildOutlookDraft(parts) {
 [DISCUSSION]
 `).join('');
 
-    return `## Uintah Basin Winter Ozone: **Official Outlook**
+    return `## Uintah Basin Winter Ozone: **${OUTLOOK_KINDS[kind]}**
 ### **Two-Week Overview**: [SUMMARY]
 Issued: ${issuedLine(parts)}
 ${sections}
@@ -116,6 +126,17 @@ ${sections}
 
 ![Bingham Research Center](/api/static/outlooks/UB_01_UStateLeft_Gray.png)
 `;
+}
+
+/**
+ * 'interim' when the outlook's title (its first heading) says "Interim Update", in any case;
+ * otherwise 'official'. Only the title is read, so a discussion that mentions an interim
+ * update changes nothing, and outlooks written before the two kinds existed are 'official'.
+ * The outlook mailer sends only an 'official' outlook.
+ */
+export function outlookKind(markdown) {
+    const title = String(markdown ?? '').split(/\r?\n/).find((line) => /^#{1,6}\s/.test(line)) ?? '';
+    return /\binterim\s+update\b/i.test(title) ? 'interim' : 'official';
 }
 
 /**
