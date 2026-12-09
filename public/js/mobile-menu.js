@@ -49,31 +49,35 @@ function initializeMobileMenu() {
 
     // Swipe gesture support - disabled on /roads page to avoid conflicts with map interaction
     if (!isRoadsPage) {
+        // Opening needs a deliberate swipe that starts at the left screen edge,
+        // so panning charts or tables never pulls the menu open.
+        const EDGE_ZONE_PX = 24;
+        const OPEN_DISTANCE_PX = 90;
+        const CLOSE_DISTANCE_PX = 50;
         let touchStartX = 0;
-        let touchEndX = 0;
+        let touchStartY = 0;
 
-        function handleSwipe() {
-            const swipeDistance = touchEndX - touchStartX;
+        function handleSwipe(dx, dy) {
             const isActive = sidebarContainer.classList.contains('active');
+            const mostlyHorizontal = Math.abs(dx) > Math.abs(dy) * 2;
+            if (!mostlyHorizontal) return;
 
-            // Swipe right to open (minimum 50px swipe)
-            if (swipeDistance > 50 && !isActive) {
+            if (!isActive && touchStartX <= EDGE_ZONE_PX && dx > OPEN_DISTANCE_PX) {
                 toggleMenu();
-            }
-            // Swipe left to close (minimum 50px swipe)
-            else if (swipeDistance < -50 && isActive) {
+            } else if (isActive && dx < -CLOSE_DISTANCE_PX) {
                 toggleMenu();
             }
         }
 
         document.addEventListener('touchstart', (e) => {
-            touchStartX = e.changedTouches[0].screenX;
-        });
+            touchStartX = e.changedTouches[0].clientX;
+            touchStartY = e.changedTouches[0].clientY;
+        }, { passive: true });
 
         document.addEventListener('touchend', (e) => {
-            touchEndX = e.changedTouches[0].screenX;
-            handleSwipe();
-        });
+            const t = e.changedTouches[0];
+            handleSwipe(t.clientX - touchStartX, t.clientY - touchStartY);
+        }, { passive: true });
     }
     
     // Close menu when clicking on a link (for better UX)
