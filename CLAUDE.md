@@ -13,7 +13,7 @@ between deploys. Check it against `scripts/probe.py` and `gh pr list` before act
 |---|---|---|
 | **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews, headless Chromium; no sudo, no route to prod | the newest handoff |
 | **Prod box**: `/var/www/ubair-website` as root, JRL only | prod deploys; no route to the dev box | "Deploying" below |
-| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`), hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0: every ask (P1–P32) and its state |
+| **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`), hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0: every ask and its state |
 | **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build and send the `aircraft` files; no shell on either box | `aircraft` in `DATA_MANIFEST.json`; producer handoff §6 |
 
 A laptop or VM copy is for reading and drafting, never the source of truth.
@@ -50,9 +50,10 @@ the key, the last uploads. Set the key without printing it:
 | `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending). Pages and routes ask this, never `/api/filelist` or a directory listing |
 | `POST /api/upload/<a made-up dataType>` | with the key and `x-client-hostname: <name>`: 400 = that host is allowed, 403 = it is not, 401 = wrong key. Leaves one refused line in the log |
 
-**Only pm2 may hold the app's port.** After a reboot check `ss -ltnp 'sport = :3000'` (3001 on
-dev) and `ingest.ready`: a stray systemd unit once held prod's port and every upload 500ed
-while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
+**Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran (unattended
+upgrades restart pm2 through needrestart: `/var/log/apt/history.log`), check
+`ss -ltnp 'sport = :3000'` (3001 on dev) and `ingest.ready`: a stray systemd unit once held
+prod's port and every upload 500ed while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
 
 ## Deploying
 **A deploy is John's OK of its own.** An OK to merge is not an OK to deploy, on either box, and
@@ -110,8 +111,7 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 - **The website moves first.** A file or field an older site would misread is sent only once
   the release that reads it is on **both** boxes.
 - **A new hub product starts on `.dev` alone; `.com` is JRL's decision each time**, never a
-  side effect of a release. The tropopause file goes to both (JRL, 8 Dec 2026): it names no
-  aircraft and holds no position, so LADD is no obstacle.
+  side effect of a release.
 
 **Observations**
 - **Raw SI, and they stay that way** (°C, m/s, Pa). `public/js/api.js` does not convert; each
@@ -230,7 +230,8 @@ ask a **second time**.
 - Every merge is `gh pr merge <N> --admin` (the rulesets want a review; self-approval is
   impossible). Claude runs it only with JRL's OK for **that PR, by number**: never a batch,
   never inferred from an earlier OK. Without one, stage the PRs and end the message with
-  their numbers in merge order.
+  their numbers in merge order. The other box's session may act on the same PRs: read a PR's
+  state, events and comments before merging it.
 - Each merge is its own command, with `--match-head-commit` and both of us as
   `Co-Authored-By`; then a terse PR comment on what was verified (CI, `merge-tree`, tests). A
   post made as JRL ends "*Drafted with Claude.*"
