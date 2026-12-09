@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 09
 
-Where things stood at 00:55Z on 9 Dec 2026, for John and for an agent starting cold. Check
+Where things stood at 01:05Z on 9 Dec 2026, for John and for an agent starting cold. Check
 every line against `scripts/probe.py` and `gh pr list` before acting. Rules that last are in
 `CLAUDE.md`; this file holds only where things stand and is replaced by the next
 `*-HANDOFF-*.md`. It replaces `NEXT-SESSION-HANDOFF-dec08.md` (the v2.4.0 and v2.5.0 trains,
@@ -106,13 +106,11 @@ Every ask and its state is `NWP-PRODUCER-HANDOFF-nov20.md` §0; the airports are
   first, once right, then both hosts; each crontab line on John's OK. As of 00:55Z neither
   box has any of the six (`probe.py`: `no_data` for `airport_wx`, `nbm_airports`,
   `refs_airports` and the K74V, K4V0 and KU69 crosswinds).
-- **The tropopause on basinwx.com:** `brc-adsb-buffer` #3 (the hub posts to `.dev`, then
-  `.com`) merged at 20:25Z on 8 Dec, and the 18Z file reached basinwx.com by hand at 20:20Z. The hub's
-  four runs start at 01:00, 06:25, 12:30 and 18:30 UTC, so **the first scheduled send to both
-  boxes is the 00Z analysis, after 01:00Z on 9 Dec.** At 00:55Z both boxes still had the 18Z
-  file, and prod's upload log had no `aircraft` attempt or refusal since midnight. Check
-  `/api/latest/aircraft?prefix=aircraft_tropopause_kvel_` on both: each should name
-  `aircraft_tropopause_kvel_20261209_0000Z.json`. If only `.dev` has it, read
+- **The tropopause reaches basinwx.com on the hub's schedule. Done.** `brc-adsb-buffer` #3
+  (the hub posts to `.dev`, then `.com`) merged at 20:25Z on 8 Dec; the 18Z file went to
+  basinwx.com by hand at 20:20Z. The first scheduled send, the 00Z analysis, reached both
+  boxes at 01:00:47Z on 9 Dec (prod's log: 200, from `brc-adsb-hub`). The hub's four runs
+  start at 01:00, 06:25, 12:30 and 18:30 UTC. If `.com` ever falls behind `.dev`, read
   `~/adsb-data/website-tropopause.log` on the hub (a 403 means prod's `.env` lost the hub; a
   401, that the hub's key is not prod's).
 - **Ffion's daily discussion PDF** and **Rhiannon's file** (now every three hours): as in the
