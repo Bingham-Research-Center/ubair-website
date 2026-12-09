@@ -506,7 +506,10 @@ export function precipByHour({ forecast, now }) {
             }
             return known === 0 ? null : bandType(counts);
         });
-        return { key, label, range, places: inBand.map((point) => point.name), types };
+        // The edges as numbers too, so a page can write them in metres (issue 552). JSON has no
+        // Infinity: an open end is null.
+        const edge = (feet) => (Number.isFinite(feet) ? feet : null);
+        return { key, label, range, minFt: edge(minFt), maxFt: edge(maxFt), places: inBand.map((point) => point.name), types };
     });
 
     // The same hours point by point, highest first, for the picture of the hillside, and where

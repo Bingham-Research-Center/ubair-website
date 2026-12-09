@@ -10,13 +10,16 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { getCardinalDirection } from './mapUtils.js';
-import { SCALES, bandIndex, legendBands } from './mapLayers.js';
-import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
+import { bandIndex, legendBands, scaleFor } from './mapLayers.js';
+import {
+    elevationLabel, fromUnits, inUnits, liquidLabel, temperatureLabel, toFahrenheit, toMillimetres, toMph, windSpeedLabel, windSpeedShown,
+} from './met.js';
 import { firstHourFromNow, mountainTime } from './mountainTime.js';
 import { fromOlderRun, olderRunName, runSeam } from './runSeam.js';
 import { drawAtWidth, linear, svg, svgText, ticksBetween } from './svgKit.js';
 import { bandRgb, cssRgb } from './themeColours.js';
 import { displayName, onHighway } from './weatherPlaces.js';
+import { onUnitsChange, pageUnits } from './weatherUnits.js';
 
 const FEET_PER_METRE = 3.28084;
 const MM_PER_INCH = 25.4;
@@ -70,28 +73,29 @@ export function profileHour(forecast, hourIndex) {
     return hour;
 }
 
-/** "Myton, 5,100 ft: 28°F, wind W 6 mph, no precipitation." */
-export function pointSentence(point, values) {
-    const where = `${point.name}, ${point.elevationFt.toLocaleString('en-US')} ft`;
+/** "Myton, 5,100 ft: 28°F, wind W 6 mph, no precipitation." On Metric: metres, °C, m/s, mm first. */
+export function pointSentence(point, values, units = 'us') {
+    const where = `${point.name}, ${elevationLabel(point.elevationFt, { units })}`;
     if (!values || values.tempF === null) return `${where}: no forecast for this hour.`;
     const wind = values.windMph === null ? null
-        : (Math.round(values.windMph) === 0 ? 'calm' : `wind ${values.windFrom ? `${values.windFrom} ` : ''}${Math.round(values.windMph)} mph`);
+        : (windSpeedShown(values.windMph, units) === 0 ? 'calm'
+            : `wind ${values.windFrom ? `${values.windFrom} ` : ''}${windSpeedLabel(values.windMph, { units })}`);
     const precip = values.precipIn === null ? null
-        : (values.precipIn >= WET_INCHES ? `${liquidLabel(values.precipIn)} of precipitation in the hour` : 'no precipitation');
-    return `${where}: ${[`${Math.round(values.tempF)}°F`, wind, precip].filter(Boolean).join(', ')}.`;
+        : (values.precipIn >= WET_INCHES ? `${liquidLabel(values.precipIn, { units })} of precipitation in the hour` : 'no precipitation');
+    return `${where}: ${[temperatureLabel(values.tempF, { units }), wind, precip].filter(Boolean).join(', ')}.`;
 }
 
 /** One sentence about the hour: the coldest and warmest places. Two named places, never an average. */
-export function profileSummary(points, hour) {
+export function profileSummary(points, hour, units = 'us') {
     const known = points.filter((point) => Number.isFinite(hour?.[point.id]?.tempF));
     if (known.length < 2) return 'The run has no temperatures for this hour.';
     const temp = (point) => hour[point.id].tempF;
-    const say = (point) => `${point.name} ${Math.round(temp(point))}°F`;
+    const label = (point) => temperatureLabel(temp(point), { units });
     const coldest = known.reduce((a, b) => (temp(b) < temp(a) ? b : a));
     const warmest = known.reduce((a, b) => (temp(b) > temp(a) ? b : a));
-    return Math.round(temp(coldest)) === Math.round(temp(warmest))
-        ? `About ${Math.round(temp(coldest))}°F all along the road.`
-        : `Coldest: ${say(coldest)}. Warmest: ${say(warmest)}.`;
+    return label(coldest) === label(warmest)
+        ? `About ${label(coldest)} all along the road.`
+        : `Coldest: ${coldest.name} ${label(coldest)}. Warmest: ${warmest.name} ${label(warmest)}.`;
 }
 
 // The names that get a label first when there is not room for them all.
@@ -115,10 +119,11 @@ export function chooseLabels(points, extents, gap = 10, first = null) {
     return new Set(kept.map((point) => point.id));
 }
 
-/** The temperature band a value falls in, as mapLayers.js colours it, or null. */
-export function tempBand(tempF) {
-    const index = bandIndex(SCALES.temperature, tempF);
-    return index < 0 ? null : SCALES.temperature.colours[index];
+/** The temperature band a value falls in, as mapLayers.js colours it in those units, or null. */
+export function tempBand(tempF, units = 'us') {
+    const scale = scaleFor('temperature', units);
+    const index = bandIndex(scale, inUnits('temp', tempF, units));
+    return index < 0 ? null : scale.colours[index];
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
@@ -145,6 +150,7 @@ function draw(width) {
     }
 
     const narrow = width < 560;
+    const units = pageUnits();
     const height = narrow ? 250 : 300;
     const pad = { top: 34, right: narrow ? 14 : 24, bottom: 42, left: narrow ? 46 : 58 };
     const lowFt = Math.floor((Math.min(...points.map((p) => p.elevationFt)) - 300) / 500) * 500;
@@ -159,11 +165,14 @@ function draw(width) {
         'aria-label': `The Basin in profile along US-40, ${points[0].name} to ${points.at(-1).name}, with each place's forecast temperature`,
     });
 
-    // Height lines, every thousand feet.
-    for (const tick of ticksBetween(lowFt, highFt, 1000).filter((ft) => ft > lowFt && ft < highFt)) {
+    // Height lines, every thousand feet, or every 250 metres on Metric. The drawing stays in feet.
+    const heightLines = units === 'metric'
+        ? ticksBetween(inUnits('height', lowFt, units), inUnits('height', highFt, units), 250).map((m) => fromUnits('height', m, units))
+        : ticksBetween(lowFt, highFt, 1000);
+    for (const tick of heightLines.filter((ft) => ft > lowFt && ft < highFt)) {
         chart.append(
             svg('line', { class: 'chart-grid', x1: pad.left, x2: width - pad.right, y1: y(tick), y2: y(tick) }),
-            svgText(`${tick.toLocaleString('en-US')} ft`, { class: 'chart-tick', x: pad.left - 6, y: y(tick) + 4, 'text-anchor': 'end' }),
+            svgText(elevationLabel(tick, { units }), { class: 'chart-tick', x: pad.left - 6, y: y(tick) + 4, 'text-anchor': 'end' }),
         );
     }
 
@@ -182,7 +191,7 @@ function draw(width) {
         return [point.id, anchor === 'start' ? [cx, cx + w] : (anchor === 'end' ? [cx - w, cx] : [cx - w / 2, cx + w / 2])];
     }));
     const labelled = chooseLabels(points, extents, 10, highlightId);
-    const say = (point) => { if (readout) readout.textContent = pointSentence(point, hour[point.id]); };
+    const say = (point) => { if (readout) readout.textContent = pointSentence(point, hour[point.id], units); };
     // Numbers and names go on last, over every dot, so a neighbouring dot cannot cover one.
     const labels = [];
 
@@ -190,8 +199,8 @@ function draw(width) {
         const values = hour[point.id];
         const cx = xs[point.id];
         const cy = y(point.elevationFt);
-        const group = svg('g', { class: 'profile-point', tabindex: 0, role: 'img', 'aria-label': pointSentence(point, values) });
-        group.append(svg('title', {}, pointSentence(point, values)));
+        const group = svg('g', { class: 'profile-point', tabindex: 0, role: 'img', 'aria-label': pointSentence(point, values, units) });
+        group.append(svg('title', {}, pointSentence(point, values, units)));
         // A bigger, unseen target than the dot, so a finger or a pointer does not have to be exact.
         group.append(svg('circle', { class: 'chart-hit', cx, cy, r: 16 }));
         if (values?.precipIn !== null && values?.precipIn >= WET_INCHES) {
@@ -203,7 +212,7 @@ function draw(width) {
         // The place chosen in the picker: a ring round its dot.
         if (point.id === highlightId) group.append(svg('circle', { class: 'profile-ring', cx, cy, r: 12 }));
         const dot = svg('circle', { class: 'profile-dot', cx, cy, r: 7 });
-        const band = Number.isFinite(values?.tempF) ? tempBand(values.tempF) : null;
+        const band = Number.isFinite(values?.tempF) ? tempBand(values.tempF, units) : null;
         if (band) dot.style.fill = cssRgb(bandRgb(band));
         else dot.dataset.empty = 'true';
         group.append(dot);
@@ -215,7 +224,7 @@ function draw(width) {
         if (labelled.has(point.id)) {
             const wet = values?.precipIn !== null && values?.precipIn >= WET_INCHES;
             if (Number.isFinite(values?.tempF)) {
-                labels.push(svgText(`${Math.round(values.tempF)}°`, { class: 'profile-temp', x: cx, y: cy - (wet ? 26 : 13), 'text-anchor': 'middle' }));
+                labels.push(svgText(`${Math.round(inUnits('temp', values.tempF, units))}°`, { class: 'profile-temp', x: cx, y: cy - (wet ? 26 : 13), 'text-anchor': 'middle' }));
             }
             labels.push(svgText(point.name, { class: 'profile-name', x: cx, y: base + 17, 'text-anchor': anchorOf(cx) }));
         }
@@ -227,13 +236,13 @@ function draw(width) {
     );
     box.replaceChildren(chart);
 
-    if (summary) summary.textContent = profileSummary(points, hour);
+    if (summary) summary.textContent = profileSummary(points, hour, units);
     if (readout) readout.textContent = 'Point at a dot, or tap it, for that place.';
 
     // The legend: the temperature bands on show at this hour, warmest first, and the rain mark.
     if (legend) {
-        const temps = points.map((point) => hour[point.id]?.tempF).filter(Number.isFinite);
-        const items = legendBands(SCALES.temperature, temps).map((band) => {
+        const temps = points.map((point) => inUnits('temp', hour[point.id]?.tempF, units)).filter(Number.isFinite);
+        const items = legendBands(scaleFor('temperature', units), temps).map((band) => {
             const item = document.createElement('li');
             const swatch = document.createElement('span');
             swatch.className = 'profile-legend-swatch';
@@ -310,3 +319,5 @@ export function showProfile(forecast) {
     if (redraw) redraw();
     else redraw = drawAtWidth(box, draw);
 }
+
+onUnitsChange(() => redraw?.());

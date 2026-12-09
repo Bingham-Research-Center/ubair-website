@@ -213,3 +213,20 @@ describe('the module', () => {
         expect(source).not.toMatch(/#[0-9a-fA-F]{6}\b|rgba?\(\s*\d|style=["'`]/);
     });
 });
+
+describe('heights in metres (issue 552)', () => {
+    test('the sentence', () => {
+        expect(snowLineSentence({ kind: 'between', lowFt: 5750, highFt: 6700 }, 'metric'))
+            .toBe('Snow from about 2,040 m up; rain or a mix at 1,750 m and below.');
+        expect(snowLineSentence({ kind: 'snow', downToFt: 4800 }, 'metric')).toBe('Snow at every point with precipitation, down to 1,460 m.');
+    });
+
+    test('the table names each point\'s height in metres', () => {
+        const body = {
+            status: 'ok', hours: ['2026-11-20T06:00:00Z'], snowLine: [null],
+            places: [{ name: 'Daniels Summit', elevationFt: 8020, types: ['snow'] }],
+        };
+        expect(hillsideView(body, 'metric').rows[0].elevation).toBe('2,440 m');
+        expect(hillsideView(body).rows[0].elevation).toBe('8,020 ft');
+    });
+});

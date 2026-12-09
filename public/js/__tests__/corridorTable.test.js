@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 import {
-    buildCorridorRows, CorridorTable, currentStatus, forecastColumns, forecastStatus, KIND_ORDER, stretchStatus
+    buildCorridorRows, CorridorTable, currentStatus, forecastStatus, KIND_ORDER, stretchStatus
 } from '../roads/CorridorTable.js';
+import { forecastColumns } from '../roads/HRRRForecastModel.js';
 import {
     classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute, ROAD_KINDS, routeOf
 } from '../../../server/roadConditionRules.js';

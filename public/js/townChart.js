@@ -14,10 +14,14 @@
 
 import { NARROW_PX, drawStack, hourTicks, labelEvery, stackLayout } from './chartStack.js';
 import { getCardinalDirection } from './mapUtils.js';
-import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
+import {
+    DISPLAY_UNITS, fromUnits, inUnits, liquidLabel, oneDecimal, temperatureChangeLabel, temperatureLabel, toFahrenheit, toMillimetres, toMph,
+    windSpeedLabel, windSpeedShown,
+} from './met.js';
 import { mountainTime } from './mountainTime.js';
 import { fromOlderRun, olderRunName, runSeam } from './runSeam.js';
 import { drawAtWidth, svg, svgText, ticksBetween } from './svgKit.js';
+import { pageUnits } from './weatherUnits.js';
 
 const MINUTE = 60 * 1000;
 // A reading counts for a forecast hour if it was made within this long of it.
@@ -99,16 +103,16 @@ export function comparisonRows(series) {
  * its direction over the hours compared, and how many hours that is, so three hours are not
  * read as a verdict on the model.
  */
-export function verdictSentence(rows, stationName) {
+export function verdictSentence(rows, stationName, units = 'us') {
     if (rows.length === 0) return `No hour of this run can be compared with ${stationName} yet.`;
     const hours = `${rows.length} hour${rows.length === 1 ? '' : 's'}`;
     const mean = rows.reduce((total, row) => total + row.differenceF, 0) / rows.length;
     const worst = Math.max(...rows.map((row) => Math.abs(row.differenceF)));
     if (worst < 1.5) return `Over the ${hours} compared so far, the forecast has matched ${stationName} to within about a degree.`;
     if (Math.abs(mean) < 1.5) {
-        return `Over the ${hours} compared so far, the forecast has been within ${Math.round(worst)}°F of what ${stationName} measured.`;
+        return `Over the ${hours} compared so far, the forecast has been within ${temperatureChangeLabel(worst, { units })} of what ${stationName} measured.`;
     }
-    return `Over the ${hours} compared so far, the forecast has run about ${Math.round(Math.abs(mean))}°F `
+    return `Over the ${hours} compared so far, the forecast has run about ${temperatureChangeLabel(Math.abs(mean), { units })} `
         + `${mean > 0 ? 'warmer' : 'colder'} than ${stationName} measured.`;
 }
 
@@ -122,13 +126,13 @@ export function nearestHour(series, t) {
 }
 
 /** "3 AM: forecast 29°F, measured 27°F." for one forecast hour, with the reading nearest it. */
-export function hourSentence(series, index) {
+export function hourSentence(series, index, units = 'us') {
     const hour = series.forecast[index];
     if (!hour) return '';
     const when = mountainTime(hour.t, series.nowMs);
     const match = comparisonRows({ ...series, forecast: [hour] })[0];
-    const measured = match ? `, measured ${Math.round(match.measuredF)}°F` : '';
-    return `${when}: forecast ${Math.round(hour.f)}°F${measured}.`;
+    const measured = match ? `, measured ${temperatureLabel(match.measuredF, { units })}` : '';
+    return `${when}: forecast ${temperatureLabel(hour.f, { units })}${measured}.`;
 }
 
 /**
@@ -161,23 +165,24 @@ export function stackHours(forecast, townId) {
 /**
  * One hour in words, for the pointer: "3 AM: forecast 29°F, measured 27°F; wind W 6 mph; no
  * precipitation." Whatever the run does not carry for the hour is left out. An hour that
- * comes from the older, longer run (`seam`, runSeam.js) says so.
+ * comes from the older, longer run (`seam`, runSeam.js) says so. On Metric (`units`): °C, m/s
+ * and millimetres first.
  */
-export function stackSentence(series, hours, index, seam = null) {
+export function stackSentence(series, hours, index, seam = null, units = 'us') {
     const hour = hours[index];
     if (!hour) return '';
     const when = mountainTime(hour.t, series.nowMs);
     const parts = [];
     if (hour.tempF !== null) {
         const match = comparisonRows({ ...series, forecast: [{ t: hour.t, f: hour.tempF }] })[0];
-        parts.push(`forecast ${Math.round(hour.tempF)}°F${match ? `, measured ${Math.round(match.measuredF)}°F` : ''}`);
+        parts.push(`forecast ${temperatureLabel(hour.tempF, { units })}${match ? `, measured ${temperatureLabel(match.measuredF, { units })}` : ''}`);
     }
     if (hour.windMph !== null) {
-        const mph = Math.round(hour.windMph);
-        parts.push(mph === 0 ? 'calm' : `wind ${hour.windDeg === null ? '' : `${getCardinalDirection(hour.windDeg)} `}${mph} mph`);
+        parts.push(windSpeedShown(hour.windMph, units) === 0 ? 'calm'
+            : `wind ${hour.windDeg === null ? '' : `${getCardinalDirection(hour.windDeg)} `}${windSpeedLabel(hour.windMph, { units })}`);
     }
     if (hour.precipIn !== null) {
-        parts.push(hour.precipIn >= WET_INCHES ? `${liquidLabel(hour.precipIn)} of precipitation` : 'no precipitation');
+        parts.push(hour.precipIn >= WET_INCHES ? `${liquidLabel(hour.precipIn, { units })} of precipitation` : 'no precipitation');
     }
     const older = fromOlderRun(seam, hour.t) ? ` From ${olderRunName(seam, series.nowMs)}.` : '';
     return parts.length ? `${when}: ${parts.join('; ')}.${older}` : `${when}: no forecast for this hour.`;
@@ -209,6 +214,12 @@ function draw(width) {
     }
 
     const narrow = width < NARROW_PX;
+    const units = pageUnits();
+    const unit = DISPLAY_UNITS[units];
+    // The panels are drawn in U.S. units. On Metric their ticks sit at round metric numbers and
+    // are labelled in metric units: the lines and bars are the same, only the scale beside them changes.
+    const roundTicks = (kind, low, high, step) => ticksBetween(inUnits(kind, low, units), inUnits(kind, high, units), step)
+        .map((tick) => fromUnits(kind, tick, units));
     const times = hours.map((hour) => hour.t);
     // Where the newest run ends and the older, longer one carries on, if it does.
     const seam = runSeam(state.forecast);
@@ -218,18 +229,21 @@ function draw(width) {
     // Temperature: the forecast line, the readings as dots, and the freezing line where it
     // is on the chart: the number most readers are looking for.
     const temps = [...series.forecast, ...series.measured].map((point) => point.f);
-    const tempTicks = ticksBetween(Math.min(...temps) - 1, Math.max(...temps) + 1, 5);
+    const [tempLow, tempHigh] = [Math.min(...temps) - 1, Math.max(...temps) + 1];
+    const tempTicks = units === 'metric'
+        ? roundTicks('temp', tempLow, tempHigh, inUnits('tempChange', tempHigh - tempLow, units) <= 12 ? 2 : 5)
+        : ticksBetween(tempLow, tempHigh, 5);
     const temperature = {
-        title: 'Temperature (°F)',
+        title: `Temperature (${unit.temp})`,
         height: narrow ? 140 : 160,
         domain: [tempTicks[0], tempTicks.at(-1)],
         ticks: tempTicks,
-        tickLabel: (tick) => `${tick}°`,
+        tickLabel: (tick) => `${Math.round(inUnits('temp', tick, units))}°`,
         draw({ group, x, y, left, right }) {
             if (tempTicks[0] < 32 && tempTicks.at(-1) > 32) {
                 group.append(
                     svg('line', { class: 'chart-freezing', x1: left, x2: right, y1: y(32), y2: y(32) }),
-                    svgText('32°F', { class: 'chart-tick chart-freezing-label', x: right, y: y(32) - 4, 'text-anchor': 'end' }),
+                    svgText(temperatureLabel(32, { units }), { class: 'chart-tick chart-freezing-label', x: right, y: y(32) - 4, 'text-anchor': 'end' }),
                 );
             }
             group.append(svg('polyline', {
@@ -245,13 +259,17 @@ function draw(width) {
     // Wind: speed as a line over a faint fill, and under it an arrow for each labelled hour
     // pointing the way the air is moving. The arrows have their own row below zero.
     const windy = hours.filter((hour) => hour.windMph !== null);
-    const windTop = Math.max(10, Math.ceil(Math.max(0, ...windy.map((hour) => hour.windMph)) / 10) * 10);
+    const strongest = Math.max(0, ...windy.map((hour) => inUnits('wind', hour.windMph, units)));
+    // The top of the scale, in the units shown: tens of mph, or fives of m/s.
+    const windTop = fromUnits('wind', units === 'metric'
+        ? Math.max(5, Math.ceil(strongest / 5) * 5)
+        : Math.max(10, Math.ceil(strongest / 10) * 10), units);
     const wind = {
-        title: 'Wind (mph)',
+        title: `Wind (${unit.wind})`,
         height: narrow ? 84 : 92,
         domain: [-windTop * 0.45, windTop],
         ticks: [0, windTop / 2, windTop],
-        tickLabel: (tick) => String(tick),
+        tickLabel: (tick) => oneDecimal(inUnits('wind', tick, units)),
         draw({ group, x, y, bottom }) {
             if (windy.length >= 2) {
                 const line = windy.map((hour) => `${x(hour.t).toFixed(1)},${y(hour.windMph).toFixed(1)}`).join(' ');
@@ -274,14 +292,19 @@ function draw(width) {
 
     // Precipitation: a bar for each hour with any. The run does not say rain or snow.
     const wet = hours.filter((hour) => hour.precipIn !== null && hour.precipIn >= WET_INCHES / 2);
-    const precipTop = Math.max(0.05, Math.ceil(Math.max(0, ...wet.map((hour) => hour.precipIn)) * 20) / 20);
+    const wettest = Math.max(0, ...wet.map((hour) => inUnits('liquid', hour.precipIn, units)));
+    // The top of the scale, in the units shown: twentieths of an inch, or whole millimetres.
+    const precipTop = fromUnits('liquid', units === 'metric'
+        ? Math.max(1, Math.ceil(wettest))
+        : Math.max(0.05, Math.ceil(wettest * 20) / 20), units);
     const barWidth = Math.max(3, Math.min(14, ((frame.right - frame.left) / (times.length - 1)) * 0.7));
     const precipitation = {
-        title: narrow ? 'Precipitation per hour (in)' : 'Precipitation per hour (inches, liquid equivalent)',
+        title: narrow ? `Precipitation per hour (${unit.liquid})`
+            : `Precipitation per hour (${units === 'metric' ? 'millimetres' : 'inches'}, liquid equivalent)`,
         height: narrow ? 50 : 56,
         domain: [0, precipTop],
         ticks: [0, precipTop],
-        tickLabel: (tick) => (tick === 0 ? '0' : tick.toFixed(2)),
+        tickLabel: (tick) => (tick === 0 ? '0' : (units === 'metric' ? oneDecimal(inUnits('liquid', tick, units)) : tick.toFixed(2))),
         draw({ group, x, y, left, right, top, bottom }) {
             if (wet.length === 0) {
                 const known = hours.some((hour) => hour.precipIn !== null);
@@ -309,14 +332,14 @@ function draw(width) {
         ariaLabel: `${state.townName}: forecast temperature, wind and precipitation hour by hour`
             + `${series.station ? `, with temperature readings from ${series.station.name}` : ''}`,
         marks: seam ? [{ t: seam.lineMs, label: narrow ? `${mountainTime(seam.initMs, now)} run` : `from ${olderRunName(seam, now)}` }] : [],
-        onPoint: (index) => { if (readout) readout.textContent = index === null ? idle : stackSentence(series, hours, index, seam); },
+        onPoint: (index) => { if (readout) readout.textContent = index === null ? idle : stackSentence(series, hours, index, seam, units); },
     });
     if (readout) readout.textContent = idle;
 
     const rows = comparisonRows(series);
     if (verdict) {
         verdict.textContent = series.station
-            ? verdictSentence(rows, series.station.name)
+            ? verdictSentence(rows, series.station.name, units)
             : 'No weather station in our feed is paired with this place, so there is nothing to hold the forecast against here.';
     }
     if (legend) {
@@ -340,9 +363,9 @@ function draw(width) {
                 th.scope = 'row';
                 th.textContent = mountainTime(row.t, now);
                 // The last column is worked out from the two numbers shown, so the row agrees with itself.
-                const shown = Math.round(row.forecastF) - Math.round(row.measuredF);
-                const cells = [`${Math.round(row.forecastF)}°F`, `${Math.round(row.measuredF)}°F`,
-                    shown === 0 ? 'the same' : `${Math.abs(shown)}°F ${shown > 0 ? 'too warm' : 'too cold'}`];
+                const shown = Math.round(inUnits('temp', row.forecastF, units)) - Math.round(inUnits('temp', row.measuredF, units));
+                const cells = [temperatureLabel(row.forecastF, { units }), temperatureLabel(row.measuredF, { units }),
+                    shown === 0 ? 'the same' : `${Math.abs(shown)}${unit.temp} ${shown > 0 ? 'too warm' : 'too cold'}`];
                 tr.append(th, ...cells.map((text) => {
                     const td = document.createElement('td');
                     td.textContent = text;

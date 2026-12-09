@@ -63,10 +63,21 @@
         <!-- The three views. Each section below says which views it belongs to (data-views);
              weatherViews.js shows those of the view chosen and hides the rest. The page source
              is the Public view, so a section of another view starts hidden. -->
-        <div class="dashboard-tabs weather-views" id="weather-view-tabs" role="tablist" aria-label="Who the page is written for">
-            <button type="button" class="tab-button active" role="tab" id="weather-view-public" data-view="public" aria-selected="true" aria-controls="weather-view-panel">Public</button>
-            <button type="button" class="tab-button" role="tab" id="weather-view-industry" data-view="industry" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Industry</button>
-            <button type="button" class="tab-button" role="tab" id="weather-view-forecasters" data-view="forecasters" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Forecasters</button>
+        <div class="weather-views-bar">
+            <div class="dashboard-tabs weather-views" id="weather-view-tabs" role="tablist" aria-label="Who the page is written for">
+                <button type="button" class="tab-button active" role="tab" id="weather-view-public" data-view="public" aria-selected="true" aria-controls="weather-view-panel">Public</button>
+                <button type="button" class="tab-button" role="tab" id="weather-view-industry" data-view="industry" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Industry</button>
+                <button type="button" class="tab-button" role="tab" id="weather-view-forecasters" data-view="forecasters" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Forecasters</button>
+            </div>
+            <!-- The site's one units choice (units.js), kept in the browser. Public and Industry
+                 only: the Forecasters view stays in U.S. units (weatherUnits.js). -->
+            <div class="weather-units" id="weather-units">
+                <span aria-hidden="true">U.S.</span>
+                <button type="button" role="switch" aria-checked="false" class="weather-units-toggle" id="weather-units-toggle" title="Switch between U.S. and Metric units" aria-label="Metric units">
+                    <span class="weather-units-knob"></span>
+                </button>
+                <span aria-hidden="true">Metric</span>
+            </div>
         </div>
 
         <div class="weather-view-panel" id="weather-view-panel" role="tabpanel" aria-labelledby="weather-view-public" data-view="public">
@@ -296,6 +307,7 @@
     <script type="module" src="/public/js/loadSidebar.js"></script>
     <script type="module" src="/public/js/loadFooter.js"></script>
     <script type="module" src="/public/js/weatherViews.js"></script>
+    <script type="module" src="/public/js/weatherUnits.js"></script>
     <script type="module" src="/public/js/llmText.js"></script>
     <script type="module" src="/public/js/weatherHazards.js"></script>
     <script type="module" src="/public/js/townForecast.js"></script>

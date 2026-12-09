@@ -36,11 +36,18 @@ body[data-page-type="aviation"] .aviation-stamp {
     margin: 0 0 1rem;
 }
 
-/* Now: one figure per quantity */
+/* Nothing empty takes room (John, 9 Dec 2026): a line with nothing to say is not shown. A chart
+   box is never hidden, as its width is what it is drawn at: it has no height when empty. */
+body[data-page-type="aviation"] .aviation-stamp:empty,
+body[data-page-type="aviation"] .chart-readout:empty {
+    display: none;
+}
+
+/* Now: one figure per quantity, six to a row on a wide screen and two on a phone */
 
 body[data-page-type="aviation"] .runway-now {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
     gap: 1rem;
 }
 
@@ -64,6 +71,12 @@ body[data-page-type="aviation"] .now-value {
     font-variant-numeric: tabular-nums;
 }
 
+/* The other unit, in its bracket: whole, and a step smaller than the first. */
+body[data-page-type="aviation"] .now-other {
+    white-space: nowrap;
+    font-size: 0.75em;
+}
+
 /* Forecast: one chart, drawn as SVG by aviation.js in the weather page's style
    (weather-charts.css has the gridlines, ticks, line, fill, arrows and pointer). */
 
@@ -73,8 +86,9 @@ body[data-page-type="aviation"] .aviation-chart svg {
     overflow: visible;
 }
 
-/* Holds its height while the run loads, so what is below does not jump. */
-body[data-page-type="aviation"] .crosswind-chart {
+/* Holds its height while it draws, so what is below does not jump; empty (a run with no steps
+   left), it takes no room. */
+body[data-page-type="aviation"] .crosswind-chart:not(:empty) {
     min-height: 14rem;
 }
 
@@ -432,6 +446,16 @@ body[data-page-type="aviation"] .visually-hidden {
     body[data-page-type="aviation"] .fold-lamp-list {
         grid-template-columns: 1fr;
     }
+
+    /* Two figures to a row: a value and its bracket fit on one line. */
+    body[data-page-type="aviation"] .runway-now {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    body[data-page-type="aviation"] .now-value {
+        font-size: 1.2rem;
+    }
 }
 
 /* ── Airports: the picker shared by every view (aviation.js) ─────────────────────────────── */
@@ -655,11 +679,6 @@ body[data-page-type="aviation"] .risk-span {
 
 body[data-page-type="aviation"] .risk-span[hidden] {
     display: none;
-}
-
-body[data-page-type="aviation"] .risk-chart,
-body[data-page-type="aviation"] .sources-chart {
-    min-height: 8rem;
 }
 
 body[data-page-type="aviation"] .risk-night {

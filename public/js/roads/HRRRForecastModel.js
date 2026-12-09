@@ -179,6 +179,33 @@ export function selectForecastDisplayIndices(forecastHours, requestedHours = DEF
     return selected.sort((a, b) => a.hour - b.hour);
 }
 
+// How far ahead of the clock, in hours, the page looks: the corridor table has a column for
+// each and the map an hour button.
+export const AHEAD_HOURS = DEFAULT_DISPLAY_HOURS;
+const clockHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric' });
+
+/**
+ * The hours of a run still ahead of the clock that fall nearest `AHEAD_HOURS` from now, each
+ * named by its clock time. Hours counted from the model's start ("+1h") were in the past once
+ * a run was an hour or two old.
+ */
+export function forecastColumns(forecast, now = Date.now()) {
+    const ahead = (forecast?.valid_times || [])
+        .map((validTime, index) => ({
+            index, hour: Number(forecast.forecast_hours[index]), validTime,
+            hoursAhead: (Date.parse(validTime) - now) / 3600000
+        }))
+        .filter(period => period.hoursAhead > 0);
+    const columns = [];
+    AHEAD_HOURS.forEach(target => {
+        const nearest = ahead.filter(period => !columns.includes(period))
+            .sort((a, b) => Math.abs(a.hoursAhead - target) - Math.abs(b.hoursAhead - target))[0];
+        if (nearest) columns.push(nearest);
+    });
+    return columns.sort((a, b) => a.hoursAhead - b.hoursAhead)
+        .map(({ index, hour, validTime }) => ({ index, hour, validTime, label: clockHour.format(new Date(validTime)) }));
+}
+
 /**
  * Find the worst modeled atmospheric hazard across one route for one hour.
  */
