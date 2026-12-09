@@ -1121,14 +1121,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     gap: 8px;
 }
 
-.color-box {
-    width: 12px;
-    height: 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    flex-shrink: 0;
-}
-
 .icon-box {
     width: 16px;
     text-align: center;
@@ -2166,54 +2158,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     font-weight: 600;
 }
 
-/* Road popup styling enhancements */
-.road-popup {
-    font-family: var(--font-sans);
-}
-
-.road-popup h4 {
-    margin: 0 0 10px 0;
-    color: #1e3a8a;
-    font-size: 1.1em;
-    font-weight: 600;
-}
-
-.road-status {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: var(--radius-sm);
-    font-weight: 600;
-    margin: 8px 0;
-}
-
-.road-popup .road-restriction {
-    margin: 0 0 0.5rem;
-}
-
-.road-status.green {
-    background-color: #d1fae5;
-    color: #065f46;
-    border: 1px solid #10b981;
-}
-
-.road-status.yellow {
-    background-color: #fef3c7;
-    color: #92400e;
-    border: 1px solid #f59e0b;
-}
-
-.road-status.red {
-    background-color: #fee2e2;
-    color: #991b1b;
-    border: 1px solid #dc2626;
-}
-
-.road-status.gray {
-    background-color: #f3f4f6;
-    color: #374151;
-    border: 1px solid #9ca3af;
-}
-
 .data-source {
     margin-top: 10px;
     padding-top: 8px;
@@ -2991,7 +2935,7 @@ body[data-page-type="roads"] :is(.metric-status, .monitored-badge, .camera-monit
 /* Preserve useful condition and confidence text without a badge around it.
    Alert severity and corridor table status dots are deliberately excluded. */
 body[data-page-type="roads"] :is(
-    .road-status, .station-status, .confidence-badge, .map-condition-status,
+    .station-status, .confidence-badge, .map-condition-status,
     .event-closure, .hrrr-guidance-status, .hrrr-hazard-onset,
     .hrrr-map-popup-hazard, .weather-station-info .status-badge
 ) {
