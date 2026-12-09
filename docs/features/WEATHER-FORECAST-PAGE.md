@@ -255,6 +255,11 @@ Where the runs agree the forecast is firm; where they spread it is not.
   Forecasters); the members only on Forecasters. Public asks for neither. The five-panel chart
   with its 155 member lines is about 250 SVG elements and redraws in about 50 ms, two
   animation frames included.
+- **The units switch costs the server nothing** (#552, part 2; measured on the dev box, 9 Dec
+  2026). The choice is read and kept in the browser, and changing it asks the server for
+  nothing: every part redraws from what it already holds. A flip on the Industry view, with
+  the map loaded, took 92 ms at 390 px and 155 ms at 1366 px in headless Chromium, the map's
+  picture most of it. The precipitation answer grows by two numbers a band, about 60 bytes.
 - **The 48-hour run costs the box little.** It is found in the upload index and parsed once
   per file (0.2 ms for a 25 kB stand-in; the producer's file is to be about 110 kB), then
   joined on each request in 0.4 ms. The towns answer grows from 12.5 kB to about 23 kB, and
