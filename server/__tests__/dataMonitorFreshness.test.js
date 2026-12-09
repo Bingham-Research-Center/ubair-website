@@ -336,10 +336,9 @@ describe('the real manifest', () => {
         expect(claims('forecast_gefs_weather_clyfar000_20261120_1800Z.json')).toEqual(['gefs_weather_members']);
         expect(claims('forecast_gefs_weather_clyfar030_20261120_1800Z.json')).toEqual(['gefs_weather_members']);
         // The GEFS precipitation file, declared in 2.8.0 (P32). Clyfar's member pattern must
-        // not claim it, and it is ad-hoc until CHPC's job has a cron line: a hand-sent file
-        // that ages must not read as "stale".
+        // not claim it. Scheduled in 2.12.1: CHPC's job fires 7 h 05 min after each run.
         expect(claims('forecast_gefs_precip_20261204_1800Z.json')).toEqual(['gefs_precip']);
-        expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('ad-hoc');
+        expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('5 1,7,13,19 * * *');
         // The hand-run RRFS draft on .dev (2026-11-21) is not a product.
         expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual([]);
     });
@@ -442,8 +441,8 @@ describe('the real manifest', () => {
         expect(observations.status).toBe('stale');
         expect(observations.staleProducts).toEqual(['map_obs']);
         expect(observations.products.map_obs).toMatchObject({ status: 'stale', ageMinutes: 300 });
-        // Declared before its first file, with no schedule yet: reported, never judged.
-        expect(observations.products.airport_wx.status).toBe('unscheduled');
+        // Every 10 minutes since 2.12.1, and judged on that alone.
+        expect(observations.products.airport_wx).toMatchObject({ status: 'fresh', expectedFreqMinutes: 10 });
         expect(observations.undeclared).toBeUndefined();
     });
 
@@ -459,8 +458,10 @@ describe('the real manifest', () => {
         const { forecasts } = await monitor.checkDataFreshness();
 
         expect(forecasts.undeclared).toBeUndefined();
-        for (const product of ['hrrr_k74v_crosswind', 'hrrr_k4v0_crosswind', 'hrrr_ku69_crosswind', 'nbm_airports', 'refs_airports']) {
-            expect(forecasts.products[product]).toMatchObject({ status: 'unscheduled', totalFiles: 1 });
+        // Each on CHPC's installed line since 2.12.1 (UTC): hourly, and REFS every six hours.
+        const expected = { hrrr_k74v_crosswind: 60, hrrr_k4v0_crosswind: 60, hrrr_ku69_crosswind: 60, nbm_airports: 60, refs_airports: 360 };
+        for (const [product, minutes] of Object.entries(expected)) {
+            expect(forecasts.products[product]).toMatchObject({ status: 'fresh', expectedFreqMinutes: minutes, totalFiles: 1 });
         }
     });
 });
