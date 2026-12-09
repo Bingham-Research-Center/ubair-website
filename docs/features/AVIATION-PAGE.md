@@ -73,6 +73,9 @@ From the FAA's NASR data, cycle of 26 Nov 2026, checked against the Chart Supple
 - **A report over 90 minutes old is delayed** (`REPORT_DELAYED_MINUTES`): the page says so
   and gives no category. The newest METAR is used when it is not delayed; else the feed.
 - **VFR is a green ring, never a block; MVFR, IFR and LIFR a filled dot; grey not known.**
+- **One figure per quantity,** six to a row on a wide screen and two on a phone. Each runway
+  has its crosswind, and its headwind only when there is one (`runwayFigures`): calm, or a
+  wind straight across, has none to give.
 
 ### Crosswind forecast (Public)
 
@@ -84,7 +87,8 @@ From the FAA's NASR data, cycle of 26 Nov 2026, checked against the Chart Supple
   side it comes from.
 - **Steps already past are not drawn.** **No limit is drawn and no step is graded:** what is
   too much crosswind depends on the aircraft and the pilot.
-- An airport with no crosswind file on the box has no crosswind part.
+- An airport with no crosswind file on the box has no crosswind part. A run with no steps
+  left says so in one line, with no empty chart under it.
 
 ### Low cloud and poor visibility (Industry)
 
@@ -108,7 +112,11 @@ From the FAA's NASR data, cycle of 26 Nov 2026, checked against the Chart Supple
   which run it was. With no run to draw (no NBM file, or a delayed run) the part is the
   airport's reports and then the wind, on one axis that runs on to the wind's last step and a
   pointer that reads the wind's whole hours (`chartSpan`); with no reports either, the wind
-  alone, titled so; with nothing for the airport it says "This site has no forecast for … yet".
+  alone, titled so; with nothing for the airport the part is its heading and "This site has no
+  forecast for … yet", and nothing else.
+- **A key or a note only for what is drawn** (`riskKeys`): the NBM scale, "Not given" and the
+  NBM note with the chances; "Reported VFR" with the reports; night where rows are shaded;
+  "The wind is the HRRR model's" with the wind.
 
 ### Three forecasts, one threshold (Forecasters)
 
@@ -123,8 +131,13 @@ From the FAA's NASR data, cycle of 26 Nov 2026, checked against the Chart Supple
 - **Delayed sources keep a grey row named "(delayed)"**: NBM over 3 h, REFS over 15 h,
   HRRR over 5 h (`flightGuidance.js`). A source with no file has no row; with none of the
   three the part is not shown.
-- **As reported:** the newest METAR as written, and Vernal's TAF; the other three airports
-  have no TAF, and the page says so. Plain text, never HTML.
+- **The key names only the sources drawn** (`sourceKeys`): "HRRR: met" when HRRR is the
+  only yes-or-no row, NBM's or REFS's shading only when that row is there. **Night is shaded
+  behind each row's own hours,** never across a row with nothing in it, where it would read as
+  something there.
+- **As reported:** the newest METAR as written, and Vernal's TAF (`tafLine`). The other
+  three airports are issued no TAF and get no TAF line; a missing Vernal TAF reads "No current
+  TAF for Vernal Regional on this site". Plain text, never HTML.
 
 ### Tropopause over Vernal (Forecasters)
 
@@ -229,8 +242,8 @@ All in `public/css/theme/tokens.css`; no script holds a colour (`aviationPage.te
 | Reading NBM, REFS and HRRR; delays; shading | `public/js/flightGuidance.js` (pure, tested) |
 | The runway diagrams | `public/js/runwayDiagram.js`: `airportPlan`, `diagramLayout` (pure, tested) and `drawRunwayDiagram` |
 | The picker, the units and detailed switches, Now, the crosswind chart, runway arithmetic | `public/js/aviation.js` (the pure part tested in `aviation.test.js` and `flightViews.test.js`) |
-| Industry: the chances over the wind | `public/js/flightRisk.js`: `riskColumns`, `chartSpan`, `columnSentence` (pure, tested) and the drawing |
-| Forecasters: the three sources, the METAR and TAF | `public/js/flightSources.js`: `sourceRows`, `sourceTimes`, `sourcesSentence` (pure, tested) and the drawing |
+| Industry: the chances over the wind | `public/js/flightRisk.js`: `riskColumns`, `chartSpan`, `riskKeys`, `columnSentence` (pure, tested) and the drawing |
+| Forecasters: the three sources, the METAR and TAF | `public/js/flightSources.js`: `sourceRows`, `sourceTimes`, `sourcesSentence`, `sourceKeys`, `tafLine` (pure, tested) and the drawing |
 | The chosen airport, units, detail; one fetch per file | `public/js/aviationState.js` (event `aviationchange`), `public/js/aviationData.js` |
 | Converters and labels for knots, feet, statute miles | `public/js/met.js`: `toKnots`, `toFeet`, `heightLabel`, `visibilityLabel`, `knotsLabel` |
 | The tropopause | `public/js/tropopause.js` |
@@ -265,6 +278,9 @@ John's calls of 8 Dec 2026, his to change:
 - **Nothing beyond 3 days,** and no GEFS flight category.
 - **Missing or delayed is grey and says so; a reported clear sky is a ring.** The delay limits
   (90 minutes for a report, 3 h NBM, 15 h REFS, 5 h HRRR) are first guesses.
+- **Nothing empty takes room** (John, 9 Dec 2026): a part, key, note, line or figure with
+  nothing to show is not shown. A chart box is never hidden (its width is what it is drawn
+  at); empty, it has no height. One line says why a part is empty when the whole part is.
 - **Show each source as soon as it arrives,** labelled experimental, the more experimental in
   Forecasters. A part that misbehaves on `.com` can be taken back to `.dev` alone.
 - **The colours are the aviation hues, moved for colour-blind readers:** pilots read them at
