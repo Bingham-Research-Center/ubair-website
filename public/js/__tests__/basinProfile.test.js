@@ -153,3 +153,21 @@ describe('tempBand', () => {
         expect(tempBand(null)).toBeNull();
     });
 });
+
+describe('in metric units (issue 552)', () => {
+    test('a place in metres, °C and m/s', () => {
+        expect(pointSentence({ name: 'Myton', elevationFt: 5100 }, { tempF: 28, windMph: 6, windFrom: 'W', precipIn: 0 }, 'metric'))
+            .toBe('Myton, 1,550 m: -2°C, wind W 3 m/s, no precipitation.');
+    });
+
+    test('the coldest and the warmest, in °C', () => {
+        expect(profileSummary([{ id: 'a', name: 'Myton' }, { id: 'b', name: 'Vernal' }], { a: { tempF: 20 }, b: { tempF: 30 } }, 'metric'))
+            .toBe('Coldest: Myton -7°C. Warmest: Vernal -1°C.');
+    });
+
+    test('the dots take the metric bands: 32 °F is in the grey band of each', () => {
+        expect(tempBand(32, 'metric')).toEqual({ ramp: 'freezing', t: 0 });
+        expect(tempBand(32)).toEqual({ ramp: 'freezing', t: 0 });
+        expect(tempBand(20, 'metric').ramp).toBe('cold');
+    });
+});

@@ -160,3 +160,11 @@ describe('the module', () => {
         }
     });
 });
+
+describe('in metric units (issue 552)', () => {
+    test('a place\'s height in metres, to the ten', () => {
+        expect(placeLabel({ name: 'Vernal', elevationFt: 5320 }, 'metric')).toBe('Vernal, 1,620 m');
+        expect(placeLabel({ name: 'Vernal', elevationFt: 5320 })).toBe('Vernal, 5,320 ft');
+        expect(placeLabel({ name: 'Altamont', elevationFt: null }, 'metric')).toBe('Altamont');
+    });
+});

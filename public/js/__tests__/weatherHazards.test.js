@@ -1,5 +1,5 @@
 import fs from 'fs';
-import { ALERTS_UNAVAILABLE, PRECIP_ICONS, alertTexts, alertsView, precipTable } from '../weatherHazards.js';
+import { ALERTS_UNAVAILABLE, PRECIP_ICONS, alertTexts, alertsView, bandRange, precipTable } from '../weatherHazards.js';
 import { PRECIP_ICONS as HOMEPAGE_ICONS, PRECIP_WORDS as HOMEPAGE_WORDS } from '../homepage-lights.js';
 import { PRECIP_WORDS } from '../weatherHazards.js';
 
@@ -118,5 +118,20 @@ describe('the module', () => {
         for (const file of ['../weatherHazards.js', '../townForecast.js']) {
             expect(fs.readFileSync(new URL(file, import.meta.url), 'utf8')).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
         }
+    });
+});
+
+describe('the bands\' heights in metres (issue 552)', () => {
+    test('from the edges the server sends as numbers', () => {
+        expect([
+            bandRange({ range: 'above 7,500 ft', minFt: 7500, maxFt: null }, 'metric'),
+            bandRange({ range: '5,900 to 7,500 ft', minFt: 5900, maxFt: 7500 }, 'metric'),
+            bandRange({ range: 'below 5,900 ft', minFt: null, maxFt: 5900 }, 'metric'),
+        ]).toEqual(['above 2,290 m', '1,800 to 2,290 m', 'below 1,800 m']);
+    });
+
+    test('U.S. keeps the server\'s words, and so does an answer without the numbers', () => {
+        expect(bandRange({ range: 'above 7,500 ft', minFt: 7500, maxFt: null })).toBe('above 7,500 ft');
+        expect(bandRange({ range: 'below 5,900 ft' }, 'metric')).toBe('below 5,900 ft');
     });
 });

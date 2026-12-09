@@ -14,12 +14,13 @@
 
 import { setProfileHighlight, showProfile } from './basinProfile.js';
 import { getCardinalDirection } from './mapUtils.js';
-import { liquidLabel, toFahrenheit, toMillimetres, toMph } from './met.js';
+import { liquidLabel, temperatureLabel, toFahrenheit, toMillimetres, toMph, windSpeedLabel, windSpeedShown } from './met.js';
 import { modelRunLabel, mountainClock, mountainTime, mountainWeekday, sameMountainDay } from './mountainTime.js';
 import { showRouteStrip } from './routeStrip.js';
 import { runSeam } from './runSeam.js';
 import { showTownChart } from './townChart.js';
 import { DEFAULT_PLACE, STRIP_ROWS, displayName, placeSlug, resolvePlace } from './weatherPlaces.js';
+import { onUnitsChange, pageUnits } from './weatherUnits.js';
 import { placeFromAddress, writePlace } from './weatherViews.js';
 
 export const DEFAULT_TOWN = DEFAULT_PLACE;
@@ -107,38 +108,50 @@ export function townSummary(rows) {
         highF: Math.round(high.tempF),
         highAt: high.time,
         maxWindMph: winds.length ? Math.round(Math.max(...winds)) : null,
+        // Unrounded, for a sentence in metric units: rounding twice can be a degree out.
+        exact: { lowF: low.tempF, highF: high.tempF, maxWindMph: winds.length ? Math.max(...winds) : null },
         // A hundredth of an inch in the hour is the least anyone would call precipitation.
         wetHours: rows.filter((row) => row.precipIn !== null && row.precipIn >= 0.01).length,
     };
 }
 
-/** "Vernal, next 15 hours: low 28°F around 6 AM, high 39°F around 2 PM. ..." */
-export function summarySentence(name, summary, now) {
+/**
+ * "Vernal, next 15 hours: low 28°F around 6 AM, high 39°F around 2 PM. ..." On Metric
+ * (`units`), "low -2°C ... Wind up to 5 m/s."
+ */
+export function summarySentence(name, summary, now, units = 'us') {
     if (!summary) return `${name}: the forecast has no temperatures for the hours ahead.`;
     const around = (time) => mountainTime(Date.parse(time), now);
-    const range = summary.lowF === summary.highF
-        ? `steady near ${summary.lowF}°F`
-        : `low ${summary.lowF}°F around ${around(summary.lowAt)}, high ${summary.highF}°F around ${around(summary.highAt)}`;
-    const wind = summary.maxWindMph === null ? '' : ` Wind up to ${summary.maxWindMph} mph.`;
+    // U.S. reads the rounded numbers; Metric converts the unrounded ones, then rounds once.
+    const pick = (key) => (units === 'metric' ? (summary.exact?.[key] ?? summary[key]) : summary[key]);
+    const low = temperatureLabel(pick('lowF'), { units });
+    const high = temperatureLabel(pick('highF'), { units });
+    const range = low === high
+        ? `steady near ${low}`
+        : `low ${low} around ${around(summary.lowAt)}, high ${high} around ${around(summary.highAt)}`;
+    const wind = summary.maxWindMph === null ? '' : ` Wind up to ${windSpeedLabel(pick('maxWindMph'), { units })}.`;
     const wet = summary.wetHours === 0
         ? ' No precipitation in the model.'
         : ` Precipitation in ${summary.wetHours} of the ${summary.hours} hours.`;
     return `${name}, next ${summary.hours} hours: ${range}.${wind}${wet}`;
 }
 
-export const tempLabel = (tempF) => (tempF === null ? '--' : `${Math.round(tempF)}°F`);
+export const tempLabel = (tempF, units = 'us') => (tempF === null ? '--' : temperatureLabel(tempF, { units }));
 export const humidityLabel = (rh) => (rh === null ? '--' : `${Math.round(rh)}%`);
 
-export function windLabel(mph, from) {
+export function windLabel(mph, from, units = 'us') {
     if (mph === null) return '--';
-    if (Math.round(mph) === 0) return 'Calm';
-    return `${from ? `${from} ` : ''}${Math.round(mph)} mph`;
+    if (windSpeedShown(mph, units) === 0) return 'Calm';
+    return `${from ? `${from} ` : ''}${windSpeedLabel(mph, { units })}`;
 }
 
-/** Liquid equivalent: "0.05 in (1.3 mm)", "0" for less than a hundredth, "--" if unknown. */
-export function precipLabel(inches) {
+/**
+ * Liquid equivalent: "0.05 in (1.3 mm)", or "1.3 mm (0.05 in)" on Metric; "0" for less than a
+ * hundredth of an inch, "--" if unknown.
+ */
+export function precipLabel(inches, units = 'us') {
     if (inches === null) return '--';
-    return inches < 0.005 ? '0' : liquidLabel(inches);
+    return inches < 0.005 ? '0' : liquidLabel(inches, { units });
 }
 
 /** "11 PM", with the day on the first row and wherever the day changes: "Fri 12 AM". */
@@ -206,16 +219,17 @@ function drawTown(townId) {
         return;
     }
 
-    summaryEl.textContent = summarySentence(town.name, townSummary(rows), now);
+    const units = pageUnits();
+    summaryEl.textContent = summarySentence(town.name, townSummary(rows), now, units);
     const labels = hourLabels(rows);
     body.replaceChildren(...rows.map((row, i) => {
         const tr = document.createElement('tr');
         tr.append(
             cell('th', labels[i]),
-            cell('td', tempLabel(row.tempF)),
-            cell('td', windLabel(row.windMph, row.windFrom)),
+            cell('td', tempLabel(row.tempF, units)),
+            cell('td', windLabel(row.windMph, row.windFrom, units)),
             cell('td', humidityLabel(row.rh)),
-            cell('td', precipLabel(row.precipIn)),
+            cell('td', precipLabel(row.precipIn, units)),
         );
         tr.firstChild.scope = 'row';
         return tr;
@@ -288,4 +302,6 @@ async function loadObserved() {
 if (typeof document !== 'undefined' && document.getElementById('town-forecast')) {
     loadTowns();
     setInterval(loadTowns, REFRESH_MS);
+    // The strip, the sentence, the table and the chart, in the units now chosen.
+    onUnitsChange(() => drawPlaces());
 }

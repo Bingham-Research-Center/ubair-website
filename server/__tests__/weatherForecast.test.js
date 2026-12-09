@@ -32,6 +32,16 @@ describe('precipByHour', () => {
         expect(result.detail).toMatch(/^HRRR forecast run at 9 PM: .* not a measurement\.$/);
     });
 
+    test('each band\'s edges in feet as numbers beside its words, an open end null, for a page to write in metres', () => {
+        const result = precipByHour({ forecast: FORECAST, now: NOW });
+        expect(result.bands.map(({ range, minFt, maxFt }) => ({ range, minFt, maxFt }))).toEqual([
+            { range: 'above 7,500 ft', minFt: 7500, maxFt: null },
+            { range: '5,900 to 7,500 ft', minFt: 5900, maxFt: 7500 },
+            { range: 'below 5,900 ft', minFt: null, maxFt: 5900 },
+        ]);
+        expect(JSON.parse(JSON.stringify(result.bands[0])).maxFt).toBeNull();
+    });
+
     test('a band says null for an hour the model gives it no type', () => {
         const forecast = { init_time: '2026-11-20T04:00:00Z', points: [{
             name: 'Vernal', lat: 40.45, lon: -109.53, elevation_m: 1609,

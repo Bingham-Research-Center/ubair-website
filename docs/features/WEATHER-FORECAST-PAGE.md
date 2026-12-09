@@ -24,18 +24,25 @@ GEFS charts (in place of the producer's images) came in 2.1.0.
 
 - **The view is in the address.** `?view=industry` or `?view=forecasters` opens that view, and
   `?place=roosevelt` opens on that place, so a link can be sent to someone. A bare link is
-  always Public and Vernal: nothing is remembered on the device.
+  always Public and Vernal. The one thing remembered on the device is the units choice (below).
 - **Everything except the alerts is a model forecast, not a measurement.** Each part says which
   model run it shows and how old that run is. HRRR is a weather model that is re-run every
   hour; a run reaches this page two to six hours after it starts.
 - **Times are Mountain time.** A model run is also labelled with its UTC hour, "Thu 8 PM (03Z)",
   for readers who think in model time.
-- **Units are °F, mph and inches.** A rain or snow amount gives inches first and the metric
-  amount after it in brackets, as in "4.6 in (11.7 cm)": in sentences, tables, the pointer
-  readouts and the map's legends. Snow is never given to more than one decimal place. Liquid
-  keeps hundredths of an inch, as the Weather Service reports it, because at one decimal
-  nearly every hourly amount would read 0.0. A chart's axis is in inches alone; its readout
-  gives both.
+- **A switch beside the view tabs says "U.S." and "Metric"** (issue #552, part 2). U.S. is the
+  default: °F, mph, inches and feet. Metric is °C, m/s for wind (John, 9 Dec 2026: km/h is for
+  road things only), millimetres of rain, centimetres of snow and metres of height. The choice
+  is the site's one choice, kept in the browser (`public/js/units.js`): Metric chosen on
+  `/roads` or the homepage map is Metric here, and the other way round. **The Forecasters view
+  stays in U.S. units and has no switch** (John, 7 and 8 Dec 2026); a reader who changes to it
+  sees U.S. units, and Metric again on changing back.
+- **A rain or snow amount gives both units, the chosen one first**: "4.6 in (11.7 cm)", or
+  "11.7 cm (4.6 in)" on Metric, in sentences, tables, the pointer readouts and the map's
+  legends. Snow is never given to more than one decimal place. Liquid keeps hundredths of an
+  inch, as the Weather Service reports it, because at one decimal nearly every hourly amount
+  would read 0.0. A chart's axis is in the chosen unit alone; its readout gives both.
+  Temperature, wind and height are given in the chosen unit alone.
 - **If a part cannot load, it says so.** It never shows a stand-in number, and a failed alerts
   check reads "could not be checked", never "no alerts".
 
@@ -134,6 +141,13 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
 - **The colours are bands, like a contour map:** every 5 °F for temperature, with a thin line
   along each band edge. Blue is colder than freezing, red is warmer, and the pale grey band
   holds 32 °F. The model's points are about 6 km apart, so nothing narrower than that shows.
+- **On Metric the map has bands of its own**, at round metric numbers, not the U.S. edges
+  converted: temperature every 3 °C with the grey band from −1 to 2 °C holding freezing; wind
+  at 2, 4, 6, 8, 10, 12, 16, 20 and 25 m/s; rain in the hour at 0.2, 1, 2.5, 6 and 12 mm; a
+  rain total at 0.2, 2.5, 6, 12, 25 and 50 mm; snow since the run began at 0.2, 1, 2.5, 7.5, 15
+  and 30 cm; snow on the ground at 2.5, 7.5, 15, 30, 60 and 120 cm. Cloud and humidity are the
+  same in both. **These edges were proposed in #552's PR for John to set** (`METRIC_SCALES` in
+  `mapLayers.js`); the side view's dots take the same temperature bands.
 - **The buttons are what the run can show:** Temperature, Wind, Rain, Snow and Sky. Most
   have a second row for their kinds: temperature now, feels like (wind chill), below freezing,
   the coldest and the warmest hour between now and the end of the run; sustained wind and
@@ -167,7 +181,8 @@ Where the runs agree the forecast is firm; where they spread it is not.
   each of the 31 runs as a faint line behind the band.
 - Point at a chart, or tap it, for one time in words. There is no zoom.
 - °F, inches, mph, hPa and W/m², in Mountain time, with a tick at each midnight. Values come
-  every 3 hours for 10 days and every 6 after.
+  every 3 hours for 10 days and every 6 after. On Metric the Industry view's two charts are in
+  °C and centimetres; the Forecasters view's stay in U.S. units.
 - **When there is no fresh run the charts say so and draw nothing.** The producer sends these
   files only while its winter ozone job runs, so there are none for much of the year (producer
   ask P4 would make them year-round). A run more than 30 hours old is not shown either: a run
@@ -179,6 +194,7 @@ Where the runs agree the forecast is firm; where they spread it is not.
 
 | Piece | File | Job |
 |---|---|---|
+| The units | `public/js/weatherUnits.js` | `unitsForView` (pure, tested): Forecasters is always U.S. `pageUnits()` is what the page draws in now; each drawing registers with `onUnitsChange` and redraws from the data it already holds. The numbers stay in U.S. units until written or drawn: `inUnits`, `fromUnits` and the labels in `met.js`. A chart is still drawn in U.S. units, with its ticks placed at round metric numbers on Metric |
 | The three views | `public/js/weatherViews.js` | `viewFromSearch`, `searchWith`, `sectionVisible` (pure, tested); shows the sections whose `data-views` names the view, keeps `?view=` and `?place=` in the address, and tells the LLM block which tier to show |
 | Place names and routes | `public/js/weatherPlaces.js` | What a point is called here (`DISPLAY_NAMES`), which route it is on (`routeOf`, `onHighway`) and which points the strip offers (`STRIP_ROWS`). Pure, tested |
 | Place picker | `public/js/routeStrip.js` | `stripPlaces`, `stripLayout`, `stepPlace`, `offHighwayPlaces` (pure, tested), the SVG and the row of off-highway buttons |
