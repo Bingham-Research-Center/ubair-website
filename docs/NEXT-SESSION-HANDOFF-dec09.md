@@ -10,8 +10,10 @@ git history).
 
 **v2.5.2 has shipped:** basinwx.com runs it, `main` mirrors `ops`, and `dev` is at 2.5.3-dev.
 **Every airport file reaches both hosts** since CHPC's O27 went live at 14:41Z. After the
-release, `dev` took CHPC's manifest 2.12.1 (the airport schedules, #589) and the mobile-menu fix
-(#595), and `.dev` runs both since 19:03Z. Nothing is mid-train.
+release, `dev` took CHPC's manifest 2.12.1 (the airport schedules, #589), the mobile-menu fix
+(#595) and manifest 2.12.2 (Clyfar's schedules in UTC, #594). `.dev` has run the first two since
+19:03Z and takes #594 and this file at the deploy after this file's PR (John's OK, 9 Dec).
+Nothing is mid-train.
 
 ## 1. Where things stand
 
@@ -20,8 +22,8 @@ release, `dev` took CHPC's manifest 2.12.1 (the airport schedules, #589) and the
 | `ops` | 2.5.2, tag `v2.5.2`, GitHub release | `c3e1f6b` (#586) |
 | www.basinwx.com | 2.5.2, manifest 2.12.0 (`probe.py`: `release matches newest tag v2.5.2`) | `c3e1f6b`, started 10:33:54Z |
 | `main` | v2.5.2, the same tree as `ops` | `917bf55` (#587) |
-| `dev` | 2.5.3-dev, manifest 2.12.1 | `87b5b97` (#595), plus this file's PR |
-| www.basinwx.dev | 2.5.3-dev, manifest 2.12.1 | `87b5b97`, started 19:03:08Z |
+| `dev` | 2.5.3-dev, manifest 2.12.2 | `3ce54f2` (#594), plus this file's PR |
+| www.basinwx.dev | 2.5.3-dev, manifest 2.12.1 | `87b5b97`, started 19:03:08Z, until the deploy after this file's PR |
 
 - **The v2.5.2 train:** the strip (#585), the promotion (#586), the tag and the release, then
   John's deploy of prod (10:33Z), `main` (#587) and the reopen (#588), each on John's OK.
@@ -58,12 +60,14 @@ release, `dev` took CHPC's manifest 2.12.1 (the airport schedules, #589) and the
 
 ## 2. Pull requests
 
-**Merged into `dev` after v2.5.2** (each on John's OK by number, each with an audit comment):
+**Merged into `dev` after v2.5.2** (#589 and #595 on John's OK by number, each with an audit
+comment; #594 from John's account at 19:20Z):
 
 | PR | Who | What | Merge |
 |---|---|---|---|
 | #589 | the CHPC session | Manifest 2.12.1: the six aviation families and GEFS precipitation get CHPC's installed lines as their `frequency`, in UTC (P38) | `7bd5f63` |
 | #595 | Claude | Only the arrow button opens the mobile menu; a sideways swipe left still closes it (not on `/roads`); its label reads "Open menu" / "Close menu". Fixes #590. Thanks to Taylor for spotting it | `87b5b97` |
+| #594 | the CHPC session | Manifest 2.12.2: Clyfar's eight schedules in UTC, `15 4,10,16,22 * * *`, as CHPC's O8 wrapper now submits (brc-data-ops #20, 19:01Z, John's OK). The same instants under MST; the interval stays 360 minutes | `3ce54f2` |
 
 #595 was chosen over three agents' drafts (Copilot's #591 pushed nothing; Claude's #592 and
 Codex's #593 opened from the left edge only, which phones keep for "back"). It was checked in
@@ -75,7 +79,6 @@ show there. A real phone is still to try (§3).
 | PR | Who | What | State |
 |---|---|---|---|
 | this file's, `docs/close-dec09` | Claude | This file, the producer handoff's §0, the README's credits, the Braxton leftovers in a script and a doc, `test_obs.json` out of git | Ready |
-| #594 `manifest/clyfar-utc` | the CHPC session | Manifest 2.12.2: Clyfar's schedules in UTC (O8) | Draft: its body says Clyfar's line moved behind a wrapper, which no brc-data-ops branch had at 19:02Z. Merges once O8 is installed with John's OK |
 | #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Waits: John asked why the site uses Open-Meteo at all (§3) |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
 
@@ -88,9 +91,6 @@ show there. A real phone is still to try (§3).
     which should name `.gitignore`. Skip it if already done.
   - Before the next deploy:
     `rm public/api/static/observations/test_obs.json public/api/static/forecasts/clustering_summary.json`.
-- **#594 and O8:** moving Clyfar's line behind a wrapper is John's call, as Clyfar is frozen.
-  Until it moves, Clyfar runs an hour earlier in UTC from 14 Mar 2027. Its six-hour freshness
-  window absorbs that.
 - **Open-Meteo, and so #576:** John asked why the site uses it.
   - What uses it:
     - `/roads`' camera and road clicks, and the summary cards' fallback, through
@@ -136,6 +136,9 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; the airports 
   - P38 is manifest 2.12.1 (#589): on `.dev` now, on `.com` with the next release.
 - **O5 (brc-data-ops #18, 17:30Z):** the points48 and GEFS-precipitation lines gate on the UTC
   hour, as REFS does, so their UTC times hold under MDT.
+- **O8 (brc-data-ops #20, 19:01Z, John's OK):** Clyfar's line sits behind a wrapper that submits
+  only at 04, 10, 16 and 22 UTC, so Clyfar keeps 04:15 to 22:15Z all year. Manifest 2.12.2
+  (#594) states it. Every job tied to a model run now keeps its UTC time.
 - **Left from the contract check of brc-tools #107 and #108:**
   - A run with no ceiling at all sends all-null series (`aviation.py:173` says it never does).
     The HRRR row then reads "not known" for every hour.
@@ -154,12 +157,11 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; the airports 
 ## 5. Next steps
 
 1. **The prod steps** (§3): the stopgap line and the two stray files.
-2. **#594,** once O8 is installed with John's OK.
-3. **#576,** once John decides on Open-Meteo (§3). Michael offered a small follow-up to #567:
+2. **#576,** once John decides on Open-Meteo (§3). Michael offered a small follow-up to #567:
    drop the "+3h" from the roads caption and popup title.
-4. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
+3. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
    and mph from the server (`server/statusLights.js`), so this is a design of its own. Road
    tiles take km/h on Metric.
-5. **The `nbm_airports` manifest note** (§4).
-6. **Prod's own numbers for #574** (the held road answer), on the prod box.
-7. **The rest of #489** (dead roads scripts, CSS and routes): Michael's issue.
+4. **The `nbm_airports` manifest note** (§4).
+5. **Prod's own numbers for #574** (the held road answer), on the prod box.
+6. **The rest of #489** (dead roads scripts, CSS and routes): Michael's issue.
