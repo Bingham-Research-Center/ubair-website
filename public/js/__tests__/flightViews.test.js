@@ -6,7 +6,7 @@ import { airportById } from '../airports.js';
 import { endName, favouredEnd, runwayPairs, stepSentence } from '../aviation.js';
 import { thresholdById } from '../flightCategory.js';
 import { nbmAt, refsAt } from '../flightGuidance.js';
-import { columnSentence, riskColumns } from '../flightRisk.js';
+import { chartSpan, columnSentence, riskColumns } from '../flightRisk.js';
 import { sourceRows, sourcesSentence, sourceTimes } from '../flightSources.js';
 
 // The Industry view (one source, every threshold) and the Forecasters view (one threshold,
@@ -64,6 +64,49 @@ describe('the Industry view: NBM\'s chances over the next hours', () => {
         expect(columnSentence(first)).toBe('12:00 PM MST (1900Z), NBM\'s chance of a ceiling at or below 3,000 ft: 58%; '
             + 'ceiling below 1,000 ft: 5%; ceiling below 500 ft: 0%; visibility at or below 5 SM: 0%; visibility below 3 SM: 0%; visibility below 1 SM: 0%.');
         expect(columnSentence(first, { units: 'metric' })).toContain('ceiling at or below 910 m: 58%');
+    });
+});
+
+describe('the Industry view: one axis for the columns and the wind', () => {
+    const HOUR = 3600000;
+    // HRRR's 15-minute steps from `from`, as crosswindSteps gives them (only `t` matters here).
+    const wind = (from, count) => Array.from({ length: count }, (_, i) => ({ t: at(from) + i * 15 * 60000 }));
+    const hourly = (from, count) => Array.from({ length: count }, (_, i) => ({
+        t: at(from) + i * HOUR, category: 'VFR', atLeast: false, ceiling: 'none', visibility: 10,
+    }));
+    const inside = (t, [low, high]) => t >= low && t <= high;
+
+    it('keeps the columns\' axis when the wind falls within NBM\'s hours', () => {
+        const columns = riskColumns({ reported: hourly('2026-12-08T17:00:00Z', 2), nbm: nbmAt(nbmDoc, 'KVEL'), span: 'day', nowMs: now });
+        const { times, xDomain } = chartSpan(columns, wind('2026-12-08T19:30:00Z', 24));
+        expect(times).toEqual(columns.map((column) => column.t));
+        expect(xDomain).toEqual([columns[0].t - HOUR / 2, columns.at(-1).t + HOUR / 2]);
+    });
+
+    it('runs the axis on to the wind\'s last step when there are no chances ahead (9 Dec 2026, .dev)', () => {
+        // The airport's reports for the last 12 hours, no NBM file: before this, the axis ended
+        // half an hour after the last report and the wind was drawn off the chart's right edge.
+        const columns = riskColumns({ reported: hourly('2026-12-08T07:00:00Z', 12), nbm: null, span: 'day', nowMs: now });
+        const steps = wind('2026-12-08T19:30:00Z', 25);   // to 01:30Z
+        const { times, xDomain } = chartSpan(columns, steps);
+        expect(steps.every((step) => inside(step.t, xDomain))).toBe(true);
+        expect(xDomain).toEqual([at('2026-12-08T06:30:00Z'), at('2026-12-09T01:30:00Z')]);
+        // The pointer reads the twelve reported hours, then the wind's whole hours, 20Z to 01Z.
+        expect(times).toHaveLength(12 + 6);
+        expect(times.slice(12).map((t) => new Date(t).toISOString().slice(11, 13))).toEqual(['20', '21', '22', '23', '00', '01']);
+    });
+
+    it('draws the wind alone, every step, when there are no columns', () => {
+        const steps = wind('2026-12-08T19:30:00Z', 8);
+        expect(chartSpan([], steps)).toEqual({ times: steps.map((step) => step.t), xDomain: [steps[0].t, steps.at(-1).t] });
+    });
+
+    it('leaves half a column at each end when there is no wind', () => {
+        const columns = riskColumns({ reported: hourly('2026-12-08T17:00:00Z', 2), nbm: null, span: 'day', nowMs: now });
+        expect(chartSpan(columns)).toEqual({
+            times: [at('2026-12-08T17:00:00Z'), at('2026-12-08T18:00:00Z')],
+            xDomain: [at('2026-12-08T16:30:00Z'), at('2026-12-08T18:30:00Z')],
+        });
     });
 });
 

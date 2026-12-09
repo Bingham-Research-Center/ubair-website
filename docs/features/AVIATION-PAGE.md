@@ -105,8 +105,10 @@ From the FAA's NASR data, cycle of 26 Nov 2026, checked against the Chart Supple
 - **Under it, the wind and gusts** from the airport's HRRR file, with arrows; the pointer's
   sentence adds the crosswind and headwind on the runway by name. Not on the 3-day span.
 - **A run over 3 hours old is delayed** (`NBM_DELAYED_HOURS`): not drawn, and the stamp says
-  which run it was. With no NBM file the part is the wind alone, titled so; with nothing for
-  the airport it says "This site has no forecast for … yet".
+  which run it was. With no run to draw (no NBM file, or a delayed run) the part is the
+  airport's reports and then the wind, on one axis that runs on to the wind's last step and a
+  pointer that reads the wind's whole hours (`chartSpan`); with no reports either, the wind
+  alone, titled so; with nothing for the airport it says "This site has no forecast for … yet".
 
 ### Three forecasts, one threshold (Forecasters)
 
@@ -227,7 +229,7 @@ All in `public/css/theme/tokens.css`; no script holds a colour (`aviationPage.te
 | Reading NBM, REFS and HRRR; delays; shading | `public/js/flightGuidance.js` (pure, tested) |
 | The runway diagrams | `public/js/runwayDiagram.js`: `airportPlan`, `diagramLayout` (pure, tested) and `drawRunwayDiagram` |
 | The picker, the units and detailed switches, Now, the crosswind chart, runway arithmetic | `public/js/aviation.js` (the pure part tested in `aviation.test.js` and `flightViews.test.js`) |
-| Industry: the chances over the wind | `public/js/flightRisk.js`: `riskColumns`, `columnSentence` (pure, tested) and the drawing |
+| Industry: the chances over the wind | `public/js/flightRisk.js`: `riskColumns`, `chartSpan`, `columnSentence` (pure, tested) and the drawing |
 | Forecasters: the three sources, the METAR and TAF | `public/js/flightSources.js`: `sourceRows`, `sourceTimes`, `sourcesSentence` (pure, tested) and the drawing |
 | The chosen airport, units, detail; one fetch per file | `public/js/aviationState.js` (event `aviationchange`), `public/js/aviationData.js` |
 | Converters and labels for knots, feet, statute miles | `public/js/met.js`: `toKnots`, `toFeet`, `heightLabel`, `visibilityLabel`, `knotsLabel` |
