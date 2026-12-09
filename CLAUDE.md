@@ -162,7 +162,7 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 ## How amounts are shown
 - **Inches first, metric after in brackets** ("4.6 in (11.7 cm)"); **one decimal at most for
   snow**; liquid keeps hundredths ("0.05 in (1.3 mm)"). `snowLabel` and `liquidLabel` in
-  `public/js/met.js`. Files stay metric. A chart's axis is inches alone; its readout gives both.
+  `public/js/met.js`. Files stay metric. A chart's axis is in the switch's unit alone; its readout gives both.
 - **A units switch says "U.S." and "Metric"**, never "Imperial" or "°C / °F"; U.S. is the
   default. **One choice for the site** (`public/js/units.js`, in browser storage, never in the
   address; #552). On Metric the order turns round.
@@ -171,8 +171,10 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 - **Wind on Metric depends on the page** (JRL, 9 Dec 2026; #552): **km/h only for road
   things** (`/roads` and the road tiles), **m/s for weather** (the AQ maps, `/forecast_weather`,
   the homepage map). U.S. is mph everywhere; few readers will pick Metric.
-- `/roads`, the homepage map and `/live_aq` have the switch; `/forecast_weather` and the
-  homepage tiles not yet (U.S. first).
+- `/roads`, the homepage map, `/live_aq` and `/forecast_weather` have the switch; the
+  homepage tiles not yet (U.S. first). **`/forecast_weather`'s Forecasters view stays U.S.**,
+  with no switch (JRL, 7–8 Dec 2026; `weatherUnits.js`), and on Metric its map has bands of
+  its own (`METRIC_SCALES`), never the U.S. edges converted.
 - **One exception: `/aviation`'s switch says "U.S. Aviation" and "Metric"** (JRL, 8 Dec 2026),
   on the same stored choice: knots, feet above ground and statute miles, or m/s, metres and
   kilometres (`toKnots`, `heightLabel`, `visibilityLabel`, `knotsLabel` in `met.js`).
