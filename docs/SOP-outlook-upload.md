@@ -4,12 +4,31 @@ One route: write a draft from the template, check it, and push it through the up
 both sites. Each site checks it again, refuses it with the reasons if anything is wrong, and
 lists it at once.
 
+**Operators:** the run book for issuing an outlook is in `brc-data-ops`
+(`docs/SOP-OZONE-OUTLOOK.md`), with one command that drafts, opens the editor, checks and
+pushes. This page is the contract that command keeps: the template, the check and the upload.
+
+## Two kinds
+
+The title line says which kind an outlook is, and `outlookKind()` in
+`public/js/outlookTemplate.js` reads it:
+
+| Title | Kind | On the pages and the homepage tile | Emailed |
+|---|---|---|---|
+| `## Uintah Basin Winter Ozone: **Official Outlook**` | `official` | yes, as the current outlook | yes, once the outlook mailer is on for that box |
+| `## Uintah Basin Winter Ozone: **Interim Update**` | `interim` | yes, as the current outlook | **never** |
+
+Both meet the same template and the same check. Draft an interim update with `--interim`.
+Only the title is read: a sentence that mentions an interim update changes nothing, and older
+outlooks with another title count as `official`.
+
 ## Quick reference
 
 ```bash
 # Anywhere with this repo and node (a laptop, CHPC):
 node scripts/new-outlook.cjs --out ~/outlooks            # draft stamped now, in Mountain time
 node scripts/new-outlook.cjs 20260306 1300 --out ~/outlooks   # or for a stated Mountain time
+node scripts/new-outlook.cjs --interim --out ~/outlooks        # an Interim Update (website only)
 $EDITOR ~/outlooks/draft_20260306_1300.md                # fill in every [PLACEHOLDER]
 node scripts/new-outlook.cjs --validate ~/outlooks/draft_20260306_1300.md
 node scripts/new-outlook.cjs --publish  ~/outlooks/draft_20260306_1300.md

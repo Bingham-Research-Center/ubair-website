@@ -1,4 +1,5 @@
 import {
+    FORECAST_CORRIDOR_ROADS,
     buildForecastMapData,
     buildRouteForecastSummary,
     getForecastFreshness,
@@ -86,6 +87,15 @@ function createElement(tagName, className, text = null) {
     if (className) element.className = className;
     if (text !== null) element.textContent = text;
     return element;
+}
+
+// The stretches of each corridor's real road, as the map draws them.
+function corridorRoadStretches(roadWeatherMap) {
+    const stretches = [...(roadWeatherMap.roadStretches?.values() ?? [])].map(stretch => stretch.segment);
+    return Object.fromEntries(Object.entries(FORECAST_CORRIDOR_ROADS).map(([routeId, road]) => [
+        routeId,
+        stretches.filter(segment => segment.route === road).map(segment => roadWeatherMap.lineFor(segment))
+    ]));
 }
 
 function hazardIconClass(level) {
@@ -329,7 +339,7 @@ export class HRRRRoadForecastController {
         this.clearForecastMapLayer();
         this.hideCurrentRoadLayers();
 
-        const mapData = buildForecastMapData(this.forecast, this.selectedForecastIndex);
+        const mapData = buildForecastMapData(this.forecast, this.selectedForecastIndex, corridorRoadStretches(roadWeatherMap));
         const layerGroup = window.L.layerGroup();
         // A popup keeps clear of the map's controls only where they cover the map. A fixed 300 px
         // on the left was for controls that a phone now has above the map, and left no room.
@@ -342,16 +352,13 @@ export class HRRRRoadForecastController {
 
         mapData.routes.forEach(route => {
             route.segments.forEach(segment => {
-                const line = window.L.polyline(
-                    [[segment.start.lat, segment.start.lon], [segment.end.lat, segment.end.lon]],
-                    {
-                        color: segment.hazard.color,
-                        weight: 7,
-                        opacity: 0.9,
-                        dashArray: '12, 7',
-                        lineCap: 'round'
-                    }
-                );
+                const line = window.L.polyline(segment.line, {
+                    color: segment.hazard.color,
+                    weight: 7,
+                    opacity: 0.9,
+                    dashArray: '12, 7',
+                    lineCap: 'round'
+                });
                 line.bindPopup(
                     this.createForecastPopup(route.routeName, segment.worstPointName, segment.forecast, segment.hazard, mapData),
                     { maxWidth: 300 }
@@ -381,7 +388,8 @@ export class HRRRRoadForecastController {
         this.forecastLayerGroup = layerGroup;
 
         if (this.mapStatus) {
-            this.mapStatus.textContent = `Map showing HRRR +${mapData.hour}h guidance for ${formatMountainTime(mapData.validTime)}. Dashed lines connect forecast waypoints and are not exact road geometry.`;
+            const onRoad = mapData.routes.some(route => route.segments.length > 0);
+            this.mapStatus.textContent = `Map showing HRRR +${mapData.hour}h guidance for ${formatMountainTime(mapData.validTime)}. ${onRoad ? 'The dashed line follows the road between forecast points. ' : ''}Each dot is a forecast point.`;
         }
     }
 

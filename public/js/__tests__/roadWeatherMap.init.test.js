@@ -12,7 +12,7 @@ const STEPS = ['setupMapControlCluster', 'setupCameraCycleControl', 'addLegend',
 function page(size) {
     const timers = [];
     const box = { get offsetWidth() { return size.width; }, get offsetHeight() { return size.height; } };
-    const leafletMap = { setView() { return this; }, dragging: { enable() {} }, createPane() {}, getPane: () => ({ style: {} }), remove() {} };
+    const leafletMap = { setView() { return this; }, dragging: { enable() {} }, createPane() {}, getPane: () => ({ style: {} }), on() {}, remove() {} };
     const made = jest.fn(() => leafletMap);
     const context = vm.createContext({
         console: { warn() {}, error() {} },

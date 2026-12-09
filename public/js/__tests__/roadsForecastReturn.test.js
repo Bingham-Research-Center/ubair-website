@@ -106,19 +106,27 @@ describe('a forecast popup on the map', () => {
     const point = (name, lat) => ({ name, lat, lon: -110.1, forecasts: {
         temp_2m: [4], wind_gust: [4], visibility: [20], precip_1hr: [0], precip_type: ['none'] } });
     const forecast = { forecast_hours: [1], valid_times: ['2026-12-07T20:00:00Z'],
-        routes: { test: { name: 'Test Route', connect_waypoints: true, waypoints: [point('Summit', 40.1), point('Valley', 40.2)] } } };
+        routes: { us40: { name: 'US-40 Corridor', waypoints: [point('Summit', 40.1), point('Valley', 40.2)] } } };
+    // US-40 as the map holds it: two stretches, the second drawn the other way, with a bend the
+    // straight line from Summit to Valley would cut. A stretch of another road is left alone.
+    const stretches = [
+        { route: 'US-40', coordinates: [[40.1, -110.1], [40.15, -110.0]] },
+        { route: 'US-40', coordinates: [[40.2, -110.1], [40.15, -110.0]] },
+        { route: 'US-191', coordinates: [[40.1, -110.1], [40.2, -110.1]] },
+    ];
 
-    function draw(room) {
+    function draw(room, { roads = stretches, mapStatus = null } = {}) {
         const layers = [];
-        const layer = () => {
-            const made = { handlers: {}, bindPopup(content, options) { made.options = options; }, on(type, run) { made.handlers[type] = run; }, addTo() {} };
+        const layer = (kind) => (shape) => {
+            const made = { kind, shape, handlers: {}, bindPopup(content, options) { made.options = options; }, on(type, run) { made.handlers[type] = run; }, addTo() {} };
             layers.push(made);
             return made;
         };
-        page.window.L = { layerGroup: () => ({ addTo() {} }), polyline: layer, circleMarker: layer };
-        page.window.roadWeatherMap = { map: {}, popupRoom: () => room };
+        page.window.L = { layerGroup: () => ({ addTo() {} }), polyline: layer('line'), circleMarker: layer('point') };
+        page.window.roadWeatherMap = { map: {}, popupRoom: () => room,
+            roadStretches: new Map(roads.map((segment, id) => [id, { segment }])), lineFor: (segment) => segment.coordinates };
         Controller.prototype.renderForecastMapLayer.call({
-            forecast, selectedForecastIndex: 0, mapStatus: null,
+            forecast, selectedForecastIndex: 0, mapStatus,
             clearForecastMapLayer() {}, hideCurrentRoadLayers() {}, createForecastPopup: () => 'popup',
         });
         return layers;
@@ -126,8 +134,23 @@ describe('a forecast popup on the map', () => {
 
     it('is bound with no fixed padding, on the line and on each point', () => {
         const layers = draw({ top: 12, bottom: 30 });
-        expect(layers).toHaveLength(3);
+        expect(layers.map((made) => made.kind)).toEqual(['line', 'point', 'point']);
         for (const made of layers) expect(made.options).toEqual({ maxWidth: 300 });
+    });
+
+    it('is on a line drawn along the road itself, bend and all', () => {
+        const status = {};
+        const [line] = draw({ top: 12, bottom: 30 }, { mapStatus: status });
+        expect(line.shape).toEqual([[40.1, -110.1], [40.15, -110.0], [40.15, -110.0], [40.2, -110.1]]);
+        expect(status.textContent).toMatch(/The dashed line follows the road between forecast points\. Each dot is a forecast point\.$/);
+    });
+
+    it('is on the points alone until the map has the road: no line is drawn across country', () => {
+        const status = {};
+        const layers = draw({ top: 12, bottom: 30 }, { roads: [], mapStatus: status });
+        expect(layers.map((made) => made.kind)).toEqual(['point', 'point']);
+        expect(status.textContent).not.toMatch(/dashed line/);
+        expect(status.textContent).toMatch(/Each dot is a forecast point\.$/);
     });
 
     it.each([

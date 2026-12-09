@@ -168,6 +168,9 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   address; #552). On Metric the order turns round.
 - **Both amounts by default; one, in the switch's unit, on a map that carries the switch and
   in a sentence that would hold two or more bracketed amounts.**
+- **Wind on Metric depends on the page** (JRL, 9 Dec 2026; #552): **km/h only for road
+  things** (`/roads` and the road tiles), **m/s for weather** (the AQ maps, `/forecast_weather`,
+  the homepage map). U.S. is mph everywhere; few readers will pick Metric.
 - `/roads`, the homepage map and `/live_aq` have the switch; `/forecast_weather` and the
   homepage tiles not yet (U.S. first).
 - **One exception: `/aviation`'s switch says "U.S. Aviation" and "Metric"** (JRL, 8 Dec 2026),

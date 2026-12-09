@@ -12,7 +12,12 @@ export const HRRR_HAZARD_LEVELS = Object.freeze({
 });
 
 const DEFAULT_DISPLAY_HOURS = Object.freeze([1, 3, 6, 12]);
-const CONTINUOUS_CORRIDOR_IDS = new Set(['us40', 'us191']);
+// The road each corridor in the forecast runs along, by the route name the road report gives
+// its stretches. Only these are drawn as lines. The file's other groups are places, not stops along one road: its "us191" is
+// Vernal, Maeser, Ouray (25 km from any road reported on) and a point 19 km off US-191.
+export const FORECAST_CORRIDOR_ROADS = Object.freeze({ us40: 'US-40' });
+// Two stretches of a road meet where their ends are this near.
+const ROAD_JOIN_LIMIT_KM = 1;
 
 function finiteNumber(value) {
     if (value === null || value === undefined || value === '') return null;
@@ -249,11 +254,102 @@ export function buildRouteForecastSummary(forecast, routeId, requestedHours = DE
     };
 }
 
+// Kilometres between two [lat, lon] places, by flat-map arithmetic: good to a few metres over
+// the length of a road stretch.
+function kmBetween(a, b) {
+    const north = (b[0] - a[0]) * 111.2;
+    const east = (b[1] - a[1]) * 111.2 * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180);
+    return Math.hypot(north, east);
+}
+
+// Where a line passes nearest to a place. `at` counts along the line: 2.5 is halfway from its
+// third point to its fourth.
+function placeOnLine(place, line) {
+    const eastScale = Math.cos(place[0] * Math.PI / 180);
+    let best = { at: 0, coord: line[0], km: Infinity };
+    for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i];
+        const b = line[i + 1];
+        const east = (b[1] - a[1]) * eastScale;
+        const north = b[0] - a[0];
+        const lengthSquared = east * east + north * north;
+        const along = lengthSquared === 0 ? 0
+            : (((place[1] - a[1]) * eastScale) * east + (place[0] - a[0]) * north) / lengthSquared;
+        const t = Math.max(0, Math.min(1, along));
+        const coord = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        const km = kmBetween(place, coord);
+        if (km < best.km) best = { at: i + t, coord, km };
+    }
+    return best;
+}
+
 /**
- * Build map-ready forecast points and adjoining route segments for one hour.
- * Coordinates remain the reduced HRRR waypoints and are not exact road geometry.
+ * Stretches of one road as a single line, each turned to begin where the one before ended.
+ * The line begins with the stretch that passes nearest one of `places` and takes the nearer
+ * stretch first where two meet the same end, so a fork far from them cannot lead it away:
+ * the road report files I-80 either side of Silver Creek Junction under US-40 as well, since
+ * UDOT's names for those two stretches mention it.
+ * A stretch that meets neither end is left out.
  */
-export function buildForecastMapData(forecast, index) {
+export function joinRoadLines(lines, places = [], limitKm = ROAD_JOIN_LIMIT_KM) {
+    const rest = lines.filter(line => Array.isArray(line) && line.length > 1).map(line => [...line]);
+    if (places.length > 0) {
+        const km = new Map(rest.map(line => [line, Math.min(...places.map(place => placeOnLine(place, line).km))]));
+        rest.sort((a, b) => km.get(a) - km.get(b));
+    }
+    const joined = rest.shift() ?? [];
+    for (let i = 0; i < rest.length;) {
+        const line = rest[i];
+        const head = joined[0];
+        const tail = joined[joined.length - 1];
+        if (kmBetween(tail, line[0]) <= limitKm) joined.push(...line);
+        else if (kmBetween(tail, line[line.length - 1]) <= limitKm) joined.push(...line.reverse());
+        else if (kmBetween(head, line[line.length - 1]) <= limitKm) joined.unshift(...line);
+        else if (kmBetween(head, line[0]) <= limitKm) joined.unshift(...line.reverse());
+        else { i += 1; continue; }
+        rest.splice(i, 1);
+        i = 0;
+    }
+    return joined;
+}
+
+/**
+ * A corridor's forecast along its real road, for one hour. `stretches` are the road's lines as
+ * the map draws them, each [lat, lon] by [lat, lon]. Each point is put where the road passes
+ * nearest to it, and the road between two neighbours takes the worse of the two. The road
+ * before the first point and after the last has no forecast and is left out.
+ */
+export function forecastAlongRoad(routeId, points, stretches = []) {
+    const line = joinRoadLines(stretches, points.map(point => [point.lat, point.lon]));
+    if (line.length < 2) return [];
+    const placed = points
+        .map(point => ({ point, ...placeOnLine([point.lat, point.lon], line) }))
+        .sort((a, b) => a.at - b.at);
+
+    return placed.slice(0, -1)
+        .map((start, index) => ({ start, end: placed[index + 1], index }))
+        // Two points that land on one spot of the road have no road between them.
+        .filter(({ start, end }) => end.at > start.at)
+        .map(({ start, end, index }) => {
+            const worstPoint = start.point.hazard.severity >= end.point.hazard.severity ? start.point : end.point;
+            return {
+                id: `${routeId}-${index}`,
+                start: start.point,
+                end: end.point,
+                line: [start.coord, ...line.slice(Math.floor(start.at) + 1, Math.ceil(end.at)), end.coord],
+                hazard: worstPoint.hazard,
+                forecast: worstPoint.forecast,
+                worstPointName: worstPoint.name
+            };
+        });
+}
+
+/**
+ * Build map-ready forecast points for one hour and, for a corridor whose real road is given
+ * (`roadStretches`: its lines, by route id), the pieces of that road between its points. A
+ * straight line from one point to the next crosses country with no road in it, so none is made.
+ */
+export function buildForecastMapData(forecast, index, roadStretches = {}) {
     const hour = finiteNumber(forecast?.forecast_hours?.[index]);
     const validTime = forecast?.valid_times?.[index] || null;
 
@@ -274,27 +370,11 @@ export function buildForecastMapData(forecast, index) {
             };
         }).filter(Boolean);
 
-        // Local Basin points represent separate roads, so only explicitly known
-        // continuous corridors should be joined with approximate map lines.
-        const shouldConnectPoints = route.connect_waypoints === true || CONTINUOUS_CORRIDOR_IDS.has(routeId);
-        const segments = (shouldConnectPoints ? points.slice(0, -1) : []).map((start, pointIndex) => {
-            const end = points[pointIndex + 1];
-            const worstPoint = start.hazard.severity >= end.hazard.severity ? start : end;
-            return {
-                id: `${routeId}-${pointIndex}`,
-                start,
-                end,
-                hazard: worstPoint.hazard,
-                forecast: worstPoint.forecast,
-                worstPointName: worstPoint.name
-            };
-        });
-
         return {
             routeId,
             routeName: route.name || routeId,
             points,
-            segments
+            segments: forecastAlongRoad(routeId, points, roadStretches[routeId])
         };
     });
 
