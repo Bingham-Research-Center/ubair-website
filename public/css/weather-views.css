@@ -18,6 +18,74 @@
     border-bottom: 1px solid var(--color-border);
 }
 
+/* On the weather page the tabs and, beside them, the units switch share one rule. The Clyfar
+   page has the tabs alone, as above. */
+.weather-views-bar {
+    display: flex;
+    align-items: stretch;
+    margin: 0 0 1.5rem;
+}
+
+.weather-views-bar > .dashboard-tabs.weather-views {
+    flex: 1 1 auto;
+    margin: 0;
+}
+
+/* ── The units switch ("U.S." and "Metric", issue 552) ─────────────────────────────────── */
+
+.weather-units {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0 0 0 1rem;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.weather-units[hidden] {
+    display: none;
+}
+
+.weather-units-toggle {
+    position: relative;
+    flex: none;
+    width: 2.9rem;
+    height: 1.55rem;
+    min-height: 0;   /* mobile.css gives every button 44px on a phone: this one is a switch */
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--grey-300);
+    cursor: pointer;
+}
+
+.weather-units-toggle[aria-checked="true"] {
+    background: var(--color-accent);
+}
+
+.weather-units-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.weather-units-knob {
+    position: absolute;
+    top: 0.12rem;
+    left: 0.12rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    transition: transform var(--motion-fast);
+}
+
+.weather-units-toggle[aria-checked="true"] .weather-units-knob {
+    transform: translateX(1.34rem);
+}
+
 .dashboard-tabs.weather-views .tab-button {
     padding: 0.7rem 1.1rem;
     font-size: 1rem;
@@ -206,6 +274,25 @@
 @media screen and (max-width: 480px) {
     .dashboard-tabs.weather-views {
         margin-bottom: 1rem;
+    }
+
+    /* No room beside three tabs on a phone: the switch takes its own line above them. */
+    .weather-views-bar > .dashboard-tabs.weather-views {
+        flex-basis: 100%;
+        margin-bottom: 0;
+    }
+
+    .weather-views-bar {
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+    }
+
+    .weather-units {
+        flex: 1 1 100%;
+        order: -1;
+        justify-content: flex-end;
+        padding: 0 0 0.6rem;
+        border-bottom: 0;
     }
 
     .dashboard-tabs.weather-views .tab-button {

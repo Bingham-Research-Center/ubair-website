@@ -76,6 +76,85 @@ export function snowLabel(inches, options) {
 export const inchesToMillimetres = (inches) => inches * MM_PER_INCH;
 export const inchesToCentimetres = (inches) => (inches * MM_PER_INCH) / 10;
 
+// ── The units switch, for pages that hold their numbers in U.S. units ─────────────────────
+// The weather page works in °F, mph, inches and feet, as it always has, and turns a number into
+// the reader's choice only when it is written or drawn (issue 552, part 2). On Metric: °C, m/s
+// for wind (John, 9 Dec 2026: km/h is for road things only), millimetres of liquid,
+// centimetres of snow and metres of height.
+
+const METRES_PER_FOOT = 0.3048;
+
+/** The unit each kind of number is shown in, for 'us' and 'metric'. */
+export const DISPLAY_UNITS = Object.freeze({
+    us: Object.freeze({ temp: '°F', wind: 'mph', liquid: 'in', snow: 'in', height: 'ft' }),
+    metric: Object.freeze({ temp: '°C', wind: 'm/s', liquid: 'mm', snow: 'cm', height: 'm' }),
+});
+
+/**
+ * A number held in U.S. units, in the reader's: `kind` is 'temp' (°F), 'tempChange' (a
+ * difference of °F, scaled but not shifted), 'wind' (mph), 'liquid' or 'snow' (inches) or
+ * 'height' (feet). Unchanged for 'us'. Null for no number or a kind it does not know.
+ */
+export function inUnits(kind, value, units) {
+    if (!Number.isFinite(value)) return null;
+    if (units !== 'metric') return value;
+    switch (kind) {
+        case 'temp': return toCelsius(value, 'Fahrenheit');
+        case 'tempChange': return (value * 5) / 9;
+        case 'wind': return toMetresPerSecond(value, 'mph');
+        case 'liquid': return value * MM_PER_INCH;
+        case 'snow': return (value * MM_PER_INCH) / 10;
+        case 'height': return value * METRES_PER_FOOT;
+        default: return null;
+    }
+}
+
+/** The other way: a number in the reader's units, back in U.S. units. Places a metric tick on a chart drawn in U.S. units. */
+export function fromUnits(kind, value, units) {
+    if (!Number.isFinite(value)) return null;
+    if (units !== 'metric') return value;
+    switch (kind) {
+        case 'temp': return toFahrenheit(value, 'Celsius');
+        case 'tempChange': return (value * 9) / 5;
+        case 'wind': return toMph(value, 'm/s');
+        case 'liquid': return value / MM_PER_INCH;
+        case 'snow': return (value * 10) / MM_PER_INCH;
+        case 'height': return value / METRES_PER_FOOT;
+        default: return null;
+    }
+}
+
+/** A temperature from °F, in whole degrees: "28°F", or "-2°C" on Metric. Null for no number. */
+export function temperatureLabel(tempF, { units = 'us' } = {}) {
+    const value = inUnits('temp', tempF, units);
+    return value === null ? null : `${Math.round(value)}${DISPLAY_UNITS[units === 'metric' ? 'metric' : 'us'].temp}`;
+}
+
+/** A difference of temperature from °F: "3°F", or "2°C" on Metric (5/9 of it, not shifted). */
+export function temperatureChangeLabel(changeF, { units = 'us' } = {}) {
+    const value = inUnits('tempChange', changeF, units);
+    return value === null ? null : `${Math.round(value)}${DISPLAY_UNITS[units === 'metric' ? 'metric' : 'us'].temp}`;
+}
+
+/** A wind speed from mph, whole: "12 mph", or "5 m/s" on Metric. Null for no number. */
+export function windSpeedLabel(mph, { units = 'us' } = {}) {
+    const value = inUnits('wind', mph, units);
+    return value === null ? null : `${Math.round(value)} ${DISPLAY_UNITS[units === 'metric' ? 'metric' : 'us'].wind}`;
+}
+
+/** The wind speed as it will be written, rounded: 0 is "calm" in either unit. */
+export const windSpeedShown = (mph, units = 'us') => {
+    const value = inUnits('wind', mph, units);
+    return value === null ? null : Math.round(value);
+};
+
+/** A height above sea level from feet: "5,320 ft", or "1,620 m" (to the ten) on Metric. */
+export function elevationLabel(feet, { units = 'us' } = {}) {
+    if (!Number.isFinite(feet)) return null;
+    if (units !== 'metric') return `${Math.round(feet).toLocaleString('en-US')} ft`;
+    return `${(Math.round((feet * METRES_PER_FOOT) / 10) * 10).toLocaleString('en-US')} m`;
+}
+
 /** A depth or an amount in inches, from any length toMillimetres knows. */
 export function toInches(value, unit) {
     const mm = toMillimetres(value, unit);

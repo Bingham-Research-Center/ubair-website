@@ -13,8 +13,10 @@
 
 import { chooseLabels, profilePoints } from './basinProfile.js';
 import { NARROW_PX } from './chartStack.js';
+import { elevationLabel } from './met.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
 import { STRIP_ROWS, displayName, onHighway } from './weatherPlaces.js';
+import { pageUnits } from './weatherUnits.js';
 
 const FEET_PER_METRE = 3.28084;
 
@@ -72,9 +74,12 @@ export function offHighwayPlaces(forecast) {
         }));
 }
 
-/** "Vernal, 5,320 ft", or the name alone for a place whose height the file does not give. */
-export const placeLabel = (place) => (Number.isFinite(place.elevationFt)
-    ? `${place.name}, ${place.elevationFt.toLocaleString('en-US')} ft`
+/**
+ * "Vernal, 5,320 ft" ("Vernal, 1,620 m" on Metric), or the name alone for a place whose height
+ * the file does not give.
+ */
+export const placeLabel = (place, units = 'us') => (Number.isFinite(place.elevationFt)
+    ? `${place.name}, ${elevationLabel(place.elevationFt, { units })}`
     : place.name);
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
@@ -111,7 +116,7 @@ function drawFoot(places, all) {
     const off = offHighwayPlaces(state.forecast);
     drawOffHighway(off);
     const chosen = [...all, ...off].find((place) => place.id === state.chosenId);
-    if (name) name.textContent = chosen ? placeLabel(chosen) : '';
+    if (name) name.textContent = chosen ? placeLabel(chosen, pageUnits()) : '';
     for (const [buttonId, step] of [['route-strip-west', -1], ['route-strip-east', 1]]) {
         const button = document.getElementById(buttonId);
         if (!button) continue;
@@ -130,6 +135,7 @@ function drawFoot(places, all) {
 function draw(width) {
     const box = document.getElementById('route-strip-chart');
     if (!box || !state) return;
+    const units = pageUnits();
     const all = profilePoints(state.forecast);
     const places = stripPlaces(all, STRIP_ROWS[0]);
     if (places.length < 2) {
@@ -164,12 +170,12 @@ function draw(width) {
         const cx = xs[place.id];
         const cy = y(place.elevationFt);
         const group = svg('g', {
-            class: 'strip-place', role: 'radio', 'aria-checked': String(on), 'aria-label': placeLabel(place),
+            class: 'strip-place', role: 'radio', 'aria-checked': String(on), 'aria-label': placeLabel(place, units),
             // One stop for the keyboard: the chosen place, or the first when none is chosen.
             tabindex: on || (!ids.includes(state.chosenId) && place === places[0]) ? 0 : -1,
         });
         group.append(
-            svg('title', {}, placeLabel(place)),
+            svg('title', {}, placeLabel(place, units)),
             svg('circle', { class: 'chart-hit', cx, cy, r: Math.min(18, MIN_DOT_GAP / 2) }),
             svg('circle', { class: 'strip-dot', cx, cy, r: on ? 8 : 6 }),
         );
