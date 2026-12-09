@@ -811,9 +811,21 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    hour of any day. Until it lands, if the box is pinned and the summary is over 1 MB, moving
    the file aside brings a request back to about 1 ms; the day's page counts start again, and
    `visitors_today.json` keeps the visitor counts.
-3. **Hold `/api/road-weather`'s answer** until one of its inputs changes (a job's refresh, the
-   HRRR file, the camera detections): 83 ms to about 2 ms, a first view to about 115 ms, an
-   open tab to 0.03 ms a second.
+3. **Hold `/api/road-weather`'s answer.** Done in v2.4.0 (#555), on both boxes since then,
+   in a simpler form than proposed here: one built answer is served for 15 seconds from the
+   start of its build (John's number), and requests that arrive together share one build, so
+   there are four builds a minute at most. A failed build is not held. On `.dev`, 30 requests
+   a second apart (8 Dec 2026) gave two builds (205 and 105 ms) and 28 held answers (a median
+   of 15 ms), all as wall time.
+   **Measured on `.dev`** (9 Dec 2026, v2.5.1-dev; loopback through nginx with gzip, app CPU
+   from `/proc/<pid>/stat`; 8 rounds, each one build and 40 held answers): a build costs
+   **95 ms** of CPU (90 to 140) and a held answer **14.4 ms** (11.8 to 15.8), 51 kB gzipped.
+   Any small API request costs about 2 ms here (`/api/health` 2.2 ms), so about 12 ms of a
+   held answer goes on turning the 475 kB answer into JSON and gzipping it again for each
+   request. That is more than the 2 ms proposed above: a first view costs about 130 ms, not
+   115, and an open tab 0.07 ms a second. **Holding the gzipped bytes too** would bring a held
+   answer to about 2 ms; #555 left that call until this timing. Prod's own numbers are still
+   to be taken on the box.
 4. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
    `max-age`: a first view to about 30 ms.
 5. **Open-Meteo:** numbers only, inside the Basin box; a road click snapped to the stretch's
