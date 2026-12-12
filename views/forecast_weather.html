@@ -209,8 +209,9 @@
         </section>
 
         <!-- The next two weeks: the GEFS ensemble's range for temperature and snow on the ground,
-             for the Basin as a whole. Drawn by gefsCharts.js when the reader reaches it; with no
-             fresh run it says so and draws nothing. -->
+             then how many runs have rain or snow each day, for the Basin as a whole. Drawn by
+             gefsCharts.js and gefsPrecip.js when the reader reaches them; with no fresh run each
+             says so and draws nothing. -->
         <section class="gefs-charts pane" id="gefs-outlook" aria-labelledby="gefs-outlook-title" data-views="industry" hidden>
             <div class="section-header">
                 <h2 id="gefs-outlook-title">The next two weeks</h2>
@@ -224,6 +225,28 @@
             <div class="gefs-chart" id="gefs-outlook-chart"></div>
             <p class="chart-readout" id="gefs-outlook-readout"></p>
             <p class="town-source" id="gefs-outlook-source"></p>
+
+            <!-- Rain and snow, day by day: how many of the 31 runs have each of three amounts on each
+                 day (John, 12 Dec 2026). Drawn by gefsPrecip.js when the reader reaches it. -->
+            <div class="gefs-precip" id="gefs-precip">
+                <h3 class="gefs-precip-title" id="gefs-precip-title">Rain and snow, day by day</h3>
+                <p class="chart-lede">How many of the 31 model runs have rain or snow on each day, for the Basin floor as a whole. Each bar is a count of runs out of 31.</p>
+                <p class="chart-verdict" id="gefs-precip-notice">Loading the ensemble forecast…</p>
+                <div class="gefs-chart" id="gefs-precip-chart"></div>
+                <p class="chart-readout" id="gefs-precip-readout"></p>
+                <p class="town-source" id="gefs-precip-source"></p>
+                <details class="hazard-more chart-table" id="gefs-precip-numbers" hidden>
+                    <summary>Show the numbers</summary>
+                    <div class="town-table-wrap">
+                        <table class="town-table" id="gefs-precip-table">
+                            <thead>
+                                <tr></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
         </section>
 
         <!-- Forecast map: the 1.5 MB model run loads when the reader scrolls here, not before,
@@ -313,6 +336,7 @@
     <script type="module" src="/public/js/townForecast.js"></script>
     <script type="module" src="/public/js/forecast_weather.js"></script>
     <script type="module" src="/public/js/gefsCharts.js"></script>
+    <script type="module" src="/public/js/gefsPrecip.js"></script>
 
 </body>
 </html>
