@@ -1,5 +1,5 @@
 {
-  "version": "2.12.2",
+  "version": "2.12.3",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-09",
   "dataTypes": {
@@ -1245,7 +1245,7 @@
           }
         },
         "gefs_precip": {
-          "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. Nothing on the website reads it yet: a chart of the chance of rain or snow is new work, and an older site ignores the file.",
+          "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. The weather page's Industry view reads it from manifest 2.12.3: for each day, how many of the 31 runs have any rain or snow (0.01 in of water or more), 1 in of snow or more and 4 in of snow or more (John's three, 12 Dec 2026), as counts of runs. An older site ignores the file.",
           "schedule": {
             "frequency": "5 1,7,13,19 * * *",
             "description": "One file a GEFS run, from a Slurm job at CHPC (producer ask P32): its cron line went in on 2026-12-06 and fires at 01:05, 07:05, 13:05 and 19:05 UTC, 7 h 05 min after the 18, 00, 06 and 12Z runs start (the last member's f384 is on AWS 6 h 31 to 45 min after); the job takes about 15 minutes. Both boxes.",

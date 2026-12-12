@@ -1,6 +1,7 @@
 import express from 'express';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { PRECIP_MESSAGES, PRECIP_PREFIX, precipCounts, precipStamp } from '../gefsPrecip.js';
 import { GEFS_MEMBER_COUNT, GEFS_MESSAGES, PERCENTILES_PREFIX, bundleMembers, gefsState, memberNames, runStamp } from '../gefsWeather.js';
 import { observedByTown, pairedStations, wantedRows, wantedStids } from '../observedSeries.js';
 import { LONG_RUN_PREFIX, joinRuns } from '../pointRuns.js';
@@ -16,6 +17,7 @@ import { getUploadIndex } from '../uploadIndex.js';
 //                                        that run began, to draw against its forecast
 //   GET /api/weather-forecast/gefs       the newest GEFS percentiles (p10, p50, p90), if fresh
 //   GET /api/weather-forecast/gefs/members   that run's 31 member files as one answer
+//   GET /api/weather-forecast/gefs/precip    how many GEFS runs have rain or snow each day
 //
 // The waypoints run is passed through as the producer sent it, in SI units: the page converts
 // at display with public/js/met.js, like every other page. The route exists because finding the
@@ -265,6 +267,37 @@ router.get('/weather-forecast/gefs/members', async (req, res) => {
     }
 });
 
+// GEFS rain and snow, day by day (server/gefsPrecip.js): the newest file's three counts per
+// day, about 2 kB of a 36 kB file. Worked out once per file: a run arrives every six hours.
+let gefsPrecip = null; // { filename, run, counts }
+
+const precipUnavailable = (reason, run = null) => ({ status: 'unavailable', reason, run, message: PRECIP_MESSAGES[reason] });
+
+router.get('/weather-forecast/gefs/precip', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const index = getUploadIndex(staticRoot());
+        await index.ready();
+        const filename = index.latest('forecasts', PRECIP_PREFIX)?.filename ?? null;
+        if (!filename || !precipStamp(filename)) return res.json(precipUnavailable('none'));
+        if (gefsPrecip?.filename !== filename) {
+            const doc = JSON.parse(await fs.readFile(path.join(staticRoot(), 'forecasts', filename), 'utf8'));
+            gefsPrecip = { filename, run: typeof doc?.init_time === 'string' ? doc.init_time : null, counts: precipCounts(doc) };
+        }
+        const { run, counts } = gefsPrecip;
+        // The same thirty hours as the other GEFS charts: two missed runs and more.
+        const state = gefsState(Date.parse(run), Date.now());
+        if (state.status !== 'ok') return res.json(precipUnavailable(state.reason, run));
+        // A file that parses but carries none of the three amounts says so; it is not guessed at.
+        if (!counts) return res.json(precipUnavailable('unreadable', run));
+        res.json({ status: 'ok', run, filename, counts });
+    } catch (error) {
+        if (error.code === 'ENOENT') return res.json(precipUnavailable('none'));
+        console.error('weather forecast: GEFS precipitation failed:', error);
+        res.status(500).json(precipUnavailable('unreadable'));
+    }
+});
+
 /** Test hook. */
 export function _resetWeatherForecastForTests() {
     newest = null;
@@ -275,6 +308,7 @@ export function _resetWeatherForecastForTests() {
     gefsPercentiles = null;
     gefsMembers = null;
     gefsMembersInFlight = null;
+    gefsPrecip = null;
 }
 
 export default router;

@@ -399,6 +399,29 @@
     opacity: 0.6;
 }
 
+/* Rain and snow, day by day (gefsPrecip.js): a bar a day for how many of the 31 runs have the
+   amount. Snow in the snow colour; "rain or snow" in the forecast colour, since it may be either. */
+.gefs-precip {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.gefs-precip-title {
+    margin: 0 0 0.5rem;
+    color: var(--color-text);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.gefs-count-liquid {
+    fill: var(--color-accent);
+}
+
+.gefs-count-snow {
+    fill: var(--precip-snow);
+}
+
 /* ── Snow level, hour by hour ────────────────────────────────────────────────────────── */
 
 /* Holds its height while the forecast loads. */
