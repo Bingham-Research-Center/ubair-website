@@ -1,5 +1,27 @@
 # Data Manifest Change Log
 
+## Version 2.12.3 (2026-12-12)
+
+### Type: Patch - a page reads GEFS precipitation
+
+**Summary:** The weather page's Industry view now draws `forecasts.products.gefs_precip`
+(producer ask P32): for each day, how many of the 31 runs have any rain or snow (0.01 in of
+water or more), 1 in of snow or more and 4 in of snow or more, John's three of the file's five
+amounts (12 Dec 2026). The product's description said nothing read it; it now says what does.
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `forecasts.products.gefs_precip.description` | "Nothing on the website reads it yet" | names the page, the three amounts and that they are counts of runs |
+
+### Why PATCH
+
+No field, file or schedule changes. The page reads `daily.exceedance` (`variable`,
+`comparison`, `threshold_in`, `share`, `members`), `daily.dates`, `start`, `end`, `windows` and
+`windows_in_whole_day`, `area.max_elevation_m`, `area.grids` and `snow.ratio`, all already
+declared. A producer that renames any of them breaks the chart: that would be a MAJOR.
+
 ## Version 2.12.2 (2026-12-09)
 
 ### Type: Patch - Clyfar's schedules in UTC
