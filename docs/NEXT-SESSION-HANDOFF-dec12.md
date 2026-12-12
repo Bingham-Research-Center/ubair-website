@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 12
 
-Where things stood at 06:50Z on 12 Dec 2026, for John and for the next agent on either website
+Where things stood at 07:30Z on 12 Dec 2026, for John and for the next agent on either website
 box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
 with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec12.md`. CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0 instead. Check every line against `scripts/probe.py` and
@@ -8,11 +8,11 @@ with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec12.md`. CHPC sessions sta
 things stand, and the next `*-HANDOFF-*.md` replaces it (the v2.5.2 train and the days after it
 are in git history and in `NEXT-SESSION-HANDOFF-dec09.md` at `ca91683`).
 
-**v2.5.3 has shipped** (John, 12 Dec: #597 into `dev`, the bump, `ops`, then the deploy).
-basinwx.com has run it since 06:35:57Z, `main` mirrors it (#600), and this file's PR reopens
-`dev` at 2.5.4-dev. It carries five PRs (§2), the newest a chart of how many GEFS runs have rain
-or snow each day (#597). **#597 has not been seen in a browser yet, and prod wants a reboot**
-(§3). `.dev` still runs 2.5.3-dev at `ca91683` until its deploy.
+**v2.5.3 has shipped and the train is closed** (John, 12 Dec). basinwx.com has run it since
+06:35:57Z, `main` mirrors it (#600), `dev` reopened at 2.5.4-dev (#601), and `.dev` runs that
+since 06:55:06Z. It carries five PRs (§2), the newest a chart of how many GEFS runs have rain
+or snow each day (#597), now seen in a browser on both hosts. **Both boxes want a reboot**
+(§3), and **Clyfar's late runs cost Ffion its slots** (§4).
 
 ## 1. Where things stand
 
@@ -20,9 +20,9 @@ or snow each day (#597). **#597 has not been seen in a browser yet, and prod wan
 |---|---|---|
 | `ops` | 2.5.3, tag `v2.5.3`, GitHub release | `8e9bc83` (#599) |
 | www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`, started 06:35:57Z on 12 Dec |
-| `main` | v2.5.3, the same tree as `ops` | #600 |
-| `dev` | 2.5.4-dev with this file's PR; manifest 2.12.3 | `8574356` (#598), plus this file's PR |
-| www.basinwx.dev | 2.5.3-dev, manifest 2.12.2 | `ca91683` (#596), started 19:24:22Z on 9 Dec |
+| `main` | v2.5.3, the same tree as `ops` | `cb53cd0` (#600) |
+| `dev` | 2.5.4-dev, manifest 2.12.3 | `e92ed7e` (#601), plus this file's PR |
+| www.basinwx.dev | 2.5.4-dev, manifest 2.12.3 (`probe.py`: ok) | `e92ed7e`, started 06:55:06Z on 12 Dec |
 
 - **v2.5.3 carries:**
   - #589 and #594: manifest 2.12.1 and 2.12.2, the airport files' and GEFS precipitation's
@@ -52,6 +52,15 @@ or snow each day (#597). **#597 has not been seen in a browser yet, and prod wan
     `/api/weather-forecast/gefs/precip` answers `ok` with the three rows.
   - `dump.pm2` (28 Oct) holds `ubair-site` from this tree with no Claude variable, and
     `node.service` is disabled, so a reboot brings back 2.5.3.
+- **`.dev`'s deploy, 06:55Z on 12 Dec (John's OK, from the dev box):**
+  - `git merge --ff-only origin/dev` to `e92ed7e` and `npm install`, each exit 0; the clean
+    restart from `CLAUDE.md`.
+  - pm2 alone on 3001, no Claude variable by name on either app, `ingest.ready`. The first
+    upload after the start was accepted at 06:57:32Z. `probe.py`: ok.
+  - `/`, `/live_aq`, `/roads`, `/aviation` and `/forecast_air_quality` answer 200; #597 is
+    clean in Chromium (§2).
+  - Earlier, at 06:23:51Z, an unattended libstdc++ upgrade had restarted `pm2-deploy.service`
+    through needrestart. Both apps came back from the dump, as on 9 Dec; nothing was lost.
 - **Disk on prod:** 28 of 49 GB. Uploads add about 104 MB a day (forecasts 64, Clyfar's
   heatmap PNGs 19, observations 18, road forecast 3), so about six months are left. 250,000 of
   the 298,000 files under `public/api/static` are over 60 days old; nothing prunes them (#168).
@@ -70,6 +79,7 @@ or snow each day (#597). **#597 has not been seen in a browser yet, and prod wan
 | #596 | Claude | The 9 Dec close; `test_obs.json` out of git | `ca91683` |
 | #597 | Claude | GEFS rain and snow, day by day (P32), on John's calls of 12 Dec. Merged on his OK by number, with an audit comment | `1f8f77b` |
 | #598, #599 | Claude | The strip to 2.5.3 (squash), then `Merge dev into ops: v2.5.3`; tag `v2.5.3` and the GitHub release. Each on John's OK by number, with an audit comment | `8574356`, `8e9bc83` |
+| #600, #601 | Claude | `Merge ops into main: v2.5.3 release` (merge commit; `main`'s tree equals `ops`), then the reopen at 2.5.4-dev (squash). Each on John's OK by number, with an audit comment | `cb53cd0`, `e92ed7e` |
 
 - **#597 in short** (`docs/features/WEATHER-FORECAST-PAGE.md` has the rest):
   - Under the two GEFS charts on Industry, a small bar panel each for any rain or snow (0.01 in
@@ -77,34 +87,33 @@ or snow each day (#597). **#597 has not been seen in a browser yet, and prod wan
     each day, for the Basin floor. "9 of 31 runs", never a chance.
   - New route `GET /api/weather-forecast/gefs/precip`: 2.4 kB, worked out once per file.
   - Every count recounts from the members' daily totals on a real file (the 18Z run of 11 Dec).
-  - **Not yet seen in a browser:** the ops box has none. The drawing code ran clean against a
-    stand-in page at 390 and 1366 px. The first panel's title is the one to watch at 390 px.
+  - **Seen in Chromium from the dev box,** on basinwx.com before #600 and on `.dev` after its
+    deploy: `/forecast_weather` Industry at 390 and 1366 px in U.S. and Metric, Public and
+    Forecasters in U.S., 16 loads. No failed request, console error or sideways scroll. Only
+    Industry asks for `/api/weather-forecast/gefs/precip` (200). At 390 px the first panel's
+    title fits on one line in both units.
 
 **Open:**
 
 | PR | Who | What | State |
 |---|---|---|---|
-| #600 | Claude | `Merge ops into main: v2.5.3 release` | Staged; John's OK by number |
-| this file's, `chore/reopen-dev-2.5.4` | Claude | `dev` reopened at 2.5.4-dev; this file brought up to the deploy | Staged after #600; John's OK by number |
+| this file's, `docs/handoff-dec12-dev-deploy` | Claude | This file: #600, #601, `.dev`'s deploy, #597's browser check, Clyfar and Ffion | Ready |
+| #602 `docs/manifest-nbs-hours` | Claude | Manifest 2.12.4, wording only: NBS's forecast hours as brc-tools sends them (§4), and `road-forecast`'s series read whole, not "index 0 only" (#490) | Ready; CI green. Touches no file #576 does |
 | #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Waits on John's Open-Meteo answer (§3). CI green, merges cleanly |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
 
 ## 3. What needs John
 
-- **The rest of the train:**
-  1. **The browser check of #597,** from the dev box against basinwx.com:
-     `/forecast_weather?view=industry` at 390 and 1366 px, in U.S. and Metric: failed
-     requests, console errors, sideways scroll. Public and Forecasters make no request to
-     `/api/weather-forecast/gefs/precip`. At 390 px, watch the first panel's title.
-  2. His OK by number for #600, then this file's PR.
-  3. `.dev`'s deploy from the dev box, on his OK. Then `dev` is open again (#576 waits).
-- **Prod wants a reboot:**
-  - Kernels 6.8.0-149, -151 and -155 are installed; -147 runs. libc6 and dbus also wait. Up 46
-    days on 12 Dec.
-  - Not done with the deploy: John's to choose the moment. pm2 brings back 2.5.3 (§1). After
-    it, check `ss -ltnp 'sport = :3000'`, `ingest.ready` and `probe.py` (`CLAUDE.md`,
-    "Checking a box").
-- **Ffion misses runs** (§4): the cause is in CHPC's logs.
+- **Both boxes want a reboot:**
+  - Prod: kernels 6.8.0-149, -151 and -155 are installed; -147 runs. libc6 and dbus also wait.
+    Up 46 days on 12 Dec. pm2 brings back 2.5.3 (§1).
+  - The dev box: the same (`/var/run/reboot-required`: the three kernels, libc6, dbus), -147
+    running, up 46 days. `deploy` has no sudo: root or the Linode console. pm2 brings back
+    `regs-alpha` and `basinwx-dev`.
+  - After each, check `ss -ltnp 'sport = :3000'` (3001 on dev), `ingest.ready` and
+    `probe.py` (`CLAUDE.md`, "Checking a box").
+- **Ffion misses runs when Clyfar is late** (§4): how long Ffion waits is John's call, and
+  the two misses of 10 Dec are in CHPC's logs.
 - **Decisions that unblock ready work:**
   - **Open-Meteo**: keep it and bound it (#576), or move the roads lookups to CHPC's HRRR
     points. What uses it: `/roads`' camera and road clicks and the summary cards' fallback
@@ -143,6 +152,20 @@ producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-b
     Opus with a 115-minute limit and output checks: a timeout, a rejected text or Slurm's
     queue are each possible.
   - No alert reached John's USU inbox. Where O14's and Slurm's mail go is the open half of A6.
+  - **Most misses follow a late Clyfar run.** Ffion's job waits on `.dev` for Clyfar's
+    `forecast_gefs_weather_percentiles_<run>.json` and gives up at its 115-minute limit
+    (brc-data-ops `cron/ffion_tabs.py`, `wait_for_run`). Clyfar normally lands about 25
+    minutes after its submission (about 04:40, 10:40, 16:40 and 22:40Z). It was about two
+    hours late or more five times from 9 Dec: the 00Z run of 9 Dec at 12:25Z, the 18Z of 9 Dec
+    at 06:26Z, the 12Z of 10 Dec at 00:27Z, the 12Z of 11 Dec at 02:12Z and the 18Z of 11 Dec
+    at 06:25Z (times on `.dev`). Ffion's three late runs follow three of those, and its 22:55Z
+    miss of 11 Dec the fourth (past the limit). Its two misses of 10 Dec do not: Clyfar landed
+    at 16:39Z for the first and at 00:27Z, inside the limit, for the second. Only their logs
+    say why.
+  - Other GEFS jobs (points48, `gefs_precip`) were on time, so GEFS itself was there. Clyfar's
+    own fetch or the Slurm queue is the likelier cause; clyfar #26 (a stalled read costs one
+    slice, not the run) has been open since September.
+  - John's choice: let Ffion wait longer than Clyfar's delays, or fall back to the run before.
 - **P20 is done:** clyfar #27 merged at 20:45Z on 5 Dec, and the newest meteogram on prod is
   from the 06Z run of 5 Dec.
 - **P32 is drawn** (#597): the page reads `daily.exceedance`'s `share`, `members`,
@@ -152,8 +175,8 @@ producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-b
   or the two GEFS charts on Industry and the Forecasters ensemble say "unavailable".
 - **Left from the contract check of brc-tools #107 and #108:**
   - A run with no ceiling at all sends all-null series; the HRRR row then reads "not known".
-  - The manifest's `nbm_airports` note says hours 27 to 72, but NBS sends whatever follows
-    hour 25. The note wants rewording.
+  - The manifest's `nbm_airports` note said hours 27 to 72; NBS's hours follow the run hour
+    and brc-tools sends those after hour 25. #602 rewords it (2.12.4).
   - Unseen so far: how AWC's JSON writes M1/4SM; an unknown string would read "not known".
 - **The tropopause** reaches both boxes at about 01:00, 06:25, 12:30 and 18:30 UTC. If `.com`
   falls behind, read `~/adsb-data/website-tropopause.log` on the hub (403: prod's `.env` lost
@@ -162,11 +185,18 @@ producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-b
 
 ## 5. Next steps
 
-1. **#597's browser check, #600 and this file's PR, `.dev`'s deploy, and prod's reboot** (§3).
-2. **Ffion's logs** on CHPC, and where its alerts go.
+1. **The reboots of both boxes** (§3), then this file's PR and #602.
+2. **Clyfar's late runs and Ffion's wait** (§4); Ffion's logs on CHPC, and where its alerts go.
 3. **The decisions in §3:** Open-Meteo (#576), the keep-window (#168), #538's route.
 4. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
    and mph from the server (`server/statusLights.js`), so this is a design of its own.
-5. **The `nbm_airports` manifest note** (§4).
-6. **Prod's own numbers for #574,** on the prod box.
-7. **The rest of #489** (dead roads scripts, CSS and routes): Michael's issue.
+5. **Prod's own numbers for #574,** on the prod box.
+6. **The rest of #489** (dead roads scripts, CSS and routes; #144's sign CSS folded in):
+   Michael's issue.
+7. **#479's last two boxes:** one bad record still fails a whole roads feed
+   (`server/roadWeatherService.js:852`), and the scheduler's "3 views per camera" comment. The
+   timeouts, cache-only page views, honest failures and stated rate are done (comment on #479).
+8. **#490's other doc faults** and **#480** (UDOT's "camera is offline" card is graded).
+
+Closed on 12 Dec as already done: #302 (haversine since 2 Nov), #306 (`met.js`, guarded by
+`met.test.js`); #144 folded into #489.
