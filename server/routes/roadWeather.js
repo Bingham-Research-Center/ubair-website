@@ -86,10 +86,16 @@ router.get('/road-weather/forecast', async (req, res) => {
     }
 });
 
+// Open-Meteo's readings at one of the roads page's own places, and nowhere else (#540).
 router.get('/road-weather/openmeteo/:lat/:lon', async (req, res) => {
     try {
-        const { lat, lon } = req.params;
-        const weather = await roadWeatherService.fetchOpenMeteoData(lat, lon);
+        const place = await roadWeatherService.readingPlace(req.params.lat, req.params.lon);
+        if (place.refused) {
+            return res.status(place.refused).json({
+                error: place.refused === 400 ? 'Latitude and longitude must be plain numbers' : 'Not a place the roads page shows'
+            });
+        }
+        const weather = await roadWeatherService.fetchOpenMeteoData(place.lat, place.lon);
         res.json(weather);
     } catch (error) {
         console.error('Error fetching Open-Meteo data:', error);

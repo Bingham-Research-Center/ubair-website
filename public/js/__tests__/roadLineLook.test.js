@@ -215,7 +215,7 @@ describe('choosing a stretch', () => {
         expect(box().children).toEqual([]);
     });
 
-    it('still fills the summary cards for the stretch, then again with the weather at the point', async () => {
+    it('still fills the summary cards for the stretch, then again with the weather at its own point', async () => {
         const { map, hit, context } = browser();
         map.renderRoadSegments([roosevelt]);
         hit(roosevelt.id).fire('click', { latlng: { lat: 40.3, lng: -110 } });
@@ -224,7 +224,11 @@ describe('choosing a stretch', () => {
         expect(calls).toHaveLength(2);
         expect(calls[0][0]).toMatchObject({ name: roosevelt.name, sourceType: 'Road', roadCondition: 'slushy' });
         expect(calls[1]).toEqual([expect.objectContaining({ temperature: -4, visibility: 9000, visibilityUnit: 'm' }), { refresh: true }]);
-        expect(context.fetch).toHaveBeenCalledWith('/api/road-weather/openmeteo/40.3/-110');
+        // The middle of UDOT's line, wherever the stretch was pressed (#540): the server gives
+        // readings for the page's own places, so no two readers ask about different spots on it.
+        const [lat, lng] = roosevelt.coordinates[Math.floor(roosevelt.coordinates.length / 2)];
+        expect([lat, lng]).not.toEqual([40.3, -110]);
+        expect(context.fetch.mock.calls.filter(([url]) => url.includes('openmeteo'))).toEqual([[`/api/road-weather/openmeteo/${lat}/${lng}`]]);
     });
 
     it('closes from its button', () => {
