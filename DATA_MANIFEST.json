@@ -1,7 +1,7 @@
 {
-  "version": "2.12.0",
+  "version": "2.12.3",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-08",
+  "lastUpdated": "2026-12-09",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -32,8 +32,9 @@
         "airport_wx": {
           "description": "The four airports' METARs (KVEL, K74V, K4V0, KU69), as reported, with their sky condition, and KVEL's TAF (the only TAF of the four), from the Aviation Weather Center's keyless Data API (aviationweather.gov/api/data/metar and /taf). Gives /aviation (website 2.5.0) what the station feed cannot: whether a missing ceiling is a clear sky or a missing report, the raw text, and the last 12 hours of ceiling and visibility.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Declared before the first file (2.12.0). Expected every 10 minutes: the three AWOS report every 20, KVEL's ASOS every hour and in between when the weather changes."
+            "frequency": "*/10 * * * *",
+            "description": "Every 10 minutes (the crontab line on notchpeak1, `*/10 * * * *`, the same minutes in UTC), the last 12 hours of reports at the four airports and KVEL's newest TAF; sent to basinwx.dev from 2026-12-09 05:40Z, to both boxes since CHPC's O27 went live at 14:41Z. The three AWOS report every 20 minutes, KVEL's ASOS every hour and in between when the weather changes. A failed or empty answer from the Aviation Weather Center sends nothing, so two missed runs read stale.",
+            "timezone": "UTC"
           },
           "filename": {
             "pattern": "airport_wx_YYYYMMDD_HHMMZ.json",
@@ -267,9 +268,9 @@
       "format": "pdf",
       "endpoint": "/api/upload/llm_outlooks",
       "schedule": {
-        "frequency": "15 3,9,15,21 * * *",
-        "description": "Produced by the Clyfar job in ozone season (its crontab line on notchpeak1; the files land about 20 minutes later). Dormant out of season: the 2025-26 season ended 2026-03-30 0600Z and the 2026-27 one began with the 2026-11-20 1800Z run.",
-        "timezone": "America/Denver",
+        "frequency": "15 4,10,16,22 * * *",
+        "description": "Produced by the Clyfar job in ozone season, submitted at 04:15, 10:15, 16:15 and 22:15 UTC all year (CHPC backlog O8, from 2026-12-09); the files land about 20 minutes later. Dormant out of season: the 2025-26 season ended 2026-03-30 0600Z and the 2026-27 one began with the 2026-11-20 1800Z run.",
+        "timezone": "UTC",
         "seasonal": true,
         "automation": "automatic"
       },
@@ -324,9 +325,9 @@
       "format": "json",
       "endpoint": "/api/upload/forecasts",
       "schedule": {
-        "frequency": "15 3,9,15,21 * * *",
-        "description": "Clyfar's crontab line on notchpeak1 (Mountain time: the crontab sets no CRON_TZ), in ozone season only. Four jobs write to this directory; each product below carries its own schedule and freshness is judged product by product. This entry is the fallback for a product that states none.",
-        "timezone": "America/Denver",
+        "frequency": "15 4,10,16,22 * * *",
+        "description": "Clyfar's job on notchpeak1, in ozone season only: submitted at 04:15, 10:15, 16:15 and 22:15 UTC all year (one crontab line fires at both Mountain hours and its wrapper submits only at these UTC hours; CHPC backlog O8, from 2026-12-09). Four jobs write to this directory; each product below carries its own schedule and freshness is judged product by product. This entry is the fallback for a product that states none.",
+        "timezone": "UTC",
         "seasonal": true,
         "automation": "automatic",
         "gefsRuns": "00Z, 06Z, 12Z, 18Z",
@@ -342,9 +343,9 @@
             "Read by GET /api/clyfar-forecast and /api/clyfar-forecast/members (server/clyfarForecast.js), which fold a run's files into two answers for /forecast_air_quality."
           ],
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -448,9 +449,9 @@
         "exceedance_probabilities": {
           "description": "Ensemble consensus for threshold exceedance (1 file)",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -521,9 +522,9 @@
         "percentile_scenarios": {
           "description": "Per-member defuzzified ozone values in ppb (31 files)",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -960,8 +961,9 @@
         "hrrr_k74v_crosswind": {
           "description": "The KVEL crosswind file for Roosevelt Municipal (74V, weather station K74V): runway 07/25, true headings 083/263 (FAA NASR, cycle of 2026-11-26). Read by /aviation from website 2.5.0 when Roosevelt is picked.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Declared before the first file (2.12.0). Expected hourly with the KVEL job, from the same HRRR run."
+            "frequency": "55 * * * *",
+            "description": "Hourly at :55 UTC, from the same job, fetch and HRRR run as hrrr_kvel_crosswind (the crontab line `55 * * * *` on notchpeak1). Sent to basinwx.dev from 2026-12-09 06:05Z by a separate job at :05; with KVEL's, to both boxes, since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
           },
           "filename": {
             "pattern": "forecast_hrrr_k74v_crosswind_YYYYMMDD_HHMMZ.json",
@@ -975,8 +977,9 @@
         "hrrr_k4v0_crosswind": {
           "description": "The KVEL crosswind file for Rangely (4V0, weather station K4V0), Colorado: runway 07/25, true headings 077/257 (FAA NASR, cycle of 2026-11-26). Read by /aviation from website 2.5.0 when Rangely is picked.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Declared before the first file (2.12.0). Expected hourly with the KVEL job, from the same HRRR run."
+            "frequency": "55 * * * *",
+            "description": "Hourly at :55 UTC, from the same job, fetch and HRRR run as hrrr_kvel_crosswind (the crontab line `55 * * * *` on notchpeak1). Sent to basinwx.dev from 2026-12-09 06:05Z by a separate job at :05; with KVEL's, to both boxes, since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
           },
           "filename": {
             "pattern": "forecast_hrrr_k4v0_crosswind_YYYYMMDD_HHMMZ.json",
@@ -990,8 +993,9 @@
         "hrrr_ku69_crosswind": {
           "description": "The KVEL crosswind file for Duchesne Municipal (U69, weather station KU69): runway 17/35, true 180/000, and the dirt runway 08/26, true 090/270 (FAA NASR, cycle of 2026-11-26). Read by /aviation from website 2.5.0 when Duchesne is picked.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Declared before the first file (2.12.0). Expected hourly with the KVEL job, from the same HRRR run."
+            "frequency": "55 * * * *",
+            "description": "Hourly at :55 UTC, from the same job, fetch and HRRR run as hrrr_kvel_crosswind (the crontab line `55 * * * *` on notchpeak1). Sent to basinwx.dev from 2026-12-09 06:05Z by a separate job at :05; with KVEL's, to both boxes, since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
           },
           "filename": {
             "pattern": "forecast_hrrr_ku69_crosswind_YYYYMMDD_HHMMZ.json",
@@ -1005,8 +1009,9 @@
         "nbm_airports": {
           "description": "The National Blend of Models' calibrated chances of a low ceiling and of low visibility at the four airports the aviation page carries (KVEL, K74V, K4V0, KU69), read from NBM's station text bulletins: the hourly NBH (1 to 25 h, all six thresholds) and the 3-hourly NBS (6 to 72 h, the IFR thresholds only, which are all NBS gives). Read by /aviation from website 2.5.0: the Industry view's heatmap and the Forecasters view's three sources.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Declared before the first file (2.12.0). Expected hourly: NBM runs every hour, and its text bulletins are on AWS within about an hour of the run."
+            "frequency": "25 * * * *",
+            "description": "Hourly at :25 UTC (the crontab line `25 * * * *` on notchpeak1): the newest NBM run whose NBH and NBS bulletins are both on AWS, the run of the hour before (they land 45 to 73 minutes after the run). Sent to basinwx.dev from 2026-12-09 06:25Z, to both boxes since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
           },
           "filename": {
             "pattern": "forecast_nbm_airports_YYYYMMDD_HHMMZ.json",
@@ -1066,8 +1071,9 @@
         "refs_airports": {
           "description": "How many members of REFS (the RRFS ensemble, operational from 3 Nov 2026) have a low ceiling or low visibility at the four airports, step by step, from its ensemble products (refs.YYYYMMDD/HH/ensprod/). A count of members, never a chance: REFS is not calibrated, and the NWS says it overdoes IFR and LIFR. Read by /aviation from website 2.5.0: the Forecasters view's three sources.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Declared before the first file (2.12.0). Expected four a day, from the 00, 06, 12 and 18Z runs (to 60 h)."
+            "frequency": "10 4,10,16,22 * * *",
+            "description": "Four a day, at 04:10, 10:10, 16:10 and 22:10 UTC all year, for the 00, 06, 12 and 18Z runs (f60 is on AWS 3 h 07 to 3 h 42 min after the run starts); the file lands about three minutes later. A Slurm job at CHPC: its cron line fires at both Mountain hours and submits only at those UTC hours, so the time does not move with the clocks. The first file, the 06Z run, reached basinwx.dev at 10:13Z on 2026-12-09; both boxes since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
           },
           "filename": {
             "pattern": "forecast_refs_airports_YYYYMMDD_HHMMZ.json",
@@ -1112,9 +1118,9 @@
         "clustering_summary": {
           "description": "Clyfar's scenario clusters for one run: the 31 members grouped by their ozone outlook, each cluster with a representative member. Read by public/js/forecast_air_quality.js (the scenario buttons on /forecast_air_quality, which list it through /api/filelist/forecasts?prefix=forecast_clustering_summary_). Built by Clyfar's utils/scenario_clustering.build_clustering_summary. Arrived from 2026-02 with no entry here until 2.5.0 (P28).",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -1161,9 +1167,9 @@
         "gefs_weather_percentiles": {
           "description": "The 10th, 50th and 90th percentiles across Clyfar's 31 members of its Basin-representative GEFS weather (snow depth, sea-level pressure, wind speed, solar radiation, temperature), one file per run. Read by /forecast_weather since website 2.1.0 (public/js/gefsCharts.js, through GET /api/weather-forecast/gefs): drawn as a band from p10 to p90 with p50 as a line, in place of the meteogram PNGs. A run older than 30 hours is not shown. No entry here until 2.5.0 (P28).",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -1210,9 +1216,9 @@
           "description": "The same GEFS weather series for each of Clyfar's 31 members, one file each (about 10 KB). Read by /forecast_weather since website 2.1.0: the Forecasters view draws each member as a line behind the percentile band (GET /api/weather-forecast/gefs/members folds the 31 files into one answer). A member whose file is missing, or is from another run than the percentiles, is left out. Declared in 2.5.0 (P28).",
           "fieldsRead": ["metadata.init_datetime", "metadata.member", "metadata.variables", "forecast_times", "weather"],
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -1239,10 +1245,10 @@
           }
         },
         "gefs_precip": {
-          "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. Nothing on the website reads it yet: a chart of the chance of rain or snow is new work, and an older site ignores the file.",
+          "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. The weather page's Industry view reads it from manifest 2.12.3: for each day, how many of the 31 runs have any rain or snow (0.01 in of water or more), 1 in of snow or more and 4 in of snow or more (John's three, 12 Dec 2026), as counts of runs. An older site ignores the file.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Not scheduled on 2026-12-05: one file reached basinwx.dev by hand, and basinwx.com has none. It is to come from a Slurm job at CHPC, one file a GEFS run (00, 06, 12 and 18Z), about 6.5 hours after the run starts. `ad-hoc` until that job has a cron line, so the freshness check reports this product's age and does not judge it.",
+            "frequency": "5 1,7,13,19 * * *",
+            "description": "One file a GEFS run, from a Slurm job at CHPC (producer ask P32): its cron line went in on 2026-12-06 and fires at 01:05, 07:05, 13:05 and 19:05 UTC, 7 h 05 min after the 18, 00, 06 and 12Z runs start (the last member's f384 is on AWS 6 h 31 to 45 min after); the job takes about 15 minutes. Both boxes.",
             "timezone": "UTC"
           },
           "filename": {

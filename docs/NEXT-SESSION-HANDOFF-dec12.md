@@ -1,0 +1,166 @@
+# Next Session Handoff — Dec 12
+
+Where things stood at 06:30Z on 12 Dec 2026, for John and for the next agent on either website
+box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
+with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec12.md`. CHPC sessions start from
+`NWP-PRODUCER-HANDOFF-nov20.md` §0 instead. Check every line against `scripts/probe.py` and
+`gh pr list` before acting. Rules that last are in `CLAUDE.md`. This file holds only where
+things stand, and the next `*-HANDOFF-*.md` replaces it (the v2.5.2 train and the days after it
+are in git history and in `NEXT-SESSION-HANDOFF-dec09.md` at `ca91683`).
+
+**The v2.5.3 train is open** (John, 12 Dec: #597 into `dev`, the bump, then `ops`). basinwx.com
+runs v2.5.2. `dev` carries five PRs after it (§2), the newest a chart of how many GEFS runs have
+rain or snow each day (#597). This file's PR strips `dev` to 2.5.3; the promotion PR follows it.
+**Until the reopen nothing else merges into `dev`, and `.dev` is not deployed.** #597 has not
+been seen in a browser yet (§3).
+
+## 1. Where things stand
+
+| | Version | Commit |
+|---|---|---|
+| `ops` | 2.5.2, tag `v2.5.2`, GitHub release | `c3e1f6b` (#586) |
+| www.basinwx.com | 2.5.2, manifest 2.12.0 (`probe.py`: `release matches newest tag v2.5.2`) | `c3e1f6b`, started 10:33:54Z on 9 Dec |
+| `main` | v2.5.2, the same tree as `ops` | `917bf55` (#587) |
+| `dev` | 2.5.3-dev until this file's PR, then 2.5.3; manifest 2.12.3 | `1f8f77b` (#597), plus this file's PR |
+| www.basinwx.dev | 2.5.3-dev, manifest 2.12.2 | `ca91683` (#596), started 19:24:22Z on 9 Dec |
+
+- **v2.5.3 carries:**
+  - #589 and #594: manifest 2.12.1 and 2.12.2, the airport files' and GEFS precipitation's
+    schedules, and Clyfar's in UTC. Until prod has them, `probe.py` reads those seven products
+    `unscheduled` on `.com`, so CHPC's freshness alerts (O14) cannot call them late there.
+  - #595: only the button opens the mobile menu.
+  - #596: the 9 Dec close, and `test_obs.json` out of git.
+  - #597: rain and snow, day by day, on `/forecast_weather`'s Industry view; manifest 2.12.3
+    (§2).
+- **Health at 05:10Z on 12 Dec** (`probe.py` on both boxes: ok):
+  - Every scheduled product fresh on both boxes but `llm_forecasts` (§4).
+  - The last 2,000 uploads (from 15:52Z on 10 Dec) are the same files on both boxes, within a
+    second; no refusal since 8 Dec.
+  - The seven main pages answer 200 on both; the homepage's four lights are live, none grey.
+  - Prod: pm2 alone on 3000 with no Claude variable by name; one line in the error log since
+    9 Dec (an Open-Meteo timeout for `/fire`); the certificate has 35 days and renews through
+    nginx on certbot's timer.
+- **Checked on prod, 12 Dec:** the `airport_wx` stopgap line is gone from `.git/info/exclude`
+  (`git check-ignore -v` names `.gitignore`). The two stray files are still there (§3).
+- **Disk on prod:** 28 of 49 GB. Uploads add about 104 MB a day (forecasts 64, Clyfar's
+  heatmap PNGs 19, observations 18, road forecast 3), so about six months are left. 250,000 of
+  the 298,000 files under `public/api/static` are over 60 days old; nothing prunes them (#168).
+- **The suite:** 2,148 tests in 137 suites, green with #597 (ops box, in a worktree with the
+  live `node_modules`; `iconNames` with the symlink).
+
+## 2. Pull requests
+
+**Merged into `dev` after v2.5.2:**
+
+| PR | Who | What | Merge |
+|---|---|---|---|
+| #589 | the CHPC session | Manifest 2.12.1: the six aviation families and GEFS precipitation get CHPC's installed lines as their `frequency`, in UTC (P38) | `7bd5f63` |
+| #595 | Claude | Only the arrow button opens the mobile menu; a sideways swipe left still closes it (not on `/roads`). Fixes #590 | `87b5b97` |
+| #594 | the CHPC session | Manifest 2.12.2: Clyfar's eight schedules in UTC, `15 4,10,16,22 * * *` | `3ce54f2` |
+| #596 | Claude | The 9 Dec close; `test_obs.json` out of git | `ca91683` |
+| #597 | Claude | GEFS rain and snow, day by day (P32), on John's calls of 12 Dec. Merged on his OK by number, with an audit comment | `1f8f77b` |
+
+- **#597 in short** (`docs/features/WEATHER-FORECAST-PAGE.md` has the rest):
+  - Under the two GEFS charts on Industry, a small bar panel each for any rain or snow (0.01 in
+    of water or more), 1 in of snow or more and 4 in or more: how many of the 31 runs reach it
+    each day, for the Basin floor. "9 of 31 runs", never a chance.
+  - New route `GET /api/weather-forecast/gefs/precip`: 2.4 kB, worked out once per file.
+  - Every count recounts from the members' daily totals on a real file (the 18Z run of 11 Dec).
+  - **Not yet seen in a browser:** the ops box has none. The drawing code ran clean against a
+    stand-in page at 390 and 1366 px. The first panel's title is the one to watch at 390 px.
+
+**Open:**
+
+| PR | Who | What | State |
+|---|---|---|---|
+| this file's, `chore/strip-dev-2.5.3` | Claude | `package.json` to 2.5.3, this file, P20 and P32 in the producer handoff | Ready |
+| the promotion, head `dev`, base `ops` | Claude | `Merge dev into ops: v2.5.3` | Draft until this file's PR merges |
+| #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Waits on John's Open-Meteo answer (§3). CI green, merges cleanly |
+| #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
+
+## 3. What needs John
+
+- **The rest of the train:**
+  1. His OK by number for this file's PR, then the promotion PR.
+  2. Claude tags `ops` `v2.5.3` and makes the GitHub release.
+  3. **Before the deploy, on prod:**
+     `rm public/api/static/observations/test_obs.json public/api/static/forecasts/clustering_summary.json`.
+     The pull deletes the tracked `test_obs.json` and would refuse if that copy had changed.
+  4. John deploys prod (`CLAUDE.md`, "Deploying"; `npm install` every time).
+  5. **The browser check of #597,** from the dev box against basinwx.com:
+     `/forecast_weather?view=industry` at 390 and 1366 px, in U.S. and Metric: failed
+     requests, console errors, sideways scroll. Public and Forecasters make no request to
+     `/api/weather-forecast/gefs/precip`.
+  6. `Merge ops into main: v2.5.3 release`, then the reopen at 2.5.4-dev, then `.dev`'s
+     deploy, each on his OK.
+- **Prod wants a reboot:**
+  - Kernels 6.8.0-149, -151 and -155 are installed; -147 runs. libc6 and dbus also wait. Up 46
+    days on 12 Dec.
+  - The deploy's window is a good time. After it, check `ss -ltnp 'sport = :3000'` and
+    `ingest.ready` (`CLAUDE.md`, "Checking a box").
+- **Ffion misses runs** (§4): the cause is in CHPC's logs.
+- **Decisions that unblock ready work:**
+  - **Open-Meteo**: keep it and bound it (#576), or move the roads lookups to CHPC's HRRR
+    points. What uses it: `/roads`' camera and road clicks and the summary cards' fallback
+    (`/api/road-weather/openmeteo/:lat/:lon`), and `/fire`'s numbers (`server/fireWeatherService.js`).
+    #486 (Open-Meteo values under UDOT's name) goes with it.
+  - **The keep-window (#168)**: the pruner exists and has never run. Disk numbers are in §1.
+  - **#538, a week of readings per air-quality site:** Michael measured it (8 Dec). Built on
+    each request costs too much; a job on the box writing a 3 kB file per site costs next to
+    nothing. Which route, and which stations, is John's.
+  - **Clyfar's heatmap PNGs:** 19 MB a day to each box, and no page draws them since 2.2.0.
+- **#574's call:** hold the gzipped bytes of `/api/road-weather` too (about 2 ms a held answer
+  against 14.4)?
+- **On a phone:** #595 (a chart panned right leaves the menu shut; the arrow opens it; a swipe
+  left closes it) and #539 (on `/roads`, "HRRR forecast", another page, back: the hour buttons
+  still work).
+- **Set aside, still John's:** #451 (is the email wanted this season, and whose SMTP server).
+- **Carried from 6 Dec, not rechecked:** Ffion's text on basinwx.com on a schedule; what the
+  road colours mean (#337); rotating the UDOT key and the camera passwords (Seth); #500 (the
+  webcams link); P32's other amounts (#597 shows three); #168; when the launch sash comes down
+  (`public/js/launchBanner.js`); the 12 Nov test outlook on `.com` (#253); Rangely on the
+  homepage map; #311 in the GitHub UI; dark mode (#355); the funders list (#291).
+
+## 4. The producers
+
+Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; the airports are §12. The
+producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-buffer`).
+
+- **Ffion (`llm_forecasts`) missed three of its nine slots from 10 to 12 Dec, and three others
+  since 9 Dec landed late.** Its slots are
+  04:55, 10:55, 16:55 and 22:55 UTC (brc-data-ops `cron/submit_ffion_tabs.sh`).
+  - Missed: 16:55Z and 22:55Z on 10 Dec, 22:55Z on 11 Dec.
+  - Late: 12:25Z on 9 Dec, 06:27Z on 10 Dec, 06:25Z on 12 Dec (each about 90 minutes after
+    its slot).
+  - The product read `stale` on both boxes at 05:10Z on 12 Dec, 12 h after the file before.
+  - Why is in CHPC's `~/logs/ffion/submissions.log` and `slurm-<job>.log`. The job runs Claude
+    Opus with a 115-minute limit and output checks: a timeout, a rejected text or Slurm's
+    queue are each possible.
+  - No alert reached John's USU inbox. Where O14's and Slurm's mail go is the open half of A6.
+- **P20 is done:** clyfar #27 merged at 20:45Z on 5 Dec, and the newest meteogram on prod is
+  from the 06Z run of 5 Dec.
+- **P32 is drawn** (#597): the page reads `daily.exceedance`'s `share`, `members`,
+  `comparison` and `threshold_in`, with the days' `start`, `end` and `windows`. A rename is a
+  manifest MAJOR. The job has no season gate, so the chart should run all year.
+- **P4** (GEFS percentiles and members outside the ozone season) is needed before about March,
+  or the two GEFS charts on Industry and the Forecasters ensemble say "unavailable".
+- **Left from the contract check of brc-tools #107 and #108:**
+  - A run with no ceiling at all sends all-null series; the HRRR row then reads "not known".
+  - The manifest's `nbm_airports` note says hours 27 to 72, but NBS sends whatever follows
+    hour 25. The note wants rewording.
+  - Unseen so far: how AWC's JSON writes M1/4SM; an unknown string would read "not known".
+- **The tropopause** reaches both boxes at about 01:00, 06:25, 12:30 and 18:30 UTC. If `.com`
+  falls behind, read `~/adsb-data/website-tropopause.log` on the hub (403: prod's `.env` lost
+  the hub; 401: the hub's key is not prod's).
+- **brc-data-ops #13** (`bin/issue-outlook`) takes the template from `origin/ops`.
+
+## 5. Next steps
+
+1. **The train** (§3), with the two stray files and the reboot in the deploy's window.
+2. **Ffion's logs** on CHPC, and where its alerts go.
+3. **The decisions in §3:** Open-Meteo (#576), the keep-window (#168), #538's route.
+4. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
+   and mph from the server (`server/statusLights.js`), so this is a design of its own.
+5. **The `nbm_airports` manifest note** (§4).
+6. **Prod's own numbers for #574,** on the prod box.
+7. **The rest of #489** (dead roads scripts, CSS and routes): Michael's issue.

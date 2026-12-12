@@ -133,6 +133,23 @@ describe('weather forecast page', () => {
         expect(gefs).toMatch(/if \(membersWanted\) loadMembers\(\);/);
     });
 
+    test('rain and snow, day by day: inside the Industry view\'s two weeks, asked for only when reached (John, 12 Dec 2026)', () => {
+        const outlook = main.slice(main.indexOf('id="gefs-outlook"'), main.indexOf('id="weather-map-section"'));
+        expect(outlook).toMatch(/<div class="gefs-precip" id="gefs-precip">/);
+        expect(outlook).toMatch(/<h3 class="gefs-precip-title" id="gefs-precip-title">Rain and snow, day by day<\/h3>/);
+        expect(outlook).toMatch(/<div class="gefs-chart" id="gefs-precip-chart"><\/div>/);
+        // The table sits behind a closed disclosure, shown only once there are counts.
+        expect(outlook).toMatch(/<details class="hazard-more chart-table" id="gefs-precip-numbers" hidden>/);
+        // A count of runs, never a chance.
+        expect(outlook).not.toMatch(/chance|probab|percent/i);
+        expect(html).toContain('/public/js/gefsPrecip.js');
+        const precip = read('public/js/gefsPrecip.js');
+        expect(precip.match(/fetch\('[^']+'/g)).toEqual(["fetch('/api/weather-forecast/gefs/precip'"]);
+        // Only whenNear starts it: the section is hidden on Public and Forecasters, so they never ask.
+        expect(precip).toMatch(/whenNear\(root, \(\) => \{\s*load\(\);/);
+        expect(precip.match(/\bload\(\)/g)).toHaveLength(2);     // its definition and the whenNear call
+    });
+
     test('the producer\'s chart images, and the viewer that showed them, are gone', () => {
         for (const text of [html, script, read('public/css/forecast_weather.css'), read('public/css/weather-panes.css')]) {
             expect(text).not.toMatch(/meteogram|ensemble-charts|expert-drawer|fullscreen-btn|modal-close/i);
@@ -181,7 +198,7 @@ describe('weather forecast page', () => {
         // themeColours.js is the one place a script reads a colour, and it reads a token.
         expect(read('public/js/themeColours.js')).toMatch(/`--scale-\$\{name\}-\$\{step\}`/);
         for (const file of ['themeColours.js', 'basinProfile.js', 'townChart.js', 'snowLine.js', 'svgKit.js', 'chartStack.js',
-            'routeStrip.js', 'weatherViews.js', 'weatherPlaces.js', 'gefsCharts.js', 'whenNear.js']) {
+            'routeStrip.js', 'weatherViews.js', 'weatherPlaces.js', 'gefsCharts.js', 'gefsPrecip.js', 'whenNear.js']) {
             expect(read(`public/js/${file}`)).not.toMatch(/#[0-9a-fA-F]{6}\b|rgba?\(\s*\d/);
         }
         const tokens = read('public/css/theme/tokens.css');

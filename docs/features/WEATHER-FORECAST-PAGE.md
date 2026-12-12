@@ -11,7 +11,7 @@ opens on **Public**.
 | **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text, in the wording written for the view |
 | **Across the Basin** | Industry, Forecasters | How does it differ from the passes to the floor? | The run's 14 places, drawn in profile along US-40 |
 | **Snow level, hour by hour** | Industry, Forecasters | At what height does it turn to snow, hour by hour? | The HRRR model's precipitation type at 15 points along the highways |
-| **The next two weeks** | Industry | How cold, and how much snow on the ground, over two weeks? How sure is that? | The GEFS ensemble's range for one point that represents the Basin |
+| **The next two weeks** | Industry | How cold, and how much snow on the ground, over two weeks? How sure is that? On which days do many runs have rain or snow? | The GEFS ensemble's range for one point that represents the Basin; how many of its 31 runs have rain or snow each day on the Basin floor |
 | **Forecast map** | Industry, Forecasters | What does the whole Basin look like at a given hour? | The HRRR model on a grid |
 | **GEFS ensemble** | Forecasters | What do all 31 ensemble runs say for two weeks? | Every GEFS variable, each run drawn as a line |
 
@@ -190,6 +190,40 @@ Where the runs agree the forecast is firm; where they spread it is not.
 - Until 2.1.0 these were five images made by the producer, in °C and UTC, in a drawer at the
   foot of the page. The site no longer reads them.
 
+### Rain and snow, day by day
+
+Under the two GEFS charts on the Industry view: for each day of the next two weeks, how many of
+the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It reads CHPC's
+`forecast_gefs_precip_*` file (producer ask P32), one a run, four a day.
+
+- **Three amounts, a small panel each, a bar a day** (John, 12 Dec 2026): any rain or snow
+  (0.01 in of water or more), 1 in of snow or more, and 4 in of snow or more. The file carries
+  two more, 0.1 and 0.4 in of water. They are left out: the file makes snow from water at a
+  fixed ten to one, so in winter they repeat the snow rows day for day (92 days against 93 over
+  the 17 runs of 6 to 11 Dec). The amounts are John's: `PRECIP_ROWS` in `server/gefsPrecip.js`
+  and its test, changed only with him.
+- **A count of runs, never a chance** (John, 12 Dec; the manifest's note on `gefs_precip`): "9
+  of 31 runs". A bar's height is that count; the panel runs from none to all of the day's runs.
+  No colour band and no "likely" line: neither is set.
+- **Industry only** (John, 12 Dec). Public has no GEFS, and the Forecasters view's ensemble does
+  not show it.
+- **One value for the Basin floor:** the mean of the GEFS grid cells whose model terrain is
+  below 1,850 m (6,070 ft), nine of them to +240 h and three coarser ones after (John's choice
+  of place, 5 Dec). A line marked "coarser grid after" shows where the cells change. This is not
+  the whole-grid "Basin average" the page dropped in 1.7.6, which ran up to the crest of the Uintas.
+- **A day runs 06 to 06 UTC:** 11 PM to 11 PM under MST, midnight to midnight under MDT. The
+  line under the chart says which, read from the file, and the pointer and the table give each
+  day's hours. The first column is what is left of the day the run starts in, and a day is
+  dropped once it has ended.
+- **Snow is the model's water at a fixed ten to one,** counted where the model has snow in at
+  least half of a six-hour window. The line under the chart says so.
+- Pointing reads one day in words: "Sat 12 (Fri 11 PM to Sat 11 PM): rain or snow in 23 of 31
+  runs; 1 in of snow or more in 0 of 31 runs; 4 in of snow or more in 0 of 31 runs." "Show the
+  numbers" opens the same counts as a table. On Metric the amounts turn round ("Snow, 2.5 cm
+  (1 in) or more"); the counts do not change.
+- With no run, or one more than 30 hours old (as for the other GEFS charts), it says so and
+  draws nothing.
+
 ## For developers
 
 | Piece | File | Job |
@@ -214,6 +248,8 @@ Where the runs agree the forecast is firm; where they spread it is not.
 | Mountain time | `public/js/mountainTime.js` | Shared with the server's status lights |
 | Two runs joined | `server/pointRuns.js`, `public/js/runSeam.js` | `joinRuns`: the newest hourly run, then the later hours of the newest 48-hour run, with where the join is (pure, tested). `runSeam`, `fromOlderRun`, `olderRunName`: the same join for the browser's line and wording |
 | Town data | `server/routes/weatherForecast.js` | `GET /api/weather-forecast/towns` (newest waypoints run, joined to the newest 48-hour run when there is one), `GET /api/weather-forecast/precip` (bands, places and the snow line), `GET /api/weather-forecast/observed` (station readings since the run began) |
+| GEFS rain and snow | `public/js/gefsPrecip.js` | `precipView`, `precipNotice`, `rowTitle`, `rowName`, `daySpan`, `countLabel`, `daySentence`, `dayLabels`, `precipSource` (pure, tested), the bar panels (through `chartStack.js`) and the table |
+| GEFS rain and snow data | `server/gefsPrecip.js`, `server/routes/weatherForecast.js` | `PRECIP_ROWS` (John's three amounts) and `precipCounts` (pure, tested): the whole count of runs per day for each amount out of the file's shares. `GET /api/weather-forecast/gefs/precip`: the newest file's counts if fresh, worked out once per file |
 | GEFS data | `server/gefsWeather.js`, `server/routes/weatherForecast.js` | `GET /api/weather-forecast/gefs` (the newest percentiles file, if fresh) and `GET /api/weather-forecast/gefs/members` (its 31 member files as one answer). `gefsState`, `memberNames`, `bundleMembers` are pure and tested. The newest run is found in the upload index, never by listing the directory |
 | Station readings | `server/observedSeries.js` | Which station goes with which town, and its readings out of the ten-minute files. Pure, tested |
 | Alerts | `server/nwsAlerts.js` | `GET /api/weather-alerts` |
@@ -255,6 +291,11 @@ Where the runs agree the forecast is firm; where they spread it is not.
   Forecasters); the members only on Forecasters. Public asks for neither. The five-panel chart
   with its 155 member lines is about 250 SVG elements and redraws in about 50 ms, two
   animation frames included.
+- **Rain and snow, day by day, costs the server one small read a run** (measured on the prod
+  box, 12 Dec 2026, on the 18Z run of 11 Dec). The newest file (35 kB) is parsed and its counts
+  kept once per run: 0.3 ms. The answer is 2.4 kB, 521 bytes gzipped, asked for once the
+  reader reaches it on Industry, then every 30 minutes while the page is open. Public and
+  Forecasters never ask. The chart is at most 48 bars.
 - **The units switch costs the server nothing** (#552, part 2; measured on the dev box, 9 Dec
   2026). The choice is read and kept in the browser, and changing it asks the server for
   nothing: every part redraws from what it already holds. A flip on the Industry view, with
@@ -308,8 +349,9 @@ curl -s https://www.basinwx.dev/api/weather-forecast/towns | python3 -c "import 
 curl -s https://www.basinwx.dev/api/weather-forecast/precip | python3 -m json.tool | head -30
 curl -s https://www.basinwx.dev/api/weather-forecast/gefs | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['status'], d.get('run'), d.get('reason'))"
 curl -s https://www.basinwx.dev/api/weather-forecast/gefs/members | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['status'], len(d.get('members', [])))"
+curl -s https://www.basinwx.dev/api/weather-forecast/gefs/precip | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['status'], d.get('run'), [(r['key'], r['counts'][:4]) for r in d.get('counts', {}).get('rows', [])])"
 curl -s https://www.basinwx.dev/api/weather-forecast/observed | python3 -c "import json,sys; d=json.load(sys.stdin); print({k: (v['stid'], len(v['air_temp']['points']) if v['air_temp'] else None) for k, v in d['towns'].items()})"
-npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartStack townForecast weatherHazards hrrrFields weatherForecast mapLayers basinProfile townChart snowLine observedSeries gefsWeather gefsCharts met
+npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartStack townForecast weatherHazards hrrrFields weatherForecast mapLayers basinProfile townChart snowLine observedSeries gefsWeather gefsCharts gefsPrecip met
 ```
 
 ## Things to know before changing it
@@ -349,8 +391,10 @@ npm test -- --runInBand weatherPage weatherViews weatherPlaces routeStrip chartS
 
 - **LLM forecast discussion** (#408): drawn whenever the producer's file is current, in the
   wording for the view. The first file arrived on 1 Dec 2026; it is not yet sent on a schedule.
-- **A chance of snow or rain** from the ensemble: the GEFS files carry no precipitation and no
-  threshold probabilities (a producer ask). **GEFS charts outside the winter** wait on P4.
+- **GEFS charts outside the winter** wait on P4. The rain and snow counts come from a job of
+  their own and need no ozone season.
+- **Precipitation amounts from the ensemble** (each run's daily total, or the middle run's): in
+  the file, not drawn. Which to show, and where, is John's.
 - **Towns off US-40** (Altamont, Neola, Tabiona, Bonanza): the page reads them (the `route`
   field). The producers send them once this release is on both boxes.
 - **Colour for the worse hours on the charts:** not decided. No chart carries a threshold.

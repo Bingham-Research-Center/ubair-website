@@ -581,7 +581,7 @@ scripts/manage-previews.sh status
 2. The worktree's `public/api/static` is symlinked to the main dev repo's so the preview shows live CHPC data.
 3. A `.env` is created with `PORT=<preview port>` and `PREVIEW_MODE=true` (disables background refresh and report emails).
 4. `npm install` installs dependencies, then `pm2 start ecosystem.config.cjs` launches the app.
-5. The pm2 app name is derived from the branch name by `ecosystem.config.cjs` — e.g. `basinwx-feature-braxton-sports`.
+5. The pm2 app name is derived from the branch name by `ecosystem.config.cjs` — e.g. `basinwx-quinten-changes`.
 
 ### Adding a new user / preview
 

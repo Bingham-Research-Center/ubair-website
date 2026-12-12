@@ -21,7 +21,8 @@ describe('parseCronIntervalMinutes — every frequency DATA_MANIFEST.json actual
         ['20 * * * *',          60,   'road-forecast'],
         ['*/30 * * * *',        30,   'images, once'],
         ['30 3,9,15,21 * * *',  360,  'forecasts before 2.4.0: the one the old parser got wrong'],
-        ['15 3,9,15,21 * * *',  360,  'Clyfar: forecasts, llm_outlooks'],
+        ['15 3,9,15,21 * * *',  360,  'Clyfar before 2.12.2 (Mountain time)'],
+        ['15 4,10,16,22 * * *', 360,  'Clyfar: forecasts, llm_outlooks (UTC, 2.12.2)'],
     ])('%s -> %i minutes (%s)', (expr, expected) => {
         expect(parseCronIntervalMinutes(expr)).toBe(expected);
     });
