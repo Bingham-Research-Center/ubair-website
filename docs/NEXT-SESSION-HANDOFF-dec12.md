@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 12
 
-Where things stood at 06:30Z on 12 Dec 2026, for John and for the next agent on either website
+Where things stood at 06:50Z on 12 Dec 2026, for John and for the next agent on either website
 box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
 with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec12.md`. CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0 instead. Check every line against `scripts/probe.py` and
@@ -8,26 +8,26 @@ with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec12.md`. CHPC sessions sta
 things stand, and the next `*-HANDOFF-*.md` replaces it (the v2.5.2 train and the days after it
 are in git history and in `NEXT-SESSION-HANDOFF-dec09.md` at `ca91683`).
 
-**The v2.5.3 train is open** (John, 12 Dec: #597 into `dev`, the bump, then `ops`). basinwx.com
-runs v2.5.2. `dev` carries five PRs after it (§2), the newest a chart of how many GEFS runs have
-rain or snow each day (#597). This file's PR strips `dev` to 2.5.3; the promotion PR follows it.
-**Until the reopen nothing else merges into `dev`, and `.dev` is not deployed.** #597 has not
-been seen in a browser yet (§3).
+**v2.5.3 has shipped** (John, 12 Dec: #597 into `dev`, the bump, `ops`, then the deploy).
+basinwx.com has run it since 06:35:57Z, `main` mirrors it (#600), and this file's PR reopens
+`dev` at 2.5.4-dev. It carries five PRs (§2), the newest a chart of how many GEFS runs have rain
+or snow each day (#597). **#597 has not been seen in a browser yet, and prod wants a reboot**
+(§3). `.dev` still runs 2.5.3-dev at `ca91683` until its deploy.
 
 ## 1. Where things stand
 
 | | Version | Commit |
 |---|---|---|
-| `ops` | 2.5.2, tag `v2.5.2`, GitHub release | `c3e1f6b` (#586) |
-| www.basinwx.com | 2.5.2, manifest 2.12.0 (`probe.py`: `release matches newest tag v2.5.2`) | `c3e1f6b`, started 10:33:54Z on 9 Dec |
-| `main` | v2.5.2, the same tree as `ops` | `917bf55` (#587) |
-| `dev` | 2.5.3-dev until this file's PR, then 2.5.3; manifest 2.12.3 | `1f8f77b` (#597), plus this file's PR |
+| `ops` | 2.5.3, tag `v2.5.3`, GitHub release | `8e9bc83` (#599) |
+| www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`, started 06:35:57Z on 12 Dec |
+| `main` | v2.5.3, the same tree as `ops` | #600 |
+| `dev` | 2.5.4-dev with this file's PR; manifest 2.12.3 | `8574356` (#598), plus this file's PR |
 | www.basinwx.dev | 2.5.3-dev, manifest 2.12.2 | `ca91683` (#596), started 19:24:22Z on 9 Dec |
 
 - **v2.5.3 carries:**
   - #589 and #594: manifest 2.12.1 and 2.12.2, the airport files' and GEFS precipitation's
-    schedules, and Clyfar's in UTC. Until prod has them, `probe.py` reads those seven products
-    `unscheduled` on `.com`, so CHPC's freshness alerts (O14) cannot call them late there.
+    schedules, and Clyfar's in UTC. With them on prod, those seven products read `fresh` on
+    `.com` too, so CHPC's freshness alerts (O14) can call them late there.
   - #595: only the button opens the mobile menu.
   - #596: the 9 Dec close, and `test_obs.json` out of git.
   - #597: rain and snow, day by day, on `/forecast_weather`'s Industry view; manifest 2.12.3
@@ -40,8 +40,18 @@ been seen in a browser yet (§3).
   - Prod: pm2 alone on 3000 with no Claude variable by name; one line in the error log since
     9 Dec (an Open-Meteo timeout for `/fire`); the certificate has 35 days and renews through
     nginx on certbot's timer.
-- **Checked on prod, 12 Dec:** the `airport_wx` stopgap line is gone from `.git/info/exclude`
-  (`git check-ignore -v` names `.gitignore`). The two stray files are still there (§3).
+- **The deploy of prod, 06:35Z on 12 Dec (John's OK, run by Claude):**
+  - The two stray files deleted first (`test_obs.json`, `clustering_summary.json`); the
+    `airport_wx` stopgap line was already gone from `.git/info/exclude`.
+  - `git pull --ff-only origin ops` to `8e9bc83` and `npm install`, each exit 0; the clean
+    restart from `CLAUDE.md`.
+  - pm2 alone on 3000, no Claude variable by name, `ingest.ready`, vendor assets ok. The first
+    upload was accepted two seconds after the start. `probe.py`: ok, `release matches newest
+    tag v2.5.3`, and the seven newly scheduled products read `fresh`.
+  - The seven main pages, `gefsPrecip.js` and `mobile-menu.js` answer 200;
+    `/api/weather-forecast/gefs/precip` answers `ok` with the three rows.
+  - `dump.pm2` (28 Oct) holds `ubair-site` from this tree with no Claude variable, and
+    `node.service` is disabled, so a reboot brings back 2.5.3.
 - **Disk on prod:** 28 of 49 GB. Uploads add about 104 MB a day (forecasts 64, Clyfar's
   heatmap PNGs 19, observations 18, road forecast 3), so about six months are left. 250,000 of
   the 298,000 files under `public/api/static` are over 60 days old; nothing prunes them (#168).
@@ -59,6 +69,7 @@ been seen in a browser yet (§3).
 | #594 | the CHPC session | Manifest 2.12.2: Clyfar's eight schedules in UTC, `15 4,10,16,22 * * *` | `3ce54f2` |
 | #596 | Claude | The 9 Dec close; `test_obs.json` out of git | `ca91683` |
 | #597 | Claude | GEFS rain and snow, day by day (P32), on John's calls of 12 Dec. Merged on his OK by number, with an audit comment | `1f8f77b` |
+| #598, #599 | Claude | The strip to 2.5.3 (squash), then `Merge dev into ops: v2.5.3`; tag `v2.5.3` and the GitHub release. Each on John's OK by number, with an audit comment | `8574356`, `8e9bc83` |
 
 - **#597 in short** (`docs/features/WEATHER-FORECAST-PAGE.md` has the rest):
   - Under the two GEFS charts on Industry, a small bar panel each for any rain or snow (0.01 in
@@ -73,31 +84,26 @@ been seen in a browser yet (§3).
 
 | PR | Who | What | State |
 |---|---|---|---|
-| this file's, `chore/strip-dev-2.5.3` | Claude | `package.json` to 2.5.3, this file, P20 and P32 in the producer handoff | Ready |
-| the promotion, head `dev`, base `ops` | Claude | `Merge dev into ops: v2.5.3` | Draft until this file's PR merges |
+| #600 | Claude | `Merge ops into main: v2.5.3 release` | Staged; John's OK by number |
+| this file's, `chore/reopen-dev-2.5.4` | Claude | `dev` reopened at 2.5.4-dev; this file brought up to the deploy | Staged after #600; John's OK by number |
 | #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Waits on John's Open-Meteo answer (§3). CI green, merges cleanly |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
 
 ## 3. What needs John
 
 - **The rest of the train:**
-  1. His OK by number for this file's PR, then the promotion PR.
-  2. Claude tags `ops` `v2.5.3` and makes the GitHub release.
-  3. **Before the deploy, on prod:**
-     `rm public/api/static/observations/test_obs.json public/api/static/forecasts/clustering_summary.json`.
-     The pull deletes the tracked `test_obs.json` and would refuse if that copy had changed.
-  4. John deploys prod (`CLAUDE.md`, "Deploying"; `npm install` every time).
-  5. **The browser check of #597,** from the dev box against basinwx.com:
+  1. **The browser check of #597,** from the dev box against basinwx.com:
      `/forecast_weather?view=industry` at 390 and 1366 px, in U.S. and Metric: failed
      requests, console errors, sideways scroll. Public and Forecasters make no request to
-     `/api/weather-forecast/gefs/precip`.
-  6. `Merge ops into main: v2.5.3 release`, then the reopen at 2.5.4-dev, then `.dev`'s
-     deploy, each on his OK.
+     `/api/weather-forecast/gefs/precip`. At 390 px, watch the first panel's title.
+  2. His OK by number for #600, then this file's PR.
+  3. `.dev`'s deploy from the dev box, on his OK. Then `dev` is open again (#576 waits).
 - **Prod wants a reboot:**
   - Kernels 6.8.0-149, -151 and -155 are installed; -147 runs. libc6 and dbus also wait. Up 46
     days on 12 Dec.
-  - The deploy's window is a good time. After it, check `ss -ltnp 'sport = :3000'` and
-    `ingest.ready` (`CLAUDE.md`, "Checking a box").
+  - Not done with the deploy: John's to choose the moment. pm2 brings back 2.5.3 (§1). After
+    it, check `ss -ltnp 'sport = :3000'`, `ingest.ready` and `probe.py` (`CLAUDE.md`,
+    "Checking a box").
 - **Ffion misses runs** (§4): the cause is in CHPC's logs.
 - **Decisions that unblock ready work:**
   - **Open-Meteo**: keep it and bound it (#576), or move the roads lookups to CHPC's HRRR
@@ -156,7 +162,7 @@ producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-b
 
 ## 5. Next steps
 
-1. **The train** (§3), with the two stray files and the reboot in the deploy's window.
+1. **#597's browser check, #600 and this file's PR, `.dev`'s deploy, and prod's reboot** (§3).
 2. **Ffion's logs** on CHPC, and where its alerts go.
 3. **The decisions in §3:** Open-Meteo (#576), the keep-window (#168), #538's route.
 4. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
