@@ -1,5 +1,29 @@
 # Data Manifest Change Log
 
+## Version 2.12.4 (2026-12-12)
+
+### Type: Patch - NBS forecast hours as the exporter sends them
+
+**Summary:** `forecasts.products.nbm_airports` said NBS covers "6 to 72 h" and that the
+producer sends "FHR 27 to 72". NBS's forecast hours follow the run hour, because its columns
+are valid at 00, 03, ... UTC: FHR 06 to 72 for the 18Z run, 04 to 70 for the 23Z run
+(brc-tools `brc_tools/nwp/nbm_text.py`, `parse_nbs(after_fhr=25)`). The exporter reads the
+`FHR` row and sends the steps after NBH's last hour (f25) to the bulletin's end. Found in the
+contract check of brc-tools #107 and #108 (handoff §4).
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `nbm_airports.description` | "the 3-hourly NBS (6 to 72 h, ...)" | "the hours after those, to 70 or 72 h" |
+| `nbm_airports.notes[0]` | "send its FHR 27 to 72" | the forecast hours follow the run hour (two examples); read the `FHR` row; send the steps after f25 to the bulletin's end |
+
+### Why PATCH
+
+Wording only. No field, file or schedule changes, and the producer already sends what the
+new text says. `public/js/flightGuidance.js` reads `three_hourly.valid_times` as sent and
+assumes no hours.
+
 ## Version 2.12.3 (2026-12-12)
 
 ### Type: Patch - a page reads GEFS precipitation

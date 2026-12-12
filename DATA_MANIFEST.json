@@ -1,5 +1,5 @@
 {
-  "version": "2.12.3",
+  "version": "2.12.4",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-09",
   "dataTypes": {
@@ -1007,7 +1007,7 @@
           }
         },
         "nbm_airports": {
-          "description": "The National Blend of Models' calibrated chances of a low ceiling and of low visibility at the four airports the aviation page carries (KVEL, K74V, K4V0, KU69), read from NBM's station text bulletins: the hourly NBH (1 to 25 h, all six thresholds) and the 3-hourly NBS (6 to 72 h, the IFR thresholds only, which are all NBS gives). Read by /aviation from website 2.5.0: the Industry view's heatmap and the Forecasters view's three sources.",
+          "description": "The National Blend of Models' calibrated chances of a low ceiling and of low visibility at the four airports the aviation page carries (KVEL, K74V, K4V0, KU69), read from NBM's station text bulletins: the hourly NBH (1 to 25 h, all six thresholds) and the 3-hourly NBS (the hours after those, to 70 or 72 h, the IFR thresholds only, which are all NBS gives). Read by /aviation from website 2.5.0: the Industry view's heatmap and the Forecasters view's three sources.",
           "schedule": {
             "frequency": "25 * * * *",
             "description": "Hourly at :25 UTC (the crontab line `25 * * * *` on notchpeak1): the newest NBM run whose NBH and NBS bulletins are both on AWS, the run of the hour before (they land 45 to 73 minutes after the run). Sent to basinwx.dev from 2026-12-09 06:25Z, to both boxes since CHPC's O27 went live at 14:41Z.",
@@ -1063,7 +1063,7 @@
             }
           },
           "notes": [
-            "The bulletins are fixed-width, three characters a column after the five-character row name, and values run together (\"-88-88\", \"-99-99\"): split by column, never by whitespace. NBH has only a UTC hour row (f01 to f25): roll the date over midnight from the header's date and run time. NBS has DT, UTC and FHR rows; send its FHR 27 to 72.",
+            "The bulletins are fixed-width, three characters a column after the five-character row name, and values run together (\"-88-88\", \"-99-99\"): split by column, never by whitespace. NBH has only a UTC hour row (f01 to f25): roll the date over midnight from the header's date and run time. NBS has DT, UTC and FHR rows, valid at 00, 03, ... UTC, so its forecast hours follow the run hour (18Z: FHR 06 to 72; 23Z: FHR 04 to 70): read the FHR row, never assume the hours, and send the steps after NBH's last (f25) to the end of the bulletin.",
             "Ceiling and visibility are separate chances. Their combined chance is not published, and the page never adds or multiplies them.",
             "No deterministic CIG, VIS or LCB is sent: the page reads the chances alone."
           ]
