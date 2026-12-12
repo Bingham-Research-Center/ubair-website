@@ -1,5 +1,32 @@
 # Data Manifest Change Log
 
+## Version 2.12.4 (2026-12-12)
+
+### Type: Patch - two descriptions brought in line with the producer and the site
+
+**Summary:** `forecasts.products.nbm_airports` said NBS covers "6 to 72 h" and that the
+producer sends "FHR 27 to 72". NBS's forecast hours follow the run hour, because its columns
+are valid at 00, 03, ... UTC: FHR 06 to 72 for the 18Z run, 04 to 70 for the 23Z run
+(brc-tools `brc_tools/nwp/nbm_text.py`, `parse_nbs(after_fhr=25)`). The exporter reads the
+`FHR` row and sends the steps after NBH's last hour (f25) to the bulletin's end. Found in the
+contract check of brc-tools #107 and #108 (handoff §4). And `road-forecast` said the site
+reads only the first step of each station's series, which has not been true since the
+forecast columns on `/roads` (#490 lists it).
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `nbm_airports.description` | "the 3-hourly NBS (6 to 72 h, ...)" | "the hours after those, to 70 or 72 h" |
+| `nbm_airports.notes[0]` | "send its FHR 27 to 72" | the forecast hours follow the run hour (two examples); read the `FHR` row; send the steps after f25 to the bulletin's end |
+| `road-forecast` `stations[].forecasts.description` | "Website currently reads index 0 only" | the website reads the whole series: `/roads` (the steps nearest 1, 3, 6 and 12 h, `HRRRForecastModel.js`), the snow line and the homepage's road tile (issue 490) |
+
+### Why PATCH
+
+Wording only. No field, file or schedule changes, and the producers already send what the
+new text says. `public/js/flightGuidance.js` reads `three_hourly.valid_times` as sent and
+assumes no hours.
+
 ## Version 2.12.3 (2026-12-12)
 
 ### Type: Patch - a page reads GEFS precipitation
