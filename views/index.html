@@ -181,10 +181,10 @@
 
 <!-- Load markdown-it for homepage preview -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/markdown-it/13.0.1/markdown-it.min.js"></script>
-<script src="/public/js/outlook-highlight.js"></script>
 
 <script type="module">
     import { describeOutlook, currentSeason } from '/public/js/outlookSeasons.js';
+    import { highlightRiskWords } from '/public/js/outlook-highlight.js';
 
     // The outlook panel marks an outlook with its age once it is this old. (The ozone status
     // light keeps its own, longer rule in server/statusLights.js.)

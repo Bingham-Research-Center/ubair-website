@@ -25,6 +25,7 @@ import analyticsMiddleware, {
 import { getPipelineStats } from './middleware/pipelineAnalytics.js';
 import { getMonitor } from './monitoring/dataMonitor.js';
 import ReportEmailService from './reportEmailService.js';
+import { getOutlookMailer } from './outlookMailer.js';
 import { envFileProblem, getIngestReadiness, processUser, seedLastUpload } from './ingestReadiness.js';
 import { isKnownDataType } from './uploadPolicy.js';
 import { getUploadIndex, removeLegacyFilelist } from './uploadIndex.js';
@@ -349,7 +350,7 @@ if (!isTestEnvironment) {
         if (previewMode) {
             console.log(getPreviewSkipLog());
         } else {
-            startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService });
+            startRuntimeBackgroundJobs({ backgroundRefresh, reportEmailService, outlookMailer: getOutlookMailer() });
         }
     });
 }
@@ -386,6 +387,7 @@ const shutdown = async (signal, options = {}) => {
     }
 
     reportEmailService.stop();
+    getOutlookMailer().stop();
     backgroundRefresh.stop();
 
     server.close(() => {
