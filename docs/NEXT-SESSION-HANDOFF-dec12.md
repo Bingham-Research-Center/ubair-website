@@ -17,7 +17,10 @@ or snow each day (#597), now seen in a browser on both hosts. **Both boxes want 
 **14 Dec:** both boxes healthy, every product fresh; Clyfar and Ffion on time since 06:25Z on
 12 Dec. #602 merged (manifest 2.12.4). John said yes to retiring Clyfar's heatmap PNGs (P39):
 #604 (manifest 2.12.5) first, then clyfar #30. Eleven finished branches deleted on his word.
-Reboots and Ffion are set aside (§3).
+Reboots and Ffion are set aside (§3). Later that day, on John's calls: #605 (slush at or below
+32 °F is red, #503), #606 (roads docs, #490), #607 (prune rules: images 30 days), and the
+7-day ozone chart on `/live_aq` (#608), fed by CHPC's P40 file (#604, manifest 2.13.0, P40 and
+P41 in the producer handoff's §13). The popup on both AQ maps is trimmed to three rows.
 
 ## 1. Where things stand
 
