@@ -1,5 +1,5 @@
 {
-  "version": "2.12.4",
+  "version": "2.12.5",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-09",
   "dataTypes": {
@@ -295,14 +295,14 @@
       ]
     },
     "images": {
-      "description": "Visualization images (maps, charts, satellite)",
+      "description": "PNG images. No producer is asked for any, and no page reads them. The Clyfar job sent its GEFS meteograms until 5 Dec 2026 (P20) and its 62 ozone heatmaps a run (heatmap_UB-dailymax_ozone_*, heatmap_UB-poss_ozone_*, about 19 MB a day) until John retired them on 14 Dec 2026 (P39): the pages draw both from the forecasts JSON. The schedule is ad-hoc, so freshness calls it unscheduled, never late. The route still takes a PNG; the old files stay until the keep-window (#168) removes them.",
       "format": "png",
       "endpoint": "/api/upload/images",
       "schedule": {
-        "frequency": "0 */6 * * *",
-        "description": "Every 6 hours: GEFS meteograms for the 00/06/12/18Z cycles, uploaded ~9.5 h after each cycle. Freshness flags stale at 2x this (12 h), i.e. one missed cycle. Sent by the Clyfar job, so dormant out of ozone season.",
+        "frequency": "ad-hoc",
+        "description": "Nothing is expected. Every 6 hours until 14 Dec 2026, from the Clyfar job.",
         "timezone": "UTC",
-        "seasonal": true
+        "automation": "none"
       },
       "filename": {
         "pattern": "{type}_YYYYMMDD_HHMMZ.png",
@@ -2100,7 +2100,7 @@
       "observations": "Every 5 minutes (automatic)",
       "metadata": "When the station list changes, at least every 6 hours (automatic)",
       "outlooks": "Ad-hoc/manual - once daily maximum, may be less frequent (max 10 days between)",
-      "images": "Every 6 hours (automatic; one batch of GEFS meteograms per cycle, ~9.5 h after 00/06/12/18Z)",
+      "images": "Nothing expected: the meteograms stopped on 5 Dec 2026 (P20) and the ozone heatmaps from 14 Dec 2026 (P39)",
       "forecasts": "Per product, see dataTypes.forecasts.products.*.schedule: HRRR town and runway points hourly, HRRR surface layers hourly from P11 (every six hours until then), Clyfar every six hours in ozone season",
       "road-forecast": "Hourly (automatic)",
       "llm_outlooks": "With each Clyfar run, in ozone season",

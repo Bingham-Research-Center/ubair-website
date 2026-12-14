@@ -1,5 +1,31 @@
 # Data Manifest Change Log
 
+## Version 2.12.5 (2026-12-14)
+
+### Type: Patch - nothing is expected under `images`
+
+**Summary:** John retired Clyfar's ozone heatmap PNGs on 14 Dec 2026 (producer ask P39): 62 a
+run (`heatmap_UB-dailymax_ozone_*` and `heatmap_UB-poss_ozone_*`, one each per member), about
+19 MB a day to each box, and read by no page since 2.2.0, which draws the heatmaps from the
+`possibility_heatmap` JSON. The meteograms stopped on 5 Dec (P20), so once Clyfar stops the
+heatmaps nothing sends an image. `images` kept a six-hourly seasonal schedule: from 12 h after
+the last PNG until the seven-day dormant rule, both boxes would have called it stale, and
+CHPC's availability check (O14) would have mailed.
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `dataTypes.images.schedule` | `0 */6 * * *`, seasonal | `ad-hoc`, `automation: none`: freshness reports `unscheduled` at any age, as for `outlooks` |
+| `dataTypes.images.description` | "Visualization images (maps, charts, satellite)" | says nothing is asked for, what stopped and when, and that no page reads them |
+| `monitoring.expectedDataFlow.images` | every 6 hours, GEFS meteograms | nothing expected (P20, P39) |
+
+### Why PATCH
+
+No field or file a page reads changes. The upload route still takes a PNG, and the old files
+stay until the keep-window (#168). **Order:** this release is on both boxes before CHPC pulls
+the clyfar change that stops the PNGs, so neither box calls `images` stale meanwhile.
+
 ## Version 2.12.4 (2026-12-12)
 
 ### Type: Patch - two descriptions brought in line with the producer and the site
