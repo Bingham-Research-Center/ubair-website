@@ -43,8 +43,8 @@ whole tree. Read on demand; do not auto-load. Humans start at the
 | Take screenshots on the dev box | no browser is installed and there is no sudo; Playwright's Chromium runs once its missing libraries are unpacked from `apt-get download` into `LD_LIBRARY_PATH` |
 | Count visitors / change a bot-vs-human rule | `server/middleware/visitorCounts.js` (definitions in its header and `TIERS`); bump `DEFINITIONS_VERSION`, then replay old logs with `node scripts/count-visitors.js` |
 | A road line on the `/roads` map cuts corners, or UDOT changed a stretch | `docs/features/ROAD-WEATHER-PAGE.md`, "Where the lines come from"; rebuild with `python3 scripts/build-road-lines.py` |
-| Fix a road weather bug | `docs/HOW_IT_WORKS.md` + `gh issue list --label area:roads` (the former `ROADS_AUDIT.md` findings live there) |
-| Touch roads missing-data / feed-outage behaviour | `docs/ROADS-FALLBACK-AUDIT-sep29.md` — Michael's audit of every fallback path in `public/js/roads/` and the road/traffic services (what was removed, kept, and why), plus the local UDOT failure harness `scripts/dev-road-fallback.js` |
+| **Understand or change the roads page, or fix a road weather bug** (`/roads`: the colours, stations, cameras and the snow check, the corridor table, who asks UDOT) | `docs/features/ROAD-WEATHER-PAGE.md` — what each part shows, what is known to be broken, then the code map. Open bugs: `gh issue list --label area:roads` (the former `ROADS_AUDIT.md` findings live there). The snow check's confidence levels: `docs/CONFIDENCE_TAXONOMY.md` |
+| Touch roads missing-data / feed-outage behaviour | `docs/features/ROAD-WEATHER-PAGE.md` for how it stands now, plus the local UDOT failure harness `scripts/dev-road-fallback.js`. History: `docs/ROADS-FALLBACK-AUDIT-sep29.md`, Michael's audit of every fallback path on a September 2026 branch; most of its rows changed in #452, #455 and #456 |
 
 ## Reference docs (cite, don't reread)
 | Topic | File | Notes |
