@@ -47,11 +47,12 @@ const CLYFAR_WHY = 'the air-quality forecast page offers every Clyfar run on dis
  */
 export const RULES = Object.freeze([
     { dataType: 'observations', match: /^map_obs_/, days: 30, why: 'pages read the newest file; the forecast-against-measured chart reads 24 h' },
+    { dataType: 'observations', match: /^ozone_week_/, days: 2, why: 'each file holds the whole week (P40); /live_aq reads the newest' },
     { dataType: 'metadata', match: /^map_obs_meta_/, days: 30, why: 'pages read the newest file' },
     { dataType: 'road-forecast', match: /^road_forecast_/, days: 30, why: 'pages read latest.json' },
     { dataType: 'forecasts', match: /^forecast_(hrrr|rrfs)_/, days: 30, why: 'pages read the newest run of each, or the three in the index' },
     { dataType: 'forecasts', match: /./, days: null, why: CLYFAR_WHY },
-    { dataType: 'images', match: /./, days: null, why: CLYFAR_WHY },
+    { dataType: 'images', match: /./, days: 30, why: 'no page reads a PNG: the meteograms stopped on 5 Dec 2026 (P20), the heatmaps on John\'s word of 14 Dec (P39)' },
     { dataType: 'outlooks', match: /./, days: null, why: 'written by a person; the outlooks page lists them all' },
     { dataType: 'llm_outlooks', match: /./, days: null, why: 'the newest is linked even when it is from last season' },
     { dataType: 'llm_forecasts', match: /./, days: null, why: 'not flowing yet: choose a window when it is' },

@@ -67,9 +67,18 @@ describe('the rules', () => {
     test('everything Clyfar sends, and everything a person writes, is kept until a window is chosen', () => {
         expect(ruleFor('forecasts', 'forecast_possibility_heatmap_clyfar028_20261120_1800Z.json').days).toBeNull();
         expect(ruleFor('forecasts', 'forecast_clustering_summary_20261120_1800Z.json').days).toBeNull();
-        expect(ruleFor('images', 'heatmap_UB-dailymax_ozone_20261120-1800_clyfar000.png').days).toBeNull();
         expect(ruleFor('outlooks', 'outlook_20240205_1115.md').days).toBeNull();
         expect(ruleFor('llm_outlooks', 'LLM-OUTLOOK-20260330_0600Z.pdf').days).toBeNull();
+    });
+
+    test('images keep 30 days: no page reads a PNG (P20, P39; JRL 2026-12-14)', () => {
+        expect(ruleFor('images', 'heatmap_UB-dailymax_ozone_20261120-1800_clyfar000.png').days).toBe(30);
+        expect(ruleFor('images', 'meteogram_UB-repr_wind_20261205-0600_GEFS.png').days).toBe(30);
+    });
+
+    test('the 7-day ozone files keep 2 days: each holds the whole week (P40)', () => {
+        expect(ruleFor('observations', 'ozone_week_20261214_1240Z.json').days).toBe(2);
+        expect(ruleFor('observations', 'map_obs_20261214_1240Z.json').days).toBe(30);
     });
 
     test('indexes, lists, the server\'s copies and temporary files are not data', () => {
@@ -122,8 +131,6 @@ describe('planPrune', () => {
         put('forecasts', 'forecast_hrrr_surface_layers_index.json');
         put('forecasts', 'forecast_possibility_heatmap_clyfar001_20260101_1800Z.json');
         put('forecasts', 'forecast_possibility_heatmap_clyfar001_20261120_1800Z.json');
-        put('images', 'meteogram_UB-repr_wind_20260827-0000_GEFS.png');
-        put('images', 'meteogram_UB-repr_wind_20261120-1800_GEFS.png');
         put('outlooks', 'outlook_20240205_1115.md');
         put('outlooks', 'outlook_20261112_0337.md');
         fs.mkdirSync(path.join(root, 'timeseries'));
@@ -146,13 +153,13 @@ describe('planPrune', () => {
     });
 
     test('"what if" applies one window to everything, keep-for-ever products included', async () => {
-        put('images', 'meteogram_UB-repr_wind_20260827-0000_GEFS.png');
-        put('images', 'meteogram_UB-repr_wind_20261120-1800_GEFS.png');
+        put('forecasts', 'forecast_possibility_heatmap_clyfar001_20260827_0000Z.json');
+        put('forecasts', 'forecast_possibility_heatmap_clyfar001_20261120_1800Z.json');
         put('observations', 'map_obs_20261101_0000Z.json'); // 20 days old: inside 30, outside 14
         put('observations', 'map_obs_20261121_0755Z.json');
         expect(removed(await planPrune({ staticRoot: root, now: NOW }))).toEqual([]);
         expect(removed(await planPrune({ staticRoot: root, now: NOW, overrideDays: 14 }))).toEqual([
-            'images/meteogram_UB-repr_wind_20260827-0000_GEFS.png',
+            'forecasts/forecast_possibility_heatmap_clyfar001_20260827_0000Z.json',
             'observations/map_obs_20261101_0000Z.json',
         ]);
     });
