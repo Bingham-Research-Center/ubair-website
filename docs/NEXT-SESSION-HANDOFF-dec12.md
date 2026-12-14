@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 12
 
-Where things stood at 07:30Z on 12 Dec 2026, for John and for the next agent on either website
+Where things stood at 12:30Z on 14 Dec 2026, for John and for the next agent on either website
 box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
 with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec12.md`. CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0 instead. Check every line against `scripts/probe.py` and
@@ -14,14 +14,19 @@ since 06:55:06Z. It carries five PRs (§2), the newest a chart of how many GEFS 
 or snow each day (#597), now seen in a browser on both hosts. **Both boxes want a reboot**
 (§3), and **Clyfar's late runs cost Ffion its slots** (§4).
 
+**14 Dec:** both boxes healthy, every product fresh; Clyfar and Ffion on time since 06:25Z on
+12 Dec. #602 merged (manifest 2.12.4). John said yes to retiring Clyfar's heatmap PNGs (P39):
+#604 (manifest 2.12.5) first, then clyfar #30. Eleven finished branches deleted on his word.
+Reboots and Ffion are set aside (§3).
+
 ## 1. Where things stand
 
 | | Version | Commit |
 |---|---|---|
 | `ops` | 2.5.3, tag `v2.5.3`, GitHub release | `8e9bc83` (#599) |
-| www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`, started 06:35:57Z on 12 Dec |
+| www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`; deployed 06:35:57Z on 12 Dec; restarted by nobody at 06:57:34Z on 13 Dec (`ingest.ready`, uploads accepted; prod's `/var/log/apt/history.log` will say if needrestart did it) |
 | `main` | v2.5.3, the same tree as `ops` | `cb53cd0` (#600) |
-| `dev` | 2.5.4-dev, manifest 2.12.3 | `e92ed7e` (#601), plus this file's PR |
+| `dev` | 2.5.4-dev, manifest 2.12.4 | `26fc2b3` (#602), plus this file's PR |
 | www.basinwx.dev | 2.5.4-dev, manifest 2.12.3 (`probe.py`: ok) | `e92ed7e`, started 06:55:06Z on 12 Dec |
 
 - **v2.5.3 carries:**
@@ -80,6 +85,7 @@ or snow each day (#597), now seen in a browser on both hosts. **Both boxes want 
 | #597 | Claude | GEFS rain and snow, day by day (P32), on John's calls of 12 Dec. Merged on his OK by number, with an audit comment | `1f8f77b` |
 | #598, #599 | Claude | The strip to 2.5.3 (squash), then `Merge dev into ops: v2.5.3`; tag `v2.5.3` and the GitHub release. Each on John's OK by number, with an audit comment | `8574356`, `8e9bc83` |
 | #600, #601 | Claude | `Merge ops into main: v2.5.3 release` (merge commit; `main`'s tree equals `ops`), then the reopen at 2.5.4-dev (squash). Each on John's OK by number, with an audit comment | `cb53cd0`, `e92ed7e` |
+| #602 | Claude | Manifest 2.12.4, wording only: NBS's forecast hours as brc-tools sends them, and `road-forecast`'s series read whole (#490). On John's OK, 14 Dec. Not yet on `.dev` | `26fc2b3` |
 
 - **#597 in short** (`docs/features/WEATHER-FORECAST-PAGE.md` has the rest):
   - Under the two GEFS charts on Industry, a small bar panel each for any rain or snow (0.01 in
@@ -97,14 +103,15 @@ or snow each day (#597), now seen in a browser on both hosts. **Both boxes want 
 
 | PR | Who | What | State |
 |---|---|---|---|
-| this file's, `docs/handoff-dec12-dev-deploy` | Claude | This file: #600, #601, `.dev`'s deploy, #597's browser check, Clyfar and Ffion | Ready |
-| #602 `docs/manifest-nbs-hours` | Claude | Manifest 2.12.4, wording only: NBS's forecast hours as brc-tools sends them (§4), and `road-forecast`'s series read whole, not "index 0 only" (#490) | Ready; CI green. Touches no file #576 does |
+| this file's, `docs/handoff-dec12-dev-deploy` | Claude | This file, to 14 Dec | Ready |
+| #604 `manifest/images-unscheduled` | Claude | Manifest 2.12.5: `images` ad-hoc, so neither box calls it stale once Clyfar's heatmap PNGs stop (P39). Must be on both boxes before clyfar #30 merges | Ready; CI to pass |
+| clyfar #30 `fix/stop-heatmap-pngs` | Claude | Clyfar stops uploading its 62 heatmap PNGs a run, as #27 did the meteograms; they stay on disk | Draft until 2.12.5 is on both boxes; its full suite is to run in `clyfar-nov2025` |
 | #576 `fix/open-meteo-bounded` | Michael | Fix 5 of #540: Open-Meteo is asked only about the roads page's own places, at most four times an hour each | Waits on John's Open-Meteo answer (§3). CI green, merges cleanly |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
 
 ## 3. What needs John
 
-- **Both boxes want a reboot:**
+- **Both boxes want a reboot** (set aside by John, 14 Dec):
   - Prod: kernels 6.8.0-149, -151 and -155 are installed; -147 runs. libc6 and dbus also wait.
     Up 46 days on 12 Dec. pm2 brings back 2.5.3 (§1).
   - The dev box: the same (`/var/run/reboot-required`: the three kernels, libc6, dbus), -147
@@ -112,23 +119,25 @@ or snow each day (#597), now seen in a browser on both hosts. **Both boxes want 
     `regs-alpha` and `basinwx-dev`.
   - After each, check `ss -ltnp 'sport = :3000'` (3001 on dev), `ingest.ready` and
     `probe.py` (`CLAUDE.md`, "Checking a box").
-- **Ffion misses runs when Clyfar is late** (§4): how long Ffion waits is John's call, and
-  the two misses of 10 Dec are in CHPC's logs.
+- **Ffion misses runs when Clyfar is late** (§4): set aside by John (14 Dec), as work outside
+  this repo. No slot missed from 12 to 14 Dec.
 - **Decisions that unblock ready work:**
   - **Open-Meteo**: keep it and bound it (#576), or move the roads lookups to CHPC's HRRR
     points. What uses it: `/roads`' camera and road clicks and the summary cards' fallback
     (`/api/road-weather/openmeteo/:lat/:lon`), and `/fire`'s numbers (`server/fireWeatherService.js`).
     #486 (Open-Meteo values under UDOT's name) goes with it.
-  - **The keep-window (#168)**: the pruner exists and has never run. Disk numbers are in §1.
+  - **The keep-window (#168)**: `scripts/prune-static.js` has never run with `--apply`. Its dry
+    run on `.dev`, 14 Dec: 122,281 of 152,773 files, 4.7 GB, would go under its 30-day
+    windows. Every Clyfar file is kept for ever, the 1.1 GB of PNGs under `images/` included.
   - **#538, a week of readings per air-quality site:** Michael measured it (8 Dec). Built on
     each request costs too much; a job on the box writing a 3 kB file per site costs next to
     nothing. Which route, and which stations, is John's.
-  - **Clyfar's heatmap PNGs:** 19 MB a day to each box, and no page draws them since 2.2.0.
 - **#574's call:** hold the gzipped bytes of `/api/road-weather` too (about 2 ms a held answer
   against 14.4)?
-- **On a phone:** #595 (a chart panned right leaves the menu shut; the arrow opens it; a swipe
-  left closes it) and #539 (on `/roads`, "HRRR forecast", another page, back: the hour buttons
-  still work).
+- **Done on a phone (John, 14 Dec: LGTM):** #595 and #539.
+- **Later, John's ask:** a ruthless de-bloat of scratch and junk: for example the local
+  `pr/*` refs in the dev box's checkout, the old worktrees under `~/worktrees/`, and
+  Michael's `feat/road-surface-study` (11 commits since August, no PR).
 - **Set aside, still John's:** #451 (is the email wanted this season, and whose SMTP server).
 - **Carried from 6 Dec, not rechecked:** Ffion's text on basinwx.com on a schedule; what the
   road colours mean (#337); rotating the UDOT key and the camera passwords (Seth); #500 (the
@@ -185,8 +194,8 @@ producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-b
 
 ## 5. Next steps
 
-1. **The reboots of both boxes** (§3), then this file's PR and #602.
-2. **Clyfar's late runs and Ffion's wait** (§4); Ffion's logs on CHPC, and where its alerts go.
+1. **#604, then the v2.5.4 train,** then clyfar #30 on John's OK and a pull on CHPC (P39).
+2. **#576** once John answers on Open-Meteo.
 3. **The decisions in §3:** Open-Meteo (#576), the keep-window (#168), #538's route.
 4. **#552, part 3:** the homepage tiles and town temperatures. The lights' sentences carry °F
    and mph from the server (`server/statusLights.js`), so this is a design of its own.
@@ -199,4 +208,8 @@ producer repos had nothing new after 9 Dec but the hub's tail names (`brc-adsb-b
 8. **#490's other doc faults** and **#480** (UDOT's "camera is offline" card is graded).
 
 Closed on 12 Dec as already done: #302 (haversine since 2 Nov), #306 (`met.js`, guarded by
-`met.test.js`); #144 folded into #489.
+`met.test.js`); #144 folded into #489. Branches deleted on John's word, 14 Dec: the v2.5.3
+strip and reopen, `docs/handoff-dec09`, `docs/manifest-nbs-hours`, `feat/gefs-rain-snow-counts`,
+`manifest/clyfar-utc`, `manifest/aviation-schedules`, `feat/outlook-interim`, and Michael's
+merged `fix/roads-forecast-hours-ahead`, `fix/roads-forecast-on-the-road` and
+`fix/roads-incident-popup`. Set aside: the reboots, Ffion (§3, §4).
