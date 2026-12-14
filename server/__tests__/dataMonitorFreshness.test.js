@@ -170,7 +170,7 @@ describe('isGeneratedIndex', () => {
 
 describe('checkDataFreshness — images from the real manifest', () => {
     // 2026-09-28: the manifest said images arrive every 30 min, so the box reported "stale" 73
-    // min after a normal upload; it became 6-hourly. From manifest 2.12.5 (14 Dec 2026) no
+    // min after a normal upload; it became 6-hourly. From manifest 2.13.0 (14 Dec 2026) no
     // producer is asked for any image: the meteograms stopped on 5 Dec (P20) and Clyfar's
     // ozone heatmaps were retired (P39). So `images` is ad-hoc and is never late,
     // however old its newest file is.
@@ -416,7 +416,7 @@ describe('the real manifest', () => {
             metadata: 'fresh',
             outlooks: 'unscheduled',   // was "stale": a person writes these
             llm_outlooks: 'fresh',     // was "stale" 4 hours in every 6
-            images: 'unscheduled',     // ad-hoc from 2.12.5: nothing sends images (P20, P39)
+            images: 'unscheduled',     // ad-hoc from 2.13.0: nothing sends images (P20, P39)
             forecasts: 'fresh',
             'road-forecast': 'fresh',
             llm_forecasts: 'missing',
