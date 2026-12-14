@@ -3,6 +3,7 @@ import { fetchLiveObservations } from './api.js';
 import { HOME_STATIONS } from './config.js';
 import { describeStation, liveAqStationIds, markerLayer } from './mapShared.js';
 import { storeUnits, storedUnits, watchUnits } from './units.js';
+import { createOzoneWeek } from './liveAqWeek.js';
 
 // Initialize the map centered on Uintah Basin
 const map = L.map('map').setView([40.3033, -109.7], 9.5);
@@ -12,6 +13,20 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '© OpenStreetMap contributors'
 }).addTo(map);
+
+// Each ozone station's last 7 days (P40): a trend in its popup, the chart below the map.
+// Hidden until CHPC's file arrives.
+const stationNames = new Map();
+const ozoneWeek = createOzoneWeek({ map, preferred: HOME_STATIONS, nameOf: (stid) => stationNames.get(stid) });
+map.getContainer().addEventListener('click', (event) => {
+    const trend = event.target.closest?.('.aq-trend');
+    if (!trend) return;
+    event.preventDefault();
+    ozoneWeek.open(trend.dataset.stid);
+    // On a phone the open panel leaves little map, and the popup would be cut off under it:
+    // the panel now names the station, so the popup goes.
+    if (window.matchMedia('(max-width: 768px)').matches) map.closePopup();
+});
 
 // Initialize kiosk mode variables
 let mapKioskMode = false;
@@ -348,7 +363,10 @@ function stopKioskMode() {
 
 async function updateMap() {
   try {
-    const { observations, metadata } = await fetchLiveObservations();
+    const [{ observations, metadata }] = await Promise.all([
+      fetchLiveObservations(),
+      ozoneWeek.refresh().catch((error) => console.error('Ozone week not loaded:', error)),
+    ]);
     lastUnits = observations._units || {};
     const now = new Date();
 
@@ -363,6 +381,7 @@ async function updateMap() {
     for (const stid of liveAqStationIds(metadata)) {
       const station = describeStation(stid, { observations, metadata, now });
       if (!station) continue;
+      stationNames.set(stid, station.name);
       const marker = createStationMarker(station);
       if (!marker) continue;
       markers.push(marker);
@@ -371,6 +390,7 @@ async function updateMap() {
 
     // Auto-cycle visits the homepage's Basin stations, in the same order.
     cycleMarkers = HOME_STATIONS.map(stid => byId.get(stid)).filter(Boolean);
+    ozoneWeek.namesChanged();
   } catch (error) {
     console.error('Failed to update map:', error);
   }
@@ -385,7 +405,8 @@ function popupFor(station) {
         notReportingSince: station.notReportingSince,
         companions: station.companions,
         isRoadStation: station.road,
-        imperial: !useCelsius
+        imperial: !useCelsius,
+        trend: ozoneWeek.trendFor(station.stid)
     });
 }
 

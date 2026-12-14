@@ -183,7 +183,7 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 Each page with rules of JRL's has a doc in `docs/features/`: each part, its cost, the code
 map and **his calls, which are his to change**. Read it before changing the page:
 `HOMEPAGE-STATUS-LIGHTS.md`, `ROAD-WEATHER-PAGE.md` (`/roads`), `WEATHER-FORECAST-PAGE.md`,
-`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`.
+`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`, `LIVE-AQ-PAGE.md`.
 
 - **The server decides, the browser draws.** Each light is a pure function with a named
   threshold in `server/statusLights.js`, changed only with JRL, in the constant and its test.
