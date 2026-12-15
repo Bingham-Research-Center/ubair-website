@@ -16,6 +16,7 @@ import weatherAlertsRoutes from './routes/weatherAlerts.js';
 import statusLightsRoutes, { setStatusLightServices } from './routes/statusLights.js';
 import llmForecastRoutes from './routes/llmForecasts.js';
 import weatherForecastRoutes from './routes/weatherForecast.js';
+import clyfarForecastRoutes from './routes/clyfarForecast.js';
 import monitoringRoutes from './routes/monitoring.js';
 import BackgroundRefreshService from './backgroundRefresh.js';
 import analyticsMiddleware, {
@@ -93,6 +94,7 @@ app.use('/api', fireRestrictionsRoutes);
 app.use('/api', weatherAlertsRoutes);
 app.use('/api', statusLightsRoutes);
 app.use('/api', weatherForecastRoutes);
+app.use('/api', clyfarForecastRoutes);
 app.use('/api', llmForecastRoutes);
 // Pipeline freshness/health for CHPC operators verifying their cron jobs.
 app.use('/api', monitoringRoutes);
@@ -188,10 +190,12 @@ app.get('/webcam-viewer', (req, res) => {
 });
 
 // The dedicated kiosk pages were retired on 2026-11-11 (parked at tag
-// parked/pre-cleanup-2026-11-11). Their URLs go to the homepage in display mode so a wall
-// screen still pointed at one keeps showing something; 302 so the target can change.
+// parked/pre-cleanup-2026-11-11). Their URLs go to the homepage so a wall screen still pointed
+// at one keeps showing something; 302 so the target can change. Until 2.0.0 the target was
+// "/?display=1", a parameter no script ever read: a display mode comes back with the code that
+// draws it (#355), not as a flag in the address.
 app.get(['/kiosk', '/kiosk-portrait', '/portrait-kiosk'], (req, res) => {
-    res.redirect(302, '/?display=1');
+    res.redirect(302, '/');
 });
 
 app.get('/about', (req, res) => {
@@ -210,11 +214,14 @@ app.get('/about/faq', (req, res) => res.redirect(302, '/about'));
 // fs.readdir on the per-type directory) instead.
 //
 // A page that wants one file should not ask for this list: on .com the observations list is
-// 99,000 names. GET /api/latest/:dataType?prefix= (below) names the newest file of a product,
-// and ?prefix= here trims the list to one family of files before it is sent.
+// 99,000 names. GET /api/latest/:dataType?prefix= (below) names the newest file of a product
+// (its .json, unless ?ext= names another ending), and ?prefix= here trims the list to one
+// family of files before it is sent.
 
 // A prefix is the start of a file name, nothing else.
 const FILE_PREFIX_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
+// The endings /api/latest can be asked for; .json when none is given.
+const LATEST_EXTENSIONS = new Set(['.json', '.md', '.pdf', '.png']);
 
 app.get('/api/filelist/:dataType', async (req, res) => {
     const { dataType } = req.params;
@@ -264,9 +271,14 @@ app.get('/api/latest/:dataType', async (req, res) => {
     if (!FILE_PREFIX_RE.test(prefix)) {
         return res.status(400).json({ error: 'prefix is required: the file name up to its time stamp, e.g. map_obs_' });
     }
+    // A product is a name and an ending: ?ext=.pdf asks for the newest PDF of that name.
+    const ext = req.query.ext === undefined ? '.json' : String(req.query.ext);
+    if (!LATEST_EXTENSIONS.has(ext)) {
+        return res.status(400).json({ error: `ext must be one of ${[...LATEST_EXTENSIONS].join(', ')}` });
+    }
     const index = getUploadIndex();
     await index.ready();
-    const newest = index.latest(dataType, prefix);
+    const newest = index.latest(dataType, prefix, ext);
     res.set('Cache-Control', 'no-store').json({ dataType, prefix, filename: newest?.filename ?? null });
 });
 

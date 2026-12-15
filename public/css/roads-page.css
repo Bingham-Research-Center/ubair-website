@@ -156,10 +156,10 @@ body[data-page-type="roads"] .content :is(
 
 body[data-page-type="roads"] :is(
     .hrrr-guidance-status, .hrrr-hazard-onset, .hrrr-map-popup-hazard,
-    .metric-status, .road-status, .station-status, .confidence-badge,
+    .metric-status, .station-status, .confidence-badge,
     .alert-severity, .event-status > span, .event-title h4 > span,
     .camera-monitored-badge, .monitored-badge, .estimated-badge,
-    .experimental-toggle-container, .click-overlay,
+    .click-overlay,
     .leaflet-popup-content span[style*="border-radius"]
 ) {
     box-sizing: border-box;
@@ -248,7 +248,7 @@ body[data-page-type="roads"] .camera-cycle-switch {
 
 body[data-page-type="roads"] :is(
     .legend-section h5, .weather-station-info h4,
-    .camera-popup h4, .camera-popup h5, .road-popup h4
+    .camera-popup h4, .camera-popup h5
 ) {
     border: 0;
 }
@@ -267,7 +267,7 @@ body[data-page-type="roads"] .leaflet-popup-content div[style*="border-radius"] 
 
 body[data-page-type="roads"] .camera-image-container { background: none; }
 
-body[data-page-type="roads"] :is(.leaflet-popup-tip, .data-source, .per-view-breakdown) {
+body[data-page-type="roads"] :is(.leaflet-popup-tip, .data-source) {
     border-color: var(--roads-border) !important;
 }
 

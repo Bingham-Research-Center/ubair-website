@@ -9,6 +9,9 @@
 //    stale, or about an older model run than the chart beside it is not there at all: no
 //    placeholder, no spinner, no "unavailable".
 //  - Every block opens on Public, every time. Tabs are independent from block to block.
+//  - A page with reader tabs of its own (the weather page's Public / Industry / Forecasters)
+//    names the tier on the block, `data-llm-tier="industry"`; the block then shows that tier
+//    alone, with no tab row, and follows the attribute when it changes.
 //  - It is always labelled "LLM forecast", with a line saying no forecaster wrote it. Persona
 //    names never reach the page.
 //  - The text goes in as text. Blank lines are paragraph breaks; nothing in it is run as HTML.
@@ -25,8 +28,12 @@ const REFRESH_MS = 5 * 60 * 1000;
 const utcHour = (ms) => `${String(new Date(ms).getUTCHours()).padStart(2, '0')}Z`;
 
 /** "the GEFS 06Z run and the HRRR 09Z run, with observations to 4:50 AM", from a describes block. */
-export function describesLine(describes, now) {
+export function describesLine(describes, now, placementKey) {
     const at = (key) => parseUtc(describes?.[key]);
+    if (placementKey === 'clyfar.summary') {
+        const run = at('clyfar');
+        return run === null ? '' : `Describes the Clyfar ${utcHour(run)} run.`;
+    }
     const runs = [];
     if (at('gefs') !== null) runs.push(`the GEFS ${utcHour(at('gefs'))} run`);
     if (at('hrrr') !== null) runs.push(`the HRRR ${utcHour(at('hrrr'))} run`);
@@ -41,8 +48,8 @@ export function describesLine(describes, now) {
  * Everything one block shows, or null when it shows nothing.
  * `{ label, disclaimer, tabs }`, each tab `{ tier, label, paragraphs, meta, sources }`.
  */
-export function blockModel(placementKey, files, { now, chartGefs = null } = {}) {
-    const text = placementText(placementKey, files, { now, chartGefs });
+export function blockModel(placementKey, files, { now, chartGefs = null, chartClyfar = null, chartRunwayHrrr = null } = {}) {
+    const text = placementText(placementKey, files, { now, chartGefs, chartClyfar, chartRunwayHrrr });
     if (!text) return null;
     return {
         label: LLM_LABEL,
@@ -51,11 +58,22 @@ export function blockModel(placementKey, files, { now, chartGefs = null } = {}) 
             tier: entry.tier,
             label: TIER_LABELS[entry.tier],
             paragraphs: entry.text.split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean),
-            meta: [`Issued ${mountainTime(Date.parse(entry.issued), now)}.`, describesLine(entry.describes, now)].filter(Boolean).join(' '),
+            meta: [`Issued ${mountainTime(Date.parse(entry.issued), now)}.`, describesLine(entry.describes, now, placementKey)].filter(Boolean).join(' '),
             // What it was built from is shown to forecasters, on the Expert tab only.
             sources: entry.tier === 'expert' ? entry.sources : [],
         })),
     };
+}
+
+/**
+ * `model` cut down to one tier, for a page that chooses the tier itself. With no tier named
+ * the model is returned as it is; a tier this text does not have gives null, so the block is
+ * not there at all.
+ */
+export function modelForTier(model, tier) {
+    if (!model || !tier) return model;
+    const tabs = model.tabs.filter((tab) => tab.tier === tier);
+    return tabs.length > 0 ? { ...model, tabs } : null;
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
@@ -168,17 +186,22 @@ export async function loadLlmFiles() {
 
 /**
  * Keep every `[data-llm-placement]` element on the page up to date: drawn while its text is
- * current, gone when it is not. `getChartGefs` may return the GEFS cycle a page is charting.
+ * current, gone when it is not. Each chart exposes its displayed run on the document.
  */
-export function mountLlmBlocks({ getChartGefs = () => null } = {}) {
+export function mountLlmBlocks({ getChartGefs = () => document.documentElement.dataset.chartGefs || null } = {}) {
     const containers = [...document.querySelectorAll('[data-llm-placement]')];
     if (containers.length === 0) return;
-    let shown = new Map();
-    const refresh = async () => {
-        const files = await loadLlmFiles();
+    const shown = new Map();
+    let files = null;
+    const draw = () => {
+        if (!files) return;
         const now = Date.now();
+        const chartGefs = getChartGefs();
+        const chartRunwayHrrr = document.documentElement.dataset.chartRunwayHrrr;
+        const chartClyfar = document.documentElement.dataset.chartClyfar;
         for (const container of containers) {
-            const model = blockModel(container.dataset.llmPlacement, files, { now, chartGefs: getChartGefs() });
+            const whole = blockModel(container.dataset.llmPlacement, files, { now, chartGefs, chartClyfar, chartRunwayHrrr });
+            const model = modelForTier(whole, container.dataset.llmTier);
             // Redraw only when the words change, so a reader's chosen tab survives a refresh.
             const signature = model ? JSON.stringify(model.tabs.map((tab) => [tab.tier, tab.paragraphs, tab.meta])) : '';
             if (shown.get(container) === signature) continue;
@@ -186,8 +209,30 @@ export function mountLlmBlocks({ getChartGefs = () => null } = {}) {
             renderLlmBlock(container, model);
         }
     };
+    // A block inside a part of the page that is hidden (a section of another view) is not
+    // wanted, and while no block is wanted nothing is asked: the aviation page has text for
+    // Forecasters alone, so its other readers cost the server no request.
+    const wanted = (container) => !container.parentElement?.closest('[hidden]');
+    let askedAtMs = null;
+    const refresh = async () => {
+        if (!containers.some(wanted)) return;
+        askedAtMs = Date.now();
+        files = await loadLlmFiles();
+        draw();
+    };
+    // A page that names the tier on the block may change it: draw again from the files in hand.
+    if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(draw);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-chart-gefs', 'data-chart-clyfar', 'data-chart-runway-hrrr'] });
+        for (const container of containers) observer.observe(container, { attributes: true, attributeFilter: ['data-llm-tier'] });
+    }
     refresh();
     setInterval(refresh, REFRESH_MS);
+    // The view tabs (weatherViews.js) can uncover a block: ask then, unless the answer in
+    // hand is newer than the timer would leave it.
+    document.addEventListener('weatherview', () => {
+        if (askedAtMs === null || Date.now() - askedAtMs >= REFRESH_MS) refresh();
+    });
 }
 
 if (typeof document !== 'undefined' && document.querySelector('[data-llm-placement]')) {

@@ -115,7 +115,7 @@ describe('createStationPopup for a quiet station', () => {
         const html = createStationPopup('Altamont', { 'Snow Depth': 101.6 }, {
             units: UNITS, observedAt: '2026-11-12T10:00:00Z', shownAt: { 'Snow Depth': '2026-11-12T10:00:00Z' }, now: NOW
         });
-        expect(rows(html)).toEqual(['Snow depth: 4.0 in']);
+        expect(rows(html)).toEqual(['Snow depth: 4 in']);
         expect(html).not.toContain('once-a-day');
     });
 });

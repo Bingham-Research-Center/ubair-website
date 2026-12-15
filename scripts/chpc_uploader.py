@@ -277,7 +277,7 @@ class BasinWxUploader:
                     # Terminal failures: retrying cannot change the outcome.
                     #   401/403 - the key or the origin is wrong.
                     #   413     - the body will never fit; a retry loop only buries the
-                    #             signal. See WEBSITE-BRCTOOLS-OPEN-ASKS.md A3.
+                    #             signal. Ask A3, docs/NWP-PRODUCER-HANDOFF-nov20.md §10.
                     if response.status_code in [401, 403, 413]:
                         return False
 

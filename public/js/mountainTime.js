@@ -6,9 +6,13 @@ const TIME_ZONE = 'America/Denver';
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 const clock = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true });
 const weekday = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'short' });
+const dayOfMonth = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, day: 'numeric' });
 const utcHour = (ms) => `${String(new Date(ms).getUTCHours()).padStart(2, '0')}Z`;
 
 const hour24 = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, hour: 'numeric', hourCycle: 'h23' });
+
+/** The Mountain-time date as "2026-12-05", which sorts as text. */
+export const mountainDateKey = (ms) => dayKey.format(new Date(ms));
 
 /** The hour of the day in Mountain time, 0 to 23. */
 export function mountainHour(ms) {
@@ -24,6 +28,11 @@ export function mountainClock(ms) {
 /** "Fri". */
 export function mountainWeekday(ms) {
     return weekday.format(new Date(ms));
+}
+
+/** "Fri 5": the weekday and the day of the month, for an axis that runs over two weeks. */
+export function mountainDay(ms) {
+    return `${weekday.format(new Date(ms))} ${dayOfMonth.format(new Date(ms))}`;
 }
 
 /** True when the two instants fall on the same calendar day in Mountain time. */

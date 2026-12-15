@@ -33,8 +33,9 @@ describe('homepage', () => {
         expect(html).not.toMatch(/coming\s+(soon|december)/i);
         expect(html).not.toMatch(/AI Summary|ai-summary/);
         expect(html).not.toMatch(/Basin conditions are stable/);
-        // The Current tab used to be stuck on these; it is now filled from the KVEL observation.
-        expect(main).not.toMatch(/--°F|-- mi|Visibility/);
+        // The Current tab used to be stuck on these. The header now carries a line of town
+        // temperatures, empty in the page source until an observation file fills it.
+        expect(main).not.toMatch(/--°F|-- mi|Visibility|>--</);
         expect(html).toContain('/public/js/homepage-current.js');
     });
 
@@ -54,7 +55,7 @@ describe('homepage', () => {
         for (const [, key, attributes] of tiles.slice(0, 4)) {
             expect([key, attributes.trim()]).toEqual([key, 'data-level="grey"']);
         }
-        expect(main).not.toMatch(/data-level="(green|amber|red)"/);
+        expect(main).not.toMatch(/data-level="(green|amber|red|quiet)"/);
         expect(html).toContain('/public/js/homepage-lights.js');
         expect(html).toContain('/public/css/status-lights.css');
     });
@@ -83,16 +84,29 @@ describe('homepage', () => {
         expect(main).toMatch(/<div class="llm-block pane" id="home-llm" data-llm-placement="home\.summary" hidden><\/div>/);
     });
 
-    test('current conditions are always on show, not behind a tab', () => {
+    test('temperatures now are always on show, not behind a tab, and for more than one town', () => {
         const lights = main.indexOf('id="status-lights"');
-        const conditions = main.indexOf('id="current-temp"');
+        const strip = main.indexOf('id="town-temps"');
         expect(lights).toBeGreaterThan(-1);
-        expect(conditions).toBeGreaterThan(lights);
-        expect(main.slice(lights, conditions)).not.toMatch(/<button/);
+        expect(strip).toBeGreaterThan(lights);
+        expect(main.slice(lights, strip)).not.toMatch(/<button/);
+        // One line of text under the tiles, not the three tiles for Vernal airport it replaced
+        // (7 Dec 2026). Empty and hidden in the page source: no town, no number, no dash.
+        expect(main).toMatch(/<ul class="town-temps-list" id="town-temps" hidden><\/ul>/);
+        expect(main).not.toMatch(/headline-item|current-temp|current-rh|current-wind|KVEL|Vernal/);
+    });
+
+    test('the map has a key for its weather and hazard layers, hidden until something is drawn', () => {
+        expect(main).toMatch(/<div class="map-key" id="map-key" hidden><\/div>/);
+        expect(html).toContain('/public/css/home-map.css');
+        // The hatching for an alert area: one pattern per hazard colour, coloured by the tokens.
+        expect([...html.matchAll(/<pattern id="hazard-hatch-(amber|red)"/g)].map((m) => m[1])).toEqual(['amber', 'red']);
+        const css = read('public/css/home-map.css');
+        expect(css).toContain('.hazard-amber { --hazard-color: var(--status-warning); }');
+        expect(css).toContain('.hazard-red { --hazard-color: var(--status-danger); }');
     });
 
     test('uses the shared pane style', () => {
-        expect(main.match(/class="headline-item pane\b/g).length).toBe(3);
         expect(main.match(/class="status-light pane\b/g).length).toBe(5);
         expect(main.match(/class="dashboard-panel pane\b/g).length).toBe(2);
         expect(read('public/css/main.css')).toContain("@import url('theme/panes.css');");

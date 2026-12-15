@@ -15,11 +15,12 @@ function initializeMobileMenu() {
     // Check if we're on the roads page - handle trailing slashes and query params
     const currentPath = window.location.pathname;
     const isRoadsPage = currentPath === '/roads' || currentPath === '/roads/';
-    
-    // Set appropriate aria-label based on page
-    const openLabel = isRoadsPage ? 'Tap to open menu' : 'Swipe right to open menu';
-    const closeLabel = isRoadsPage ? 'Tap to close menu' : 'Swipe left to close menu';
-    
+
+    // Only the button opens the menu (issue 590): a swipe to open fired while panning a
+    // chart, and a swipe from the left edge is the phone's own "back" gesture.
+    const openLabel = 'Open menu';
+    const closeLabel = 'Close menu';
+
     menuToggle.setAttribute('aria-label', openLabel);
 
     // Add arrow to sidebar container (embedded in nav menu)
@@ -47,33 +48,26 @@ function initializeMobileMenu() {
     // Event listeners
     menuToggle.addEventListener('click', toggleMenu);
 
-    // Swipe gesture support - disabled on /roads page to avoid conflicts with map interaction
+    // An open menu also closes with a swipe to the left, mostly sideways and over 50 px.
+    // Not on /roads, where a swipe pans the map.
     if (!isRoadsPage) {
+        const CLOSE_DISTANCE_PX = 50;
         let touchStartX = 0;
-        let touchEndX = 0;
-
-        function handleSwipe() {
-            const swipeDistance = touchEndX - touchStartX;
-            const isActive = sidebarContainer.classList.contains('active');
-
-            // Swipe right to open (minimum 50px swipe)
-            if (swipeDistance > 50 && !isActive) {
-                toggleMenu();
-            }
-            // Swipe left to close (minimum 50px swipe)
-            else if (swipeDistance < -50 && isActive) {
-                toggleMenu();
-            }
-        }
+        let touchStartY = 0;
 
         document.addEventListener('touchstart', (e) => {
-            touchStartX = e.changedTouches[0].screenX;
-        });
+            touchStartX = e.changedTouches[0].clientX;
+            touchStartY = e.changedTouches[0].clientY;
+        }, { passive: true });
 
         document.addEventListener('touchend', (e) => {
-            touchEndX = e.changedTouches[0].screenX;
-            handleSwipe();
-        });
+            if (!sidebarContainer.classList.contains('active')) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            const dy = e.changedTouches[0].clientY - touchStartY;
+            if (dx < -CLOSE_DISTANCE_PX && Math.abs(dx) > 2 * Math.abs(dy)) {
+                toggleMenu();
+            }
+        }, { passive: true });
     }
     
     // Close menu when clicking on a link (for better UX)

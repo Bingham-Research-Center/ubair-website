@@ -103,7 +103,18 @@ describe('normaliseAlert', () => {
             description: '* WHAT...Snow.',
             instruction: 'Slow down.',
             sender: 'NWS Grand Junction CO',
+            polygon: null,
         });
+    });
+
+    test('keeps the alert\'s own outline when the NWS drew one, latitude first', () => {
+        // A flash flood or severe thunderstorm warning comes with a polygon; a zone alert has none.
+        const drawn = { ...feature(), geometry: { type: 'Polygon', coordinates: [[[-109.6, 40.4], [-109.4, 40.4], [-109.4, 40.5], [-109.6, 40.4]]] } };
+        expect(normaliseAlert(drawn, NOW).polygon).toEqual([[[40.4, -109.6], [40.4, -109.4], [40.5, -109.4], [40.4, -109.6]]]);
+        for (const geometry of [null, undefined, { type: 'Point', coordinates: [-109.5, 40.4] },
+            { type: 'Polygon', coordinates: [[[-109.6, 40.4], [-109.4, 'x']]] }, { type: 'Polygon', coordinates: 'x' }]) {
+            expect(normaliseAlert({ ...feature(), geometry }, NOW).polygon).toBeNull();
+        }
     });
 
     test('uses the event end, and the message expiry only when there is no end', () => {

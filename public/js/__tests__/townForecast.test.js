@@ -1,6 +1,7 @@
 import fs from 'fs';
 import {
     DEFAULT_TOWN,
+    chosenPlace,
     hourLabels,
     humidityLabel,
     precipLabel,
@@ -64,6 +65,43 @@ describe('townList', () => {
 
     test('is empty for a file with no stations', () => {
         for (const odd of [null, {}, { stations: 'x' }]) expect(townList(odd)).toEqual([]);
+    });
+
+    test('names a place as this site does: the point the file calls Split Mountain is Jensen', () => {
+        const run = { stations: [{ id: 'split_mountain', name: 'Split Mountain', elevation_m: 1475 }] };
+        expect(townList(run)).toEqual([{ id: 'split_mountain', name: 'Jensen', elevationFt: 4840 }]);
+    });
+});
+
+describe('chosenPlace', () => {
+    const towns = townList(RUN); // daniels_summit, duchesne, roosevelt, vernal
+
+    test('the place asked for, when the run has it', () => {
+        expect(chosenPlace('roosevelt', towns)).toBe('roosevelt');
+        expect(chosenPlace('Duchesne', towns)).toBe('duchesne');
+    });
+
+    test('Vernal when nothing is asked for, or the run does not have the place asked for', () => {
+        expect(chosenPlace(null, towns)).toBe('vernal');
+        expect(chosenPlace('altamont', towns)).toBe('vernal');
+        expect(chosenPlace('', towns)).toBe('vernal');
+    });
+
+    test('a town off the highway, once the run carries it', () => {
+        const withAltamont = [...towns, { id: 'altamont', name: 'Altamont', elevationFt: 6380 }];
+        expect(chosenPlace('altamont', withAltamont)).toBe('altamont');
+        expect(chosenPlace(null, withAltamont)).toBe('vernal');
+    });
+
+    test('Jensen from the address, whichever id the run uses for it', () => {
+        expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'split_mountain' }])).toBe('split_mountain');
+        expect(chosenPlace('jensen', [{ id: 'vernal' }, { id: 'jensen' }])).toBe('jensen');
+    });
+
+    test('without Vernal, the first place the picker offers; without any of those, the run\'s first; with no run, none', () => {
+        expect(chosenPlace(null, [{ id: 'starvation' }, { id: 'myton' }, { id: 'dinosaur' }])).toBe('myton');
+        expect(chosenPlace(null, [{ id: 'starvation' }, { id: 'little_red_fox' }])).toBe('starvation');
+        expect(chosenPlace('vernal', [])).toBeNull();
     });
 });
 
@@ -137,7 +175,7 @@ describe('summary and labels', () => {
         expect([windLabel(3.13, 'SW'), windLabel(0.3, 'N'), windLabel(8, null), windLabel(null, 'N')])
             .toEqual(['SW 3 mph', 'Calm', '8 mph', '--']);
         expect([precipLabel(0.0315), precipLabel(0.004), precipLabel(0), precipLabel(null)])
-            .toEqual(['0.03 in', '0', '0', '--']);
+            .toEqual(['0.03 in (0.8 mm)', '0', '0', '--']);
     });
 
     test('hourLabels names the day on the first row and where the day changes', () => {
@@ -148,5 +186,41 @@ describe('summary and labels', () => {
         expect(runLine(RUN, NOW)).toBe('HRRR model run from Thu 7 PM (02Z), 3 hours old. '
             + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
         expect(runLine({}, NOW)).toBe('HRRR model forecast.');
+    });
+
+    test('runLine names both runs when the later hours come from the older 48-hour run', () => {
+        const joined = { ...RUN, extended: { from: '2026-11-20T21:00:00Z', init_time: '2026-11-20T00:00:00Z', hours: 27 } };
+        expect(runLine(joined, NOW)).toBe('HRRR model run from Thu 7 PM (02Z), 3 hours old. '
+            + 'That run reaches Fri 1 PM; the hours from Fri 2 PM on are from the run of Thu 5 PM (00Z), the newest that reaches further. '
+            + 'A forecast for a point near each place, not a measurement. Precipitation is liquid equivalent.');
+    });
+
+    test('runLine names one run once when the later hours are from a file of that same run', () => {
+        const oneRun = { ...RUN, extended: { from: '2026-11-20T21:00:00Z', init_time: RUN.init_time, hours: 27 } };
+        expect(runLine(oneRun, NOW)).toBe(runLine(RUN, NOW));
+    });
+});
+
+describe('in metric units (issue 552)', () => {
+    test('the sentence converts the unrounded numbers, then rounds once', () => {
+        const summary = {
+            hours: 15, lowF: 28, lowAt: '2026-11-20T13:00:00Z', highF: 39, highAt: '2026-11-20T20:00:00Z', maxWindMph: 12, wetHours: 5,
+            exact: { lowF: 27.6, highF: 38.7, maxWindMph: 12.4 },
+        };
+        expect(summarySentence('Vernal', summary, NOW, 'metric')).toBe('Vernal, next 15 hours: low -2°C around Fri 6 AM, high 4°C around Fri 1 PM. '
+            + 'Wind up to 6 m/s. Precipitation in 5 of the 15 hours.');
+        // U.S. is as it was.
+        expect(summarySentence('Vernal', summary, NOW)).toContain('low 28°F around Fri 6 AM, high 39°F around Fri 1 PM. Wind up to 12 mph.');
+    });
+
+    test('townSummary keeps the unrounded numbers for that', () => {
+        const summary = townSummary(townHours(RUN, 'vernal', NOW));
+        expect(Math.round(summary.exact.lowF)).toBe(summary.lowF);
+        expect(Math.round(summary.exact.maxWindMph)).toBe(summary.maxWindMph);
+    });
+
+    test('the table: °C, m/s and millimetres first', () => {
+        expect([tempLabel(36.14, 'metric'), windLabel(8, 'SW', 'metric'), windLabel(1, 'N', 'metric'), precipLabel(0.0315, 'metric')])
+            .toEqual(['2°C', 'SW 4 m/s', 'Calm', '0.8 mm (0.03 in)']);
     });
 });

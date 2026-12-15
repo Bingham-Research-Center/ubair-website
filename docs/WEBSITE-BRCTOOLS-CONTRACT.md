@@ -2,7 +2,8 @@
 
 **Status: PERMANENT.** This file does not expire and carries no date suffix. It describes the
 interface between the `brc-tools` producers on CHPC and the two basinwx receivers. Open work
-lives in `WEBSITE-BRCTOOLS-OPEN-ASKS.md` (repo root) — keep the two separate, and do not fold
+lives in `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0 (the root ledger
+`WEBSITE-BRCTOOLS-OPEN-ASKS.md` was folded into it on 2026-12-01) — keep the two separate, and do not fold
 transient state back into this file.
 
 **Supersedes** `WEBSITE-BRCTOOLS-HANDOFF-aug13.md` and `WEBSITE-BRCTOOLS-HANDOFF-aug25.md`
@@ -336,9 +337,17 @@ the label "LLM forecast", never a persona name.
 
 **Endpoint** `POST /api/upload/aircraft` · **Filename**
 `aircraft_<product>_YYYYMMDD_HHMMZ.json` (or `.png`)
-**Schema:** none pinned yet. The dataType exists so the ADS-B hub has somewhere to send
-products; no page reads it. Each file family gets a manifest entry and a schema **before**
+Each file family gets a manifest entry and a schema **before** the hub sends it and before
 the website reads it. The hub's `x-client-hostname` must be on each box's host allowlist (§2).
+
+**`tropopause_kvel`** (manifest 2.10.0): `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json`, the
+tropopause over Vernal for the 72 hours before an upper-level analysis, as hexes of
+probability, with GFS's tropopause and the fold ingredients of each analysis. Written and sent
+by `adsb_buffer/ops/website.py` in `brc-adsb-buffer`; schema and notes in
+`DATA_MANIFEST.json`; read by the Forecasters view of `/aviation`
+(`docs/features/AVIATION-PAGE.md`). **Sent to both boxes** (John, 8 Dec 2026): `.dev` first, then `.com`, each tried whatever
+the other answered.
+The file carries no grade of a fold and the page writes none.
 
 ---
 
@@ -366,7 +375,8 @@ the manifest, but do not leave them disagreeing. Since website 1.7.9 and manifes
   once nothing has arrived for 7 days. Within those 7 days a missed run is stale as usual.
 - **Files that match no listed product** are named under `undeclared`. Since manifest 2.5.0
   that is only the hand-run RRFS draft; Clyfar's clustering summary, GEFS weather percentiles
-  and members are declared (the members as `sentButUnread`).
+  and members are declared (the members were `sentButUnread` until 2.6.1; the weather page reads
+  both since website 2.1.0).
 - The crontab on notchpeak1 runs in Mountain time (no `CRON_TZ`). Only the interval between
   fires is used, so the offset does not matter here.
 

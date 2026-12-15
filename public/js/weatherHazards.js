@@ -8,7 +8,9 @@
 // The functions above the "drawing" line are pure and tested.
 
 import { mountainClock, mountainTime, mountainWeekday, sameMountainDay } from './mountainTime.js';
-import { drawHillside } from './snowLine.js';
+import { elevationLabel } from './met.js';
+import { showSnowLevel } from './snowLine.js';
+import { onUnitsChange, pageUnits } from './weatherUnits.js';
 
 export const ALERTS_UNAVAILABLE = 'National Weather Service alerts could not be checked just now. '
     + 'See weather.gov for current alerts.';
@@ -48,14 +50,41 @@ export function alertsView(result, now) {
     return { state: 'alerts', message: `From the National Weather Service.${checked}`, groups };
 }
 
+/**
+ * The NWS's own wording for every alert that has any, in the order the alerts are listed:
+ * `[{ title, text }]`. One disclosure holds them all.
+ */
+export function alertTexts(view) {
+    return view.groups.flatMap((group) => group.alerts)
+        .filter((alert) => alert.text)
+        .map((alert) => ({ title: [alert.event, alert.where ? `for ${alert.where}` : ''].filter(Boolean).join(' '), text: alert.text }));
+}
+
 export const PRECIP_WORDS = { snow: 'Snow', rain: 'Rain', mix: 'Mix', dry: 'Dry' };
 export const PRECIP_ICONS = { snow: ['fa-snowflake'], rain: ['fa-cloud-rain'], mix: ['fa-cloud-rain', 'fa-snowflake'], dry: [] };
+
+/**
+ * A band's heights in words: the server's own ("above 7,500 ft"), or on Metric the same edges
+ * in metres ("above 2,290 m"), worked out from the numbers it sends beside the words. An
+ * answer without them keeps the server's words.
+ */
+export function bandRange(band, units = 'us') {
+    const words = String(band?.range ?? '');
+    if (units !== 'metric') return words;
+    const low = Number.isFinite(band?.minFt) ? band.minFt : null;
+    const high = Number.isFinite(band?.maxFt) ? band.maxFt : null;
+    const metres = (feet) => elevationLabel(feet, { units });
+    if (low !== null && high !== null) return `${metres(low).replace(/ m$/, '')} to ${metres(high)}`;
+    if (low !== null) return `above ${metres(low)}`;
+    if (high !== null) return `below ${metres(high)}`;
+    return words;
+}
 
 /**
  * The hour-by-hour table for one answer from /api/weather-forecast/precip:
  * `{ columns, rows }`, or null when there is no forecast to show.
  */
-export function precipTable(body) {
+export function precipTable(body, units = 'us') {
     if (body?.status !== 'ok' || !Array.isArray(body.hours) || !Array.isArray(body.bands) || body.hours.length === 0) {
         return null;
     }
@@ -66,7 +95,7 @@ export function precipTable(body) {
     });
     const rows = body.bands.map((band) => ({
         label: String(band?.label ?? ''),
-        range: String(band?.range ?? ''),
+        range: bandRange(band, units),
         cells: body.hours.map((_, i) => {
             const type = band?.types?.[i];
             return Object.hasOwn(PRECIP_WORDS, type)
@@ -103,25 +132,37 @@ function drawAlerts(result) {
             const head = element('p', 'hazard-head');
             const rest = [alert.where ? `for ${alert.where}` : '', alert.until].filter(Boolean).join(', ');
             head.append(element('strong', '', alert.event), rest ? ` ${rest}` : '');
+            head.title = [alert.event, rest].filter(Boolean).join(' ');
             item.append(head);
-            if (alert.text) {
-                const more = element('details', 'hazard-more');
-                more.append(element('summary', '', 'What the NWS says'), element('p', 'hazard-text', alert.text));
-                item.append(more);
-            }
             list.append(item);
         }
         parts.push(list);
+    }
+    // One line an alert; the NWS's full wording for all of them opens together, below.
+    const texts = alertTexts(view);
+    if (texts.length > 0) {
+        const more = element('details', 'hazard-more hazard-texts');
+        more.id = 'hazard-texts';
+        // A refresh redraws the pane: a reader part-way through the text keeps it open.
+        more.open = Boolean(box.querySelector('#hazard-texts')?.open);
+        more.append(element('summary', '', 'Show NWS text'));
+        for (const entry of texts) {
+            more.append(element('h4', 'hazard-text-title', entry.title), element('p', 'hazard-text', entry.text));
+        }
+        parts.push(more);
     }
     parts.push(element('p', 'hazard-note', view.message));
     box.replaceChildren(...parts);
 }
 
+let lastPrecip = null;   // the answer the table was drawn from, kept to draw again in other units
+
 function drawPrecip(body) {
+    lastPrecip = body;
     const wrap = document.getElementById('precip-hours-wrap');
     const note = document.getElementById('precip-hours-note');
     if (!wrap || !note) return;
-    const table = precipTable(body);
+    const table = precipTable(body, pageUnits());
     if (!table) {
         wrap.hidden = true;
         note.textContent = typeof body?.detail === 'string' ? body.detail : 'The rain and snow forecast is not available right now.';
@@ -178,11 +219,13 @@ async function loadHazards() {
     ]);
     drawAlerts(alerts);
     drawPrecip(precip);
-    // The same answer, point by point: "Where rain turns to snow", further down the page.
-    drawHillside(precip);
+    // The same answer, point by point: "Snow level, hour by hour", on the Industry view.
+    showSnowLevel(precip);
 }
 
 if (typeof document !== 'undefined' && document.getElementById('weather-hazards')) {
     loadHazards();
     setInterval(loadHazards, REFRESH_MS);
+    // The heights beside each band follow the reader's units. The snow level redraws itself.
+    onUnitsChange(() => { if (lastPrecip) drawPrecip(lastPrecip); });
 }

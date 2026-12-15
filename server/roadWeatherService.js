@@ -1,12 +1,31 @@
 import fs from 'fs';
 import path from 'path';
-import fetch from 'node-fetch';
 import NodeCache from 'node-cache';
+import { fetchJson } from './outboundFetch.js';
+import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
 import { fetchNWSGridpointForecast } from './nwsHelpers.js';
-import { classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
+import { CLOSED_STATUS, classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
+import { AHEAD_TOLERANCE_MS, roadStationIsCurrent } from './statusLights.js';
+import { routeOf } from './roadConditionRules.js';
 
 const cache = new NodeCache({ stdTTL: 300 });
+
+// How long an answer from UDOT is served. Each is a minute longer than the longest wait between
+// two runs of the job that asks for it (REFRESH_CRON in backgroundRefresh.js: five minutes,
+// five, and fifteen with up to a minute of jitter), so while the jobs run a page request
+// always finds a copy and never reaches UDOT. trafficEventsService.js does the same (#455).
+export const HELD_SECONDS = Object.freeze({ essential: 360, frequent: 360, infrequent: 1020 });
+// With no copy held a page request asks UDOT itself, but not this soon after the last attempt.
+export const RETRY_SECONDS = 60;
+// How long one built answer to /api/road-weather is served (#540). The build is most of what a
+// view of the roads page costs the box: this makes it four a minute at most, however many
+// views there are, and a station that leaves the feed leaves the page at most this much later.
+export const ROAD_DATA_HELD_SECONDS = 15;
+const pending = new Map();
+const lastAttempt = new Map();
+// A station's time, kept while it is one that arrived ahead of the clock (`rememberFutureStamps`).
+const futureStamps = new Map();
 
 // Decode Google polyline encoding
 function decodePolyline(encoded) {
@@ -38,6 +57,31 @@ function decodePolyline(encoded) {
     return points;
 }
 
+/**
+ * Is this point on the Basin floor, by the box the homepage lights use? The UDOT feeds are
+ * fetched for a much wider area (passes, the Wasatch Back, the north slope), which the map
+ * shows; the page's Basin summary must speak for the Basin only. UDOT gives a position and no
+ * elevation, so the box is the whole test, as it is for the homepage's road-station gusts.
+ */
+export function onBasinFloor(lat, lng) {
+    return Number.isFinite(lat) && Number.isFinite(lng) &&
+        lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east;
+}
+
+/**
+ * The forecast hour in progress: the first whose valid time is not yet past. An hour's
+ * precipitation is the amount up to its valid time, so this is the hour that covers `now`.
+ * None is returned when the run holds no such hour, or the next one is more than an hour off.
+ */
+export function forecastHourNow(hours, now = Date.now()) {
+    if (!Array.isArray(hours)) return null;
+    const ahead = hours
+        .map(hour => ({ hour, wait: Date.parse(hour?.valid_time) - now }))
+        .filter(({ wait }) => wait >= 0 && wait <= 60 * 60 * 1000)
+        .sort((a, b) => a.wait - b.wait);
+    return ahead[0]?.hour ?? null;
+}
+
 class RoadWeatherService {
     constructor(cameraAnalysisScheduler = null) {
         this.udotApiKey = process.env.UDOT_API_KEY || '';
@@ -45,6 +89,8 @@ class RoadWeatherService {
         this.snowDetectionService = new SnowDetectionService();
         this.cameraAnalysisScheduler = cameraAnalysisScheduler;
         this.lastRoadConditionsUpdate = null;
+        this.heldRoadData = null;
+        this.roadDataBuild = null;
         this.uintahBasinBounds = {
             north: 41.0,    // Expanded north to include more mountain areas
             south: 39.5,    // Expanded south for broader coverage
@@ -53,24 +99,48 @@ class RoadWeatherService {
         };
     }
 
-    async fetchUDOTRoadConditions() {
-        const cacheKey = 'udot_road_conditions';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached.map(road => ({ ...road, cached: true }));
+    /**
+     * One UDOT feed. The timed job passes `refresh: true` and is the request to UDOT. A page
+     * request reads the copy held from the job's last answer. With none held (just after a
+     * start, after a missed run, or on a preview, which runs no jobs) a page request asks too,
+     * but it joins a request already on its way, and it does not ask again within a minute of
+     * the last attempt: a UDOT that is down is not asked once for every page view.
+     */
+    udotFeed(key, heldSeconds, refresh, load) {
+        const held = cache.get(key);
+        if (held && !refresh) return Promise.resolve(held);
+        if (pending.has(key)) return pending.get(key);
+        if (!refresh && Date.now() - (lastAttempt.get(key) ?? -Infinity) < RETRY_SECONDS * 1000) {
+            return Promise.reject(new Error(`${key}: no copy is held, and UDOT was asked under a minute ago`));
+        }
+        lastAttempt.set(key, Date.now());
+        const request = load()
+            .then(records => {
+                cache.set(key, records, heldSeconds);
+                return records;
+            })
+            .finally(() => pending.delete(key));
+        pending.set(key, request);
+        return request;
+    }
 
+    /**
+     * `refresh: true` asks UDOT even when a copy is held: the background job's call. A read of
+     * the held copy is a normal read of a healthy feed. `cached` is for records served from a
+     * store after the feed has failed (#419); nothing here does.
+     */
+    fetchUDOTRoadConditions({ refresh = false } = {}) {
+        return this.udotFeed('udot_road_conditions', HELD_SECONDS.essential, refresh, () => this.loadUDOTRoadConditions());
+    }
+
+    async loadUDOTRoadConditions() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/roadconditions?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter for Uintah Basin roads using geographic coordinates
             const basinRoads = data.filter(road => {
@@ -127,7 +197,6 @@ class RoadWeatherService {
                 };
             });
 
-            cache.set(cacheKey, processedRoads);
             return processedRoads;
         } catch (error) {
             console.error('Error fetching UDOT road conditions:', error);
@@ -180,13 +249,7 @@ class RoadWeatherService {
                 `&hourly=temperature_2m,precipitation,snowfall,visibility` +
                 `&timezone=America/Denver`;
 
-            const response = await fetch(url);
-
-            if (!response.ok) {
-                throw new Error(`Open-Meteo API error: ${response.status}`);
-            }
-
-            const data = await response.json();
+            const data = await fetchJson(url);
 
             const processedData = {
                 current: {
@@ -267,88 +330,42 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
-    async getRoadSegments() {
-        const majorRoads = [
-            {
-                id: 'us40-vernal-roosevelt',
-                name: 'US-40: Vernal to Roosevelt',
-                route: 'US-40',
-                coordinates: [
-                    [40.4555, -109.5287],
-                    [40.4500, -109.6000],
-                    [40.4200, -109.7000],
-                    [40.3800, -109.8000],
-                    [40.3200, -109.9000],
-                    [40.2999, -109.9890]
-                ],
-                nearestStations: []
-            },
-            {
-                id: 'us191-vernal-duchesne',
-                name: 'US-191: Vernal to Duchesne',
-                route: 'US-191',
-                coordinates: [
-                    [40.4555, -109.5287],
-                    [40.4000, -109.6500],
-                    [40.3500, -109.8000],
-                    [40.3000, -110.0000],
-                    [40.2500, -110.2000],
-                    [40.1632, -110.4026]
-                ],
-                nearestStations: []
-            },
-            {
-                id: 'sr87-duchesne-roosevelt',
-                name: 'SR-87: Duchesne to Roosevelt',
-                route: 'SR-87',
-                coordinates: [
-                    [40.1632, -110.4026],
-                    [40.2000, -110.3000],
-                    [40.2500, -110.1500],
-                    [40.2999, -109.9890]
-                ],
-                nearestStations: []
-            },
-            {
-                id: 'sr121-vernal-manila',
-                name: 'SR-121: Vernal to Manila',
-                route: 'SR-121',
-                coordinates: [
-                    [40.4555, -109.5287],
-                    [40.5500, -109.4500],
-                    [40.6500, -109.4000]
-                ],
-                nearestStations: []
-            }
-        ];
-
-        return majorRoads;
-    }
-
+    /**
+     * The newest road forecast, or null when there is none or its run began over three hours
+     * ago. The file is read again whenever it has changed on disk, so a new run is used by the
+     * next request, and the age is checked on every call. A parsed run used to be kept for an
+     * hour, whatever had arrived and however old it had grown (#484).
+     */
     loadHRRRForecast() {
-        const cacheKey = 'hrrr_road_forecast';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
-
         try {
             const filePath = path.join(process.cwd(), 'public', 'api', 'static', 'road-forecast', 'latest.json');
             if (!fs.existsSync(filePath)) {
                 return null;
             }
 
-            const raw = fs.readFileSync(filePath, 'utf8');
-            const forecast = JSON.parse(raw);
+            // An upload replaces the file in one step (replaceWithCopy in routes/dataUpload.js),
+            // so a changed time or size is a whole new file.
+            const { mtimeMs, size } = fs.statSync(filePath);
+            if (this.hrrrFile?.mtimeMs !== mtimeMs || this.hrrrFile?.size !== size) {
+                // Let go of the run held before the read: if this file cannot be read, the next
+                // one is read even when it has the old run's size and time.
+                this.hrrrFile = null;
+                this.hrrrFile = { mtimeMs, size, forecast: JSON.parse(fs.readFileSync(filePath, 'utf8')) };
+            }
+            const { forecast } = this.hrrrFile;
 
-            // Reject if init_time is more than 3 hours old
-            if (forecast.init_time) {
-                const initAge = Date.now() - new Date(forecast.init_time).getTime();
-                if (initAge > 3 * 60 * 60 * 1000) {
-                    console.log('HRRR forecast too old, skipping');
-                    return null;
-                }
+            // A run that began over 3 hours ago is not used, nor is a file that does not say
+            // when its run began: its age cannot be known.
+            const initAge = Date.now() - Date.parse(forecast?.init_time);
+            if (!Number.isFinite(initAge)) {
+                console.log('HRRR forecast has no readable init_time, skipping');
+                return null;
+            }
+            if (initAge > 3 * 60 * 60 * 1000) {
+                console.log('HRRR forecast too old, skipping');
+                return null;
             }
 
-            cache.set(cacheKey, forecast, 3600);
             return forecast;
         } catch (error) {
             console.warn('Could not load HRRR forecast:', error.message);
@@ -356,7 +373,7 @@ class RoadWeatherService {
         }
     }
 
-    getHRRRConditionAtPoint(lat, lon, hrrrForecast) {
+    getHRRRConditionAtPoint(lat, lon, hrrrForecast, now = Date.now()) {
         if (!hrrrForecast || !hrrrForecast.points || hrrrForecast.points.length === 0) {
             return null;
         }
@@ -376,8 +393,11 @@ class RoadWeatherService {
 
         if (!nearest) return null;
 
-        // Extract first forecast hour
-        const fc = nearest.forecasts?.[0] || nearest;
+        // The hour in progress, not the file's first: that one is valid an hour after the run
+        // began and a run arrives about 80 minutes after it began, so it was always in the past
+        // (#484). A run with no hour for now gives this point no forecast.
+        const fc = Array.isArray(nearest.forecasts) ? forecastHourNow(nearest.forecasts, now) : nearest;
+        if (!fc) return null;
 
         return {
             temperature: fc.temp_2m,
@@ -514,13 +534,14 @@ class RoadWeatherService {
         // UDOT's own report of a closure, ice, or snow covering a major route stands. It is what
         // someone saw on the road; a forecast and a camera estimate must not average it down
         // to "use caution".
-        const udotReportsRed = normalized.some(s => s.name === 'udot' && s.condition === 'red');
+        const udotRed = normalized.find(s => s.name === 'udot' && s.condition === 'red');
 
         // Threshold to final condition
         let condition, status;
-        if (udotReportsRed) {
+        if (udotRed) {
             condition = 'red';
-            status = 'Dangerous';
+            // A closure is said outright: "Dangerous" reads as a road one may still drive.
+            status = udotRed.status === CLOSED_STATUS ? CLOSED_STATUS : 'Dangerous';
         } else if (ensembleScore < 0.5) {
             condition = 'green';
             status = 'Clear';
@@ -543,58 +564,6 @@ class RoadWeatherService {
             sources: normalized.map(s => ({ name: s.name, condition: s.condition, weight: parseFloat(s.weight.toFixed(2)) })),
             ensembleScore: parseFloat(ensembleScore.toFixed(2))
         };
-    }
-
-    buildAdditionalRoadSegmentsFromHRRR(hrrrForecast) {
-        if (!hrrrForecast) return [];
-
-        // Road definitions for segments not covered by UDOT
-        const additionalRoads = [
-            {
-                id: 'sr121',
-                name: 'SR-121 (Vernal to Manila)',
-                route: 'SR-121',
-                waypoints: [
-                    [40.4555, -109.5287],
-                    [40.4900, -109.4600],
-                    [40.5200, -109.4200],
-                    [40.5500, -109.3900],
-                    [40.5800, -109.3600],
-                    [40.6100, -109.3300]
-                ]
-            }
-        ];
-
-        return additionalRoads.map(road => {
-            // Sample HRRR at every waypoint, take worst-case
-            const waypointConditions = road.waypoints
-                .map(wp => {
-                    const weather = this.getHRRRConditionAtPoint(wp[0], wp[1], hrrrForecast);
-                    if (!weather) return null;
-                    return this.estimateRoadCondition(road, weather);
-                })
-                .filter(Boolean);
-
-            const worstCondition = waypointConditions.length > 0
-                ? this.getWorstCondition(waypointConditions)
-                : { condition: 'gray', status: 'No Data', reason: 'HRRR data unavailable' };
-
-            // Build ensemble with only HRRR source (weight redistributes to 100%)
-            const ensembleResult = this.computeEnsembleCondition([
-                { name: 'hrrr', condition: worstCondition.condition, status: worstCondition.status, reason: worstCondition.reason, weight: 0.25 }
-            ]);
-
-            return {
-                id: `hrrr-${road.id}`,
-                name: road.name,
-                route: road.route,
-                coordinates: road.waypoints,
-                overallCondition: ensembleResult,
-                type: 'hrrr_estimated',
-                source: 'HRRR',
-                lastUpdated: hrrrForecast.init_time || null
-            };
-        });
     }
 
     async getCompleteRoadData() {
@@ -648,6 +617,7 @@ class RoadWeatherService {
                     source: udotRoad.source,
                     cached: udotRoad.cached,
                     major: udotRoad.major === true,
+                    closed: udotRoad.condition?.status === CLOSED_STATUS,
                     lastUpdated: udotRoad.lastUpdated,
                     roadCondition: udotRoad.roadCondition,
                     weatherCondition: udotRoad.weatherCondition,
@@ -658,35 +628,60 @@ class RoadWeatherService {
                 const sources = this.gatherSourcesForSegment(segment, hrrrForecast, cameraSnowDetections, weatherStations);
                 segment.overallCondition = this.computeEnsembleCondition(sources);
 
+                // What UDOT itself reported, apart from the blend, and the major Basin route the
+                // stretch is on, if any: the corridor table's "Now" reads these two (#482).
+                segment.udot = classifyUdotRoad(segment.roadCondition, segment.weatherCondition, segment.restriction, { major: segment.major });
+                segment.majorRoute = segment.major ? routeOf(segment.name) : null;
+
                 return segment;
             });
-
-            // 5. Build additional road segments from HRRR (roads not covered by UDOT)
-            // HRRR has its own forecast layer. Do not fill an unavailable observed feed with it.
-            const additionalSegments = udotRoads.length > 0 ? this.buildAdditionalRoadSegmentsFromHRRR(hrrrForecast) : [];
-
-            const allRoadSegments = [...roadSegments, ...additionalSegments];
 
             return {
                 status: sources.roads.status,
                 sources,
-                segments: allRoadSegments,
+                segments: roadSegments,
                 cameras: cameras,
-                stations: weatherStations,
-                cameraDetections: cameraSnowDetections,
+                // Everything is still sent, for the map. `basinFloor` marks what the Basin
+                // summary may use: a camera on SR-150 at milepost 50 once made it say "Snow".
+                stations: weatherStations.map(station => (
+                    { ...station, basinFloor: onBasinFloor(station.lat, station.lng) })),
+                // The per-view breakdown stays with the scheduler. Only the experimental toggle read
+                // it, and with one view a camera it repeats the camera's own result (#485).
+                cameraDetections: (Array.isArray(cameraSnowDetections) ? cameraSnowDetections : []).map(
+                    ({ perViewDetections, aggregation, displayState, ...detection }) => (
+                        { ...detection, basinFloor: onBasinFloor(detection.cameraLocation?.lat, detection.cameraLocation?.lng) })),
                 hrrrAvailable: hrrrForecast !== null,
-                totalRoads: allRoadSegments.length,
+                totalRoads: roadSegments.length,
                 totalCameras: cameras.length,
                 totalStations: weatherStations.length,
-                cameraAnalyzedLocations: cameraSnowDetections.length,
+                cameraAnalyzedLocations: Array.isArray(cameraSnowDetections) ? cameraSnowDetections.length : 0,
                 monitoredRoads: roadSegments.length,
-                additionalRoads: additionalSegments.length,
                 lastUpdated: sources.roads.lastUpdated
             };
         } catch (error) {
             console.error('Error getting complete road data:', error);
             throw error;
         }
+    }
+
+    /**
+     * What /api/road-weather sends: `getCompleteRoadData`'s answer, built at most once in
+     * ROAD_DATA_HELD_SECONDS. Requests that arrive during a build wait for that build. The time
+     * counts from the build's start, when its inputs were read. A build that fails is not held.
+     */
+    getHeldRoadData() {
+        const held = this.heldRoadData;
+        if (held && Date.now() - held.began < ROAD_DATA_HELD_SECONDS * 1000) return Promise.resolve(held.data);
+        if (!this.roadDataBuild) {
+            const began = Date.now();
+            this.roadDataBuild = this.getCompleteRoadData()
+                .then(data => {
+                    this.heldRoadData = { data, began };
+                    return data;
+                })
+                .finally(() => { this.roadDataBuild = null; });
+        }
+        return this.roadDataBuild;
     }
 
     async analyzeCamerasForSnow(cameras, weatherStations = [], hrrrForecast = null) {
@@ -821,24 +816,18 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
-    async fetchUDOTCameras() {
-        const cacheKey = 'udot_cameras';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached.map(camera => ({ ...camera, cached: true }));
+    fetchUDOTCameras({ refresh = false } = {}) {
+        return this.udotFeed('udot_cameras', HELD_SECONDS.essential, refresh, () => this.loadUDOTCameras());
+    }
 
+    async loadUDOTCameras() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/cameras?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Cameras API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter cameras for Uintah Basin area
             const basinCameras = data.filter(camera => {
@@ -867,7 +856,6 @@ class RoadWeatherService {
                 }))
             }));
 
-            cache.set(cacheKey, processedCameras);
             return processedCameras;
         } catch (error) {
             console.error('Error fetching UDOT cameras:', error);
@@ -875,24 +863,36 @@ class RoadWeatherService {
         }
     }
 
-    async fetchUDOTWeatherStations() {
-        const cacheKey = 'udot_weather_stations';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached.map(station => ({ ...station, cached: true }));
+    async fetchUDOTWeatherStations({ refresh = false } = {}) {
+        const stations = await this.udotFeed('udot_weather_stations', HELD_SECONDS.essential, refresh,
+            () => this.loadUDOTWeatherStations());
+        // Only stations whose reading is current are returned, judged at the time of asking, so
+        // a station that falls silent drops out even while the list is held (#419).
+        return stations.filter(station => roadStationIsCurrent(station, Date.now())
+            && futureStamps.get(station.id) !== station.lastUpdated);
+    }
 
+    /**
+     * A reading that arrives stamped ahead of the clock cannot be dated. On 7 Dec 2026 UDOT
+     * sent 207 stations frozen at a time nearly five hours ahead: left out while that time was
+     * ahead, each would have counted as current for 55 minutes once the clock reached it. So
+     * the time is remembered, and the reading stays out until the station sends another (#543).
+     */
+    rememberFutureStamps(stations, now) {
+        for (const station of stations) {
+            if (Date.parse(station.lastUpdated) - now > AHEAD_TOLERANCE_MS) futureStamps.set(station.id, station.lastUpdated);
+            else if (futureStamps.get(station.id) !== station.lastUpdated) futureStamps.delete(station.id);
+        }
+    }
+
+    async loadUDOTWeatherStations() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/weatherstations?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Weather Stations API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter weather stations for Uintah Basin area
             const basinStations = data.filter(station => {
@@ -929,7 +929,7 @@ class RoadWeatherService {
                 condition: this.determineStationCondition(station)
             }));
 
-            cache.set(cacheKey, processedStations);
+            this.rememberFutureStamps(processedStations, Date.now());
             return processedStations;
         } catch (error) {
             console.error('Error fetching UDOT weather stations:', error);
@@ -937,24 +937,18 @@ class RoadWeatherService {
         }
     }
 
-    async fetchUDOTRestAreas() {
-        const cacheKey = 'udot_rest_areas';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    fetchUDOTRestAreas({ refresh = false } = {}) {
+        return this.udotFeed('udot_rest_areas', HELD_SECONDS.infrequent, refresh, () => this.loadUDOTRestAreas());
+    }
 
+    async loadUDOTRestAreas() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/restareas?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const data = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json'
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Rest Areas API error: ${response.status}`);
-            }
-
-            const data = await response.json();
 
             // Filter rest areas for Uintah Basin area
             const basinRestAreas = data.filter(restArea => {
@@ -992,12 +986,11 @@ class RoadWeatherService {
                 };
             });
 
-            // Cache for 1 hour (rest areas don't change frequently)
-            cache.set(cacheKey, processedRestAreas, 3600);
             return processedRestAreas;
         } catch (error) {
+            // Thrown, not answered with an empty list: no answer is not "no rest areas".
             console.error('Error fetching UDOT rest areas:', error);
-            return [];
+            throw error;
         }
     }
 
@@ -1007,6 +1000,8 @@ class RoadWeatherService {
         const airTemp = parseFloat(station.AirTemperature);
         const precipitation = (station.Precipitation || '').toLowerCase();
         const windSpeed = parseFloat(station.WindSpeedAvg);
+        // 0 °F is a temperature: a bare `surfaceTemp &&` read it as no reading.
+        const freezing = Number.isFinite(surfaceTemp) && surfaceTemp <= 32;
 
         let condition = 'gray';
         let status = 'No Data';
@@ -1018,7 +1013,7 @@ class RoadWeatherService {
             status = 'Icy Surface';
             reason = 'Icy road surface detected';
         } else if (surfaceStatus.includes('snow') || precipitation.includes('snow')) {
-            if (surfaceTemp && surfaceTemp <= 32) {
+            if (freezing) {
                 condition = 'red';
                 status = 'Snow/Ice Risk';
                 reason = 'Snow with freezing surface temperature';
@@ -1027,7 +1022,7 @@ class RoadWeatherService {
                 status = 'Snow Present';
                 reason = 'Snow on road surface';
             }
-        } else if (surfaceStatus.includes('wet') && surfaceTemp && surfaceTemp <= 32) {
+        } else if (surfaceStatus.includes('wet') && freezing) {
             condition = 'red';
             status = 'Freezing Wet';
             reason = 'Wet surface at freezing temperature';
@@ -1035,6 +1030,13 @@ class RoadWeatherService {
             condition = 'yellow';
             status = 'Wet Surface';
             reason = 'Wet road conditions';
+        } else if (surfaceStatus.includes('slush') || surfaceStatus.includes('damp')) {
+            // UDOT also sends "Slushy" and "Damp". Caution at any temperature, as the page's Road
+            // Surface card already reads them (getSurfaceReport in ConditionCards.js).
+            const slush = surfaceStatus.includes('slush');
+            condition = 'yellow';
+            status = slush ? 'Slushy Surface' : 'Damp Surface';
+            reason = slush ? 'Slush on road surface' : 'Damp road surface';
         } else if (windSpeed && windSpeed > 25) {
             condition = 'yellow';
             status = 'High Winds';
@@ -1087,25 +1089,30 @@ class RoadWeatherService {
         return conditions[0];
     }
 
-    async fetchSnowPlows() {
-        const cacheKey = 'udot_snow_plows';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    async fetchSnowPlows({ refresh = false } = {}) {
+        const plows = await this.udotFeed('udot_snow_plows', HELD_SECONDS.frequent, refresh, () => this.loadSnowPlows());
+        // How long ago UDOT heard from each plow is worked out at the time of asking: the list
+        // is held for minutes, and "2 minutes ago" must not stay on a plow for six.
+        return plows.map(plow => {
+            const heard = Date.parse(plow.lastUpdated) / 1000;
+            return {
+                ...plow,
+                lastUpdateMinutesAgo: Math.floor((Date.now() / 1000 - heard) / 60),
+                isActive: this.isPlowActive(heard),
+                status: this.getPlowStatus(heard)
+            };
+        });
+    }
 
+    async loadSnowPlows() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/servicevehicles?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const plows = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json',
                     'User-Agent': this.nwsUserAgent
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Snow Plows API error: ${response.status}`);
-            }
-
-            const plows = await response.json();
 
             // Filter for Uintah Basin area
             const basinPlows = plows.filter(plow => {
@@ -1125,24 +1132,20 @@ class RoadWeatherService {
                     id: plow.Id,
                     name: plow.Name || `Plow ${plow.Owner}`,
                     fleetId: plow.Owner,
-                    bearing: plow.Bearing,
+                    bearing: this.bearingLabel(plow.Bearing),
                     bearingAngle: this.bearingToAngle(plow.Bearing),
                     latitude: plow.Latitude,
                     longitude: plow.Longitude,
                     lastUpdated: new Date(plow.LastUpdated * 1000).toISOString(),
-                    lastUpdateMinutesAgo: Math.floor((Date.now() - plow.LastUpdated * 1000) / 60000),
-                    isActive: this.isPlowActive(plow.LastUpdated),
-                    route: route,
-                    status: this.getPlowStatus(plow.LastUpdated)
+                    route: route
                 };
             });
 
-            // Cache for 1 minute (snow plows update frequently)
-            cache.set(cacheKey, processedPlows, 60);
             return processedPlows;
         } catch (error) {
+            // Thrown, not answered with an empty list: no answer is not "no plows".
             console.error('Error fetching snow plows:', error);
-            return [];
+            throw error;
         }
     }
 
@@ -1157,7 +1160,17 @@ class RoadWeatherService {
             'West': 270,
             'North West': 315
         };
-        return bearingMap[bearing] || 0;
+        if (Object.hasOwn(bearingMap, bearing)) return bearingMap[bearing];
+        // UDOT's docs give compass words, but the feed sends degrees ("332"). Unknown is null, not north.
+        const degrees = bearing == null || String(bearing).trim() === '' ? NaN : Number(bearing);
+        return Number.isFinite(degrees) ? ((degrees % 360) + 360) % 360 : null;
+    }
+
+    bearingLabel(bearing) {
+        const angle = this.bearingToAngle(bearing);
+        if (angle === null) return 'Unknown';
+        const points = ['North', 'North East', 'East', 'South East', 'South', 'South West', 'West', 'North West'];
+        return `${points[Math.round(angle / 45) % 8]} (${Math.round(angle)}°)`;
     }
 
     isPlowActive(lastUpdatedUnix) {
@@ -1178,25 +1191,19 @@ class RoadWeatherService {
         return 'inactive';
     }
 
-    async fetchMountainPasses() {
-        const cacheKey = 'udot_mountain_passes';
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
+    fetchMountainPasses({ refresh = false } = {}) {
+        return this.udotFeed('udot_mountain_passes', HELD_SECONDS.infrequent, refresh, () => this.loadMountainPasses());
+    }
 
+    async loadMountainPasses() {
         try {
             const url = `https://www.udottraffic.utah.gov/api/v2/get/mountainpasses?key=${this.udotApiKey}&format=json`;
-            const response = await fetch(url, {
+            const passes = await fetchJson(url, {
                 headers: {
                     'Accept': 'application/json',
                     'User-Agent': this.nwsUserAgent
                 }
             });
-
-            if (!response.ok) {
-                throw new Error(`UDOT Mountain Passes API error: ${response.status}`);
-            }
-
-            const passes = await response.json();
 
             // Filter for passes near or relevant to Uintah Basin
             // Include passes that affect access to the region
@@ -1255,11 +1262,11 @@ class RoadWeatherService {
             // Sort by elevation (highest first)
             processedPasses.sort((a, b) => b.elevationFeet - a.elevationFeet);
 
-            cache.set(cacheKey, processedPasses, 300); // Cache for 5 minutes
             return processedPasses;
         } catch (error) {
+            // Thrown, not answered with an empty list: no answer is not "no passes".
             console.error('Error fetching mountain passes:', error);
-            return [];
+            throw error;
         }
     }
 

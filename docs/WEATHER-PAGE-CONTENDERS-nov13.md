@@ -1,6 +1,10 @@
 # Weather Page Contenders — Nov 13
 
-**Status:** proposal for JRL. Nothing here is scheduled. Measurements taken 2026-11-13 00:40Z
+**Status:** proposal for JRL. Nothing here is scheduled. **4 Dec 2026:** John's decisions on
+the page are built in website 2.1.0 and described in `docs/features/WEATHER-FORECAST-PAGE.md`:
+the page-wide reader switch (W1) as three views, the GEFS bands (5.4) drawn by the site, and a
+town chart with wind and precipitation (H2). Ask C2 is now P32 in
+`NWP-PRODUCER-HANDOFF-nov20.md`; C7 stays parked. Measurements taken 2026-11-13 00:40Z
 against both hosts. Delete this file, or fold its decisions into issues, once the open decisions
 at the end are answered.
 

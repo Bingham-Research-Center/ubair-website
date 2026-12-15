@@ -131,6 +131,22 @@ describe('uploads and the upload index', () => {
                 .toBe('forecast_hrrr_waypoints_us40_dense_20261121_0400Z.json');
         });
 
+        test('?ext= names the newest file with another ending; .json when it is left out', async () => {
+            const dir = path.join(staticRoot, 'llm_outlooks');
+            fs.mkdirSync(dir, { recursive: true });
+            for (const name of ['LLM-OUTLOOK-20261207_1200Z.pdf', 'LLM-OUTLOOK-20261207_1800Z.pdf', 'LLM-OUTLOOK-20261207_1800Z.md',
+                'LLM-DISCUSSION-20261207_1200Z.pdf']) {
+                fs.writeFileSync(path.join(dir, name), 'x');
+            }
+            const pdf = (prefix) => request(app).get('/api/latest/llm_outlooks').query({ prefix, ext: '.pdf' });
+            expect((await pdf('LLM-OUTLOOK-').expect(200)).body)
+                .toEqual({ dataType: 'llm_outlooks', prefix: 'LLM-OUTLOOK-', filename: 'LLM-OUTLOOK-20261207_1800Z.pdf' });
+            expect((await pdf('LLM-DISCUSSION-').expect(200)).body.filename).toBe('LLM-DISCUSSION-20261207_1200Z.pdf');
+            expect((await latest('llm_outlooks', 'LLM-OUTLOOK-').expect(200)).body.filename).toBeNull();
+            await request(app).get('/api/latest/llm_outlooks').query({ prefix: 'LLM-OUTLOOK-', ext: '.exe' }).expect(400);
+            await request(app).get('/api/latest/llm_outlooks').query({ prefix: 'LLM-OUTLOOK-', ext: '' }).expect(400);
+        });
+
         test('"no such file yet" is an ordinary answer, not a 404 in a visitor\'s console', async () => {
             const res = await latest('forecasts', 'forecast_hrrr_kvel_crosswind_').expect(200);
             expect(res.body).toEqual({ dataType: 'forecasts', prefix: 'forecast_hrrr_kvel_crosswind_', filename: null });

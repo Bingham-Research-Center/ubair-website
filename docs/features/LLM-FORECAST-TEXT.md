@@ -28,7 +28,8 @@ Every block of text has three tabs and always opens on the first:
 | `home.summary` | Homepage, in the right-hand column above the air-quality outlook (wired in, hidden until a file arrives) | #406 |
 | `weather.discussion` | Top of the weather page (wired in, hidden until a file arrives) | #408 |
 | `outlook.model_guidance` and `outlook.observed_trends` | Under each ozone outlook, as an "AI technical discussion" | #410 |
-| `clyfar.summary`, `aviation.summary` | Clyfar and aviation pages | #411 |
+| `clyfar.summary` | Top of the Clyfar page, in the wording written for the view chosen (wired in, hidden until a file carries it) | #411 |
+| `aviation.summary` | Aviation page | #411 |
 
 ## Who writes it
 
@@ -83,10 +84,10 @@ meet; one fails if the manifest and the code disagree), the `llm_forecasts uploa
 block is drawn, when it is not, what it says).
 
 **To see it before real text exists,** run a branch preview and fill its own `llm_forecasts`
-folder with `node scripts/preview-llm-samples.mjs <that folder>` (README "Branch previews").
+folder with `node scripts/preview-llm-samples.mjs <that folder>` (`docs/howto/preview-a-branch.md`).
 Every sample begins "SAMPLE TEXT, NOT A FORECAST." and goes stale after 6 to 12 hours.
 
 ## Related issues
 
 #402 the upload check · #405 the renderer · #406, #408, #410, #411 the placements · the full
-plan: `docs/NWP-DASHBOARD-PLAN-nov20.md`
+plan (retired 1 Dec 2026): `git show ecd857b:docs/NWP-DASHBOARD-PLAN-nov20.md`

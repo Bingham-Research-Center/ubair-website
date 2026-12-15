@@ -9,7 +9,12 @@ describe('lightView', () => {
         expect(lightView({ level: 'red', line: 'Snow covered: US-191 north of Vernal', detail: 'UDOT reports.' })).toEqual({
             level: 'red', word: 'Warning', line: 'Snow covered: US-191 north of Vernal', detail: 'UDOT reports.',
         });
-        expect(LEVELS.map((level) => LEVEL_WORDS[level])).toEqual(['Warning', 'Caution', 'Clear', 'No data']);
+        expect(LEVELS.map((level) => LEVEL_WORDS[level])).toEqual(['Warning', 'Caution', 'Clear', 'Quiet', 'No data']);
+    });
+
+    test('quiet is its own level: checked and nothing found, with no colour', () => {
+        // The server sends it for Weather now, the forecast tile and Ozone; Roads now keeps green.
+        expect(lightView({ level: 'quiet', line: 'No alerts', detail: 'd' })).toEqual({ level: 'quiet', word: 'Quiet', line: 'No alerts', detail: 'd' });
     });
 
     test('draws grey for a level it does not know, a missing light, or an empty line', () => {
@@ -59,6 +64,19 @@ describe('precipRows', () => {
         for (const precip of [null, undefined, { status: 'unavailable', bands: [] }, { status: 'ok' }]) {
             expect(precipRows(precip)).toEqual([]);
         }
+    });
+});
+
+describe('the levels', () => {
+    test('are the server\'s five, and each has a rule in the stylesheet or is the grey default', async () => {
+        const server = await import('../../../server/statusLights.js');
+        expect([...LEVELS].sort()).toEqual([...server.LEVELS].sort());
+        const css = fs.readFileSync(new URL('../../css/status-lights.css', import.meta.url), 'utf8');
+        for (const level of LEVELS.filter((name) => name !== 'grey')) {
+            expect(css).toContain(`.status-light[data-level="${level}"] { --light-color:`);
+        }
+        // Grey is the default, so a level the stylesheet has never heard of cannot take a colour.
+        expect(css).toMatch(/\.status-light \{\s*--light-color: var\(--status-nodata\);/);
     });
 });
 

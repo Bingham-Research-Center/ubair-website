@@ -52,6 +52,18 @@ async function loadSidebar() {
 // Load the sidebar when the document is ready
 document.addEventListener('DOMContentLoaded', loadSidebar);
 
+// The v2 launch sash. Loaded from here for the same reason as the beacon below: every page
+// with the sidebar runs this file. A dynamic import, because live_aq loads this file as a
+// classic script, where an import statement is a syntax error; and so that a failure here
+// leaves the sidebar alone.
+import('/public/js/launchBanner.js').then(({ addLaunchBanner }) => {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => addLaunchBanner());
+    } else {
+        addLaunchBanner();
+    }
+}).catch((error) => console.error('Error loading launch banner:', error));
+
 // Time-on-page beacon. Loaded from here because every page with the sidebar runs this file,
 // so no page can forget it; kiosk pages have no sidebar and so send none, which is right for
 // an unattended display. The beacon guards itself against loading twice.

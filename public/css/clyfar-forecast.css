@@ -1,0 +1,261 @@
+/* The Clyfar ozone forecast page (/forecast_air_quality).
+
+   The grids and charts are plain SVG, coloured here from the theme tokens. The page shares
+   the weather page's view tabs (weather-views.css), panes and tables (weather-panes.css) and
+   chart marks (weather-charts.css); this file adds only what is Clyfar's own. A level's colour
+   is one of the four --clyfar-level-* tokens and nothing else: they mean a level of ozone, so
+   they are not used for decoration, and how possible a level is shows as the cell's opacity,
+   which the script sets.
+
+   Tokens only: this file's style-ratchet ceiling is zero. */
+
+.clyfar-name {
+    font-variant: small-caps;
+}
+
+/* ── The pane at the top: links, and which run this is ───────────────────────────────── */
+
+.clyfar-status {
+    margin-bottom: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    --pane-tab-inset: 1.5rem;
+}
+
+.clyfar-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.clyfar-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--color-text);
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.clyfar-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+/* Hover is Clyfar's ember (theme/clyfar.css): the links carry class="clyfar-glow". */
+.clyfar-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.clyfar-link[hidden] {
+    display: none;
+}
+
+.clyfar-link:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.clyfar-run-status {
+    margin: 0;
+    max-width: 60rem;
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+/* No run to show: said in body colour behind a status marker, not as small print. */
+.clyfar-run-status.is-stale {
+    padding-left: 0.75rem;
+    border-left: 0.25rem solid var(--status-warning);
+    color: var(--color-text);
+    font-weight: 500;
+}
+
+/* With no run to show there is nothing to choose between: the tabs and the panes go. */
+.clyfar-none #weather-view-tabs,
+.clyfar-none .clyfar-pane,
+.clyfar-pane.clyfar-empty {
+    display: none;
+}
+
+/* ── Grids ───────────────────────────────────────────────────────────────────────────── */
+
+.clyfar-chart {
+    min-height: 2rem;
+}
+
+.clyfar-chart:empty {
+    min-height: 0;
+}
+
+.clyfar-cell {
+    stroke: none;
+}
+
+.clyfar-cell-background { fill: var(--clyfar-level-background); }
+.clyfar-cell-moderate { fill: var(--clyfar-level-moderate); }
+.clyfar-cell-elevated { fill: var(--clyfar-level-elevated); }
+.clyfar-cell-extreme { fill: var(--clyfar-level-extreme); }
+.clyfar-cell-share { fill: var(--clyfar-share); }
+
+/* A day the run has no value for: a dash, where an empty cell means "not possible". */
+.clyfar-cell-none {
+    stroke: var(--color-text-muted);
+    stroke-width: 1.5;
+}
+
+.clyfar-row-name {
+    fill: var(--color-text);
+    font-size: 0.8rem;
+}
+
+.clyfar-month {
+    font-weight: 600;
+}
+
+/* The pointer: a frame round the day it is over. */
+.clyfar-cursor {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+/* ── The key over the first grid ─────────────────────────────────────────────────────── */
+
+.clyfar-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.6rem;
+    margin: 0 0 0.75rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.clyfar-key-ramp {
+    display: block;
+    flex: none;
+}
+
+.clyfar-key-empty {
+    fill: none;
+    stroke: var(--color-border);
+    stroke-width: 1;
+}
+
+/* ── What the four levels mean ───────────────────────────────────────────────────────── */
+
+.clyfar-set-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.clyfar-line-background { stroke: var(--clyfar-level-background); }
+.clyfar-line-moderate { stroke: var(--clyfar-level-moderate); }
+.clyfar-line-elevated { stroke: var(--clyfar-level-elevated); }
+.clyfar-line-extreme { stroke: var(--clyfar-level-extreme); }
+
+.clyfar-set-name {
+    fill: var(--color-text);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+/* ── Scenarios ───────────────────────────────────────────────────────────────────────── */
+
+.clyfar-scenario + .clyfar-scenario {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.clyfar-scenario-title {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.clyfar-scenario-note {
+    margin: 0.15rem 0 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* ── Run by run ──────────────────────────────────────────────────────────────────────── */
+
+.clyfar-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.clyfar-picker[hidden] {
+    display: none;
+}
+
+.clyfar-picker-label {
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.clyfar-select {
+    max-width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+}
+
+.clyfar-select:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.clyfar-facts {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    margin: 0.75rem 0 0;
+    color: var(--color-text);
+}
+
+.clyfar-facts dt {
+    color: var(--color-text-muted);
+}
+
+.clyfar-facts dd {
+    margin: 0;
+}
+
+@media screen and (max-width: 480px) {
+    .clyfar-status,
+    .clyfar-pane {
+        padding: 1rem;
+        --pane-tab-inset: 1rem;
+    }
+
+    .clyfar-facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

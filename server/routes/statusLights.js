@@ -5,7 +5,8 @@ import { getNwsAlertsService } from '../nwsAlerts.js';
 import { OUTLOOK_FILE_RE, describeOutlook } from '../../public/js/outlookSeasons.js';
 import { FORECAST_HREF, forecastLight, forecastPeriod, ozoneLight, precipBands, roadsLight, weatherLight } from '../statusLights.js';
 
-// GET /api/status-lights: the homepage's five tiles in one small answer.
+// GET /api/status-lights: the homepage's five tiles in one small answer. The Weather and Roads
+// lights also carry `areas`, the ground they speak for, which the homepage map draws.
 //
 // This file only gathers inputs; every rule is in ../statusLights.js. Each input is read on its
 // own, and a failed read becomes null, so one broken source greys one tile and leaves the
@@ -33,6 +34,17 @@ const META_CACHE_MS = 6 * 60 * 60 * 1000;
 let cached = null;   // { atMs, body }
 let inFlight = null;
 let metaCache = null; // { atMs, meta }
+let roadLines; // undefined until first asked for; null if the file cannot be read
+
+// The surveyed centreline of each stretch of road (scripts/build-road-lines.py), read once.
+// Without it a road hazard is drawn along UDOT's own points, as /roads does.
+async function readRoadLines() {
+    if (roadLines === undefined) {
+        roadLines = await attempt('road centrelines',
+            async () => (await readJson(path.resolve(process.cwd(), 'public', 'reference', 'road-lines.json'))).lines ?? null);
+    }
+    return roadLines;
+}
 
 const OBS_FILE_RE = /^map_obs_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})Z\.json$/;
 const META_FILE_RE = /^map_obs_meta_\d{8}_\d{4}Z\.json$/;
@@ -114,7 +126,7 @@ function safely(key, label, href, build) {
 }
 
 export async function buildStatusLights(now = Date.now()) {
-    const [alerts, obs, rwis, roads, events, outlook, forecast] = await Promise.all([
+    const [alerts, obs, rwis, roads, events, outlook, forecast, lines] = await Promise.all([
         attempt('NWS alerts', () => getNwsAlertsService().getBasinAlerts()),
         attempt('observations', () => readObservations(now)),
         attempt('road weather stations', () => roadWeatherService.fetchUDOTWeatherStations()),
@@ -122,6 +134,7 @@ export async function buildStatusLights(now = Date.now()) {
         attempt('traffic events', readTrafficEvents),
         attempt('ozone outlook', readNewestOutlook),
         attempt('road forecast', () => readJson(path.join(staticRoot(), 'road-forecast', 'latest.json'))),
+        readRoadLines(),
     ]);
 
     return {
@@ -132,7 +145,7 @@ export async function buildStatusLights(now = Date.now()) {
             // it is right even when the rule cannot run.
             safely('ahead', forecastPeriod(now).title, FORECAST_HREF, () => forecastLight({ forecast, now })),
             safely('ozone', 'Ozone', '/forecast_outlooks', () => ozoneLight({ outlook, now })),
-            safely('roads', 'Roads now', '/roads', () => roadsLight({ roads, events, now })),
+            safely('roads', 'Roads now', '/roads', () => roadsLight({ roads, events, now, roadLines: lines })),
         ],
         precip: safely('precip', 'Precip next 6 h', '/forecast_weather', () => precipBands({ forecast, now })),
     };
@@ -160,6 +173,7 @@ export function _resetStatusLightsForTests() {
     cached = null;
     inFlight = null;
     metaCache = null;
+    roadLines = undefined;
 }
 
 export default router;

@@ -167,7 +167,11 @@ def probe(host, tag):
             # Most dataTypes are seasonal or six-hourly, so stale alone only warns. Observations
             # flow every 5 minutes all year: an hour without them means ingest is down, and on
             # 2026-10-27 this script said "RESULT: ok" a full day into exactly that. No usable
-            # age at all (missing, no_data, error) is no better.
+            # age at all (missing, no_data, error) is no better. From manifest 2.12.0 the
+            # directory also holds the airports' METAR file: the station feed is judged by its
+            # own product, map_obs, so a fresh METAR file cannot hide a dead feed.
+            if name == "observations":
+                age = ((f.get("products") or {}).get("map_obs") or {}).get("ageMinutes", age)
             if name == "observations" and (age is None or age > OBS_DEAD_MINUTES):
                 lvl = "FAIL"
             say(lvl, f"fresh    {name:<14} {st:<11} {detail_of(f)}")

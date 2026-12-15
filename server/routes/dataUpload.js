@@ -25,6 +25,8 @@ import {
 } from '../uploadPolicy.js';
 import { parseUtc, validateLlmForecast } from '../../public/js/llmForecast.js';
 import { TEMP_PREFIX, TEMP_SUFFIX, getUploadIndex } from '../uploadIndex.js';
+import { validateOutlook } from '../../public/js/outlookTemplate.js';
+import { generateOutlooksList } from '../generateOutlooksList.js';
 
 const reverseLookup = promisify(dns.reverse);
 
@@ -48,7 +50,7 @@ const MANIFEST_VERSION = readJsonField('../../DATA_MANIFEST.json', 'version');
 
 const router = express.Router();
 
-// How many reasons a refused llm_forecasts upload is told about at once.
+// How many reasons a refused llm_forecasts or outlooks upload is told about at once.
 const MAX_ERRORS_RETURNED = 25;
 
 // Configure file storage
@@ -289,6 +291,8 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
 
     // Set when the upload is an llm_forecasts file that passed its contract checks.
     let llmForecast = null;
+    // Set when the upload is an ozone outlook that passed the template's checks.
+    let outlook = null;
 
     // Skip content validation for binary files (images, PDFs)
     if (!binaryExts.includes(ext)) {
@@ -306,9 +310,9 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
           return res.status(400).json({ success: false, message: 'Invalid JSON file' });
         }
 
-        // LLM text is the one dataType checked against its contract here: it is prose shown to
-        // the public on both boxes, so a malformed or overlong file is refused, with every
-        // reason listed, rather than stored for a page to trip over.
+        // LLM text is checked against its contract here (as an ozone outlook is, below): it is
+        // prose shown to the public on both boxes, so a malformed or overlong file is refused,
+        // with every reason listed, rather than stored for a page to trip over.
         if (dataType === 'llm_forecasts') {
           const { ok, errors } = validateLlmForecast(parsed, {
             filename: req.file.originalname,
@@ -334,6 +338,25 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
           fs.unlinkSync(req.file.path);
           noteAttempt(req, 400, 'binary content in text file', req.file.originalname);
           return res.status(400).json({ success: false, message: 'Invalid text file' });
+        }
+
+        // A markdown file sent to outlooks is an ozone outlook: the forecasters' own words,
+        // shown on the homepage and read by the ozone tile. It is checked against the template
+        // (public/js/outlookTemplate.js) and refused with every reason listed, as LLM text is,
+        // so a draft, a half-filled template or a mis-stamped name never goes live.
+        if (dataType === 'outlooks' && ext === '.md') {
+          const { ok, errors, warnings } = validateOutlook(content, { filename, now: Date.now() });
+          if (!ok) {
+            fs.unlinkSync(req.file.path);
+            noteAttempt(req, 400, `outlook refused: ${errors[0]}`.slice(0, 200), req.file.originalname);
+            return res.status(400).json({
+              success: false,
+              message: 'The file does not match the outlook template',
+              errors: errors.slice(0, MAX_ERRORS_RETURNED),
+              errorCount: errors.length
+            });
+          }
+          outlook = { warnings };
         }
       }
     }
@@ -361,6 +384,17 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
     // without listing the directory (server/uploadIndex.js).
     getUploadIndex().noteUpload(dataType, filename, { isNew });
 
+    // An accepted outlook is listed at once: the pages read outlooks_list.json, which is
+    // otherwise rebuilt every five minutes. The outlook is stored either way, so a failure
+    // here is logged and the timed rebuild picks it up; it never turns this upload into a 500.
+    if (outlook) {
+      try {
+        await generateOutlooksList(path.dirname(finalPath));
+      } catch (error) {
+        console.error('[Outlooks] list rebuild after upload failed:', error.message);
+      }
+    }
+
     // Counted as a success only now: either step above can still throw and turn this into a 500.
     // Fire-and-forget; logPipelineEvent swallows its own errors, and the .catch() is a
     // second belt so upload analytics can never reject on the ingest path.
@@ -374,7 +408,8 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
       message: `${dataType} data uploaded successfully`,
       filename,
       size,
-      path: `/api/static/${dataType}/${filename}`
+      path: `/api/static/${dataType}/${filename}`,
+      ...(outlook?.warnings.length ? { warnings: outlook.warnings } : {})
     });
   } catch (error) {
     console.error('Error handling file upload:', error);

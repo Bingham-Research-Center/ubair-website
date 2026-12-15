@@ -1,10 +1,563 @@
 # Data Manifest Change Log
 
+## Version 2.12.4 (2026-12-12)
+
+### Type: Patch - two descriptions brought in line with the producer and the site
+
+**Summary:** `forecasts.products.nbm_airports` said NBS covers "6 to 72 h" and that the
+producer sends "FHR 27 to 72". NBS's forecast hours follow the run hour, because its columns
+are valid at 00, 03, ... UTC: FHR 06 to 72 for the 18Z run, 04 to 70 for the 23Z run
+(brc-tools `brc_tools/nwp/nbm_text.py`, `parse_nbs(after_fhr=25)`). The exporter reads the
+`FHR` row and sends the steps after NBH's last hour (f25) to the bulletin's end. Found in the
+contract check of brc-tools #107 and #108 (handoff §4). And `road-forecast` said the site
+reads only the first step of each station's series, which has not been true since the
+forecast columns on `/roads` (#490 lists it).
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `nbm_airports.description` | "the 3-hourly NBS (6 to 72 h, ...)" | "the hours after those, to 70 or 72 h" |
+| `nbm_airports.notes[0]` | "send its FHR 27 to 72" | the forecast hours follow the run hour (two examples); read the `FHR` row; send the steps after f25 to the bulletin's end |
+| `road-forecast` `stations[].forecasts.description` | "Website currently reads index 0 only" | the website reads the whole series: `/roads` (the steps nearest 1, 3, 6 and 12 h, `HRRRForecastModel.js`), the snow line and the homepage's road tile (issue 490) |
+
+### Why PATCH
+
+Wording only. No field, file or schedule changes, and the producers already send what the
+new text says. `public/js/flightGuidance.js` reads `three_hourly.valid_times` as sent and
+assumes no hours.
+
+## Version 2.12.3 (2026-12-12)
+
+### Type: Patch - a page reads GEFS precipitation
+
+**Summary:** The weather page's Industry view now draws `forecasts.products.gefs_precip`
+(producer ask P32): for each day, how many of the 31 runs have any rain or snow (0.01 in of
+water or more), 1 in of snow or more and 4 in of snow or more, John's three of the file's five
+amounts (12 Dec 2026). The product's description said nothing read it; it now says what does.
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `forecasts.products.gefs_precip.description` | "Nothing on the website reads it yet" | names the page, the three amounts and that they are counts of runs |
+
+### Why PATCH
+
+No field, file or schedule changes. The page reads `daily.exceedance` (`variable`,
+`comparison`, `threshold_in`, `share`, `members`), `daily.dates`, `start`, `end`, `windows` and
+`windows_in_whole_day`, `area.max_elevation_m`, `area.grids` and `snow.ratio`, all already
+declared. A producer that renames any of them breaks the chart: that would be a MAJOR.
+
+## Version 2.12.2 (2026-12-09)
+
+### Type: Patch - Clyfar's schedules in UTC
+
+**Summary:** CHPC moved Clyfar's crontab line behind a wrapper (backlog O8): one line fires
+at both Mountain hours and the wrapper submits only at 04, 10, 16 and 22 UTC. So Clyfar runs
+at 04:15, 10:15, 16:15 and 22:15 UTC all year, and no longer an hour early from 14 March
+under MDT. The eight schedules that named the Mountain-time line now state it in UTC.
+
+### Changes Made
+
+| Schedule | `frequency` | `timezone` |
+|---|---|---|
+| `llm_outlooks`, `forecasts` (the fallback), and the products `possibility_heatmap`, `exceedance_probabilities`, `percentile_scenarios`, `clustering_summary`, `gefs_weather_percentiles`, `gefs_weather_members` | `15 3,9,15,21 * * *` → `15 4,10,16,22 * * *` | `America/Denver` → `UTC` |
+
+Each description now names the UTC times. Under MST these are the same instants as before.
+
+### Why PATCH
+
+No field or file changes, and the interval the freshness check uses stays at 360 minutes.
+
+## Version 2.12.1 (2026-12-09)
+
+### Type: Patch - the aviation files and GEFS precipitation have their schedules
+
+**Summary:** CHPC's lines for the six aviation families are installed (producer asks P33 to
+P37; CHPC backlog O22 to O27) and every one goes to both boxes since O27 went live at 14:41Z
+on 9 Dec 2026. The GEFS precipitation job has run on its line since 6 Dec (P32). This is
+P38: each product's `frequency` changes from `ad-hoc` to CHPC's installed line, in UTC, so
+the freshness check judges it instead of reporting it `unscheduled`.
+
+### Changes Made
+
+| Product | `frequency` (UTC) | CHPC's line (Mountain) |
+|---|---|---|
+| `observations.products.airport_wx` | `*/10 * * * *` | `*/10 * * * *` |
+| `forecasts.products.hrrr_k74v_crosswind`, `hrrr_k4v0_crosswind`, `hrrr_ku69_crosswind` | `55 * * * *` | `55 * * * *`, the KVEL job: one fetch, KVEL sent first |
+| `forecasts.products.nbm_airports` | `25 * * * *` | `25 * * * *` |
+| `forecasts.products.refs_airports` | `10 4,10,16,22 * * *` | `10 3,4,9,10,15,16,21,22 * * *`; the wrapper submits only at 04, 10, 16 and 22 UTC, so MST and MDT alike |
+| `forecasts.products.gefs_precip` | `5 1,7,13,19 * * *` | `5 0,6,12,18 * * *` under MST (CHPC moves it an hour with the clocks, backlog O5) |
+
+Each gains `"timezone": "UTC"` where it had none, and a description of where its line comes
+from. The three crosswind files went to basinwx.dev only from 06:05Z by a separate job at
+`5 * * * *`; that job and its line are gone since O27.
+
+### Why PATCH
+
+No field or file changes. An older site reads the products as before.
+
+### For the producers
+
+- A product reads `stale` after two intervals: 20 minutes for `airport_wx` (a failed or empty
+  answer from the Aviation Weather Center sends nothing), 2 hours for the hourly files, 12
+  hours for REFS and GEFS precipitation.
+- The tests that pinned these products as `ad-hoc` or `unscheduled`
+  (`server/__tests__/dataMonitorFreshness.test.js`) now expect each interval.
+
+## Version 2.12.0 (2026-12-08)
+
+### Type: Minor - four airports, flight categories and three forecasts for /aviation
+
+**Summary:** John's calls of 8 Dec 2026 for the aviation page (website 2.5.0): four airports
+(Vernal KVEL, Roosevelt K74V, Rangely K4V0, Duchesne KU69), the flight category each
+reports, and the chance of a low ceiling or low visibility from three forecasts shown side by
+side, never blended. Everything here is declared before any producer sends it.
+
+### Changes Made
+
+- **Added:** `forecasts.products.hrrr_k74v_crosswind`, `hrrr_k4v0_crosswind`,
+  `hrrr_ku69_crosswind`: the KVEL crosswind file for the other three airports, same schema.
+  Duchesne has four runway ends (17/35 and the dirt 08/26), north written as 360.
+- **Added:** optional series `ceiling_ft_agl` and `visibility_sm` in every crosswind file:
+  HRRR's ceiling above ground (feet; the string `"none"` for no ceiling, null for no number)
+  and visibility (statute miles). Runs may reach 18 h.
+- **Added:** `forecasts.products.nbm_airports` (`forecast_nbm_airports_YYYYMMDD_HHMMZ.json`):
+  NBM's calibrated chances at the four airports from the NBH (hourly to 25 h, six thresholds)
+  and NBS (3-hourly to 72 h, the IFR thresholds) station bulletins, in whole percent.
+- **Added:** `forecasts.products.refs_airports` (`forecast_refs_airports_YYYYMMDD_HHMMZ.json`):
+  how many REFS members of how many meet each threshold, four runs a day, f01 to f60 (14
+  members to f42, 13 to f48, 12 to f53, 6 to f60). A count, never a chance. REFS packs its
+  percentages to 0.5%, so a count is rounded to the nearest member when within 0.05 of it.
+- **Changed:** `hrrr_kvel_crosswind`'s schema serves all four airports: `airport` takes the
+  four ids, `runway_headings_deg` up to four ends, and only `wind_speed_kt` and `wind_dir_deg`
+  are required by name (each heading's head and cross keys follow its pattern).
+- **Added:** `observations.products`, with `map_obs` (the station feed, unchanged) and
+  `airport_wx` (`airport_wx_YYYYMMDD_HHMMZ.json`): the four airports' newest METAR as
+  written, its sky groups and a ceiling that can say `"none"`, a visibility that can say "10
+  or more" or "less than" (M1/4SM), 12 hours of ceiling and visibility, and KVEL's TAF, from
+  the Aviation Weather Center's keyless Data API.
+
+### Checked against the real files first (8 Dec 2026)
+
+HRRR `subh` has `HGT:cloud ceiling`, `HGT:surface` and `VIS:surface` at every 15-minute step
+to f18, and leaves a point with no ceiling out of the message (a bitmap, never a fill value).
+REFS `prob` has exactly the six thresholds, ceilings above ground. The NBH and NBS bulletins
+hold all four airports and mark a missing value `-99`, with no version anywhere. AWC's METAR
+JSON gives `obsTime` in Unix seconds, `visib` as a number or `"10+"`, and `clouds` in feet
+above ground. The evidence is `docs/AVIATION-FEEDS-FINDINGS-dec08.md`.
+
+### Why MINOR
+
+New files and new optional fields; nothing an older site reads changes. An older site ignores
+the new series and never asks for the new files.
+
+### The thresholds, one set for every source
+
+`cig_mvfr` ceiling at or below 3,000 ft, `cig_ifr` below 1,000, `cig_lifr` below 500;
+`vis_mvfr` visibility at or below 5 SM, `vis_ifr` below 3, `vis_lifr` below 1 (AIM 7-1-7).
+NBM's MVC, IFC, LIC, MVV, IFV and LIV are exactly these. REFS's MVFR pair is strict (below
+3,000 ft, below 5 mi), and the page says so.
+
+### "none" is not null
+
+A ceiling of `"none"` is a reported or modelled sky with no broken, overcast or obscured
+layer; `null` is no number. The page draws the first as no ceiling and the second as not known
+(grey). The station feed has no way to say "none", which is why `airport_wx` exists.
+
+### The order it is done in (the website moves first)
+
+1. Website 2.5.0, which reads every file here, on basinwx.dev.
+2. The producers send to basinwx.dev only (brc-tools `WISHLIST-TASKS.md`, the aviation
+   section; cron lines in brc-data-ops). Each part of the page appears as its file arrives.
+3. Website 2.5.0 on basinwx.com; then the producers add basinwx.com. Until then `.com` lists
+   the files as undeclared and draws nothing from them.
+4. Each product's `frequency` here, once its cron line is sent back.
+
+## Version 2.11.3 (2026-12-08)
+
+### Type: Patch - the tropopause file goes to basinwx.com too
+
+**Summary:** John decided on 8 Dec 2026 that basinwx.com takes
+`aircraft_tropopause_kvel_*` as well as basinwx.dev. The file, its schema and its schedule do
+not change; the manifest's notes on who sends it, and where, do.
+
+### Changes Made
+
+- **Changed:** `aircraft.producers`: `UPLOAD_ALLOWED_HOSTS` lists `brc-adsb-hub` on both
+  boxes, not on basinwx.dev alone.
+- **Changed:** `aircraft.products.tropopause_kvel.schedule.description`: each analysis goes
+  to basinwx.dev and then to basinwx.com (`brc-adsb-buffer` #3).
+
+### Why PATCH
+
+No field or file changes.
+
+### The order it was done in (the website moves first)
+
+1. basinwx.com runs v2.4.0, the release whose `/aviation` reads the file. An older release
+   accepts the file and shows nothing.
+2. Prod's `.env` gets `UPLOAD_ALLOWED_HOSTS=.chpc.utah.edu,brc-adsb-hub`, as root, read at the
+   restart of that deploy. Without it the hub is refused with a 403.
+3. The hub pulls `brc-adsb-buffer` #3: its sender posts to `www.basinwx.dev`, then
+   `www.basinwx.com`, and tries each whatever the other answered.
+
+### For the producers
+
+- Nothing changes in the file. The hub's log has one line a host for each analysis.
+- **This decision is for this product.** A further `aircraft` product is declared here first,
+  starts on basinwx.dev alone, and reaches basinwx.com on John's decision.
+
+## Version 2.11.2 (2026-12-08)
+
+### Type: Patch - the tropopause file has a schedule
+
+**Summary:** the ADS-B hub sent its first `aircraft_tropopause_kvel_*` file to basinwx.dev
+at 05:00Z on 8 Dec 2026 (the 00Z analysis, by hand), and its cron now sends each analysis
+once `upper.sh` has succeeded (`brc-adsb-buffer` #2). The product's `frequency` changes from
+`ad-hoc` to a six-hourly cron expression, so the freshness check judges it.
+
+### Changes Made
+
+- **Changed:** `aircraft.products.tropopause_kvel.schedule.frequency`: `ad-hoc` →
+  `30 0,6,12,18 * * *`. The hub's own lines are `0 1`, `25 6`, `30 12` and `30 18` (UTC),
+  which no single expression holds. This one has the same six-hour interval, and the interval
+  is all the freshness check reads. The schedule's description gives the four real times.
+- **Changed:** `aircraft.producers`: the hub sends `x-client-hostname: brc-adsb-hub`, which
+  `UPLOAD_ALLOWED_HOSTS` lists on basinwx.dev only.
+
+### Why PATCH
+
+No field or file changes. An older site reads the product as `unscheduled`, as before.
+
+### For the producers
+
+- Nothing changes for the hub. A product reads `stale` only after two intervals (12 hours),
+  so one missed analysis still reads `fresh`. Checking each expected analysis by name would
+  change the monitor for every six-hourly product, not this one alone; it is not done here.
+- Sending to basinwx.com is John's decision. Prod's `.env` does not list `brc-adsb-hub`, so it
+  also needs a change there as root and a restart.
+
+## Version 2.11.1 (2026-12-08)
+
+### Type: Patch - when Rhiannon's aviation summary is shown
+
+**Summary:** the Forecasters view of `/aviation` gets a block for the expert tier of
+`aviation.summary`, which Rhiannon writes. The page shows it only beside the runway run it
+describes. No field is new: `describes.hrrr` was already allowed. What is new is that the
+site reads it.
+
+### Changes Made
+
+- **Changed:** the description of `llm_forecasts` `describes`: the `rhiannon` tier of
+  `aviation.summary` is shown only while `describes.hrrr` is the `init_time` of the
+  `forecast_hrrr_kvel_crosswind_*` run the page is drawing. A text with no `hrrr`, or with
+  another run's, is not shown there.
+
+### Why PATCH
+
+A rule about display, for a tier no file has yet filled. Every file sent before is still
+valid, and Ffion's tiers are judged as before.
+
+### For the producers
+
+- **Rhiannon:** set `describes.hrrr` to the `init_time` of the crosswind file the text was
+  written from, as that file gives it (`2026-12-08T02:00:00Z`; `2026-12-08T02:00Z` reads the
+  same). The runway run changes every hour, so a text is on show for about an hour unless a
+  new one follows each run.
+- **Not before the release that reads it is on basinwx.dev,** and the first file goes to
+  `.dev` only. An older site ignores the tier: it has no block for it.
+- Nothing changes for Ffion.
+
+## Version 2.11.0 (2026-12-08)
+
+### Type: Minor - the daily ozone discussion, a second PDF in `llm_outlooks`
+
+**Summary:** `llm_outlooks` gets a second file: `LLM-DISCUSSION-YYYYMMDD_1200Z.pdf`, Ffion's
+daily ozone discussion for the 12Z run. `/forecast_air_quality` links the newest one in its
+Forecasters view only; the outlook link every view has is unchanged. The page no longer lists
+the folder to find either file: it asks `GET /api/latest/llm_outlooks?prefix=<name>&ext=.pdf`,
+which now takes an ending (`.json` when none is given).
+
+### Changes Made
+
+- **Added:** `llm_outlooks.filename.discussion`: the pattern, an example and the rule that
+  only a name ending `_1200Z.pdf` is linked.
+- **Changed:** the description and notes of `llm_outlooks`, which described the old way of
+  choosing the link (list the folder, sort every `.pdf` name, take the last).
+- **Noted:** the `.md` sent beside each outlook PDF is read by no page.
+
+### Why MINOR
+
+A new file in a dataType the server already accepts. No file sent before is affected.
+
+### For the producers
+
+- **Not before v2.4.0 is on basinwx.dev; basinwx.com can follow at any time.** An older site
+  is safe: it links the last `.pdf` name in text order, and "LLM-DISCUSSION" sorts before
+  "LLM-OUTLOOK", so the discussion cannot take the outlook's link. It is simply not linked
+  there until that box has the release.
+- One file a day, stamped `_1200Z`, sent to `/api/upload/llm_outlooks` as the outlook is. A
+  discussion stamped with another hour is linked nowhere and hides the link while it is the
+  newest.
+- Nothing changes for the outlook.
+
+## Version 2.10.0 (2026-12-07)
+
+### Type: Minor - the first aircraft product: the tropopause over Vernal
+
+**Summary:** `aircraft` gets its first product, `tropopause_kvel`: the hexes of the ADS-B
+hub's tropopause figure as numbers, with GFS's tropopause beside them and, for each six-hourly
+analysis, which of six measured ingredients of a tropopause fold were present. The Forecasters
+view of `/aviation` draws it in the browser (`public/js/tropopause.js`,
+`docs/features/AVIATION-PAGE.md`). The schema is written from a real file, the analysis of
+2026-12-07 18Z, made by `adsb_buffer/ops/website.py` in `brc-adsb-buffer`; that file is the
+test fixture.
+
+### Changes Made
+
+- **Added:** `aircraft.products.tropopause_kvel`:
+  `aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json`, one file an analysis (00, 06, 12 and 18Z),
+  about 6.4 KB. Its notes carry what a reader must know: a hex's value is the probability
+  that the tropopause is there, not the probability of a fold; null is no data, never zero;
+  the two outer rows are not heights; heights are pressure altitude.
+- **The file carries no grade and no sentence about a fold,** on purpose (John, 7 Dec 2026).
+  It lists which ingredients were present and, in `lit`, the hexes the producer's own rule
+  lights. The website holds no threshold and writes no "low", "moderate" or "high".
+- **Its `frequency` is `ad-hoc`,** as `gefs_precip`'s was: no job sends it yet. With a cron
+  line, a file sent by hand would read "stale" from its first missed cycle.
+- **Changed:** `aircraft`'s description, schedule note and notes, which said no page read the
+  dataType and no schema was pinned.
+
+### Why MINOR
+
+A new product in a dataType the server already accepts. No file sent before is affected, and
+an older site ignores the file.
+
+### For the producers
+
+- **The website moves first, and this file goes to basinwx.dev only.** The hub sends it once
+  the release that reads it is on `.dev`, and to `.com` only if John says so: with no file
+  there, that part of the page is not shown.
+- The hub's hostname (its `x-client-hostname`) must be in `UPLOAD_ALLOWED_HOSTS` in the dev
+  box's `.env`, and the hub needs the dev box's upload key.
+- When the hub's job has a cron line, send it to the website: a patch sets the product's
+  `frequency`, and the freshness check then judges it.
+
+## Version 2.9.0 (2026-12-05)
+
+### Type: Minor - Clyfar's ozone files as they arrive, now that a page reads them
+
+**Summary:** `/forecast_air_quality` draws Clyfar's forecast from its JSON in place of its
+PNGs. The page reads three products the manifest already declared, so their schemas are
+brought in line with the files as sent (the 06Z run of 2026-12-05, Clyfar v1.0.7). No
+producer changes anything.
+
+### Changes Made
+
+- **Changed:** `possibility_heatmap`, `percentile_scenarios` and `exceedance_probabilities`:
+  a value may be `null`. Every file has a first date with no value: the day before the run,
+  of which the run holds too few hours for a daily maximum.
+- **Added:** `possibility_heatmap.metadata.num_missing` and `missing_dates`, as delivered. The
+  site reads the nulls, not these fields.
+- **Added:** notes on `possibility_heatmap`: a possibility is not a probability (a day's four
+  values need not add to 1); null is not zero; and the four categories are Clyfar v1's fuzzy
+  sets of the day's peak ozone, which no file carries. The site holds a copy (`CLYFAR_SETS` in
+  `public/js/clyfarModel.js`) to draw its legend diagram.
+
+### Why MINOR
+
+New optional fields and a wider value type. Every file sent before is still valid.
+
+### For the producers
+
+Nothing to do. Clyfar is frozen and the page uses only what is already sent. Once the release
+that carries the new page is on **both** boxes, the 31 `heatmap_UB-dailymax_ozone_*` PNGs a
+run sends are read by no page (the 31 `heatmap_UB-poss_ozone_*` never were): stopping them is
+a new ask, to be made then and not before.
+
+## Version 2.8.0 (2026-12-05)
+
+### Type: Minor - GEFS precipitation for the Basin floor declared; the towns and the 48-hour file as they now arrive
+
+**Summary:** one new product, `gefs_precip`: precipitation and snowfall from each of the 31
+GEFS members, with the share of members at or over a few amounts each day (ask P32). It is
+declared from the one real file on basinwx.dev. Nothing reads it yet. The rest records what
+the producers did on 5 Dec once website 2.1.0 was on both boxes.
+
+### Changes Made
+
+- **Added:** `forecasts.products.gefs_precip`: `forecast_gefs_precip_YYYYMMDD_HHMMZ.json`, one
+  file a GEFS run, about 36 KB. The schema is written from
+  `forecast_gefs_precip_20261204_1800Z.json` (brc-tools PR #101 at `9c2c6cf`), and that file
+  passes it. The notes carry what a reader must know: a valid time is the end of its six-hour
+  window; a day runs 06 to 06 UTC and the first day is a part day; a share is a count of
+  members, not a calibrated probability; the run is often one ahead of Clyfar's GEFS files.
+- **Its `frequency` is `ad-hoc`,** on purpose: no job sends it. With a cron line, the hand-sent
+  file on `.dev` would read "stale" from its first missed cycle. It reads `unscheduled` on
+  `.dev` and `no_data` on `.com` until the job runs.
+- **Changed:** `hrrr_waypoints` description and notes: the four off-highway towns are in the
+  file from the 17Z run of 2026-12-05, on both boxes (ask P31).
+- **Changed:** `hrrr_points48` schedule description: scheduled by the producer on 2026-12-05.
+  The first file, the 18Z run, reached both boxes at 20:12Z and the page drew it (ask P13).
+
+### Why MINOR
+
+One new product. Every file sent before it is still valid and reads as it did.
+
+### For the producers
+
+`forecast_gefs_precip_*` can be scheduled, to both hosts, once basinwx.dev reports manifest
+2.8.0 at `/api/health`. No release has to be on either box first: no page reads the file, and
+a site without this entry accepts it and lists it as "not in the manifest", which is not a
+fault. basinwx.com has the entry with website 2.1.1.
+
+Nothing in the file needs to change. When the job has a cron line, send it to the website: a
+patch puts it in `frequency`, and only then does the freshness check call a missed run
+late. A change to a key, a unit, a threshold or the day's hours is declared here first.
+
+## Version 2.7.1 (2026-12-05)
+
+### Type: Patch - The 48-hour point file is read; no schema change
+
+**Summary:** website 2.1.0 reads `hrrr_points48`. Nothing about the file changes.
+
+### Changes Made
+
+- **Changed:** `forecasts.products.hrrr_points48.description` and notes: `GET
+  /api/weather-forecast/towns` serves the newest hourly run and, after its last hour, this
+  run's later hours (`server/pointRuns.js`). The page marks the join and names both runs. A
+  run older than 15 hours is not used.
+- **Added, as a note:** the join is by station id and by variable, so a station missing from
+  this file, or a unit spelled differently from the hourly file's, is a gap on the chart.
+
+### Why PATCH
+
+Descriptions only.
+
+### For the producers
+
+The 48-hour file can be scheduled once a site that reads it is deployed. A box that does not
+have the reader yet ignores the file: nothing breaks if it arrives early.
+
+## Version 2.7.0 (2026-12-05)
+
+### Type: Minor - A `route` on each town-forecast point; the 48-hour point file declared; what the map file now carries
+
+**Summary:** the town forecast file may mark each point with the route it is on, so towns off
+US-40 can be sent without being drawn into the side view's line along the highway. The rest
+records what the producers changed on 5 Dec: hourly map runs, four more map fields, and
+"Jensen" by name.
+
+### Changes Made
+
+- **Added:** `forecasts.products.hrrr_waypoints` stations may carry `route`: `us40` or
+  `off_highway`. A station with none is read as `us40`. The website offers an off-highway
+  town in the place picker and draws its chart; the side view "Across the Basin" leaves it
+  out (`public/js/weatherPlaces.js`, `basinProfile.js`, `routeStrip.js`).
+- **Added:** `forecasts.products.hrrr_points48`:
+  `forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json`, the town forecast out to 48 hours
+  from the 00, 06, 12 and 18Z runs, in the hourly file's own schema (ask P13). **Declared, not
+  yet read:** no page changes until a reader ships, and the producer has not scheduled it.
+- **Changed:** `reference_stid` may be null for a point with no station near it, as it already
+  could by type; the description now says what the page does then.
+- **Changed:** `optionalFields.fields.wind_gust_10m_ms.meaning`: the gust at the valid time
+  (HRRR `GUST:surface`), not the strongest of the hour before. The producer sends the former;
+  the map's note says the same.
+- **Changed:** the `hrrr_surface_layers` schedule and notes: one run an hour since the send of
+  2026-12-05 02:45Z (ask P11), each with `wind_gust_10m_ms`, `snow_depth_mm`,
+  `cloud_cover_pct` and `rh_2m_pct` (ask P12), 2.8 MB a run.
+- **Changed:** `hrrr_waypoints` notes: `split_mountain` is named "Jensen" at source (ask P30);
+  `little_red_fox` is to leave the file; `elevation_m` of an off-highway point is the place's
+  own height.
+
+### Why MINOR
+
+One new optional field and one new product. Every file sent before them is still valid and
+reads as it did.
+
+### For the producers
+
+The off-highway towns can go into the `us40_dense` file once a release that reads `route` is
+on **both** boxes: a box without it draws every station in the file into the line along
+US-40. `scripts/probe.py` says which version each box serves; the reader is in website 2.1.0.
+
+The 48-hour file can be built to this entry now. Do not schedule it until the website says
+its reader is live: until then nothing reads it, and the freshness check will list the
+product as `no_data`, which is not "late".
+
+## Version 2.6.1 (2026-12-04)
+
+### Type: Patch - The GEFS percentiles and members are read by a page; no schema change
+
+**Summary:** `/forecast_weather` draws the GEFS ensemble itself from website 2.1.0, so the two
+GEFS weather products are no longer "sent but unread". Nothing a producer sends changes.
+
+### Changes Made
+
+- **Changed:** `forecasts.products.gefs_weather_percentiles.description` says what reads it
+  (`public/js/gefsCharts.js`, through `GET /api/weather-forecast/gefs`) and that a run older
+  than 30 hours is not shown.
+- **Changed:** `forecasts.products.gefs_weather_members`: `sentButUnread` is removed and
+  `fieldsRead` added. The Forecasters view draws each member as a line behind the band.
+- **Not changed:** the `images` meteogram PNGs are still declared. The website stops reading
+  them in 2.1.0; the producers can stop sending them once that release is on basinwx.com
+  (producer ask P20).
+
+### Why PATCH
+
+Descriptions only. No name, field, unit or schedule changes, and no producer has to act.
+
+## Version 2.6.0 (2026-12-01)
+
+### Type: Minor - An ozone outlook is checked against its template at upload; no outlook issued last season is refused
+
+**Summary:** `outlooks` now describes the template the forecasters have written to since
+December 2025, in place of a two-line template nobody used, and the upload route enforces it
+(website 2.0.0, `public/js/outlookTemplate.js`). It is the second dataType checked at upload,
+after `llm_forecasts`.
+
+### Changes Made
+
+- **Changed:** `dataTypes.outlooks.description`, `filename` and `validation` state the rules
+  the route applies to a `.md` sent to `outlooks`: the name `outlook_YYYYMMDD_HHMM.md` in
+  Mountain time, an `Issued:` line that says the same minute, the three `### Day a–b`
+  headings, one risk line and one confidence line under each, no leftover `[PLACEHOLDER]`, no
+  raw HTML and no code fence. A file that breaks one is answered 400 with every reason listed, and brc-tools
+  prints that answer.
+- **Changed:** `dataTypes.outlooks.template` points at the one template
+  (`buildOutlookDraft()` in `public/js/outlookTemplate.js`, written out by
+  `scripts/new-outlook.cjs`). The old value, `# Uintah Basin Air Quality Outlook\n## Valid:
+  {date}`, matched no outlook ever issued.
+- **Changed:** `schedule.timezone` to `America/Denver`: the filename's stamp is Mountain time
+  (website 1.6.x, `public/js/outlookSeasons.js`).
+- **Removed from the repo:** `public/api/static/outlooks/template-2024-2025.md` and
+  `template-2025-2026.md`, two older copies of the template that disagreed with the script.
+
+### Why MINOR
+
+Nothing a forecaster sends today is refused: the check was run over the eleven outlooks issued
+since 1 December 2025 (the ten of the 2025–26 season and the 12 November 2026 test), as
+published on basinwx.com, and all pass. What is refused now was never meant to go live: a
+draft, a half-filled template, a name that is not an outlook's, or a name whose stamp
+disagrees with the outlook's own `Issued:` line.
+
+### What it costs
+
+- **A push from CHPC that used to succeed quietly can now fail loudly**, with the reasons in
+  the answer. `--skip-validation` in brc-tools' `push_outlook.py` skips only brc-tools' own
+  warnings; the site's check cannot be skipped.
+- **Until `ops` carries website 2.0.0, only `.dev` checks.** `.com` is the primary in
+  `BASINWX_API_URLS`, so a malformed outlook would still land there and be refused by the
+  mirror. Check with `node scripts/new-outlook.cjs --validate` before pushing, as the SOP says.
+
 ## Version 2.5.0 (2026-11-21)
 
 ### Type: Minor - The wind frame and a producer stamp may be sent; the surface layers are hourly; Clyfar's three undeclared families are declared
 
-**Summary:** Answers the three asks in `docs/CHPC-INGEST-REPLY-nov21.md` (website #430): P26,
+**Summary:** Answers the three asks in CHPC's reply of 21 Nov (website #430; since folded into
+`docs/NWP-PRODUCER-HANDOFF-nov20.md` §10): P26,
 P11 and P28. Every key added is optional, and no file the producers send today is refused or
 read differently.
 

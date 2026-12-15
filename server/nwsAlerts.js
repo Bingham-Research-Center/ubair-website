@@ -121,7 +121,29 @@ export function normaliseAlert(feature, now = Date.now()) {
         description: p.description ?? '',
         instruction: p.instruction ?? '',
         sender: p.senderName ?? '',
+        // The alert's own outline, [[lat, lng], ...] per ring, when the NWS drew one (a flash
+        // flood or severe thunderstorm warning). Null for the many alerts that name zones only.
+        polygon: polygonRings(feature.geometry),
     };
+}
+
+const isLatLng = (point) => Array.isArray(point) && Number.isFinite(point[0]) && Math.abs(point[0]) <= 90
+    && Number.isFinite(point[1]) && Math.abs(point[1]) <= 180;
+
+/** GeoJSON puts longitude first; the site puts latitude first everywhere. Outer rings only. */
+export function polygonRings(geometry) {
+    const polygons = geometry?.type === 'Polygon' ? [geometry.coordinates]
+        : geometry?.type === 'MultiPolygon' ? geometry.coordinates : [];
+    const rings = [];
+    for (const polygon of Array.isArray(polygons) ? polygons : []) {
+        const outer = Array.isArray(polygon) ? polygon[0] : null;
+        if (!Array.isArray(outer)) continue;
+        const ring = outer.map((point) => (Array.isArray(point) ? [point[1], point[0]] : null));
+        if (ring.length >= 4 && ring.every(isLatLng)) {
+            rings.push(ring.map(([lat, lng]) => [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5]));
+        }
+    }
+    return rings.length ? rings : null;
 }
 
 const LEVEL_ORDER = { warning: 0, watch: 1, advisory: 2, statement: 3 };

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Runway winds at Vernal Regional Airport (KVEL): observed and HRRR-forecast crosswind and headwind for runway 17/35.">
+    <meta name="description" content="Ceiling, visibility, flight category and runway winds at Vernal, Roosevelt, Rangely and Duchesne airports: reported now and forecast by NBM, REFS and HRRR.">
     <title>BasinWx — Aviation</title>
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" href="/public/images/favicons/favicon.svg" type="image/svg+xml">
@@ -13,10 +13,10 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
 
-    <!-- Plotly (load before our scripts) -->
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
-
     <link rel="stylesheet" href="/public/css/main.css">
+    <link rel="stylesheet" href="/public/css/weather-views.css">
+    <link rel="stylesheet" href="/public/css/llm-text.css">
+    <link rel="stylesheet" href="/public/css/weather-charts.css">
     <link rel="stylesheet" href="/public/css/aviation.css">
 </head>
 
@@ -33,40 +33,197 @@
         <div class="aviation">
             <h1>Aviation Weather</h1>
             <p class="aviation-subtitle">
-                Runway winds at Vernal Regional Airport (KVEL), runway 17/35.
+                Ceiling, visibility and runway winds at four airports in and beside the Uintah Basin.
             </p>
 
-            <section class="aviation-panel pane" aria-labelledby="now-heading">
-                <h2 id="now-heading"><i class="fas fa-plane" aria-hidden="true"></i> Now</h2>
-                <p class="aviation-stamp" id="nowStamp">Loading the latest KVEL observation…</p>
-                <div class="runway-now" id="runwayNow"></div>
-            </section>
-
-            <section class="aviation-panel pane" aria-labelledby="forecast-heading">
-                <h2 id="forecast-heading"><i class="fas fa-wind" aria-hidden="true"></i> Crosswind forecast</h2>
-                <p class="aviation-stamp" id="forecastStamp">Loading the latest HRRR run…</p>
-                <div id="crosswindChart" class="crosswind-chart" role="img"
-                    aria-label="Forecast crosswind on runway 17/35 in knots, sustained and in gusts, over the coming hours"></div>
-                <div class="table-scroll">
-                    <table id="crosswindTable" class="crosswind-table">
-                        <caption class="visually-hidden">Forecast wind and runway components at KVEL, 15-minute steps</caption>
-                    </table>
+            <!-- Shared by every view (John, 8 Dec 2026): the airport, each with its runways and the
+                 category it reports now, and the units. Everything below the tabs is in one view
+                 only. aviation.js draws the buttons. -->
+            <section class="aviation-panel pane aviation-airports" aria-labelledby="airports-heading">
+                <div class="aviation-airports-head">
+                    <h2 id="airports-heading"><i class="fas fa-plane" aria-hidden="true"></i> Airports</h2>
+                    <div class="aviation-controls">
+                        <div class="aviation-switch">
+                            <span>U.S. Aviation</span>
+                            <button type="button" role="switch" aria-checked="false" class="aviation-toggle" id="aviation-units" title="Switch between U.S. aviation units and metric units" aria-label="Metric units">
+                                <span class="aviation-toggle-knob"></span>
+                            </button>
+                            <span>Metric</span>
+                        </div>
+                        <div class="aviation-switch">
+                            <button type="button" role="switch" aria-checked="false" class="aviation-toggle" id="aviation-detailed" title="Add the wind now to the runway diagrams" aria-label="Detailed runway diagrams">
+                                <span class="aviation-toggle-knob"></span>
+                            </button>
+                            <span>Detailed</span>
+                        </div>
+                    </div>
                 </div>
+                <div class="airport-picker" id="airport-picker" role="group" aria-label="Airport"></div>
+                <ul class="chart-legend flight-legend" aria-label="Flight categories">
+                    <li><span class="flight-chip" data-category="VFR"><span class="flight-chip-mark"></span></span>VFR</li>
+                    <li><span class="flight-chip" data-category="MVFR"><span class="flight-chip-mark"></span></span>MVFR</li>
+                    <li><span class="flight-chip" data-category="IFR"><span class="flight-chip-mark"></span></span>IFR</li>
+                    <li><span class="flight-chip" data-category="LIFR"><span class="flight-chip-mark"></span></span>LIFR</li>
+                    <li><span class="flight-chip" data-category="unknown"><span class="flight-chip-mark"></span></span>Not known or delayed</li>
+                </ul>
             </section>
 
+            <!-- The three views, as on the weather page (weatherViews.js): each part below says
+                 which view it belongs to (data-views), and no part is in two (John, 8 Dec 2026).
+                 The page source is the Public view, so a part of another view starts hidden, and
+                 a hidden part loads nothing. -->
+            <div class="dashboard-tabs weather-views" id="weather-view-tabs" role="tablist" aria-label="Who the page is written for">
+                <button type="button" class="tab-button active" role="tab" id="weather-view-public" data-view="public" aria-selected="true" aria-controls="weather-view-panel">Public</button>
+                <button type="button" class="tab-button" role="tab" id="weather-view-industry" data-view="industry" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Industry</button>
+                <button type="button" class="tab-button" role="tab" id="weather-view-forecasters" data-view="forecasters" aria-selected="false" aria-controls="weather-view-panel" tabindex="-1">Forecasters</button>
+            </div>
+
+            <div class="weather-view-panel" id="weather-view-panel" role="tabpanel" aria-labelledby="weather-view-public" data-view="public">
+
+            <!-- Public: what the chosen airport reports now, in words, and the crosswind on its
+                 runways (aviation.js). The crosswind is shown once this box holds a forecast for
+                 the airport. -->
+            <div class="aviation-view" data-views="public">
+                <section class="aviation-panel pane" id="now" aria-labelledby="now-heading">
+                    <h2 id="now-heading"><i class="fas fa-location-dot" aria-hidden="true"></i> Now at <span data-airport-name>Vernal Regional (KVEL)</span></h2>
+                    <p class="aviation-stamp" id="nowStamp">Loading the latest report…</p>
+                    <div class="runway-now" id="runwayNow"></div>
+                </section>
+
+                <section class="aviation-panel pane" id="crosswind" aria-labelledby="forecast-heading" hidden>
+                    <h2 id="forecast-heading"><i class="fas fa-wind" aria-hidden="true"></i> Crosswind forecast</h2>
+                    <p class="aviation-stamp" id="forecastStamp">Loading the latest HRRR run…</p>
+                    <ul class="chart-legend" id="crosswindLegend" hidden>
+                        <li data-series="forecast"><span class="chart-key chart-key-line" aria-hidden="true"></span>Forecast (HRRR model)</li>
+                        <li data-series="gust" hidden><span class="chart-key aviation-key-gust" aria-hidden="true"></span>In gusts</li>
+                        <li data-series="observed" hidden><span class="chart-key chart-key-dot" aria-hidden="true"></span>Observed at the airport</li>
+                    </ul>
+                    <div id="crosswindChart" class="aviation-chart crosswind-chart"></div>
+                    <p class="chart-readout" id="crosswindReadout"></p>
+                </section>
+            </div>
+
+            <!-- Industry: the chance of a low ceiling and of low visibility, hour by hour, over the
+                 wind, with one pointer (flightRisk.js). Each key and note is shown only for what
+                 the chart draws; with nothing for the airport the section is its heading and one
+                 line (John, 9 Dec 2026). -->
+            <div class="aviation-view" data-views="industry" hidden>
+                <section class="aviation-panel pane" id="flight-risk" aria-labelledby="risk-heading" hidden>
+                    <h2 id="risk-heading"><i class="fas fa-cloud" aria-hidden="true"></i> Low cloud and poor visibility, hour by hour</h2>
+                    <p class="aviation-stamp" id="risk-stamp"></p>
+                    <div class="risk-span" id="risk-span" role="group" aria-label="How far ahead" hidden>
+                        <button type="button" class="strip-chip" data-span="day" aria-pressed="true">Next 25 hours</button>
+                        <button type="button" class="strip-chip" data-span="days" aria-pressed="false">Next 3 days (IFR)</button>
+                    </div>
+                    <ul class="chart-legend" id="risk-legend" hidden>
+                        <li data-key="scale" hidden><span class="risk-key-scale" aria-hidden="true"><span data-category="MVFR"></span><span data-category="IFR"></span><span data-category="LIFR"></span></span>Where MVFR, IFR and LIFR begin: the darker, the likelier</li>
+                        <li data-key="unknown" hidden><span class="chart-key risk-key-unknown" aria-hidden="true"></span><span data-key-text>Not given</span></li>
+                        <li data-key="night" hidden><span class="chart-key risk-key-night" aria-hidden="true"></span>Night (civil twilight)</li>
+                        <li data-key="vfr" hidden><span class="chart-key risk-key-vfr" aria-hidden="true"></span>Reported VFR</li>
+                    </ul>
+                    <div id="risk-chart" class="aviation-chart risk-chart"></div>
+                    <p class="chart-readout" id="risk-readout"></p>
+                    <p class="aviation-caveat" id="risk-caveat" hidden><span id="risk-caveat-nbm" hidden>Experimental on this site. The chances are the National Blend of Models' (NOAA), calibrated against what airports report, for a ceiling and for the visibility apart: the chance of either is not their sum. Past 25 hours the Blend gives only the IFR thresholds. </span><span id="risk-caveat-wind" hidden>The wind is the HRRR model's.</span></p>
+                </section>
+            </div>
+
+            <!-- Forecasters: one threshold from every source, side by side, and the reports as
+                 written (flightSources.js); Rhiannon's summary; the tropopause. -->
+            <div class="aviation-view" data-views="forecasters" hidden>
+                <section class="aviation-panel pane" id="flight-sources" aria-labelledby="sources-heading" hidden>
+                    <h2 id="sources-heading"><i class="fas fa-layer-group" aria-hidden="true"></i> Three forecasts, one threshold</h2>
+                    <p class="aviation-stamp" id="sources-stamp"></p>
+                    <div class="risk-span" id="sources-threshold" role="group" aria-label="Threshold"></div>
+                    <!-- Each key names only the sources the chart draws (flightSources.js). -->
+                    <ul class="chart-legend" id="sources-legend" hidden>
+                        <li data-key="met" hidden><span class="chart-key risk-key-met" aria-hidden="true"></span><span data-key-text>Reported or HRRR: met</span></li>
+                        <li data-key="not" hidden><span class="chart-key risk-key-not" aria-hidden="true"></span><span data-key-text>Not met</span></li>
+                        <li data-key="shade" hidden><span class="risk-key-scale" aria-hidden="true"><span data-category="MVFR"></span></span><span data-key-text>NBM's chance, or REFS's share of members: the darker, the more</span></li>
+                        <li data-key="unknown" hidden><span class="chart-key risk-key-unknown" aria-hidden="true"></span>Not known</li>
+                        <li data-key="night" hidden><span class="chart-key risk-key-night" aria-hidden="true"></span>Night (civil twilight)</li>
+                    </ul>
+                    <div id="sources-chart" class="aviation-chart sources-chart"></div>
+                    <p class="chart-readout" id="sources-readout"></p>
+                    <p class="aviation-caveat">Three kinds of number, never blended: NBM's is a calibrated chance; REFS's is a count of members (the RRFS ensemble is not calibrated, and the Weather Service says it overdoes IFR and LIFR); HRRR's is one run's yes or no. They are shown together so their agreement can be seen, until each has been scored at these airports.</p>
+                </section>
+
+                <section class="aviation-panel pane" id="airport-reports" aria-labelledby="reports-heading" hidden>
+                    <h2 id="reports-heading"><i class="fas fa-file-lines" aria-hidden="true"></i> As reported</h2>
+                    <p class="aviation-stamp" id="metar-stamp"></p>
+                    <pre class="aviation-raw" id="metar-text" hidden></pre>
+                    <p class="aviation-stamp" id="taf-stamp"></p>
+                    <pre class="aviation-raw" id="taf-text" hidden></pre>
+                    <p class="aviation-caveat">From the Aviation Weather Center, as written. Not a briefing.</p>
+                </section>
+            </div>
+
+            <div data-views="forecasters" hidden>
+                <section class="llm-block pane" data-llm-placement="aviation.summary" data-llm-tier="expert" aria-label="KVEL runway-wind summary" hidden></section>
+            </div>
+
+            <!-- Aloft: Forecasters. The wrapper belongs to the view; the section inside it is
+                 shown by tropopause.js once this box holds an analysis, and not before. -->
+            <div class="aviation-aloft" data-views="forecasters" hidden>
+                <section class="aviation-panel pane" id="tropopause" aria-labelledby="tropopause-heading" hidden>
+                    <h2 id="tropopause-heading"><i class="fas fa-layer-group" aria-hidden="true"></i> Tropopause over Vernal: the last 72 hours</h2>
+                    <p class="aviation-stamp" id="tropopause-stamp"></p>
+                    <div id="tropopause-body">
+                        <!-- On a phone the hexes are not drawn (tropopause.js sets data-layout on the
+                             section): the words for the hexes give way to the words for the lamps. -->
+                        <p class="chart-lede trop-full-only">Experimental. Each hex is three hours of airliners within 350 km of Vernal: the darker it is, the more likely the tropopause was at that height. Where it drops and breaks up beside a strong jet, air from the stratosphere can fold down beneath it. The lamps count the measured ingredients of such a fold. They are a count, not a forecast.</p>
+                        <p class="chart-lede trop-compact-only">Experimental. Where the tropopause drops and breaks up beside a strong jet, air from the stratosphere can fold down beneath it. The lamps count the ingredients of such a fold that airliners within 350 km of Vernal measured, and the meters give the count for each analysis of the last three days. They are a count, not a forecast.</p>
+                        <div class="fold-lamps" id="fold-lamps" hidden></div>
+                        <ul class="chart-legend trop-full-only" id="tropopause-legend">
+                            <li><span class="trop-key-scale" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>Less to more likely</li>
+                            <li><span class="chart-key trop-key-none" aria-hidden="true"></span>No data</li>
+                            <li data-needs="breaks" hidden><span class="chart-key trop-key-break" aria-hidden="true"></span>A break with no stratosphere above it</li>
+                            <li data-needs="gfs" hidden><span class="chart-key trop-key-gfs" aria-hidden="true"></span>GFS thermal tropopause</li>
+                            <li data-needs="gfs" hidden><span class="chart-key trop-key-gfs trop-key-pv2" aria-hidden="true"></span>GFS 2-PVU surface</li>
+                            <li data-needs="lit" hidden><span class="chart-key trop-key-lit" aria-hidden="true"></span>Lit: from the lowest stable layer up to the tropopause</li>
+                        </ul>
+                        <div class="aviation-chart tropopause-chart" id="tropopause-chart"></div>
+                        <p class="chart-readout" id="tropopause-readout"></p>
+                        <p class="aviation-caveat trop-full-only">Heights are pressure altitude, so a flight level is the same height in feet. The hexes come from the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center; the top row holds a tropopause above what the aircraft reached, the bottom row one below it. GFS is NOAA's model at Vernal, drawn to compare and never used to make the hexes.</p>
+                        <!-- A phone only: the chart that is not drawn on the page, behind a disclosure.
+                             It opens to fill the screen, sideways while the phone is upright. -->
+                        <details class="aviation-more trop-compact-only" id="tropopause-more">
+                            <summary>The tropopause chart</summary>
+                            <p>Where the aircraft place the tropopause through the three days, hour by hour, beside the GFS model. It needs the width of the screen, so it opens sideways: turn your phone to read it.</p>
+                            <button type="button" class="strip-step" id="tropopause-open">Open the chart full screen</button>
+                        </details>
+                        <p class="aviation-caveat trop-compact-only">From the heights of pressure surfaces that aircraft report by ADS-B, received by the Bingham Research Center.</p>
+                        <dialog class="trop-full" id="tropopause-full" aria-labelledby="tropopause-full-title">
+                            <div class="trop-full-stage">
+                                <div class="trop-full-head">
+                                    <h2 id="tropopause-full-title">Tropopause over Vernal</h2>
+                                    <button type="button" class="strip-step" id="tropopause-close">Close</button>
+                                </div>
+                                <ul class="chart-legend" id="tropopause-full-legend"></ul>
+                                <div class="aviation-chart trop-full-chart" id="tropopause-full-chart"></div>
+                            </div>
+                        </dialog>
+                    </div>
+                </section>
+            </div>
+
+            </div>
+
+            <!-- Shared by every view: what the words and colours mean. -->
             <section class="aviation-panel pane aviation-about" aria-labelledby="about-heading">
-                <h2 id="about-heading"><i class="fas fa-circle-info" aria-hidden="true"></i> Reading the numbers</h2>
+                <h2 id="about-heading"><i class="fas fa-circle-info" aria-hidden="true"></i> Reading the page</h2>
                 <ul>
-                    <li><strong>Crosswind</strong> is the part of the wind blowing across the runway, and the side it
-                        comes from. It is the same at both ends of the strip.</li>
-                    <li><strong>In gusts</strong> is the crosswind in the forecast gust, shown only when the gust is
-                        stronger than the sustained wind.</li>
-                    <li><strong>Headwind on</strong> names the end the wind blows down, the one to take off and land
-                        into, and how much of the wind is headwind there.</li>
-                    <li>Directions are degrees true, as in METARs and TAFs. Runway 17/35 lies at 179°/359° true.</li>
-                    <li>The forecast is NOAA's HRRR model in 15-minute steps, six hours from each hourly run, processed
-                        at the University of Utah's CHPC. A run reaches this page a few hours after its start time, so
-                        steps already in the past are not shown.</li>
+                    <li><strong>Flight categories</strong> sum up the ceiling and the visibility (FAA, AIM 7-1-7), for reports and forecasts alike, and the worse of the two sets the category:
+                        <strong>VFR</strong> a ceiling above 3,000 ft and visibility above 5 statute miles;
+                        <strong>MVFR</strong> a ceiling of 1,000 to 3,000 ft and/or visibility of 3 to 5 miles;
+                        <strong>IFR</strong> a ceiling of 500 to below 1,000 ft and/or visibility of 1 to below 3 miles;
+                        <strong>LIFR</strong> a ceiling below 500 ft and/or visibility below 1 mile.
+                        They are a summary for planning, not a legal minimum: those are in 14 CFR 91.155 and depend on the airspace. Vernal has a Class E surface area for part of the day; Roosevelt, Rangely and Duchesne are Class G at the surface.</li>
+                    <li><strong>A ceiling</strong> is the lowest layer of cloud reported broken or overcast, or a sky obscured (14 CFR 1.1). Few and scattered cloud never makes one, so a VFR report can still have a scattered layer low down. From an automated station, "CLR" means no cloud found at or below 12,000 ft. Heights are above the ground.</li>
+                    <li><strong>Colours</strong> follow the usual aviation hues, chosen so they stay apart for colour-blind readers: VFR green, drawn as a ring; MVFR blue; IFR red; LIFR magenta. <strong>Grey</strong> is not known: a report that is missing, a sky the station feed cannot describe, or a run that is too old to show. A ceiling the station feed does not send is not known here; only a METAR can say there is none.</li>
+                    <li><strong>Crosswind</strong> is the part of the wind blowing across the runway, and the side it comes from; <strong>headwind</strong> is the part blowing down it, on the end the wind favours. Runways are named as the FAA publishes them; directions are degrees true, as in METARs and TAFs.</li>
+                    <li><strong>Night</strong>, shaded on the charts, is from the end of evening civil twilight to the start of morning civil twilight (14 CFR 1.1), worked out from where the sun is.</li>
+                    <li><strong>Units:</strong> U.S. Aviation is knots, feet and statute miles; Metric is metres per second, metres and kilometres. The other is in brackets wherever there is room for it. The choice is the site's one units choice.</li>
+                    <li>The forecasts are processed at the University of Utah's CHPC from NOAA's models: the National Blend of Models (NBM), the RRFS ensemble (REFS) and the HRRR. A run reaches this page an hour or more after its start, so steps already past are not shown. Runway data: FAA, NASR cycle of 26 Nov 2026.</li>
                 </ul>
                 <p class="aviation-caveat">
                     Not an official weather briefing. Before flight, get one from Flight Service
@@ -79,7 +236,12 @@
 
     <script type="module" src="/public/js/loadSidebar.js"></script>
     <script type="module" src="/public/js/loadFooter.js"></script>
+    <script type="module" src="/public/js/llmText.js"></script>
+    <script type="module" src="/public/js/weatherViews.js"></script>
     <script type="module" src="/public/js/aviation.js"></script>
+    <script type="module" src="/public/js/flightRisk.js"></script>
+    <script type="module" src="/public/js/flightSources.js"></script>
+    <script type="module" src="/public/js/tropopause.js"></script>
 </body>
 
 </html>

@@ -71,7 +71,7 @@ describe('buildStatusLights', () => {
         expect(body.lights.map((light) => light.key)).toEqual(['weather', 'ahead', 'ozone', 'roads']);
 
         const lights = byKey(body);
-        expect(lights.weather).toMatchObject({ level: 'green', line: 'No alerts' });
+        expect(lights.weather).toMatchObject({ level: 'quiet', line: 'No alerts' });
         // The 18 Nov outlook, not the older one or the template.
         expect(lights.ozone).toMatchObject({ level: 'amber', line: 'Some risk, days 6 to 10' });
         expect(lights.roads).toMatchObject({ level: 'red', line: 'Snow covered: US-191 north of Vernal' });
@@ -105,7 +105,7 @@ describe('buildStatusLights', () => {
         const body = await buildStatusLights(NOW);
         const lights = byKey(body);
         expect(lights.roads).toMatchObject({ level: 'grey', line: 'Road reports unavailable' });
-        expect(lights.weather.level).toBe('green');
+        expect(lights.weather.level).toBe('quiet');
         expect(lights.weather.detail).toMatch(/road-station gusts are unavailable/);
         expect(lights.ozone.level).toBe('amber');
         expect(body.precip.status).toBe('ok');
@@ -158,9 +158,20 @@ describe('GET /api/status-lights', () => {
         expect(res.headers['cache-control']).toBe('no-store');
         expect(res.body.lights).toHaveLength(4);
         for (const light of res.body.lights) {
-            expect(Object.keys(light).sort()).toEqual(['asOf', 'detail', 'href', 'key', 'label', 'level', 'line']);
-            expect(['red', 'amber', 'green', 'grey']).toContain(light.level);
+            // `areas` rides only on a Weather or Roads light that has somewhere to point at.
+            expect(Object.keys(light).filter((key) => key !== 'areas').sort()).toEqual(['asOf', 'detail', 'href', 'key', 'label', 'level', 'line']);
+            expect(['red', 'amber', 'green', 'quiet', 'grey']).toContain(light.level);
         }
+        // The roads were snow covered that evening: each stretch that was not dry is sent as a
+        // line for the homepage map, along the surveyed centreline, thinned for a small map.
+        const roads = res.body.lights.find((light) => light.key === 'roads');
+        expect(roads.level).toBe('red');
+        expect(roads.areas.length).toBeGreaterThan(0);
+        for (const area of roads.areas) {
+            expect(area).toMatchObject({ kind: 'line', level: expect.stringMatching(/^(red|amber)$/), name: expect.any(String) });
+            expect(area.path.length).toBeGreaterThan(1);
+        }
+        expect(res.body.lights.find((light) => light.key === 'weather').areas).toBeUndefined();
         expect(res.body.precip).toMatchObject({ key: 'precip', label: 'Precip next 6 h' });
     });
 

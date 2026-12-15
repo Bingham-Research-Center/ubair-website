@@ -1,12 +1,11 @@
-/* The weather forecast page's panes: hazards, town forecasts, the notes under the map, and the
-   expert drawer. Flat and square, in the pane style.
+/* The weather forecast page's panes: hazards, town forecasts and the notes under the map.
+   Flat and square, in the pane style.
 
    Tokens only: this file's style-ratchet ceiling is zero. Colours that mean something are the
    status tokens. Tables scroll inside their own box, so the page never scrolls sideways. */
 
 .weather-hazards,
-.town-forecast,
-.expert-drawer {
+.town-forecast {
     --pane-tab-inset: 1.5rem;
     padding: 1.5rem;
     margin-bottom: 2rem;
@@ -14,7 +13,7 @@
 
 .weather-hazards .section-header,
 .town-forecast .section-header,
-.control-panel .section-header {
+.weather-map-section .section-header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -27,23 +26,37 @@
 
 .weather-hazards h2,
 .town-forecast h2,
-.control-panel h2 {
+.weather-map-section h2 {
     margin: 0;
     color: var(--color-text);
     font-size: 1.25rem;
     font-weight: 600;
 }
 
-/* The two panes above the map keep roughly the height they will have once their data arrives.
-   Without this they start short, the map starts on screen, and its 1.5 MB model run is
-   fetched on every visit instead of when the reader scrolls to it. It also stops the page
-   jumping as they fill. */
+/* The panes keep roughly the height they will have once their data arrives, so the page does
+   not jump as they fill. On the Industry and Forecasters views the town pane also keeps the
+   map below the fold at load, so its 1.5 MB model run is fetched when the reader scrolls to
+   it and not on every visit. The hazards pane is kept short: it is the quick view. */
 .weather-hazards {
-    min-height: 22rem;
+    min-height: 11rem;
 }
 
 .town-forecast {
-    min-height: 36rem;
+    min-height: 44rem;
+}
+
+/* On a wide screen the alerts and the rain-or-snow strip sit side by side. */
+@media screen and (min-width: 1400px) {
+    .hazards-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        column-gap: 2.5rem;
+        align-items: start;
+    }
+
+    .hazards-column + .hazards-column > .hazard-group:first-child {
+        margin-top: 0;
+    }
 }
 
 /* ── Hazards ─────────────────────────────────────────────────────────────────────────── */
@@ -78,10 +91,24 @@
     border-left-color: var(--status-danger);
 }
 
+/* One alert, one line or two: a long list of counties is cut short here and given in full
+   with the NWS's own wording, below. */
 .hazard-head {
+    display: -webkit-box;
     margin: 0;
+    overflow: hidden;
     color: var(--color-text);
     line-height: 1.4;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.hazard-text-title {
+    margin: 1rem 0 0;
+    color: var(--color-text);
+    font-size: 0.95rem;
+    font-weight: 600;
 }
 
 .hazard-more {
@@ -90,8 +117,7 @@
     font-size: 0.9rem;
 }
 
-.hazard-more summary,
-.expert-drawer > summary {
+.hazard-more summary {
     cursor: pointer;
 }
 
@@ -210,17 +236,6 @@
 
 /* ── Town forecasts ──────────────────────────────────────────────────────────────────── */
 
-.town-controls {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.town-controls label {
-    color: var(--color-text-muted);
-    font-size: 0.9rem;
-}
-
 .town-summary {
     margin: 0 0 1rem;
     max-width: 44rem;
@@ -260,40 +275,9 @@
     display: none;
 }
 
-/* ── Expert drawer ───────────────────────────────────────────────────────────────────── */
-
-.expert-drawer > summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 1rem;
-    color: var(--color-text);
-}
-
-.expert-drawer-title {
-    font-size: 1.1rem;
-    font-weight: 600;
-}
-
-.expert-drawer-hint {
-    color: var(--color-text-muted);
-    font-size: 0.85rem;
-}
-
-.expert-drawer > summary:hover .expert-drawer-title,
-.expert-drawer > summary:focus-visible .expert-drawer-title {
-    text-decoration: underline;
-}
-
-.expert-drawer .meteogram-section {
-    margin: 1.25rem 0 0;
-    padding: 0;
-}
-
 @media screen and (max-width: 480px) {
     .weather-hazards,
-    .town-forecast,
-    .expert-drawer {
+    .town-forecast {
         --pane-tab-inset: 1rem;
         padding: 1rem;
     }

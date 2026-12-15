@@ -6,7 +6,10 @@
  * from generated text. Two things hold for every light:
  *
  *  - Grey means "we do not know": a source is missing, stale or failed. A failure never shows
- *    green, because green is a claim that someone checked.
+ *    as quiet or green, because both are a claim that someone checked.
+ *  - Quiet is the ordinary answer of a tile that watches for something uncommon: no alert, no
+ *    strong forecast, a low ozone risk. It is drawn with no colour, so that green is left for
+ *    Roads now, a measured state that changes by the day (JRL, 2026-12-07).
  *  - The words carry the meaning; the colour repeats it. Each light returns a short `line` and
  *    a `detail` sentence saying what it is based on and when that was checked.
  *
@@ -15,9 +18,11 @@
  */
 
 import { currentSeason, describeOutlook } from '../public/js/outlookSeasons.js';
+import { outlookRisk } from '../public/js/outlookTemplate.js';
 import { feelsLikeColdF, toFahrenheit, toMillimetres, toMph, windChillF } from '../public/js/met.js';
 import { mountainHour, mountainTime } from '../public/js/mountainTime.js';
-import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute } from './roadConditionRules.js';
+import { ROAD_KINDS, classifyUdotRoad, isMajorBasinPoint, isMajorBasinRoute, routeOf } from './roadConditionRules.js';
+import { alertAreas, roadAreas } from './hazardShapes.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -25,6 +30,10 @@ const DAY = 24 * HOUR;
 
 // Mountain time, the way a person says it, is shared with the weather page.
 export { mountainTime };
+
+// The five things a tile can say. 'quiet' and 'green' both mean "checked, nothing found";
+// 'grey' means it could not be checked.
+export const LEVELS = Object.freeze(['red', 'amber', 'green', 'quiet', 'grey']);
 
 const light = (key, label, href, level, line, detail, asOf = null) => ({ key, label, href, level, line, detail, asOf });
 
@@ -50,9 +59,12 @@ export const FLOOR_MAX_FT = 7500;
 const FLOOR_MIN_FT = 3900; // lower than anywhere in the Basin: a value below it is not feet
 export const FLOOR_BOX = Object.freeze({ south: 40.0, north: 40.55, west: -110.85, east: -109.0 });
 
+// A time this far ahead of the clock is not a small clock error: the reading cannot be dated.
+export const AHEAD_TOLERANCE_MS = 10 * MINUTE;
+
 const fresh = (time, now, maxAge) => {
     const t = Date.parse(time);
-    return Number.isFinite(t) && now - t <= maxAge && t - now <= 10 * MINUTE;
+    return Number.isFinite(t) && now - t <= maxAge && t - now <= AHEAD_TOLERANCE_MS;
 };
 
 /** Strongest fresh, plausible sustained wind at a floor station in the observation feed. */
@@ -72,6 +84,16 @@ export function strongestObservedWind(rows, meta, now) {
     return best;
 }
 
+/**
+ * Is this UDOT road weather station's reading current? One rule for the homepage lights, the
+ * roads page and the camera snow check: a reading older than RWIS_MAX_AGE_MS, or one with no
+ * usable time, is not "now". (US-189 at Charleston was still sending a June reading in
+ * December 2026.)
+ */
+export function roadStationIsCurrent(station, now) {
+    return fresh(station?.lastUpdated, now, RWIS_MAX_AGE_MS);
+}
+
 /** Strongest fresh, plausible gust at a UDOT road weather station on the floor. */
 export function strongestRoadStationGust(stations, now) {
     let best = null;
@@ -80,7 +102,7 @@ export function strongestRoadStationGust(stations, now) {
         if (!(lat >= FLOOR_BOX.south && lat <= FLOOR_BOX.north && lng >= FLOOR_BOX.west && lng <= FLOOR_BOX.east)) continue;
         const mph = Number.parseFloat(station.windSpeedGust);
         if (!Number.isFinite(mph) || mph < 0 || mph > MAX_PLAUSIBLE_GUST_MPH) continue;
-        if (!fresh(station.lastUpdated, now, RWIS_MAX_AGE_MS)) continue;
+        if (!roadStationIsCurrent(station, now)) continue;
         if (!best || mph > best.mph) best = { mph, where: station.name, time: station.lastUpdated };
     }
     return best;
@@ -94,8 +116,11 @@ const until = (alert, now) => (alert.ends ? ` until ${mountainTime(Date.parse(al
  *   red    a National Weather Service warning for the Basin floor
  *   amber  any other NWS alert for the floor (watch, advisory, statement), or a station on the
  *          floor gusting 40 mph or blowing a sustained 30 mph
- *   green  none of those, with the NWS answering and observations under 30 minutes old
+ *   quiet  none of those, with the NWS answering and observations under 30 minutes old
  *   grey   the NWS could not be asked, or the observations are old, and nothing above is known
+ *
+ * `areas` is where the named alerts apply, for the homepage map (hazardShapes.js). Wind that
+ * was only observed has no area: it was measured at one station.
  *
  * @param alerts  what NwsAlertsService.getBasinAlerts() returned
  * @param obs     { rows, meta, fileTimeMs } from the observation feed, or null
@@ -124,8 +149,11 @@ export function weatherLight({ alerts, obs, rwis, now }) {
         const more = named.length > 1 ? `, and ${named.length - 1} more` : '';
         const list = named.slice(0, 3).map((alert) => `${alert.event} for ${alert.areaDesc}${until(alert, now)}`).join('; ');
         const observed = windy.length ? ` Observed: ${windy.join(' and ')}.` : '';
-        return make(warnings.length ? 'red' : 'amber', `${first.event}${until(first, now)}${more}`,
-            `National Weather Service: ${list}.${observed} ${checked}`.trim());
+        return {
+            ...make(warnings.length ? 'red' : 'amber', `${first.event}${until(first, now)}${more}`,
+                `National Weather Service: ${list}.${observed} ${checked}`.trim()),
+            areas: alertAreas(named),
+        };
     }
 
     if (windy.length > 0) {
@@ -151,7 +179,7 @@ export function weatherLight({ alerts, obs, rwis, now }) {
     const quiet = rwis
         ? 'No floor station is gusting 40 mph or more.'
         : 'No floor station reports strong wind (road-station gusts are unavailable).';
-    return make('green', 'No alerts', `No National Weather Service alerts for the Basin floor. ${quiet} ${checked}`);
+    return make('quiet', 'No alerts', `No National Weather Service alerts for the Basin floor. ${quiet} ${checked}`);
 }
 
 // ── Ozone ─────────────────────────────────────────────────────────────────────────────────
@@ -160,22 +188,12 @@ export function weatherLight({ alerts, obs, rwis, now }) {
 export const OUTLOOK_CURRENT_DAYS = 5;
 
 const RISK_ORDER = ['NO', 'LOW', 'SOME', 'MODERATE', 'HIGH'];
-const RISK_LEVEL = { NO: 'green', LOW: 'green', SOME: 'amber', MODERATE: 'amber', HIGH: 'red' };
+const RISK_LEVEL = { NO: 'quiet', LOW: 'quiet', SOME: 'amber', MODERATE: 'amber', HIGH: 'red' };
 
-/**
- * The risk word under an outlook's "Day 1–5" or "Day 6–10" heading, or null.
- *
- * The outlook template puts a line "NO|LOW|SOME|MODERATE|HIGH RISK OF ELEVATED OZONE" under
- * each "### Day a–b (...)" heading. Nothing else in the file is read.
- */
-export function outlookRisk(markdown, from, to) {
-    const heading = new RegExp(`^[^\\n]*Day\\s*${from}\\s*[–-]\\s*${to}\\b`, 'i');
-    const section = String(markdown ?? '').split(/^###\s/m).find((part) => heading.test(part));
-    const match = section?.match(/\b(NO|LOW|SOME|MODERATE|MEDIUM|HIGH)\s+RISK\b/i);
-    if (!match) return null;
-    const word = match[1].toUpperCase();
-    return word === 'MEDIUM' ? 'MODERATE' : word;
-}
+// The risk word under an outlook's "Day 1–5" or "Day 6–10" heading. It lives with the outlook
+// template and its validator (public/js/outlookTemplate.js), so the check an outlook passes at
+// upload and what this tile reads cannot drift apart.
+export { outlookRisk };
 
 const sentenceCase = (word) => word.charAt(0) + word.slice(1).toLowerCase();
 
@@ -184,7 +202,7 @@ const sentenceCase = (word) => word.charAt(0) + word.slice(1).toLowerCase();
  *
  *   red    HIGH risk in days 1–5 or 6–10
  *   amber  SOME or MODERATE
- *   green  NO or LOW
+ *   quiet  NO or LOW
  *   grey   no outlook from this season in the last five days, or one with no risk line
  *
  * @param outlook  { filename, markdown } for the newest outlook, or null if there is none
@@ -257,6 +275,18 @@ function headline(report) {
     return capitalise(surface || 'reported');
 }
 
+// A closure event is marked at one end of the closed stretch, a little outside its line.
+const SAME_CLOSURE_DEG = 0.05; // about 5 km
+
+/** True when a traffic event sits on a road report's stretch: same route, inside its extent. */
+function onStretch(event, report) {
+    if (routeOf(event.roadwayName) !== routeOf(report.name)) return false;
+    const lats = report.coordinates.map((point) => point[0]);
+    const lngs = report.coordinates.map((point) => point[1]);
+    return event.latitude >= Math.min(...lats) - SAME_CLOSURE_DEG && event.latitude <= Math.max(...lats) + SAME_CLOSURE_DEG
+        && event.longitude >= Math.min(...lngs) - SAME_CLOSURE_DEG && event.longitude <= Math.max(...lngs) + SAME_CLOSURE_DEG;
+}
+
 /**
  * Roads now, from what UDOT reports on the Basin's major routes (US-40, US-191, SR-87).
  * It reads UDOT's reports only: the roads page also blends in a forecast and camera
@@ -267,11 +297,15 @@ function headline(report) {
  *   green  every reporting stretch is dry
  *   grey   the UDOT feed is down, or no major route has a report
  *
- * @param roads   { status: 'ok' | 'unavailable', segments, lastUpdated }; a segment is
- *                { name, coordinates, roadCondition, weatherCondition, restriction }
- * @param events  UDOT traffic events, or null when that feed is down
+ * Green stays green here: this is the one tile whose ordinary answer is a measured state that
+ * changes by the day. `areas` is one line per stretch that is not dry, for the homepage map.
+ *
+ * @param roads      { status: 'ok' | 'unavailable', segments, lastUpdated }; a segment is
+ *                   { name, coordinates, roadCondition, weatherCondition, restriction }
+ * @param events     UDOT traffic events, or null when that feed is down
+ * @param roadLines  the surveyed centrelines (public/reference/road-lines.json `lines`), or null
  */
-export function roadsLight({ roads, events, now }) {
+export function roadsLight({ roads, events, now, roadLines = null }) {
     const make = (level, line, detail) => light('roads', 'Roads now', '/roads', level, line, detail, roads?.lastUpdated ?? null);
     if (!roads || roads.status !== 'ok' || !Array.isArray(roads.segments)) {
         return make('grey', 'Road reports unavailable',
@@ -284,8 +318,12 @@ export function roadsLight({ roads, events, now }) {
         where: shortRoadName(segment.name),
     }));
 
+    // UDOT gives one closure twice: as a traffic event, and on the road report of the closed
+    // stretch. The report names the stretch, so an event on that stretch is left out.
+    const closedStretches = reports.filter((report) => report.kind === 'closed');
     const closures = (events || [])
         .filter((event) => event?.isFullClosure === true && isMajorBasinPoint(event.roadwayName, event.latitude, event.longitude))
+        .filter((event) => !closedStretches.some((report) => onStretch(event, report)))
         .map((event) => ({
             kind: 'closed', condition: 'red', where: String(event.roadwayName).replace(/^(US|SR)\s+/i, '$1-'),
             roadCondition: '', restriction: '', fromEvent: true,
@@ -318,7 +356,10 @@ export function roadsLight({ roads, events, now }) {
         return `${report.where}: ${[surface, restriction].filter(Boolean).join(', ') || 'reported'}`;
     }).join('. ');
     const rest = notable.length > 5 ? ` And ${notable.length - 5} more.` : '';
-    return make(worst.condition === 'red' ? 'red' : 'amber', `${headline(worst)}: ${worst.where}${more}`, `${list}.${rest}${updated}`);
+    return {
+        ...make(worst.condition === 'red' ? 'red' : 'amber', `${headline(worst)}: ${worst.where}${more}`, `${list}.${rest}${updated}`),
+        areas: roadAreas(notable.filter((report) => !report.fromEvent), roadLines),
+    };
 }
 
 // ── Precip next 6 h ───────────────────────────────────────────────────────────────────────
@@ -355,8 +396,9 @@ export function bandType({ snow, rain, mixed }) {
  * from the HRRR road forecast's precipitation type at its waypoints. A forecast, not an
  * observation, and labelled as one.
  *
- * Only the type is used. The file's `precip_1hr` runs up through the forecast (it is a total
- * since the model run began, whatever its name says), so no amount is shown from it.
+ * Only the type is used. Until 21 Nov 2026 the file's `precip_1hr` was a total since the model
+ * run began; it has been a true hourly amount since 28 Nov (checked 1 Dec 2026). This tile was
+ * built on the type alone and still shows no amount.
  *
  * @param forecast  the parsed road-forecast latest.json, or null
  */
@@ -464,7 +506,10 @@ export function precipByHour({ forecast, now }) {
             }
             return known === 0 ? null : bandType(counts);
         });
-        return { key, label, range, places: inBand.map((point) => point.name), types };
+        // The edges as numbers too, so a page can write them in metres (issue 552). JSON has no
+        // Infinity: an open end is null.
+        const edge = (feet) => (Number.isFinite(feet) ? feet : null);
+        return { key, label, range, minFt: edge(minFt), maxFt: edge(maxFt), places: inBand.map((point) => point.name), types };
     });
 
     // The same hours point by point, highest first, for the picture of the hillside, and where
@@ -540,8 +585,9 @@ export const FORECAST_HREF = '/forecast_weather';
 // Service's high wind warning level.
 export const FORECAST_GUST_AMBER_MPH = GUST_MPH;
 export const FORECAST_GUST_RED_MPH = 58;
-// New snow on the Basin floor (below 5,900 ft), from the rise in the model's snow depth. The
-// file's precipitation amount is a running total with an hourly name, so it is not used.
+// New snow on the Basin floor (below 5,900 ft), from the rise in the model's snow depth. When
+// this rule was written the file's precipitation amount was a total since the run began; it
+// has been hourly since 21 Nov 2026 (ask P9), and the rule still reads the depth.
 export const NEW_SNOW_AMBER_IN = 1;
 export const NEW_SNOW_RED_IN = 4;
 // Cold below 7,500 ft: the wind chill, or the air temperature when the wind is too light for
@@ -609,7 +655,8 @@ const aboutInches = (inches) => {
     for (const threshold of [NEW_SNOW_AMBER_IN, NEW_SNOW_RED_IN]) {
         if (inches < threshold && shown >= threshold) shown = threshold - 0.5;
     }
-    return `${shown} in`;
+    // Inches first, the metric depth after it in brackets. "About", so whole centimetres.
+    return `${shown} in (${Math.round(shown * 2.54)} cm)`;
 };
 const gustMph = (mph) => {
     let shown = Math.round(mph);
@@ -631,7 +678,7 @@ const coldF = (f) => {
  *
  *   red    gusts of 58 mph, 4 inches of new snow on the floor, or a wind chill of -20 °F
  *   amber  gusts of 40 mph, 1 inch of new snow on the floor, or a wind chill of 0 °F
- *   green  none of those in the forecast hours from now to the end of the named part of the day
+ *   quiet  none of those in the forecast hours from now to the end of the named part of the day
  *   grey   no forecast, the newest run does not reach that part of the day, or it lacks the
  *          gusts, temperatures or snow depth needed to say that nothing is coming
  *
@@ -743,7 +790,7 @@ export function forecastLight({ forecast, now }) {
         const quiet = `no gusts of ${FORECAST_GUST_AMBER_MPH} mph, no inch of new snow on the Basin floor, `
             + `and nothing as cold as ${COLD_AMBER_F}°F`;
         const extremes = `strongest gust ${gustMph(gust.mph)} mph, coldest ${coldWords(cold, false)}`;
-        return make('green', 'Nothing notable', `${covers}: ${quiet} (${extremes}). ${caveat}`, init);
+        return make('quiet', 'Nothing notable', `${covers}: ${quiet} (${extremes}). ${caveat}`, init);
     }
     const others = found.slice(1).map((reason) => reason.also);
     const line = `${found[0].line}${others.length ? `, and ${others.join(' and ')}` : ''}`;

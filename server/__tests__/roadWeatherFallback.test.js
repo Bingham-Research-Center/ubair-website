@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals';
 
 const fetch = jest.fn();
@@ -75,7 +76,8 @@ describe('road weather availability', () => {
         '%s reports HTTP and network failures instead of empty success', async method => {
             fetch.mockResolvedValueOnce({ ok: false, status: 503 }).mockRejectedValueOnce(new Error('offline'));
             await expect(service[method]()).rejects.toThrow('503');
-            await expect(service[method]()).rejects.toThrow('offline');
+            // The next run of the job: a page request this soon does not ask UDOT again (#479).
+            await expect(service[method]({ refresh: true })).rejects.toThrow('offline');
         }
     );
 
@@ -86,11 +88,19 @@ describe('road weather availability', () => {
         else roads.mockResolvedValue([]);
         // Even a real forecast must not fill an unavailable observed road layer.
         service.loadHRRRForecast.mockReturnValue({ init_time: updated });
-        jest.spyOn(service, 'buildAdditionalRoadSegmentsFromHRRR').mockReturnValue([{ id: 'hrrr-road' }]);
         const data = await service.getCompleteRoadData();
         expect(data).toMatchObject({ status: 'unavailable', lastUpdated: null, segments: [],
             cameras: [{ id: 'camera' }], stations: [{ id: 'station' }], sources: { roads: { status: 'unavailable' } } });
-        expect(service.buildAdditionalRoadSegmentsFromHRRR).not.toHaveBeenCalled();
+    });
+
+    it('draws only the roads UDOT reports, even with a forecast loaded', async () => {
+        // A hand-drawn "SR-121 (Vernal to Manila)" once ran north-east from Vernal where no road goes.
+        otherFeeds();
+        jest.spyOn(service, 'fetchUDOTRoadConditions').mockResolvedValue([road]);
+        service.loadHRRRForecast.mockReturnValue({ init_time: updated, points: [] });
+        const data = await service.getCompleteRoadData();
+        expect(data.segments.map(segment => segment.id)).toEqual(['udot-real-road']);
+        expect(data.totalRoads).toBe(1);
     });
 
     it('keeps the original road timestamp after a failed refresh', async () => {
@@ -113,7 +123,7 @@ describe('road weather availability', () => {
         expect(data.sources.stations.status).toBe('unavailable');
     });
 
-    it('labels a real UDOT cache read and preserves its timestamp', async () => {
+    it('does not call a read inside the five-minute cache "cached" (#419)', async () => {
         fetch.mockResolvedValue({ ok: true, json: async () => [{
             Id: 'udot-test', RoadwayName: 'US-40', EncodedPolyline: '_||tF~vkbT_pR~oR',
             LastUpdated: Date.parse(updated) / 1000, RoadCondition: 'Dry', WeatherCondition: 'Fair', Restriction: ''
@@ -121,19 +131,124 @@ describe('road weather availability', () => {
         const fresh = await service.fetchUDOTRoadConditions();
         expect(fresh).toHaveLength(1);
         expect(fresh[0]).toMatchObject({ source: 'UDOT', cached: false, lastUpdated: updated });
-        const cached = await service.fetchUDOTRoadConditions();
-        expect(cached[0]).toMatchObject({ source: 'UDOT', cached: true, lastUpdated: updated });
+        const again = await service.fetchUDOTRoadConditions();
+        expect(again[0]).toMatchObject({ source: 'UDOT', cached: false, lastUpdated: updated });
+        expect(fetch).toHaveBeenCalledTimes(1);
+        // So a healthy feed read twice in five minutes is 'available', not 'cached'.
+        jest.spyOn(service, 'fetchUDOTCameras').mockResolvedValue([]);
+        jest.spyOn(service, 'fetchUDOTWeatherStations').mockResolvedValue([]);
+        expect((await service.getCompleteRoadData()).status).toBe('available');
+    });
+
+    it.each(['fetchUDOTCameras', 'fetchUDOTWeatherStations'])('%s does not flag a cache hit either', async method => {
+        const seconds = Math.floor(Date.now() / 1000) - 600;
+        fetch.mockResolvedValue({ ok: true, json: async () => [{
+            Id: 7, Location: 'US-40 @ Vernal', StationName: 'US-40 @ Vernal', Roadway: 'US-40',
+            Latitude: '40.45', Longitude: '-109.53', LastUpdated: seconds, Views: []
+        }] });
+        expect(await service[method]()).toMatchObject([{ cached: false }]);
+        expect(await service[method]()).toMatchObject([{ cached: false }]);
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
     it('returns a 503 with availability and last-good time when assembly fails', async () => {
         const { default: router, setRoadWeatherService } = await import('../routes/roadWeather.js');
         setRoadWeatherService({ lastRoadConditionsUpdate: updated,
-            getCompleteRoadData: jest.fn().mockRejectedValue(new Error('assembly failed')) });
+            getHeldRoadData: jest.fn().mockRejectedValue(new Error('assembly failed')) });
         const response = { status: jest.fn().mockReturnThis(), json: jest.fn() };
         await router.stack.find(layer => layer.route?.path === '/road-weather').route.stack[0].handle({}, response);
         expect(response.status).toHaveBeenCalledWith(503);
         expect(response.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'unavailable', lastUpdated: updated, segments: [] }));
+    });
+
+    it('keeps the UDOT key out of the error, the log and the 500 when a request fails', async () => {
+        service.udotApiKey = 'SECRET123';
+        // node-fetch names the whole URL in a network error.
+        fetch.mockImplementation(async url => { throw new Error(`request to ${url} failed, reason: getaddrinfo ENOTFOUND www.udottraffic.utah.gov`); });
+        const { default: router, setRoadWeatherService } = await import('../routes/roadWeather.js');
+        setRoadWeatherService(service);
+        const response = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+        await router.stack.find(layer => layer.route?.path === '/road-weather/stations').route.stack[0].handle({}, response);
+        expect(fetch.mock.calls[0][0]).toContain('key=SECRET123');
+        expect(response.status).toHaveBeenCalledWith(500);
+        const body = response.json.mock.calls[0][0];
+        expect(body).toEqual({ status: 'unavailable', lastUpdated: null, error: 'Failed to fetch weather stations' });
+        expect(inspect(console.error.mock.calls, { depth: 6 })).toContain('ENOTFOUND');
+        expect(inspect(console.error.mock.calls, { depth: 6 })).not.toContain('SECRET123');
+    });
+});
+
+describe('road weather stations must be current (#419)', () => {
+    const MINUTE = 60 * 1000;
+    const DAY = 24 * 60 * MINUTE;
+    const station = (name, ageMs, extra = {}) => ({
+        Id: name, StationName: name, Latitude: '40.45', Longitude: '-109.53', AirTemperature: '31.0',
+        SurfaceStatus: 'Dry', LastUpdated: ageMs === null ? null : Math.floor((Date.now() - ageMs) / 1000), ...extra
+    });
+    const feed = rows => fetch.mockResolvedValue({ ok: true, json: async () => rows });
+
+    it('keeps a 20-minute-old station and drops one 35 days old, one from June and one with no time', async () => {
+        feed([
+            station('US-40 @ Vernal', 20 * MINUTE),
+            station('US-6 @ Bear BS Tripod', 35 * DAY),
+            station('US-189 @ Charleston', 159 * DAY, { AirTemperature: '82.80' }),
+            station('No time', null)
+        ]);
+        const stations = await service.fetchUDOTWeatherStations();
+        expect(stations.map(row => row.name)).toEqual(['US-40 @ Vernal']);
+        expect(stations[0]).toMatchObject({ airTemperature: '31.0', cached: false });
+    });
+
+    it('uses the limit the homepage light uses, with nothing invented for the gap', async () => {
+        const { RWIS_MAX_AGE_MS, roadStationIsCurrent } = await import('../statusLights.js');
+        const now = Date.now();
+        const at = age => ({ lastUpdated: new Date(now - age).toISOString() });
+        expect(roadStationIsCurrent(at(RWIS_MAX_AGE_MS - MINUTE), now)).toBe(true);
+        expect(roadStationIsCurrent(at(RWIS_MAX_AGE_MS + MINUTE), now)).toBe(false);
+        expect(roadStationIsCurrent({ lastUpdated: null }, now)).toBe(false);
+        expect(roadStationIsCurrent({}, now)).toBe(false);
+        expect(roadStationIsCurrent(undefined, now)).toBe(false);
+        feed([station('Tollgate Canyon', RWIS_MAX_AGE_MS + MINUTE)]);
+        expect(await service.fetchUDOTWeatherStations()).toEqual([]);
+    });
+
+    it('drops a station that falls silent while the list is still cached', async () => {
+        const start = Date.now();
+        feed([station('US-40 @ Vernal', 43 * MINUTE)]);
+        expect(await service.fetchUDOTWeatherStations()).toHaveLength(1);
+        jest.spyOn(Date, 'now').mockReturnValue(start + 4 * MINUTE); // still inside the five-minute cache
+        expect(await service.fetchUDOTWeatherStations()).toEqual([]);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives a road no station evidence, and no default, when none is current', async () => {
+        feed([station('US-189 @ Charleston', 159 * DAY, { SurfaceStatus: 'Ice' })]);
+        jest.spyOn(service, 'fetchUDOTRoadConditions').mockResolvedValue([road]);
+        jest.spyOn(service, 'fetchUDOTCameras').mockResolvedValue([]);
+        const data = await service.getCompleteRoadData();
+        expect(data.stations).toEqual([]);
+        expect(data.sources.stations.status).toBe('unavailable');
+        expect(data.segments[0].overallCondition.sources || []).toEqual([]);
+        expect(data.segments[0].overallCondition.condition).toBe('gray');
+    });
+});
+
+describe('the camera snow check ignores stale stations (#419)', () => {
+    it('takes the nearest current station, not a nearer one that stopped reporting', async () => {
+        const { default: SnowDetectionService } = await import('../snowDetectionService.js');
+        const snow = new SnowDetectionService();
+        const now = Date.parse('2026-12-01T02:00:00Z');
+        const camera = { lat: 40.47, lng: -111.47 };
+        const charleston = { name: 'US-189 @ Charleston', lat: 40.47, lng: -111.47, airTemperature: '82.80',
+            lastUpdated: '2026-06-24T18:00:00.000Z' };
+        const daniels = { name: 'US-40 @ Daniels Summit', lat: 40.30, lng: -111.26, airTemperature: '30.1',
+            lastUpdated: '2026-12-01T01:45:00.000Z' };
+        expect(snow.findNearestWeatherStation(camera, [charleston, daniels], now)).toBe(daniels);
+        expect(snow.findNearestWeatherStation(camera, [charleston], now)).toBeNull();
+        expect(snow.findNearestWeatherStation(camera, [{ ...charleston, lastUpdated: null }], now)).toBeNull();
+        // With the June reading the check said "too warm for snow" and never looked at the image.
+        expect(snow.checkTemperatureConditions(charleston).skipAnalysis).toBe(true);
+        expect(snow.checkTemperatureConditions(daniels).skipAnalysis).toBe(false);
     });
 });
 
@@ -162,18 +277,6 @@ describe('missing readings', () => {
     ])('picks the worst known condition independently of order: %j', (levels, expected) => {
         const conditions = levels.map(condition => ({ condition, status: condition, reason: 'test' }));
         expect(service.getWorstCondition(conditions).condition).toBe(expected);
-    });
-
-    it('does not let a gray HRRR waypoint hide a known reading on the same road', () => {
-        // Every road's first waypoint lacks an input; the rest are clear.
-        jest.spyOn(service, 'getHRRRConditionAtPoint').mockImplementation((lat, lon) => ({ lat, lon }));
-        jest.spyOn(service, 'estimateRoadCondition').mockImplementation((hrrrRoad, weather) =>
-            weather.lat === hrrrRoad.waypoints[0][0] && weather.lon === hrrrRoad.waypoints[0][1]
-                ? { condition: 'gray', status: 'No Data', reason: 'missing input' }
-                : { condition: 'green', status: 'Clear', reason: 'clear' });
-        const segments = service.buildAdditionalRoadSegmentsFromHRRR({ points: [] });
-        expect(segments.length).toBeGreaterThan(0);
-        for (const segment of segments) expect(segment.overallCondition.condition).toBe('green');
     });
 
     it.each([
@@ -249,4 +352,15 @@ describe('missing readings', () => {
         forecast.points[0].visibility = 0;
         expect(service.getHRRRConditionAtPoint(40, -110, forecast).visibility).toBe(0);
     });
+});
+
+describe('snow plows', () => {
+    it.each([['332', 'North West (332°)', 332], ['90', 'East (90°)', 90], ['North East', 'North East (45°)', 45], ['', 'Unknown', null]])(
+        'reads the bearing %j as %j', async (bearing, label, angle) => {
+            // The docs promise compass words; the feed sends degrees as a string.
+            fetch.mockResolvedValueOnce({ ok: true, json: async () => [{ Id: 1, Name: 'VIN', Owner: 'UDOT', Bearing: bearing,
+                Latitude: 40.46, Longitude: -109.55, LastUpdated: Date.now() / 1000, EncodedPolyline: '' }] });
+            const [plow] = await service.fetchSnowPlows();
+            expect(plow).toMatchObject({ bearing: label, bearingAngle: angle });
+        });
 });

@@ -1,12 +1,13 @@
 import {
+    FORECAST_CORRIDOR_ROADS,
     buildForecastMapData,
     buildRouteForecastSummary,
+    forecastColumns,
     getForecastFreshness,
-    normalizeHRRRForecastResponse,
-    selectForecastDisplayIndices
+    normalizeHRRRForecastResponse
 } from './HRRRForecastModel.js';
 import { CorridorTable } from './CorridorTable.js';
-import { toFahrenheit, toMph } from '../met.js';
+import { toMph } from '../met.js';
 
 const HRRR_ENDPOINT = '/api/road-weather/forecast';
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -38,13 +39,14 @@ function formatMountainHour(value) {
     return Number.isFinite(date.getTime()) ? mountainHourFormatter.format(date) : '--';
 }
 
+// The page's units switch (roads/UnitsSystem.js) holds the answer; storage may be blocked.
 function isMetricMode() {
-    return localStorage.getItem('unitsSystem') === 'metric';
+    return unitsSystem.isMetric;
 }
 
 function formatTemperatureFromCelsius(value) {
     if (!Number.isFinite(value)) return '--';
-    return isMetricMode() ? `${value.toFixed(0)}°C` : `${toFahrenheit(value, 'Celsius').toFixed(0)}°F`;
+    return unitsSystem.formatTemperatureFromCelsius(value);
 }
 
 function formatWindFromMetersPerSecond(value) {
@@ -85,6 +87,15 @@ function createElement(tagName, className, text = null) {
     if (className) element.className = className;
     if (text !== null) element.textContent = text;
     return element;
+}
+
+// The stretches of each corridor's real road, as the map draws them.
+function corridorRoadStretches(roadWeatherMap) {
+    const stretches = [...(roadWeatherMap.roadStretches?.values() ?? [])].map(stretch => stretch.segment);
+    return Object.fromEntries(Object.entries(FORECAST_CORRIDOR_ROADS).map(([routeId, road]) => [
+        routeId,
+        stretches.filter(segment => segment.route === road).map(segment => roadWeatherMap.lineFor(segment))
+    ]));
 }
 
 function hazardIconClass(level) {
@@ -138,7 +149,11 @@ export class HRRRRoadForecastController {
         window.addEventListener('roads-map:layers-rendered', this.handleMapLayersRendered);
         await Promise.all([this.corridorTable.init(), this.load()]);
         document.getElementById('units-toggle')?.addEventListener('click', this.handleUnitsToggle);
-        this.refreshTimer = window.setInterval(() => this.load({ isRefresh: true }), this.refreshIntervalMs);
+        // `everyWhileVisible` is the page's own (roads/utils.js): a hidden tab asks for nothing.
+        this.refreshTimer = everyWhileVisible(() => {
+            this.load({ isRefresh: true });
+            this.corridorTable.refresh({ refresh: true });
+        }, this.refreshIntervalMs);
         window.addEventListener('pagehide', () => this.destroy(), { once: true });
     }
 
@@ -189,7 +204,10 @@ export class HRRRRoadForecastController {
 
         this.renderRouteForecasts();
         this.renderMapHourButtons();
-        if (this.mapMode === 'forecast') this.applyMapMode();
+        // Drawing the map's forecast layer again closes a popup on it. While the reader has one
+        // open the layer waits: the map redraws when the popup closes, and this layer with it
+        // (`handleMapLayersRendered`).
+        if (this.mapMode === 'forecast' && !window.roadWeatherMap?.holdForPopup?.()) this.applyMapMode();
     }
 
     renderUnavailable(message, retainingPreviousRun = false) {
@@ -206,24 +224,31 @@ export class HRRRRoadForecastController {
         if (!retainingPreviousRun) {
             this.renderRouteUnavailable(message);
             this.renderMapUnavailable();
+            return;
         }
+        // The run that is kept loses its hours as the clock passes them.
+        this.renderMapHourButtons();
+        if (this.mapMode === 'forecast' && !window.roadWeatherMap?.holdForPopup?.()) this.applyMapMode();
     }
 
     renderMapHourButtons() {
         if (!this.forecast || !this.mapHours) return;
 
-        const selections = selectForecastDisplayIndices(this.forecast.forecast_hours);
-        if (!selections.some(selection => selection.index === this.selectedForecastIndex)) {
-            this.selectedForecastIndex = selections[0]?.index ?? 0;
+        // The hours still ahead of the clock, the same four the corridor table has columns for.
+        const hours = forecastColumns(this.forecast);
+        if (hours.length === 0) {
+            this.renderMapUnavailable();
+            return;
+        }
+        if (!hours.some(hour => hour.index === this.selectedForecastIndex)) {
+            this.selectedForecastIndex = hours[0].index;
         }
 
-        const buttons = selections.map(selection => {
-            const button = createElement('button', '', `+${selection.hour}h`);
+        const buttons = hours.map(hour => {
+            const button = createElement('button', '', hour.label);
             button.type = 'button';
-            button.dataset.hrrrForecastIndex = String(selection.index);
-            button.setAttribute('aria-label', `Show HRRR forecast for ${formatMountainHour(this.forecast.valid_times[selection.index])}, plus ${selection.hour} hours`);
-            const time = createElement('small', '', formatMountainHour(this.forecast.valid_times[selection.index]));
-            button.append(time);
+            button.dataset.hrrrForecastIndex = String(hour.index);
+            button.setAttribute('aria-label', `Show the HRRR forecast for ${hour.label}`);
             return button;
         });
 
@@ -292,6 +317,8 @@ export class HRRRRoadForecastController {
         roadWeatherMap.roadLayers.forEach(layer => {
             if (roadWeatherMap.map.hasLayer(layer)) roadWeatherMap.map.removeLayer(layer);
         });
+        // The box describes a current line, so it closes with them.
+        roadWeatherMap.selectRoad?.(null);
     }
 
     setCurrentMapChromeVisible(visible) {
@@ -319,25 +346,31 @@ export class HRRRRoadForecastController {
         this.clearForecastMapLayer();
         this.hideCurrentRoadLayers();
 
-        const mapData = buildForecastMapData(this.forecast, this.selectedForecastIndex);
+        const mapData = buildForecastMapData(this.forecast, this.selectedForecastIndex, corridorRoadStretches(roadWeatherMap));
         const layerGroup = window.L.layerGroup();
+        // A popup keeps clear of the map's controls only where they cover the map. A fixed 300 px
+        // on the left was for controls that a phone now has above the map, and left no room.
+        const keepClear = ({ popup }) => {
+            const { top, bottom } = roadWeatherMap.popupRoom();
+            popup.options.autoPanPaddingTopLeft = [12, top];
+            popup.options.autoPanPaddingBottomRight = [12, bottom];
+            popup.update();
+        };
 
         mapData.routes.forEach(route => {
             route.segments.forEach(segment => {
-                const line = window.L.polyline(
-                    [[segment.start.lat, segment.start.lon], [segment.end.lat, segment.end.lon]],
-                    {
-                        color: segment.hazard.color,
-                        weight: 7,
-                        opacity: 0.9,
-                        dashArray: '12, 7',
-                        lineCap: 'round'
-                    }
-                );
+                const line = window.L.polyline(segment.line, {
+                    color: segment.hazard.color,
+                    weight: 7,
+                    opacity: 0.9,
+                    dashArray: '12, 7',
+                    lineCap: 'round'
+                });
                 line.bindPopup(
                     this.createForecastPopup(route.routeName, segment.worstPointName, segment.forecast, segment.hazard, mapData),
-                    { maxWidth: 300, autoPanPaddingTopLeft: [300, 130], autoPanPaddingBottomRight: [40, 80] }
+                    { maxWidth: 300 }
                 );
+                line.on('popupopen', keepClear);
                 line.addTo(layerGroup);
             });
 
@@ -351,8 +384,9 @@ export class HRRRRoadForecastController {
                 });
                 marker.bindPopup(
                     this.createForecastPopup(route.routeName, point.name, point.forecast, point.hazard, mapData),
-                    { maxWidth: 300, autoPanPaddingTopLeft: [300, 130], autoPanPaddingBottomRight: [40, 80] }
+                    { maxWidth: 300 }
                 );
+                marker.on('popupopen', keepClear);
                 marker.addTo(layerGroup);
             });
         });
@@ -361,7 +395,8 @@ export class HRRRRoadForecastController {
         this.forecastLayerGroup = layerGroup;
 
         if (this.mapStatus) {
-            this.mapStatus.textContent = `Map showing HRRR +${mapData.hour}h guidance for ${formatMountainTime(mapData.validTime)}. Dashed lines connect forecast waypoints and are not exact road geometry.`;
+            const onRoad = mapData.routes.some(route => route.segments.length > 0);
+            this.mapStatus.textContent = `Map showing HRRR +${mapData.hour}h guidance for ${formatMountainTime(mapData.validTime)}. ${onRoad ? 'The dashed line follows the road between forecast points. ' : ''}Each dot is a forecast point.`;
         }
     }
 
@@ -458,10 +493,8 @@ export class HRRRRoadForecastController {
         card.setAttribute('role', 'listitem');
 
         const timeRow = createElement('div', 'hrrr-period-time');
-        const relativeTime = createElement('strong', '', `+${period.hour}h`);
-        const validTime = createElement('time', '', formatMountainHour(period.validTime));
-        validTime.dateTime = period.validTime || '';
-        timeRow.append(relativeTime, validTime);
+        // The clock time the hour is valid for. "+4h" counted from the model's start, not from now.
+        timeRow.append(createElement('strong', '', formatMountainHour(period.validTime)));
 
         const hazard = createElement('div', `hrrr-period-hazard is-${period.hazard.level}`);
         const icon = createElement('i', hazardIconClass(period.hazard.level));
@@ -528,6 +561,10 @@ function bootHRRRRoadForecast() {
     const controller = new HRRRRoadForecastController();
     window.hrrrRoadForecastController = controller;
     controller.init();
+    // A page the back button brings back is the one `pagehide` tore down: start it again.
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) controller.init();
+    });
 }
 
 if (document.readyState === 'loading') {

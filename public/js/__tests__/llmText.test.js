@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { fileState, placementText } from '../llmForecast.js';
 import { jest } from '@jest/globals';
-import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles } from '../llmText.js';
+import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles, modelForTier, mountLlmBlocks } from '../llmText.js';
 
 // Showing LLM forecast text (issue #405): when a block is drawn, when it is not, and what it
 // says. The fixtures were issued at 12:10Z (Ffion) and 12:00Z (Rhiannon) on 3 Dec 2026.
@@ -78,6 +78,26 @@ describe('placementText', () => {
         expect(placementText('not.a.placement', files, { now: NOW })).toBeNull();
     });
 
+    test('ozone text follows the displayed Clyfar run when GEFS is a cycle ahead', () => {
+        const clyfar = '2026-12-03T00:00Z';
+        const gefs = '2026-12-03T06:00:00Z';
+        const ffion = {
+            ...FFION,
+            describes: { ...FFION.describes, gefs, clyfar },
+            placements: { ...FFION.placements, 'clyfar.summary': { public: 'Ozone could rise later this week.' } },
+        };
+        const current = { ffion };
+        const ozone = (chartClyfar) => blockModel('clyfar.summary', current, { now: NOW, chartClyfar });
+
+        expect(ozone('2026-12-03T00:00:00Z').tabs[0].meta).toBe('Issued 5:10 AM. Describes the Clyfar 00Z run.');
+        expect(ozone(gefs)).toBeNull();
+        expect(ozone('2026-12-02T18:00Z')).toBeNull();
+        expect(ozone(null)).toBeNull();
+        expect(blockModel('clyfar.summary', { ffion: { ...ffion, describes: { gefs } } },
+            { now: NOW, chartClyfar: clyfar })).toBeNull();
+        expect(blockModel('weather.discussion', current, { now: NOW, chartGefs: gefs })).not.toBeNull();
+    });
+
     test('null when the file is stale: old text is not shown with a warning, it is not shown', () => {
         expect(placementText('home.summary', files, { now: at('2026-12-04T00:11:00Z') })).toBeNull();
     });
@@ -86,10 +106,17 @@ describe('placementText', () => {
         // Aviation: Ffion writes public and industry, Rhiannon the expert tier.
         const ffion = JSON.parse(JSON.stringify(FFION));
         ffion.placements['aviation.summary'] = { public: 'Calm at Vernal this morning.', industry: 'Calm, fog until 11 AM.' };
-        const both = placementText('aviation.summary', { ffion, rhiannon: RHIANNON }, { now: NOW });
+        const run = '2026-12-03T09:00Z';
+        const rhiannon = { ...RHIANNON, describes: { ...RHIANNON.describes, hrrr: run } };
+        const files = { ffion, rhiannon };
+        for (const chartRunwayHrrr of [null, '2026-12-03T10:00Z']) {
+            expect(placementText('aviation.summary', files, { now: NOW, chartRunwayHrrr }).tiers.map(t => t.tier))
+                .toEqual(['public', 'industry']);
+        }
+        const both = placementText('aviation.summary', files, { now: NOW, chartRunwayHrrr: run });
         expect(both.tiers.map((t) => `${t.tier}:${t.persona}`)).toEqual(['public:ffion', 'industry:ffion', 'expert:rhiannon']);
         // Seven hours on, Rhiannon's text has gone stale and Ffion's has not.
-        const later = placementText('aviation.summary', { ffion, rhiannon: RHIANNON }, { now: at('2026-12-03T19:30:00Z') });
+        const later = placementText('aviation.summary', files, { now: at('2026-12-03T19:30:00Z'), chartRunwayHrrr: run });
         expect(later.tiers.map((t) => t.tier)).toEqual(['public', 'industry']);
     });
 
@@ -216,5 +243,111 @@ describe('loadLlmFiles', () => {
     test('a persona the site does not know is not passed on', async () => {
         globalThis.fetch = answer(true, { status: 'ok', files: { ffion: FFION, gwen: { text: 'x' } } });
         expect(Object.keys(await loadLlmFiles())).toEqual(['ffion', 'rhiannon']);
+    });
+});
+
+describe('modelForTier: a page that chooses the tier itself', () => {
+    const whole = blockModel('weather.discussion', { ffion: FFION, rhiannon: null }, { now: NOW });
+
+    test('one tier of the text, so the block needs no tab row of its own', () => {
+        expect(whole.tabs.map((tab) => tab.tier)).toEqual(['public', 'industry', 'expert']);
+        for (const tier of ['public', 'industry', 'expert']) {
+            const one = modelForTier(whole, tier);
+            expect(one.tabs.map((tab) => tab.tier)).toEqual([tier]);
+            expect(one.tabs[0]).toBe(whole.tabs.find((tab) => tab.tier === tier));
+            expect(one.label).toBe(LLM_LABEL);
+            expect(one.disclaimer).toBe(LLM_DISCLAIMER);
+        }
+    });
+
+    test('what it was built from still shows for forecasters, and only for them', () => {
+        expect(modelForTier(whole, 'expert').tabs[0].sources.length).toBeGreaterThan(0);
+        expect(modelForTier(whole, 'public').tabs[0].sources).toEqual([]);
+    });
+
+    test('no tier named leaves the block as it is: the homepage keeps its three tabs', () => {
+        expect(modelForTier(whole, undefined)).toBe(whole);
+        expect(modelForTier(whole, '')).toBe(whole);
+    });
+
+    test('nothing to show stays nothing, and a tier the text lacks shows nothing', () => {
+        expect(modelForTier(null, 'public')).toBeNull();
+        expect(modelForTier({ ...whole, tabs: whole.tabs.filter((tab) => tab.tier !== 'industry') }, 'industry')).toBeNull();
+        expect(modelForTier(whole, 'forecasters')).toBeNull();
+    });
+
+    test('the block follows the tier named on it, from the files already in hand', () => {
+        const source = fs.readFileSync(new URL('../llmText.js', import.meta.url), 'utf8');
+        expect(source).toMatch(/modelForTier\(whole, container\.dataset\.llmTier\)/);
+        expect(source).toMatch(/attributeFilter: \['data-llm-tier'\]/);
+        // A change of tier draws again; it does not ask the server again.
+        expect(source).toMatch(/new MutationObserver\(draw\)/);
+    });
+});
+
+describe('a block in a hidden part of the page', () => {
+    const original = { document: global.document, fetch: global.fetch };
+    let listeners;
+    let uncovered;
+    const block = () => ({
+        dataset: { llmPlacement: 'aviation.summary', llmTier: 'expert' },
+        parentElement: { closest: (selector) => (selector === '[hidden]' && !uncovered ? {} : null) },
+        replaceChildren() {},
+        hidden: true,
+    });
+    const openView = () => listeners.weatherview.forEach((listener) => listener());
+    const settle = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        listeners = { weatherview: [] };
+        uncovered = false;
+        const blocks = [block()];
+        global.document = {
+            documentElement: { dataset: {} },
+            querySelectorAll: () => blocks,
+            addEventListener: (type, listener) => listeners[type].push(listener),
+        };
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ files: {} }) });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+        Object.assign(global, original);
+    });
+
+    test('asks for nothing while it is hidden, at the start or on the timer', async () => {
+        mountLlmBlocks();
+        await settle();
+        jest.advanceTimersByTime(11 * 60 * 1000);
+        openView(); // a change to another view that leaves it hidden
+        await settle();
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('asks once when its view is opened, then on the timer, and not again for a quick return', async () => {
+        mountLlmBlocks();
+        uncovered = true;
+        openView();
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(global.fetch.mock.calls[0][0]).toBe('/api/llm-forecasts/latest');
+        openView();
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(5 * 60 * 1000);
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+        // Back on another view: the timer asks for nothing.
+        uncovered = false;
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    test('a block that is on show from the start is asked for at once, as on the other pages', async () => {
+        uncovered = true;
+        mountLlmBlocks();
+        await settle();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 });

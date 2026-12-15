@@ -75,3 +75,21 @@ export const HOME_STATIONS = Object.keys(STATIONS).filter((stid) => STATIONS[sti
 export const COMPANION_OF = Object.fromEntries(
     Object.entries(STATIONS).flatMap(([stid, entry]) => (entry.companions ?? []).map((c) => [c, stid]))
 );
+
+/**
+ * The towns in the homepage's temperature strip, west to east along the Basin, each with the
+ * stations that can speak for it, the one that reports most often first (an airport or a road
+ * sensor every few minutes; a DEQ or tribal monitor once an hour, about an hour late). The
+ * strip shows the first with a current reading and names it on hover; a town with none is
+ * left out. Station IDs, never names (see the top of this file).
+ */
+export const HOME_TOWNS = Object.freeze([
+    { name: 'Duchesne', stations: ['KU69'] },
+    { name: 'Bluebell', stations: ['UCC34'] },
+    { name: 'Myton', stations: ['UTMYT', 'A1388'] },
+    { name: 'Roosevelt', stations: ['K74V', 'QRS'] },
+    { name: 'Fort Duchesne', stations: ['UINU1'] },
+    { name: 'Vernal', stations: ['KVEL', 'QV4'] },
+    { name: 'Ouray', stations: ['A1622'] },
+    { name: 'Rangely', stations: ['K4V0'] },
+]);

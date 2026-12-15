@@ -335,6 +335,10 @@ describe('the real manifest', () => {
         expect(claims('forecast_gefs_weather_percentiles_20261120_1800Z.json')).toEqual(['gefs_weather_percentiles']);
         expect(claims('forecast_gefs_weather_clyfar000_20261120_1800Z.json')).toEqual(['gefs_weather_members']);
         expect(claims('forecast_gefs_weather_clyfar030_20261120_1800Z.json')).toEqual(['gefs_weather_members']);
+        // The GEFS precipitation file, declared in 2.8.0 (P32). Clyfar's member pattern must
+        // not claim it. Scheduled in 2.12.1: CHPC's job fires 7 h 05 min after each run.
+        expect(claims('forecast_gefs_precip_20261204_1800Z.json')).toEqual(['gefs_precip']);
+        expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('5 1,7,13,19 * * *');
         // The hand-run RRFS draft on .dev (2026-11-21) is not a product.
         expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual([]);
     });
@@ -422,5 +426,42 @@ describe('the real manifest', () => {
         expect(freshness.observations.expectedFreqMinutes).toBe(5);
         // latest.json is the server's copy, not an upload.
         expect(freshness['road-forecast']).toMatchObject({ latestFile: 'road_forecast_20261121_0722Z.json', totalFiles: 1 });
+    });
+
+    // Manifest 2.12.0: the airports' METAR file shares the directory with the station feed.
+    // It must not keep a dead feed looking fresh (probe.py reads map_obs's own age).
+    test('a fresh airport file does not hide a dead station feed', async () => {
+        monitor = await makeMonitor(real.dataTypes);
+        const MIN = 60 * 1000;
+        writeFile(monitor, 'observations', 'map_obs_20261208_1500Z.json', 300 * MIN);
+        writeFile(monitor, 'observations', 'airport_wx_20261208_1950Z.json', 4 * MIN);
+
+        const { observations } = await monitor.checkDataFreshness();
+
+        expect(observations.status).toBe('stale');
+        expect(observations.staleProducts).toEqual(['map_obs']);
+        expect(observations.products.map_obs).toMatchObject({ status: 'stale', ageMinutes: 300 });
+        // Every 10 minutes since 2.12.1, and judged on that alone.
+        expect(observations.products.airport_wx).toMatchObject({ status: 'fresh', expectedFreqMinutes: 10 });
+        expect(observations.undeclared).toBeUndefined();
+    });
+
+    test('declares every new aviation file before a producer sends one', async () => {
+        monitor = await makeMonitor(real.dataTypes);
+        const MIN = 60 * 1000;
+        for (const name of [
+            'forecast_hrrr_k74v_crosswind_20261209_1800Z.json', 'forecast_hrrr_k4v0_crosswind_20261209_1800Z.json',
+            'forecast_hrrr_ku69_crosswind_20261209_1800Z.json', 'forecast_nbm_airports_20261209_1800Z.json',
+            'forecast_refs_airports_20261209_1200Z.json',
+        ]) writeFile(monitor, 'forecasts', name, 10 * MIN);
+
+        const { forecasts } = await monitor.checkDataFreshness();
+
+        expect(forecasts.undeclared).toBeUndefined();
+        // Each on CHPC's installed line since 2.12.1 (UTC): hourly, and REFS every six hours.
+        const expected = { hrrr_k74v_crosswind: 60, hrrr_k4v0_crosswind: 60, hrrr_ku69_crosswind: 60, nbm_airports: 60, refs_airports: 360 };
+        for (const [product, minutes] of Object.entries(expected)) {
+            expect(forecasts.products[product]).toMatchObject({ status: 'fresh', expectedFreqMinutes: minutes, totalFiles: 1 });
+        }
     });
 });

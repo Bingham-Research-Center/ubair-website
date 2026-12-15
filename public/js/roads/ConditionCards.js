@@ -129,7 +129,8 @@ function updateConditionCardsWithLocation(locationData, { refresh = false } = {}
         const precip = locationData.precipitation;
         if (precip !== null && precip !== undefined && precip !== '') {
             if (typeof precip === 'string') {
-                precipCard.textContent = precip === 'none' ? 'Dry' : precip;
+                // A UDOT station says only whether any is falling: "Yes", "0" or "None".
+                precipCard.textContent = /^(0|none|no)$/i.test(precip.trim()) ? 'None' : precip;
             } else {
                 precipCard.textContent = precip > 0 ? unitsSystem.formatPrecipitationRateFromMm(precip) : 'None';
             }
@@ -164,16 +165,20 @@ async function updateConditionCards({ resetSelection = false } = {}) {
     try {
         const data = await roadWeatherDataCache.getData();
         if (selectedConditionsLocation) return;
-        const stations = data.stations;
-        if (!Array.isArray(stations) || stations.length === 0) {
+        // The summary speaks for the Basin floor only. The server marks which stations and
+        // cameras are on it (`basinFloor`); the map shows the rest, the summary does not use
+        // them. With no floor station the summary is unavailable: it never borrows a pass or
+        // the Wasatch Back, which is how one camera on SR-150 came to say "Snow" for the Basin.
+        const stations = Array.isArray(data.stations) ? data.stations.filter(s => s.basinFloor === true) : [];
+        if (stations.length === 0) {
             await updateCardsWithFallback();
             return;
         }
 
-        updateConditionsSource(`Basin summary · ${stations.length} ${stations.length === 1 ? 'station' : 'stations'}`);
+        updateConditionsSource(`Basin summary · ${stations.length} floor ${stations.length === 1 ? 'station' : 'stations'}`);
         updateConditionsFreshness(getLatestStationUpdate(stations));
         const cameraSnowDetected = (data.cameraDetections || []).some(
-            d => d.snowDetected === true && d.confidence >= 0.5
+            d => d.basinFloor === true && d.snowDetected === true && d.confidence >= 0.5
         );
 
         // --- Road Surface: worst reported surface, independent of wind ---

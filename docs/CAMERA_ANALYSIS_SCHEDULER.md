@@ -76,7 +76,7 @@ Scheduler starts
 ### Analysis Cycle
 
 ```
-Every 60 seconds (Essential Data Refresh):
+Every 5 minutes (Essential Data Refresh):
   ↓
 Fetch cameras & weather stations from UDOT
   ↓

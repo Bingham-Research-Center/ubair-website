@@ -1,7 +1,9 @@
 import fs from 'fs';
 import {
     DEFAULT_LAYER,
+    LAYER_GROUPS,
     MAP_LAYERS,
+    METRIC_SCALES,
     SCALES,
     availableLayers,
     bandIndex,
@@ -10,9 +12,13 @@ import {
     formatValue,
     layerAvailable,
     layerByKey,
+    layerGroups,
+    layerNote,
+    layerValues,
     legendBands,
     rampColour,
     rasterise,
+    scaleFor,
     valueAt,
 } from '../mapLayers.js';
 
@@ -107,10 +113,17 @@ describe('scales', () => {
         expect(bandLabel(scale, bandIndex(scale, -7))).toBe('−10 to −5 °F');
         expect(bandLabel(scale, bandIndex(scale, 32))).toBe('30 to 35 °F');
         expect(bandLabel(scale, scale.edges.length)).toBe('100 °F or more');
-        expect(bandLabel(SCALES.rainRate, 2)).toBe('0.05 to 0.1 in/hr');
+        expect(bandLabel(SCALES.rainRate, 2)).toBe('0.05 to 0.1 in/hr (1.3 to 2.5 mm/hr)');
         expect(formatValue(scale, -3.4)).toBe('−3 °F');
-        expect(formatValue(SCALES.rainRate, 0.123)).toBe('0.12 in/hr');
+        expect(formatValue(SCALES.rainRate, 0.123)).toBe('0.12 in/hr (3.1 mm/hr)');
         expect(formatValue(scale, NaN)).toBe('--');
+        // Rain and snow: inches first, the metric amount in brackets, one decimal at most for snow.
+        expect(bandLabel(SCALES.snowDepth, 2)).toBe('3 to 6 in (7.6 to 15.2 cm)');
+        expect(bandLabel(SCALES.snowDepth, SCALES.snowDepth.edges.length)).toBe('48 in or more (121.9 cm or more)');
+        expect(bandLabel(SCALES.rainTotal, 1)).toBe('0.01 to 0.1 in (0.3 to 2.5 mm)');
+        expect(formatValue(SCALES.snowDepth, 4.63)).toBe('4.6 in (11.8 cm)');
+        expect(formatValue(SCALES.snowTotal, 12)).toBe('12 in (30.5 cm)');
+        expect(formatValue(SCALES.wind, 12.4)).toBe('12 mph');
     });
 
     test('the legend lists only the bands the field reaches, highest first', () => {
@@ -132,6 +145,42 @@ describe('scales', () => {
         expect(rampColour(steps, 7)).toEqual([200, 100, 20]);
         expect(rampColour([[9, 8, 7]], 0.3)).toEqual([9, 8, 7]);
         expect(rampColour([], 0.3)).toBeNull();
+    });
+});
+
+describe('the picker\'s buttons', () => {
+    test('today\'s run gives four buttons: temperature, wind, rain, snow', () => {
+        const groups = layerGroups(availableLayers(run()));
+        expect(groups.map((group) => group.label)).toEqual(['Temperature', 'Wind', 'Rain', 'Snow']);
+        expect(groups.map((group) => group.layers.map((layer) => layer.key))).toEqual([
+            ['temperature', 'feels_like', 'below_freezing', 'coldest', 'warmest'],
+            ['wind_speed'],
+            ['rain_rate', 'rain_total'],
+            ['snowfall_1h_mm'],
+        ]);
+    });
+
+    test('under a button, each layer has a short name of its own', () => {
+        for (const group of layerGroups(MAP_LAYERS)) {
+            const names = group.layers.map((layer) => layer.short);
+            expect(names.every((name) => typeof name === 'string' && name.length > 0 && name.length <= 20)).toBe(true);
+            expect(new Set(names).size).toBe(names.length);
+        }
+        expect(layerByKey('temperature').short).toBe('Now');
+    });
+
+    test('every layer sits under a button, and the default layer is the first button\'s first', () => {
+        const keys = LAYER_GROUPS.map((group) => group.key);
+        for (const layer of MAP_LAYERS) expect(keys).toContain(layer.group);
+        expect(layerGroups(MAP_LAYERS).flatMap((group) => group.layers)).toHaveLength(MAP_LAYERS.length);
+        expect(layerGroups(MAP_LAYERS)[0].layers[0].key).toBe(DEFAULT_LAYER);
+    });
+
+    test('a button whose layers the run cannot draw is not there; nor is one for no layers at all', () => {
+        // Cloud and humidity wait on fields the producer does not send yet (ask P12).
+        expect(layerGroups(availableLayers(run())).map((group) => group.key)).not.toContain('sky');
+        expect(layerGroups(MAP_LAYERS).map((group) => group.key)).toContain('sky');
+        expect(layerGroups([])).toEqual([]);
     });
 });
 
@@ -304,5 +353,58 @@ describe('valueAt and rasterise', () => {
         const scale = { edges: [1], colours: [null, { ramp: 'x', t: 1 }], unit: '', decimals: 0 };
         const picture = rasterise([NaN, NaN, NaN, NaN], 2, 2, 2, scale, [null, [1, 1, 1, 255]]);
         expect(Array.from(picture.data).every((byte) => byte === 0)).toBe(true);
+    });
+});
+
+// Issue 552: a reader who has chosen Metric gets bands of their own at round metric numbers.
+// The edges are proposed for John to set; these tests hold the shape, not his numbers.
+describe('the metric scales', () => {
+    test('one for every U.S. scale, each in its metric unit, with one colour per band', () => {
+        expect(Object.keys(METRIC_SCALES).sort()).toEqual(Object.keys(SCALES).sort());
+        expect(Object.fromEntries(Object.entries(METRIC_SCALES).map(([key, scale]) => [key, scale.unit]))).toEqual({
+            temperature: '°C', freezing: '°C', wind: 'm/s', rainRate: 'mm/hr', rainTotal: 'mm', snowTotal: 'cm', snowDepth: 'cm', percent: '%', humidity: '%',
+        });
+        for (const scale of Object.values(METRIC_SCALES)) {
+            expect(scale.colours).toHaveLength(scale.edges.length + 1);
+            expect([...scale.edges].sort((a, b) => a - b)).toEqual(scale.edges);
+        }
+        expect(scaleFor('wind', 'metric')).toBe(METRIC_SCALES.wind);
+        expect(scaleFor('wind')).toBe(SCALES.wind);
+    });
+
+    test('temperature: freezing sits inside the grey band, as 32 °F does on the U.S. scale', () => {
+        const grey = (scale) => scale.colours.findIndex((colour) => colour?.ramp === 'freezing');
+        expect(bandIndex(METRIC_SCALES.temperature, 0)).toBe(grey(METRIC_SCALES.temperature));
+        expect(bandIndex(SCALES.temperature, 32)).toBe(grey(SCALES.temperature));
+        expect(bandLabel(METRIC_SCALES.temperature, grey(METRIC_SCALES.temperature))).toBe('−1 to 2 °C');
+        // Each arm ends on its darkest step.
+        expect(METRIC_SCALES.temperature.colours[0]).toEqual({ ramp: 'cold', t: 1 });
+        expect(METRIC_SCALES.temperature.colours.at(-1)).toEqual({ ramp: 'warm', t: 1 });
+        expect(METRIC_SCALES.freezing.edges).toEqual([0]);
+    });
+
+    test('a rain or snow band gives its own unit first and inches in brackets', () => {
+        expect(bandLabel(METRIC_SCALES.rainTotal, 3)).toBe('6 to 12 mm (0.24 to 0.47 in)');
+        expect(bandLabel(METRIC_SCALES.snowDepth, 2)).toBe('7.5 to 15 cm (3 to 5.9 in)');
+        expect(formatValue(METRIC_SCALES.snowDepth, 11.7)).toBe('11.7 cm (4.6 in)');
+        expect(formatValue(METRIC_SCALES.rainTotal, 6.35)).toBe('6.3 mm (0.25 in)');
+        expect(formatValue(METRIC_SCALES.temperature, -2.4)).toBe('−2 °C');
+        // The U.S. scales read as they did.
+        expect(bandLabel(SCALES.snowTotal, 2)).toBe('0.5 to 1 in (1.3 to 2.5 cm)');
+        expect(formatValue(SCALES.snowDepth, 4.6)).toBe('4.6 in (11.7 cm)');
+    });
+
+    test('layerValues converts a layer to the units of its scale; percentages stay as they are', () => {
+        const payload = run();
+        expect(rounded(layerValues(layerByKey('temperature'), payload, 0, 0, 'metric'))).toEqual(rounded(values('temperature', payload, 0).map(fToC)));
+        expect(rounded(layerValues(layerByKey('wind_speed'), payload, 0, 0, 'metric'), 2)).toEqual([2.24, 8.94]);
+        expect(layerValues(layerByKey('temperature'), payload, 0, 0)).toEqual(values('temperature', payload, 0));
+    });
+
+    test('a note that names a number names it in the reader\'s units', () => {
+        expect(layerNote(layerByKey('below_freezing'), 'metric')).toBe('Where the model\'s air temperature is below 0 °C at this hour.');
+        expect(layerNote(layerByKey('feels_like'), 'metric')).toContain('Above 10 °C, or in a wind under 1.3 m/s');
+        expect(layerNote(layerByKey('feels_like'))).toContain('Above 50 °F, or in a wind under 3 mph');
+        expect(layerNote(layerByKey('humidity'), 'metric')).toBe(layerByKey('humidity').note);
     });
 });

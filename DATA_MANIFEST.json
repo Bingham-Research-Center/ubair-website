@@ -1,7 +1,7 @@
 {
-  "version": "2.5.0",
+  "version": "2.12.4",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-11-21",
+  "lastUpdated": "2026-12-09",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -15,6 +15,89 @@
       "filename": {
         "pattern": "map_obs_YYYYMMDD_HHMMZ.json",
         "example": "map_obs_20250731_0230Z.json"
+      },
+      "products": {
+        "map_obs": {
+          "description": "The station feed every map and page reads: the schema below (dataTypes.observations.schema). Declared as a product in 2.12.0 only so the airport file beside it is judged on its own schedule.",
+          "schedule": {
+            "frequency": "*/5 * * * *",
+            "description": "Every 5 minutes (the crontab line on notchpeak1).",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "map_obs_YYYYMMDD_HHMMZ.json",
+            "example": "map_obs_20250731_0230Z.json"
+          }
+        },
+        "airport_wx": {
+          "description": "The four airports' METARs (KVEL, K74V, K4V0, KU69), as reported, with their sky condition, and KVEL's TAF (the only TAF of the four), from the Aviation Weather Center's keyless Data API (aviationweather.gov/api/data/metar and /taf). Gives /aviation (website 2.5.0) what the station feed cannot: whether a missing ceiling is a clear sky or a missing report, the raw text, and the last 12 hours of ceiling and visibility.",
+          "schedule": {
+            "frequency": "*/10 * * * *",
+            "description": "Every 10 minutes (the crontab line on notchpeak1, `*/10 * * * *`, the same minutes in UTC), the last 12 hours of reports at the four airports and KVEL's newest TAF; sent to basinwx.dev from 2026-12-09 05:40Z, to both boxes since CHPC's O27 went live at 14:41Z. The three AWOS report every 20 minutes, KVEL's ASOS every hour and in between when the weather changes. A failed or empty answer from the Aviation Weather Center sends nothing, so two missed runs read stale.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "airport_wx_YYYYMMDD_HHMMZ.json",
+            "example": "airport_wx_20261208_1950Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["product", "generated_at", "airports"],
+            "properties": {
+              "product": { "type": "string", "enum": ["airport_weather"] },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "airports": {
+                "type": "array",
+                "description": "One entry per airport asked for. An airport with no report in 12 hours is sent with latest null and an empty history, never left to look like a clear sky.",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "latest", "history"],
+                  "properties": {
+                    "id": { "type": "string", "enum": ["KVEL", "K74V", "K4V0", "KU69"] },
+                    "latest": {
+                      "type": ["object", "null"],
+                      "description": "The newest METAR or SPECI.",
+                      "required": ["time", "raw"],
+                      "properties": {
+                        "time": { "type": "string", "description": "The report's own time, ISO UTC: from AWC's obsTime (Unix seconds), never reportTime, which KVEL's routine reports round to the hour." },
+                        "raw": { "type": "string", "description": "rawOb, exactly as reported. Shown as plain text." },
+                        "visibility_sm": { "type": ["number", "null"], "description": "Statute miles. \"10+\" or P6SM is sent as the number with visibility_at_least true." },
+                        "visibility_at_least": { "type": "boolean" },
+                        "visibility_below": { "type": "boolean", "description": "true for a report of less than the number: M1/4SM is visibility_sm 0.25 with visibility_below true." },
+                        "sky": {
+                          "type": ["array", "null"],
+                          "description": "The sky groups in order: [{ cover: FEW|SCT|BKN|OVC|VV|CLR|SKC, base_ft_agl: number|null }]. null when the report has no sky group at all.",
+                          "items": { "type": "object" }
+                        },
+                        "ceiling_ft_agl": { "type": ["number", "string", "null"], "description": "The lowest BKN, OVC or VV base. \"none\" when the sky was reported and has no such layer (CLR, SKC, FEW or SCT only); null when the sky was not reported." }
+                      }
+                    },
+                    "history": {
+                      "type": "array",
+                      "description": "Every report of the last 12 hours, oldest first: [{ time, ceiling_ft_agl, visibility_sm }], with the same \"none\" and null rules as latest.",
+                      "items": { "type": "object" }
+                    },
+                    "taf": {
+                      "type": ["object", "null"],
+                      "description": "KVEL only: the newest TAF, { issued, valid_from, valid_to, raw }. Absent for the other three, which have none. Shown as plain text.",
+                      "properties": {
+                        "issued": { "type": "string" },
+                        "valid_from": { "type": "string" },
+                        "valid_to": { "type": "string" },
+                        "raw": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notes": [
+            "\"none\" is not null: \"none\" is a reported sky with no ceiling (drawn as no ceiling), null is no sky report (drawn grey, not known). An automated station's CLR means nothing at or below 12,000 ft.",
+            "The page derives the flight category itself from ceiling_ft_agl and visibility_sm (AIM 7-1-7, a standard rule). Do not send AWC's fltCat.",
+            "The station feed (map_obs) stays the source of the wind and of the five-minute ceiling and visibility; this file adds what a METAR says and the feed cannot."
+          ]
+        }
       },
       "schema": {
         "type": "array",
@@ -146,40 +229,59 @@
       }
     },
     "outlooks": {
-      "description": "Weather forecast text in markdown format (human-written)",
+      "description": "The forecasters' ozone outlook: human-written markdown, one file per issue. Shown on the homepage and /forecast_outlooks, and read by the homepage's ozone tile. From 2.6.0 the upload route checks every .md sent here against the template (public/js/outlookTemplate.js) and answers 400 with every reason listed when a file breaks it; an accepted outlook is listed at once.",
       "format": "markdown",
       "endpoint": "/api/upload/outlooks",
       "schedule": {
         "frequency": "ad-hoc",
-        "description": "Manual or triggered workflow - once daily maximum, may be less frequent (maximum 10 days between)",
-        "timezone": "UTC",
+        "description": "Written by a forecaster in ozone season - once daily at most, at least every 10 days",
+        "timezone": "America/Denver",
         "automation": "manual"
       },
       "filename": {
         "pattern": "outlook_YYYYMMDD_HHMM.md",
-        "example": "outlook_20250731_0600.md"
+        "example": "outlook_20260306_1300.md",
+        "rule": "The stamp is the issue time on the Mountain wall clock, and the file's \"Issued:\" line must say the same minute. A name stamped more than a day ahead is refused. Any other .md name sent to this dataType is refused, so a draft cannot go live."
       },
       "validation": {
         "maxFileSize": "500KB",
         "allowedExtensions": [".md", ".txt"],
-        "encoding": "UTF-8"
+        "encoding": "UTF-8",
+        "validator": "public/js/outlookTemplate.js validateOutlook(), the same check scripts/new-outlook.cjs runs before an outlook is sent",
+        "rules": [
+          "An \"Issued: <time> Mountain Time, <date>\" line",
+          "Three headings: \"### Day 1\u20135 (...)\", \"### Day 6\u201310 (...)\", \"### Day 11\u201315 (...)\" (a hyphen is read as the en dash)",
+          "Under each heading, exactly one risk line: NO | LOW | SOME | MODERATE | HIGH, then \" RISK OF ELEVATED OZONE\", in capitals on a line of its own and before any prose that mentions a risk",
+          "Under each heading, exactly one confidence line: LOW | MEDIUM | MODERATE | HIGH, then \" CONFIDENCE\", in capitals on a line of its own",
+          "No [PLACEHOLDER] left from the draft, no raw HTML and no code fence"
+        ],
+        "warnings": "A missing \"Forecasters:\" line, or an Issued line in an unusual form, is reported in the 200 answer and does not refuse the file"
       },
-      "template": "# Uintah Basin Air Quality Outlook\n## Valid: {date}\n\n{content}"
+      "template": "scripts/new-outlook.cjs writes a dated draft from public/js/outlookTemplate.js buildOutlookDraft(); see docs/SOP-outlook-upload.md",
+      "notes": [
+        "Only .md files are outlooks and only they are checked. The route still takes its older default list here (.json .txt .png .pdf), which is how the logo the template links (UB_01_UStateLeft_Gray.png) sits in the same directory; none of those is ever listed as an outlook.",
+        "Re-sending the same name replaces the outlook whole; a refused re-send leaves the copy already there untouched."
+      ]
     },
     "llm_outlooks": {
-      "description": "LLM-generated air quality outlook PDFs. Accepted by the upload route since launch and live on basinwx.com, but previously undocumented here. Consumed by public/js/forecast_air_quality.js, which lists /api/filelist/llm_outlooks, filters for .pdf, and links the newest as a download.",
+      "description": "LLM-generated air quality PDFs from the Clyfar job: the outlook with each run, and from 2.11.0 the daily ozone discussion for the 12Z run. Read by public/js/forecast_air_quality.js, which asks GET /api/latest/llm_outlooks?prefix=<name>&ext=.pdf for the newest file of each and links it as a download: the outlook in every view, the discussion in the Forecasters view only.",
       "format": "pdf",
       "endpoint": "/api/upload/llm_outlooks",
       "schedule": {
-        "frequency": "15 3,9,15,21 * * *",
-        "description": "Produced by the Clyfar job in ozone season (its crontab line on notchpeak1; the files land about 20 minutes later). Dormant out of season: the 2025-26 season ended 2026-03-30 0600Z and the 2026-27 one began with the 2026-11-20 1800Z run.",
-        "timezone": "America/Denver",
+        "frequency": "15 4,10,16,22 * * *",
+        "description": "Produced by the Clyfar job in ozone season, submitted at 04:15, 10:15, 16:15 and 22:15 UTC all year (CHPC backlog O8, from 2026-12-09); the files land about 20 minutes later. Dormant out of season: the 2025-26 season ended 2026-03-30 0600Z and the 2026-27 one began with the 2026-11-20 1800Z run.",
+        "timezone": "UTC",
         "seasonal": true,
         "automation": "automatic"
       },
       "filename": {
         "pattern": "LLM-OUTLOOK-YYYYMMDD_HHMMZ.pdf",
-        "example": "LLM-OUTLOOK-20260330_0600Z.pdf"
+        "example": "LLM-OUTLOOK-20260330_0600Z.pdf",
+        "discussion": {
+          "pattern": "LLM-DISCUSSION-YYYYMMDD_1200Z.pdf",
+          "example": "LLM-DISCUSSION-20261207_1200Z.pdf",
+          "rule": "One a day at most, for the 12Z run: the page links only a name that ends _1200Z.pdf, so a discussion stamped with another hour is linked nowhere, and while it is the newest one the link is not shown."
+        }
       },
       "validation": {
         "maxFileSize": "10MB",
@@ -187,7 +289,9 @@
       },
       "notes": [
         "Binary payload — no JSON schema applies, so chpc_uploader.py performs size/extension checks only.",
-        "The consumer sorts filenames lexically and takes the last, so the YYYYMMDD_HHMMZ stamp must stay zero-padded and fixed-width."
+        "The newest file is the one with the latest YYYYMMDD_HHMMZ stamp in its name (server/uploadIndex.js), so the stamp must stay zero-padded and fixed-width. A site older than 2.4.0 sorts every .pdf name as text and links the last: LLM-DISCUSSION sorts before LLM-OUTLOOK, so the discussion never takes the outlook's link there.",
+        "The folder is judged for freshness as one product on the outlook's schedule; a discussion counts as an arrival.",
+        "The .md beside each outlook PDF is sent too and is read by no page."
       ]
     },
     "images": {
@@ -221,9 +325,9 @@
       "format": "json",
       "endpoint": "/api/upload/forecasts",
       "schedule": {
-        "frequency": "15 3,9,15,21 * * *",
-        "description": "Clyfar's crontab line on notchpeak1 (Mountain time: the crontab sets no CRON_TZ), in ozone season only. Four jobs write to this directory; each product below carries its own schedule and freshness is judged product by product. This entry is the fallback for a product that states none.",
-        "timezone": "America/Denver",
+        "frequency": "15 4,10,16,22 * * *",
+        "description": "Clyfar's job on notchpeak1, in ozone season only: submitted at 04:15, 10:15, 16:15 and 22:15 UTC all year (one crontab line fires at both Mountain hours and its wrapper submits only at these UTC hours; CHPC backlog O8, from 2026-12-09). Four jobs write to this directory; each product below carries its own schedule and freshness is judged product by product. This entry is the fallback for a product that states none.",
+        "timezone": "UTC",
         "seasonal": true,
         "automation": "automatic",
         "gefsRuns": "00Z, 06Z, 12Z, 18Z",
@@ -232,10 +336,16 @@
       "products": {
         "possibility_heatmap": {
           "description": "Per-member possibility values for ozone categories (31 files)",
+          "notes": [
+            "A possibility is not a probability: one day's four values need not add to 1, because the categories overlap. The site never converts one to the other.",
+            "A value is null where the run has none for that date (see missing_dates). Null is not zero: the site draws a dash, not an empty cell.",
+            "The categories are Clyfar v1's fuzzy sets of the day's peak ozone in ppb, as [starts, fully from, fully to, ends]: background [20, 30, 40, 50], moderate [40, 50, 60, 70], elevated [50, 60, 75, 90], extreme [60, 75, 90, 125] (clyfar fis/v0p9.py). No file carries them. The site holds a copy, CLYFAR_SETS in public/js/clyfarModel.js, to draw its legend diagram and for nothing else. If the model's sets change, that constant changes with them.",
+            "Read by GET /api/clyfar-forecast and /api/clyfar-forecast/members (server/clyfarForecast.js), which fold a run's files into two answers for /forecast_air_quality."
+          ],
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -286,7 +396,20 @@
                   "units": {
                     "type": "string",
                     "enum": ["possibility (0-1)"]
+                  },
+                  "num_missing": {
+                    "type": "integer",
+                    "description": "How many of forecast_dates have no value (null in every category). As delivered since Clyfar v1.0.7; declared in 2.9.0",
+                    "minimum": 0
                   }
+                }
+              },
+              "missing_dates": {
+                "type": "array",
+                "description": "The forecast_dates that have no value, usually the first: the day before the run, of which the run holds too few hours for a daily maximum. As delivered; declared in 2.9.0. The site reads the nulls, not this list",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                 }
               },
               "forecast_dates": {
@@ -304,19 +427,19 @@
                 "properties": {
                   "background": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   },
                   "moderate": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   },
                   "elevated": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   },
                   "extreme": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   }
                 }
               }
@@ -326,9 +449,9 @@
         "exceedance_probabilities": {
           "description": "Ensemble consensus for threshold exceedance (1 file)",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -389,7 +512,7 @@
                 "patternProperties": {
                   "^\\d+ppb$": {
                     "type": "array",
-                    "items": {"type": "number", "minimum": 0, "maximum": 1}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
                   }
                 }
               }
@@ -399,9 +522,9 @@
         "percentile_scenarios": {
           "description": "Per-member defuzzified ozone values in ppb (31 files)",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season only (crontab on notchpeak1, Mountain time; the run takes about 20 minutes)",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season only (submitted at 04:15, 10:15, 16:15 and 22:15 UTC; the run takes about 20 minutes)",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -458,17 +581,17 @@
                   "p10": {
                     "type": "array",
                     "description": "10th percentile (ppb)",
-                    "items": {"type": "number", "minimum": 0, "maximum": 200}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 200}
                   },
                   "p50": {
                     "type": "array",
                     "description": "50th percentile (ppb)",
-                    "items": {"type": "number", "minimum": 0, "maximum": 200}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 200}
                   },
                   "p90": {
                     "type": "array",
                     "description": "90th percentile (ppb)",
-                    "items": {"type": "number", "minimum": 0, "maximum": 200}
+                    "items": {"type": ["number", "null"], "minimum": 0, "maximum": 200}
                   }
                 }
               }
@@ -479,7 +602,7 @@
           "description": "Reduced HRRR surface-layer Basin subset for weather-map rendering",
           "schedule": {
             "frequency": "45 * * * *",
-            "description": "One run an hour, the newest only, and its index (producer ask P11, declared in 2.5.0). The minute is the producer's: only the interval is judged. Until the crontab line in brc-data-ops changes (O2), runs still arrive three at a time every six hours (`45 0,6,12,18`, Mountain time), so for those hours this product reads stale on a box that runs 2.5.0.",
+            "description": "One run an hour, the newest only, and its index (producer ask P11, declared in 2.5.0, live from the send of 2026-12-05 02:45Z). The minute is the producer's: only the interval is judged. Before that send, runs arrived three at a time every six hours.",
             "timezone": "America/Denver"
           },
           "filename": {
@@ -625,9 +748,9 @@
             }
           },
           "optionalFields": {
-            "description": "Fields the weather map already knows how to draw (public/js/mapLayers.js). None was being sent on 2026-11-20. When a run carries one under this exact name, the same length as the required fields, with this unit in its `variables` entry, the map offers the layer with no website release. A field under another name, or in another unit, is ignored rather than guessed at.",
+            "description": "Fields the weather map already knows how to draw (public/js/mapLayers.js). None was being sent on 2026-11-20; the first four have been in every run since 2026-12-05 02:45Z (producer ask P12), which took a run from 1.5 MB to 2.8 MB. A field whose GRIB message is missing is left out of that run, never sent as nulls. When a run carries one under this exact name, the same length as the required fields, with this unit in its `variables` entry, the map offers the layer with no website release. A field under another name, or in another unit, is ignored rather than guessed at.",
             "fields": {
-              "wind_gust_10m_ms": { "units": "m/s", "label": "Wind gusts", "meaning": "Strongest 10 m gust in the hour ending at the valid time" },
+              "wind_gust_10m_ms": { "units": "m/s", "label": "Wind gusts", "meaning": "The 10 m gust at the valid time (HRRR GUST:surface), not the strongest of the hour before" },
               "snow_depth_mm": { "units": "Millimeters", "label": "Snow on the ground", "meaning": "Depth of snow lying on the ground, not its water equivalent" },
               "cloud_cover_pct": { "units": "percent", "label": "Cloud cover", "meaning": "Total cloud cover, 0 to 100" },
               "rh_2m_pct": { "units": "percent", "label": "Relative humidity", "meaning": "2 m relative humidity, 0 to 100" }
@@ -644,12 +767,12 @@
           "notes": [
             "`snowfall_1h_mm` is a running total of snow depth since the run began (HRRR ASNOW), not an hourly amount. Since brc-tools #77 (live 2026-11-21 04:46Z) it no longer drops to zero in hours without snow; runs made before that do. The website shows it as a total and never as a rate.",
             "`rainfall_1h_mm` is a true hourly amount.",
-            "Until brc-data-ops O2, runs reach the site three at a time every six hours, each 2.8 to 4.8 h after it starts (measured 2026-11-20 and 21). From then (P11, declared in 2.5.0): one run an hour, the newest only, about 165 min after it starts, and about 105 min once P14 picks the newest run S3 has complete. The index then lists one run, and the page's run selector offers that one.",
+            "Until 2026-12-05, runs reached the site three at a time every six hours, each 2.8 to 4.8 h after it started (measured 2026-11-20 and 21). Since the send of 02:45Z that day (P11, declared in 2.5.0): one run an hour, the newest with its last forecast hour on S3, normally the run of the hour before. The index lists that one run, and the page's run selector offers that one.",
             "`wind_u_10m_ms` and `wind_v_10m_ms` are the east and north components, relative to true north, since brc-tools #78 (live 2026-11-21 04:46Z). Checked from the files: waypoint directions stepped -7.8 degrees at that run, and the two products agree within 0.5 degrees. Earlier runs are relative to the model grid, about 8 degrees off. From 2.5.0 the file may say so itself: `variables.wind_u_10m_ms.frame` and `wind_v_10m_ms.frame` are `earth` (P26)."
           ]
         },
         "hrrr_waypoints": {
-          "description": "HRRR hourly forecast at named towns and passes along US-40, Daniels Summit to Dinosaur. Read by GET /api/weather-forecast/towns for the weather page's town table, its forecast-and-measured chart and the Basin in profile. It reached both boxes from 2026-08-27 and was read from website 1.7.6, but had no entry here until 2.3.0.",
+          "description": "HRRR hourly forecast at named towns and passes along US-40, Daniels Summit to Dinosaur, and at four towns off the highway (Altamont, Neola, Tabiona, Bonanza; from the 17Z run of 2026-12-05, on both boxes), each marked by `route`. Read by GET /api/weather-forecast/towns for the weather page's place picker, its town chart and table, and the Basin in profile. It reached both boxes from 2026-08-27 and was read from website 1.7.6, but had no entry here until 2.3.0.",
           "schedule": {
             "frequency": "50 * * * *",
             "description": "Hourly. Measured 2026-11-20: each run lands 2 h 51 min after it starts, so 15 of its 18 forecast hours are still ahead on arrival.",
@@ -677,7 +800,7 @@
               },
               "stations": {
                 "type": "array",
-                "description": "West to east. The website draws them in this order.",
+                "description": "The points on US-40 west to east, then any off the highway. The website draws the US-40 points in this order as one line, and offers the others in the place picker only.",
                 "items": {
                   "type": "object",
                   "required": ["id", "name", "lat", "lon", "elevation_m", "forecasts"],
@@ -687,7 +810,8 @@
                     "lat": { "type": "number" },
                     "lon": { "type": "number" },
                     "elevation_m": { "type": "number" },
-                    "reference_stid": { "type": ["string", "null"], "description": "The observing station this point is paired with. The website draws that station's readings against the forecast." },
+                    "reference_stid": { "type": ["string", "null"], "description": "The observing station this point is paired with. The website draws that station's readings against the forecast. Null for a point with no station near it: the chart then shows the forecast alone." },
+                    "route": { "type": "string", "enum": ["us40", "off_highway"], "description": "Optional, from 2.7.0. `us40`: a point on the line the side view draws. `off_highway`: a town away from US-40 (Altamont, Neola, Tabiona, Bonanza), offered in the place picker and its chart but never drawn into that line. A station with no `route` is read as `us40`, as every run before the field was. A value the website does not know is treated as off the highway." },
                     "forecasts": { "type": "object", "description": "One array per variable, one value per entry of valid_times" }
                   }
                 }
@@ -705,7 +829,29 @@
           "notes": [
             "Ten of the fourteen `reference_stid` values are stations in the observation feed. COOPDSNU1 (Duchesne), LRFU1 (Little Red Fox), UTELP (East Lapoint) and SPMU1 (Split Mountain) are not, so those four towns have no readings to draw (producer ask P15).",
             "The website holds Vernal against KVEL, not the QV4 this file names, so that it agrees with the homepage's current conditions (server/observedSeries.js).",
-            "Nine of these places are also in road-forecast, paired there with different stations and heights. Agreed for the producer's next change: one point product (producer ask P13)."
+            "Nine of these places are also in road-forecast, paired there with different stations and heights. Agreed for the producer's next change: one point product (producer ask P13).",
+            "`split_mountain` is named \"Jensen\" in the file from the 01Z run of 2026-12-05 (producer ask P30); its id is unchanged, and the website shows that name for older runs too (public/js/weatherPlaces.js). `little_red_fox` left the file at the 02Z run of 2026-12-05 (John's call that day); the website names no fixed number of stations.",
+            "For a point off the highway `elevation_m` is the place's own height, not the model's terrain there."
+          ]
+        },
+        "hrrr_points48": {
+          "description": "The same towns and passes as hrrr_waypoints, out to 48 hours, from the four HRRR runs a day that go that far (producer ask P13; the file name is John's, 2026-12-05). Read from website 2.1.0 by GET /api/weather-forecast/towns (server/pointRuns.js): the newest hourly run is served for as far as it reaches, then this run's later hours after it, and the page marks the join and names both runs. A run older than 15 hours is not used, and a box without the reader ignores the file. It never replaces the hourly file, which stays exactly as it is.",
+          "schedule": {
+            "frequency": "10 2,8,14,20 * * *",
+            "description": "The 00, 06, 12 and 18Z runs, each about 2 h 10 min after it starts (its 48th hour reaches S3 105 to 117 min after the run begins). Scheduled by the producer on 2026-12-05, to both boxes, once website 2.1.0 was on both: the first file, the 18Z run of that day, reached both at 20:12Z (105 KB, 17 stations, 49 steps) and the page drew it. The producer notes that under MDT the line moves an hour with the clocks.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_hrrr_points48_us40_dense_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_hrrr_points48_us40_dense_20261205_0000Z.json"
+          },
+          "schema": {
+            "description": "The schema of hrrr_waypoints, key for key and unit for unit, with 49 hourly steps (forecast hours 0 to 48) in place of 19. About 110 KB.",
+            "sameAs": "forecasts.products.hrrr_waypoints.schema"
+          },
+          "notes": [
+            "A long run is up to eight hours older than the newest hourly run when it is read. A page that shows both must say which hours come from which run.",
+            "The join is by station id and by variable: a station this file lacks, or a variable whose unit differs from the hourly file's, is drawn as a gap for the added hours. Keep ids, variable names and unit spellings identical to hrrr_waypoints."
           ]
         },
         "hrrr_kvel_crosswind": {
@@ -741,7 +887,8 @@
               },
               "airport": {
                 "type": "string",
-                "enum": ["KVEL"]
+                "enum": ["KVEL", "K74V", "K4V0", "KU69"],
+                "description": "The airport's weather station id. Each airport has its own product and file name (2.12.0)."
               },
               "name": { "type": "string" },
               "lat": { "type": "number" },
@@ -752,7 +899,7 @@
                 "description": "Degrees TRUE, top-level. Drives every column pair; series keys are derived from these values.",
                 "items": { "type": "integer", "minimum": 0, "maximum": 360 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 4
               },
               "init_time": {
                 "type": "string",
@@ -779,33 +926,201 @@
               },
               "series": {
                 "type": "object",
-                "description": "Every array MUST be index-aligned with valid_times; short arrays render as em-dashes, not errors. Per-runway keys are 'headwind_kt_' / 'crosswind_kt_' + String(heading).padStart(3,'0') for each heading in runway_headings_deg — currently _179 and _359.",
+                "description": "Every array MUST be index-aligned with valid_times; short arrays render as em-dashes, not errors. Per-runway keys are 'headwind_kt_' / 'crosswind_kt_' + String(heading).padStart(3,'0') for EVERY heading in runway_headings_deg: _179 and _359 at KVEL, _083 and _263 at K74V, _077 and _257 at K4V0, _090, _180, _270 and _360 at KU69.",
                 "required": [
                   "wind_speed_kt",
-                  "wind_dir_deg",
-                  "headwind_kt_179",
-                  "crosswind_kt_179",
-                  "headwind_kt_359",
-                  "crosswind_kt_359"
+                  "wind_dir_deg"
                 ],
                 "properties": {
                   "wind_speed_kt": { "type": "array", "items": { "type": ["number", "null"] } },
                   "wind_dir_deg": { "type": "array", "items": { "type": ["number", "null"] } },
-                  "gust_kt": { "type": "array", "items": { "type": ["number", "null"] } }
+                  "gust_kt": { "type": "array", "items": { "type": ["number", "null"] } },
+                  "ceiling_ft_agl": {
+                    "type": "array",
+                    "description": "Optional (2.12.0). HRRR's ceiling at the step in feet ABOVE GROUND: 'HGT:cloud ceiling' (metres above sea level, at every 15-minute step of subh to f18) less the model's surface height at the point ('HGT:surface' of the same step), times 3.28084, to the nearest 100 ft. HRRR leaves a point with no ceiling out of the message (a GRIB bitmap), so it decodes as missing: send the string \"none\" there ONLY when the message arrived, and null when it did not. null where the step has no number.",
+                    "items": { "type": ["number", "string", "null"] }
+                  },
+                  "visibility_sm": {
+                    "type": "array",
+                    "description": "Optional (2.12.0). HRRR's 'VIS:surface' (metres) in statute miles (÷ 1609.344), to 0.1 SM; it runs to 90 km (55.9 SM), and the page shows anything over 10 as \"10+ SM\". null where the step has no number.",
+                    "items": { "type": ["number", "null"] }
+                  }
                 },
                 "patternProperties": {
                   "^(headwind|crosswind)_kt_\\d{3}$": { "type": "array", "items": { "type": ["number", "null"] } }
                 }
               }
             }
+          },
+          "notes": [
+            "From 2.12.0 (website 2.5.0) the series may carry ceiling_ft_agl and visibility_sm. An older site ignores both, so they may be sent at any time.",
+            "\"none\" is not null: \"none\" says the model has no ceiling at that step, null that the step has no number. The page draws the first as no ceiling and the second as not known (grey).",
+            "The run may reach 18 h (P19, first ask). Every array stays index-aligned with valid_times, however long."
+          ]
+        },
+        "hrrr_k74v_crosswind": {
+          "description": "The KVEL crosswind file for Roosevelt Municipal (74V, weather station K74V): runway 07/25, true headings 083/263 (FAA NASR, cycle of 2026-11-26). Read by /aviation from website 2.5.0 when Roosevelt is picked.",
+          "schedule": {
+            "frequency": "55 * * * *",
+            "description": "Hourly at :55 UTC, from the same job, fetch and HRRR run as hrrr_kvel_crosswind (the crontab line `55 * * * *` on notchpeak1). Sent to basinwx.dev from 2026-12-09 06:05Z by a separate job at :05; with KVEL's, to both boxes, since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_hrrr_k74v_crosswind_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_hrrr_k74v_crosswind_20261209_1800Z.json"
+          },
+          "schema": {
+            "description": "hrrr_kvel_crosswind's schema, with airport \"K74V\" and runway_headings_deg [83, 263].",
+            "sameAs": "forecasts.products.hrrr_kvel_crosswind.schema"
           }
+        },
+        "hrrr_k4v0_crosswind": {
+          "description": "The KVEL crosswind file for Rangely (4V0, weather station K4V0), Colorado: runway 07/25, true headings 077/257 (FAA NASR, cycle of 2026-11-26). Read by /aviation from website 2.5.0 when Rangely is picked.",
+          "schedule": {
+            "frequency": "55 * * * *",
+            "description": "Hourly at :55 UTC, from the same job, fetch and HRRR run as hrrr_kvel_crosswind (the crontab line `55 * * * *` on notchpeak1). Sent to basinwx.dev from 2026-12-09 06:05Z by a separate job at :05; with KVEL's, to both boxes, since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_hrrr_k4v0_crosswind_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_hrrr_k4v0_crosswind_20261209_1800Z.json"
+          },
+          "schema": {
+            "description": "hrrr_kvel_crosswind's schema, with airport \"K4V0\" and runway_headings_deg [77, 257].",
+            "sameAs": "forecasts.products.hrrr_kvel_crosswind.schema"
+          }
+        },
+        "hrrr_ku69_crosswind": {
+          "description": "The KVEL crosswind file for Duchesne Municipal (U69, weather station KU69): runway 17/35, true 180/000, and the dirt runway 08/26, true 090/270 (FAA NASR, cycle of 2026-11-26). Read by /aviation from website 2.5.0 when Duchesne is picked.",
+          "schedule": {
+            "frequency": "55 * * * *",
+            "description": "Hourly at :55 UTC, from the same job, fetch and HRRR run as hrrr_kvel_crosswind (the crontab line `55 * * * *` on notchpeak1). Sent to basinwx.dev from 2026-12-09 06:05Z by a separate job at :05; with KVEL's, to both boxes, since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_hrrr_ku69_crosswind_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_hrrr_ku69_crosswind_20261209_1800Z.json"
+          },
+          "schema": {
+            "description": "hrrr_kvel_crosswind's schema, with airport \"KU69\" and four runway ends, runway_headings_deg [180, 360, 90, 270]. Write north as 360, never 0, so its series keys are _360. The website pairs reciprocal ends itself, so their order does not matter.",
+            "sameAs": "forecasts.products.hrrr_kvel_crosswind.schema"
+          }
+        },
+        "nbm_airports": {
+          "description": "The National Blend of Models' calibrated chances of a low ceiling and of low visibility at the four airports the aviation page carries (KVEL, K74V, K4V0, KU69), read from NBM's station text bulletins: the hourly NBH (1 to 25 h, all six thresholds) and the 3-hourly NBS (the hours after those, to 70 or 72 h, the IFR thresholds only, which are all NBS gives). Read by /aviation from website 2.5.0: the Industry view's heatmap and the Forecasters view's three sources.",
+          "schedule": {
+            "frequency": "25 * * * *",
+            "description": "Hourly at :25 UTC (the crontab line `25 * * * *` on notchpeak1): the newest NBM run whose NBH and NBS bulletins are both on AWS, the run of the hour before (they land 45 to 73 minutes after the run). Sent to basinwx.dev from 2026-12-09 06:25Z, to both boxes since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_nbm_airports_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_nbm_airports_20261208_1800Z.json",
+            "note": "The stamp is the NBM run (the bulletin header's own time), not the time of sending."
+          },
+          "schema": {
+            "type": "object",
+            "required": ["model", "product", "init_time", "airports"],
+            "properties": {
+              "model": { "type": "string", "enum": ["nbm"] },
+              "product": { "type": "string", "enum": ["airport_flight_chances"] },
+              "nbm_version": { "type": "string", "description": "Optional. Neither the AWS path nor the bulletin header gives one today: leave it out, never hard-code it. Shown on the page when present." },
+              "init_time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "airports": {
+                "type": "array",
+                "description": "One entry per airport found in the bulletins. An airport missing from a bulletin is left out, never filled.",
+                "items": {
+                  "type": "object",
+                  "required": ["id"],
+                  "properties": {
+                    "id": { "type": "string", "enum": ["KVEL", "K74V", "K4V0", "KU69"], "description": "The bulletin's station id, which is also the observation feed's stid." },
+                    "hourly": {
+                      "type": "object",
+                      "description": "From NBH. valid_times are the bulletin's UTC columns as full ISO times.",
+                      "required": ["valid_times", "chance_pct"],
+                      "properties": {
+                        "valid_times": { "type": "array", "items": { "type": "string" } },
+                        "chance_pct": {
+                          "type": "object",
+                          "description": "Each array index-aligned with valid_times; whole percent 0 to 100, null where the bulletin has -99 (missing) or a blank. Keys: cig_mvfr (NBH MVC: ceiling at or below 3,000 ft), cig_ifr (IFC: below 1,000 ft), cig_lifr (LIC: below 500 ft), vis_mvfr (MVV: visibility at or below 5 mi), vis_ifr (IFV: below 3 mi), vis_lifr (LIV: below 1 mi).",
+                          "additionalProperties": { "type": "array", "items": { "type": ["integer", "null"] } }
+                        }
+                      }
+                    },
+                    "three_hourly": {
+                      "type": "object",
+                      "description": "From NBS, the forecast hours after the last hourly one only. Same shape; chance_pct holds cig_ifr (IFC) and vis_ifr (IFV) alone.",
+                      "required": ["valid_times", "chance_pct"],
+                      "properties": {
+                        "valid_times": { "type": "array", "items": { "type": "string" } },
+                        "chance_pct": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": ["integer", "null"] } } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notes": [
+            "The bulletins are fixed-width, three characters a column after the five-character row name, and values run together (\"-88-88\", \"-99-99\"): split by column, never by whitespace. NBH has only a UTC hour row (f01 to f25): roll the date over midnight from the header's date and run time. NBS has DT, UTC and FHR rows, valid at 00, 03, ... UTC, so its forecast hours follow the run hour (18Z: FHR 06 to 72; 23Z: FHR 04 to 70): read the FHR row, never assume the hours, and send the steps after NBH's last (f25) to the end of the bulletin.",
+            "Ceiling and visibility are separate chances. Their combined chance is not published, and the page never adds or multiplies them.",
+            "No deterministic CIG, VIS or LCB is sent: the page reads the chances alone."
+          ]
+        },
+        "refs_airports": {
+          "description": "How many members of REFS (the RRFS ensemble, operational from 3 Nov 2026) have a low ceiling or low visibility at the four airports, step by step, from its ensemble products (refs.YYYYMMDD/HH/ensprod/). A count of members, never a chance: REFS is not calibrated, and the NWS says it overdoes IFR and LIFR. Read by /aviation from website 2.5.0: the Forecasters view's three sources.",
+          "schedule": {
+            "frequency": "10 4,10,16,22 * * *",
+            "description": "Four a day, at 04:10, 10:10, 16:10 and 22:10 UTC all year, for the 00, 06, 12 and 18Z runs (f60 is on AWS 3 h 07 to 3 h 42 min after the run starts); the file lands about three minutes later. A Slurm job at CHPC: its cron line fires at both Mountain hours and submits only at those UTC hours, so the time does not move with the clocks. The first file, the 06Z run, reached basinwx.dev at 10:13Z on 2026-12-09; both boxes since CHPC's O27 went live at 14:41Z.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_refs_airports_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_refs_airports_20261208_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["model", "product", "init_time", "airports"],
+            "properties": {
+              "model": { "type": "string", "enum": ["refs"] },
+              "product": { "type": "string", "enum": ["airport_flight_members"] },
+              "init_time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "airports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "valid_times", "members", "count"],
+                  "properties": {
+                    "id": { "type": "string", "enum": ["KVEL", "K74V", "K4V0", "KU69"] },
+                    "lat": { "type": "number" },
+                    "lon": { "type": "number" },
+                    "valid_times": { "type": "array", "items": { "type": "string" } },
+                    "members": { "type": "array", "description": "How many members the step has, from the idx line's \"prob fcst 0/N\": 14 to f42, 13 to f48, 12 to f53, 6 to f60 (8 Dec 2026). Index-aligned with valid_times, which start at f01: REFS has no f00, and Herbie 2026.10 quietly turns a request for f00 into f01.", "items": { "type": ["integer", "null"] } },
+                    "count": {
+                      "type": "object",
+                      "description": "Members meeting each threshold, index-aligned with valid_times, never above members. Keys as in nbm_airports, on REFS's own thresholds: cig_mvfr = ceiling below 3,000 ft, cig_ifr below 1,000, cig_lifr below 500; vis_mvfr = visibility below 5 mi, vis_ifr below 3, vis_lifr below 1.",
+                      "additionalProperties": { "type": "array", "items": { "type": ["integer", "null"] } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notes": [
+            "REFS packs its percentages to 0.5% (one member of 14 is stored as 7.0%), so count = percent × members / 100 is rounded to the nearest whole member when it lies within 0.05 of it (at 14 members it is never more than 0.035 off), and sent as null otherwise.",
+            "0% and 100% fit any number of members, so a step where fewer members contributed at the point than the idx line says can still read 0 or all of them.",
+            "REFS's MVFR thresholds are strict (below 3,000 ft, below 5 mi) where the FAA's include 3,000 ft and 5 mi. The page says so.",
+            "REFS takes each member's ceiling from its cloud base where total cloud is 50% or more, not from HRRR's ceiling field."
+          ]
         },
         "clustering_summary": {
           "description": "Clyfar's scenario clusters for one run: the 31 members grouped by their ozone outlook, each cluster with a representative member. Read by public/js/forecast_air_quality.js (the scenario buttons on /forecast_air_quality, which list it through /api/filelist/forecasts?prefix=forecast_clustering_summary_). Built by Clyfar's utils/scenario_clustering.build_clustering_summary. Arrived from 2026-02 with no entry here until 2.5.0 (P28).",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -850,11 +1165,11 @@
           "fieldsRead": ["clusters[].id", "clusters[].members", "clusters[].fraction", "clusters[].medoid", "clusters[].clyfar_ozone"]
         },
         "gefs_weather_percentiles": {
-          "description": "The 10th, 50th and 90th percentiles across Clyfar's 31 members of its Basin-representative GEFS weather (snow depth, sea-level pressure, wind speed, solar radiation, temperature), one file per run. No page reads it yet: it is what producer ask P4 (interactive meteograms in place of the PNGs) will draw. No entry here until 2.5.0 (P28).",
+          "description": "The 10th, 50th and 90th percentiles across Clyfar's 31 members of its Basin-representative GEFS weather (snow depth, sea-level pressure, wind speed, solar radiation, temperature), one file per run. Read by /forecast_weather since website 2.1.0 (public/js/gefsCharts.js, through GET /api/weather-forecast/gefs): drawn as a band from p10 to p90 with p50 as a line, in place of the meteogram PNGs. A run older than 30 hours is not shown. No entry here until 2.5.0 (P28).",
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -898,12 +1213,12 @@
           ]
         },
         "gefs_weather_members": {
-          "description": "The same GEFS weather series for each of Clyfar's 31 members, one file each (about 10 KB). Sent but not read: no page draws a single member's weather, and the percentiles file carries what P4 needs. Declared in 2.5.0 (P28) so that freshness stops listing them as undeclared. Stopping them would take a Clyfar change, and Clyfar is frozen: John's call.",
-          "sentButUnread": true,
+          "description": "The same GEFS weather series for each of Clyfar's 31 members, one file each (about 10 KB). Read by /forecast_weather since website 2.1.0: the Forecasters view draws each member as a line behind the percentile band (GET /api/weather-forecast/gefs/members folds the 31 files into one answer). A member whose file is missing, or is from another run than the percentiles, is left out. Declared in 2.5.0 (P28).",
+          "fieldsRead": ["metadata.init_datetime", "metadata.member", "metadata.variables", "forecast_times", "weather"],
           "schedule": {
-            "frequency": "15 3,9,15,21 * * *",
-            "description": "With each Clyfar run, in ozone season (Mountain time).",
-            "timezone": "America/Denver",
+            "frequency": "15 4,10,16,22 * * *",
+            "description": "With each Clyfar run, in ozone season (submitted at 04:15, 10:15, 16:15 and 22:15 UTC).",
+            "timezone": "UTC",
             "seasonal": true
           },
           "filename": {
@@ -928,6 +1243,142 @@
               "weather": { "type": "object", "description": "snow, mslp, wind, solar, temp: one array each, index-aligned with forecast_times" }
             }
           }
+        },
+        "gefs_precip": {
+          "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. The weather page's Industry view reads it from manifest 2.12.3: for each day, how many of the 31 runs have any rain or snow (0.01 in of water or more), 1 in of snow or more and 4 in of snow or more (John's three, 12 Dec 2026), as counts of runs. An older site ignores the file.",
+          "schedule": {
+            "frequency": "5 1,7,13,19 * * *",
+            "description": "One file a GEFS run, from a Slurm job at CHPC (producer ask P32): its cron line went in on 2026-12-06 and fires at 01:05, 07:05, 13:05 and 19:05 UTC, 7 h 05 min after the 18, 00, 06 and 12Z runs start (the last member's f384 is on AWS 6 h 31 to 45 min after); the job takes about 15 minutes. Both boxes.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "forecast_gefs_precip_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_gefs_precip_20261204_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["model", "product", "init_time", "members", "members_missing", "area", "snow", "units", "six_hourly", "daily"],
+            "properties": {
+              "model": { "type": "string", "enum": ["gefs"] },
+              "product": { "type": "string", "enum": ["basin_precip"] },
+              "region": { "type": "string" },
+              "init_time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "The GEFS run: the same string as `metadata.init_datetime` in Clyfar's forecast_gefs_weather_* files, and the same stamp as the file name" },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "members": { "type": "array", "items": { "type": "string", "pattern": "^clyfar\\d{3}$" }, "description": "Every member asked for, `clyfar000` to `clyfar030` in that order: the ids gefs_weather_members uses. The keys of every member table below" },
+              "gefs_members": { "type": "array", "items": { "type": "string" }, "description": "The same members under NOAA's names (`c00`, `p01` to `p30`), index-aligned with `members`" },
+              "members_missing": { "type": "array", "items": { "type": "string" }, "description": "Ids of members that did not arrive. Each is null in every member table" },
+              "area": {
+                "type": "object",
+                "required": ["max_elevation_m", "grids"],
+                "properties": {
+                  "region": { "type": "string" },
+                  "rule": { "type": "string" },
+                  "max_elevation_m": { "type": "number", "description": "1850: a cell counts when its model terrain is below this" },
+                  "min_cells": { "type": "integer" },
+                  "grids": {
+                    "type": "object",
+                    "description": "One entry per GEFS grid, keyed `0p25` and `0p5`. The area changes with the grid at +240 h: nine cells (mean model height 1,682 m) to +240 h, three (1,726 m) after.",
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": ["forecast_hours", "count", "mean_elevation_m", "cells"],
+                      "properties": {
+                        "spacing_deg": { "type": "number" },
+                        "forecast_hours": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": ["integer", "null"] }, "description": "The first and last lead this grid serves; a null last lead is the end of the run" },
+                        "count": { "type": "integer", "minimum": 1 },
+                        "mean_elevation_m": { "type": "number" },
+                        "lowest_cells_instead": { "type": "boolean" },
+                        "cells": { "type": "array", "items": { "type": "object", "required": ["lat", "lon", "elevation_m"] } }
+                      }
+                    }
+                  }
+                }
+              },
+              "snow": {
+                "type": "object",
+                "required": ["ratio", "flag_min"],
+                "description": "How snowfall is made: GEFS has no snowfall message. A grid cell's precipitation in a six-hour window all counts as snow when the model's snow flag (CSNOW, averaged over the window, 0 to 1) is at least `flag_min`, and none of it otherwise; the area mean is taken after. Depth is that liquid times `ratio`.",
+                "properties": {
+                  "ratio": { "type": "number", "description": "10: a fixed ten to one" },
+                  "flag": { "type": "string" },
+                  "flag_min": { "type": "number", "description": "0.5" },
+                  "flag_comparison": { "type": "string", "enum": [">="] },
+                  "rule": { "type": "string" }
+                }
+              },
+              "units": {
+                "type": "object",
+                "description": "The unit of each series, by its key. A share is a fraction from 0 to 1 and has no entry. The website converts at its display layer and shows inches first (public/js/met.js).",
+                "required": ["precip_mm", "snow_liquid_mm", "snowfall_cm"],
+                "properties": {
+                  "precip_mm": { "type": "string", "enum": ["mm"] },
+                  "snow_liquid_mm": { "type": "string", "enum": ["mm"] },
+                  "snowfall_cm": { "type": "string", "enum": ["cm"] }
+                }
+              },
+              "six_hourly": {
+                "type": "object",
+                "required": ["valid_time_is", "forecast_hours", "valid_times", "precip_mm", "snow_liquid_mm"],
+                "properties": {
+                  "window_hours": { "type": "integer", "enum": [6] },
+                  "valid_time_is": { "type": "string", "enum": ["window_end"], "description": "Each amount fell in the six hours before its valid time" },
+                  "forecast_hours": { "type": "array", "items": { "type": "integer", "minimum": 6 }, "description": "6 to 384 in sixes: 64 windows in a whole run" },
+                  "valid_times": { "type": "array", "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" } },
+                  "precip_mm": { "type": "object", "description": "A member table: one key per entry of `members`, each an array index-aligned with `valid_times`, or null for a member that did not arrive. A member missing some leads keeps its array, with nulls there.", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } },
+                  "snow_liquid_mm": { "type": "object", "description": "A member table: the part of `precip_mm` that fell as snow, as liquid. Never more than `precip_mm`.", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } }
+                }
+              },
+              "daily": {
+                "type": "object",
+                "required": ["dates", "start", "end", "windows", "windows_in_whole_day", "precip_mm", "snowfall_cm", "percentiles", "exceedance"],
+                "properties": {
+                  "timezone": { "type": "string", "enum": ["America/Denver"] },
+                  "day_start_utc_hour": { "type": "integer", "enum": [6] },
+                  "windows_in_whole_day": { "type": "integer", "enum": [4] },
+                  "dates": { "type": "array", "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, "description": "The Mountain date of the middle of each day. Every array under `daily` is index-aligned with this one" },
+                  "start": { "type": "array", "items": { "type": "string" }, "description": "UTC instant each total starts at" },
+                  "end": { "type": "array", "items": { "type": "string" }, "description": "UTC instant each total ends at" },
+                  "windows": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 4 }, "description": "How many six-hour windows the day's total covers. Under `windows_in_whole_day` only for the first day, which holds what is left of the day the run starts in" },
+                  "precip_mm": { "type": "object", "description": "A member table of daily totals", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } },
+                  "snowfall_cm": { "type": "object", "description": "A member table of daily snowfall as a depth, at `snow.ratio`", "additionalProperties": { "type": ["array", "null"], "items": { "type": ["number", "null"] } } },
+                  "percentiles": {
+                    "type": "object",
+                    "description": "For `precip_mm` and `snowfall_cm`: `p10`, `p50` and `p90` across the members that have the day, and `members`, how many that was",
+                    "additionalProperties": {
+                      "type": "object",
+                      "required": ["p10", "p50", "p90", "members"],
+                      "additionalProperties": { "type": "array", "items": { "type": ["number", "null"] } }
+                    }
+                  },
+                  "exceedance": {
+                    "type": "array",
+                    "description": "One row per amount tested. Sent on 2026-12-05: precipitation at or over 0.01, 0.1 and 0.4 in; snowfall at or over 1 and 4 in (John's choices that day). The amounts are defined in inches, so the metric numbers compared are 0.254, 2.54 and 10.16 mm, and 2.54 and 10.16 cm.",
+                    "items": {
+                      "type": "object",
+                      "required": ["variable", "threshold", "unit", "comparison", "label", "share", "members"],
+                      "properties": {
+                        "variable": { "type": "string", "enum": ["precip_mm", "snowfall_cm"], "description": "The daily member table tested" },
+                        "threshold": { "type": "number", "description": "The number compared, in `unit`" },
+                        "unit": { "type": "string", "enum": ["mm", "cm"] },
+                        "comparison": { "type": "string", "enum": [">="] },
+                        "threshold_in": { "type": "number" },
+                        "label": { "type": "string", "description": "The amount in words, in inches: \"0.01 in\"" },
+                        "share": { "type": "array", "items": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }, "description": "The fraction of the members that have the day whose total meets the test. Null when no member has the day" },
+                        "members": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "How many members the share counts" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notes": [
+            "A share is a count of members, not a calibrated probability, and a page must not call it one. It is counted from the daily totals as the file carries them (rounded to 0.01), so a reader that counts again gets the same number: checked on the file of 2026-12-04 18Z, all five rows over all 16 days.",
+            "A day runs 06 to 06 UTC: 11 pm to 11 pm under MST, midnight to midnight under MDT. A six-hourly series cannot do better, so a page that names a day says so in winter.",
+            "The first day is what is left of the day the run starts in (1 to 4 windows; the 18Z run has 2, from 11 am to 11 pm MST). A page shows it as the rest of today, not as a whole day. A day the run does not finish is left out, so `six_hourly` can run up to three windows past the last day's end.",
+            "The run here is often one ahead of Clyfar's forecast_gefs_weather_* files: those land about 10.7 h after their run and this file about 6.5 h after, and Clyfar's stop out of ozone season. A reader must not require the two to be the same run: it shows each with its own run time.",
+            "The Basin value is a mean of model grid cells 25 to 50 km across, and its area changes at +240 h. It says nothing of one town against another.",
+            "About 36 KB a file."
+          ]
         }
       },
       "validation": {
@@ -939,10 +1390,17 @@
           "percentile_scenarios": 31,
           "hrrr_surface_layers": 2,
           "hrrr_waypoints": 1,
+          "hrrr_points48": 1,
           "hrrr_kvel_crosswind": 1,
+          "hrrr_k74v_crosswind": 1,
+          "hrrr_k4v0_crosswind": 1,
+          "hrrr_ku69_crosswind": 1,
+          "nbm_airports": 1,
+          "refs_airports": 1,
           "clustering_summary": 1,
           "gefs_weather_percentiles": 1,
-          "gefs_weather_members": 31
+          "gefs_weather_members": 31,
+          "gefs_precip": 1
         }
       },
       "ozoneCategories": {
@@ -1048,7 +1506,7 @@
                 "reference_stid": { "type": ["string", "null"] },
                 "forecasts": {
                   "type": "array",
-                  "description": "Per-forecast-step values. Website currently reads index 0 only; full series future-proofs for downstream use.",
+                  "description": "Per-forecast-step values. The website reads the whole series: /roads (the steps nearest 1, 3, 6 and 12 h ahead), the snow line on /forecast_weather and the homepage's road tile.",
                   "items": {
                     "type": "object",
                     "properties": {
@@ -1269,7 +1727,7 @@
           },
           "describes": {
             "type": "object",
-            "description": "The inputs the text describes and their times, e.g. gefs (cycle), hrrr (init), obs_through, aircraft_through. A block is hidden when it describes an older GEFS cycle than the chart beside it.",
+            "description": "The inputs the text describes and their times, e.g. gefs (cycle), hrrr (init), obs_through, aircraft_through. A block is hidden when it describes an older GEFS cycle than the chart beside it. The rhiannon tier of aviation.summary is shown only while hrrr is the init_time of the forecast_hrrr_kvel_crosswind run the page is drawing (compared as times, to the minute): a text with no hrrr, or another run's, is not shown there.",
             "minProperties": 1,
             "additionalProperties": {
               "type": "string",
@@ -1442,15 +1900,15 @@
       ]
     },
     "aircraft": {
-      "description": "Aircraft-derived products (profiles, a cold-pool index and similar) from the ADS-B hub. No page reads this dataType yet; each file family gets a product entry and a schema here before the website does.",
+      "description": "Aircraft-derived products from the ADS-B hub (brc-adsb-buffer). Each file family gets a product entry and a schema here before the hub sends it and before a page reads it. The first, from 2.10.0, is the tropopause over Vernal, read by the Forecasters view of /aviation.",
       "format": "json",
       "endpoint": "/api/upload/aircraft",
       "producers": [
-        "brc-adsb-buffer hub (its x-client-hostname must be listed in UPLOAD_ALLOWED_HOSTS on each box)"
+        "brc-adsb-buffer hub, the Linode brc-linode-dev: it sends x-client-hostname brc-adsb-hub, which UPLOAD_ALLOWED_HOSTS lists in each box's .env (basinwx.dev since 8 Dec 2026; basinwx.com with its v2.4.0 deploy, on John's decision of 8 Dec to send the tropopause file there too)"
       ],
       "schedule": {
         "frequency": "ad-hoc",
-        "description": "Cadence to be set with the hub when the first product is agreed (plan item P6).",
+        "description": "Each product has its own schedule below. A product with no cron line yet is `ad-hoc`, so the freshness check reports its age and does not judge it.",
         "timezone": "UTC",
         "automation": "automatic"
       },
@@ -1465,8 +1923,132 @@
           ".png"
         ]
       },
+      "products": {
+        "tropopause_kvel": {
+          "description": "Where the tropopause was over Vernal (KVEL) in the 72 hours before an upper-level analysis, as the hexes of the hub's figure 4: for each 1.5 hours and each 500 m of pressure altitude, the probability that the tropopause is there, from the heights of pressure surfaces that aircraft within 350 km report. With it, GFS's own tropopause at KVEL for comparison, and for each six-hourly analysis in the window which of six measured ingredients of a tropopause fold were present. Experimental. Read by the Forecasters view of /aviation (public/js/tropopause.js), which draws it in the browser in place of the hub's PNG. Declared in 2.10.0 from a real file: the analysis of 2026-12-07 18Z, written by brc-adsb-buffer's adsb_buffer/ops/website.py.",
+          "schedule": {
+            "frequency": "30 0,6,12,18 * * *",
+            "description": "Since 8 Dec 2026 the hub's cron (brc-adsb-buffer deploy/linode.crontab, PR #2) sends each analysis once upper.sh has succeeded: 00Z at 01:00, 06Z at 06:25, 12Z at 12:30 and 18Z at 18:30 UTC, to basinwx.dev and then to basinwx.com (PR #3; John, 8 Dec 2026), each tried whatever the other answered. No one cron expression holds those four times; this one has the same six-hour interval, which is all the freshness check reads. A product reads stale only after two intervals, 12 hours, so one missed analysis still reads fresh; the page stops drawing an analysis older than 13 hours.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "aircraft_tropopause_kvel_YYYYMMDD_HHMMZ.json",
+            "example": "aircraft_tropopause_kvel_20261207_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["product", "schema_version", "site", "valid_time", "window_hours", "hexes"],
+            "properties": {
+              "product": { "type": "string", "enum": ["aircraft_tropopause"] },
+              "schema_version": { "type": "string", "pattern": "^1\\.\\d+\\.\\d+$" },
+              "site": { "type": "string", "enum": ["KVEL"] },
+              "experimental": { "type": "boolean" },
+              "valid_time": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+                "description": "The analysis's time, and the stamp in the file name. Every `*_h` below is hours from this time, negative for before it"
+              },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "window_hours": { "type": "number", "exclusiveMinimum": 0, "description": "How far back the hexes reach: 72" },
+              "hexes": {
+                "type": "object",
+                "required": ["row_m", "column_h", "rows"],
+                "properties": {
+                  "row_m": { "type": "number", "exclusiveMinimum": 0, "description": "A hex's depth and the rows' spacing, metres of pressure altitude: 500" },
+                  "column_h": { "type": "number", "exclusiveMinimum": 0, "description": "A hex's width and the columns' spacing, hours: 1.5" },
+                  "rows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": ["height_m", "first_h", "p"],
+                      "properties": {
+                        "height_m": { "type": "number", "description": "The row's centre, pressure altitude in metres" },
+                        "edge": { "type": ["string", "null"], "enum": ["floor", "ceiling", null], "description": "`floor` and `ceiling` mark the two outer rows, which hold the probability that the tropopause is below, or above, what the aircraft reached. They are not heights" },
+                        "first_h": { "type": "number", "description": "The centre of the row's first hex. Every other row starts half a column later, so the hexes interlock" },
+                        "p": {
+                          "type": "array",
+                          "items": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                          "description": "One value per hex from `first_h` on, `column_h` apart: the probability that the tropopause is in the hex. null is no data (too few aircraft, or a height the aircraft did not reach) and is never zero"
+                        },
+                        "breaks": {
+                          "type": "array",
+                          "items": { "type": "integer", "minimum": 0 },
+                          "description": "Indices into `p` of hexes with a kink in the temperature profile but no stratosphere above it: a break under a tropopause that is higher. Outlined, never filled"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "newest": {
+                "type": "object",
+                "description": "The newest window of the analysis: how many aircraft over how many hours, and the tropopause's median and 16th to 84th percentile heights (null when no tropopause is inside the data)",
+                "properties": {
+                  "aircraft": { "type": ["integer", "null"] },
+                  "pool_hours": { "type": ["number", "null"] },
+                  "median_m": { "type": ["number", "null"] },
+                  "lo_m": { "type": ["number", "null"] },
+                  "hi_m": { "type": ["number", "null"] }
+                }
+              },
+              "gfs": {
+                "type": ["object", "null"],
+                "description": "GFS at KVEL, one point per forecast kept in the window, oldest first. A model's values for comparison: never an input to the hexes. null when no forecast was fetched",
+                "properties": {
+                  "source": { "type": "string" },
+                  "lead_hours": { "type": "array", "items": { "type": "integer" } },
+                  "offsets_h": { "type": "array", "items": { "type": "number" } },
+                  "thermal_tropopause_m": { "type": "array", "items": { "type": ["number", "null"] }, "description": "GFS's thermal tropopause as pressure altitude, index-aligned with `offsets_h`" },
+                  "pv2_surface_m": { "type": "array", "items": { "type": ["number", "null"] }, "description": "GFS's 2-PVU surface as pressure altitude, index-aligned with `offsets_h`" }
+                }
+              },
+              "ingredients": {
+                "type": "object",
+                "required": ["order", "analyses"],
+                "properties": {
+                  "order": {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["jet", "shear", "tropopause", "height_falls", "turbulence", "stable_layers"] },
+                    "description": "The six ingredients, in the order every `clear` list keeps"
+                  },
+                  "analyses": {
+                    "type": "array",
+                    "description": "One entry per analysis in the window, oldest first, the last at offset 0",
+                    "items": {
+                      "type": "object",
+                      "required": ["offset_h", "clear"],
+                      "properties": {
+                        "offset_h": { "type": "number" },
+                        "clear": { "type": "array", "items": { "type": ["boolean", "null"] }, "description": "true: present. false: not present. null: could not be measured in that analysis" }
+                      }
+                    }
+                  }
+                }
+              },
+              "lit": {
+                "type": ["object", "null"],
+                "description": "The hexes to light, when the producer's own rule says enough ingredients are present: the column at `offset_h` and the rows at `heights_m`, from the lowest stable layer up to the tropopause. null otherwise",
+                "properties": {
+                  "offset_h": { "type": "number" },
+                  "heights_m": { "type": "array", "items": { "type": "number" } }
+                }
+              },
+              "producer": { "type": "object", "description": "See `provenance` below" }
+            }
+          },
+          "notes": [
+            "A hex's value is a probability that the tropopause is at that height at that time. It is not a probability of a tropopause fold, and a page must not call it one.",
+            "The file carries no grade and no sentence about a fold, on purpose (John, 7 Dec 2026): the page lights one lamp per ingredient and counts them. A reader must not turn the count into words such as low, moderate or high. Which ingredients count, at what thresholds, and when hexes are lit are the producer's rules (docs/met-derivations.md in brc-adsb-buffer); the website holds none of them.",
+            "Heights are pressure altitude in metres, so a height divided by 30.48 is a flight level. Times are hours from `valid_time`.",
+            "Aggregates only: no aircraft is named and no position is in the file.",
+            "An analysis is made every six hours. The page does not draw one more than 13 hours old (STALE_AFTER_HOURS in public/js/tropopause.js) and says so instead.",
+            "About 6.4 KB a file, 1.6 KB gzipped: four a day."
+          ]
+        }
+      },
       "notes": [
-        "No schema is pinned yet, so the server checks only that a .json file parses.",
+        "A .json file is checked only for parsing at upload: the schemas here are the contract, and the page refuses a file it cannot read.",
         "The fused inversion product (plan item P7) will also live here."
       ]
     }
@@ -1523,7 +2105,7 @@
       "road-forecast": "Hourly (automatic)",
       "llm_outlooks": "With each Clyfar run, in ozone season",
       "llm_forecasts": "Ffion every 6 hours, Rhiannon every 3 hours (automatic, once the producer runs exist)",
-      "aircraft": "To be set with the ADS-B hub"
+      "aircraft": "The tropopause over Vernal every 6 hours, to basinwx.dev only, once the hub's job runs (not yet scheduled)"
     },
     "freshness": {
       "rule": "GET /api/monitoring/freshness calls a product stale when its newest file is older than twice the interval of its schedule.frequency. A frequency that is not a cron expression ('ad-hoc') is never judged: the product reads 'unscheduled'.",

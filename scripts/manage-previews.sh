@@ -265,7 +265,7 @@ for (const a of apps) {
 EOF
   echo ""
   echo "=== pm2 preview apps ==="
-  pm2 list --no-color 2>/dev/null | grep -E "basinwx-(feature|preview|quinten|braxton|julianna)" || echo "  (none running)"
+  pm2 list --no-color 2>/dev/null | grep -E "basinwx-(feature|preview|quinten|julianna)" || echo "  (none running)"
 }
 
 # ── main ─────────────────────────────────────────────────────────────────────

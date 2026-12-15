@@ -1,5 +1,9 @@
 # API Rate Calculations - Hybrid Staggered Schedule
 
+> **Out of date since 5 Dec 2026 (#479).** The essential job runs every five minutes and the
+> rate is 1.33 requests a minute. See "Who asks UDOT" in `docs/features/ROAD-WEATHER-PAGE.md`.
+> The figures below were never the real rate: the job read a five-minute copy.
+
 ## Proposed Cron Schedules (Hybrid)
 ```
 Essential:   */1 * * * *                                  (every 1 minute at :00)

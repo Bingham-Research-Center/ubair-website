@@ -6,6 +6,7 @@ import { jest } from '@jest/globals';
 import app from '../server.js';
 import { precipByHour, snowLineAt } from '../statusLights.js';
 import { _resetWeatherForecastForTests } from '../routes/weatherForecast.js';
+import { _resetUploadIndexForTests } from '../uploadIndex.js';
 
 // Data routes for the weather forecast page (issue #407), and gzip for JSON.
 
@@ -29,6 +30,16 @@ describe('precipByHour', () => {
         expect(new Set(result.bands[0].types)).toEqual(new Set(['snow']));
         expect(result.bands[0].places).toEqual(['Daniels Summit', 'Strawberry', 'Indian Canyon Summit']);
         expect(result.detail).toMatch(/^HRRR forecast run at 9 PM: .* not a measurement\.$/);
+    });
+
+    test('each band\'s edges in feet as numbers beside its words, an open end null, for a page to write in metres', () => {
+        const result = precipByHour({ forecast: FORECAST, now: NOW });
+        expect(result.bands.map(({ range, minFt, maxFt }) => ({ range, minFt, maxFt }))).toEqual([
+            { range: 'above 7,500 ft', minFt: 7500, maxFt: null },
+            { range: '5,900 to 7,500 ft', minFt: 5900, maxFt: 7500 },
+            { range: 'below 5,900 ft', minFt: null, maxFt: 5900 },
+        ]);
+        expect(JSON.parse(JSON.stringify(result.bands[0])).maxFt).toBeNull();
     });
 
     test('a band says null for an hour the model gives it no type', () => {
@@ -119,6 +130,7 @@ describe('weather forecast routes', () => {
         fs.mkdirSync(staticRoot, { recursive: true });
         process.chdir(root);
         _resetWeatherForecastForTests();
+        _resetUploadIndexForTests();
         jest.spyOn(console, 'error').mockImplementation(() => {});
     });
 
@@ -139,6 +151,54 @@ describe('weather forecast routes', () => {
             forecast: { init_time: '2026-11-20T02:00:00Z', stations: [] },
         });
         expect(res.headers['cache-control']).toBe('no-store');
+    });
+
+    describe('towns, with a 48-hour run', () => {
+        const HOUR = 3600000;
+        const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+        const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace(/T(\d{4})\d\dZ$/, '_$1Z');
+        const run = (init, steps, value) => ({
+            model: 'hrrr', init_time: iso(init), valid_times: Array.from({ length: steps }, (_, i) => iso(init + i * HOUR)),
+            variables: { temp_2m_c: { units: 'Celsius' } },
+            stations: [{ id: 'vernal', name: 'Vernal', lat: 40.455, lon: -109.53, elevation_m: 1622, forecasts: { temp_2m_c: Array(steps).fill(value) } }],
+        });
+        // The hourly run began two hours ago; the long run five hours before that.
+        const hourlyInit = Math.floor(Date.now() / HOUR) * HOUR - 2 * HOUR;
+        const longInit = hourlyInit - 5 * HOUR;
+        const hourlyName = () => `forecast_hrrr_waypoints_us40_dense_${stamp(hourlyInit)}.json`;
+        const longName = (init = longInit) => `forecast_hrrr_points48_us40_dense_${stamp(init)}.json`;
+
+        test('the later hours of the long run follow the hourly run, and the answer names both files', async () => {
+            write(`forecasts/${hourlyName()}`, run(hourlyInit, 19, 1));
+            write(`forecasts/${longName()}`, run(longInit, 49, 2));
+            const res = await request(app).get('/api/weather-forecast/towns').expect(200);
+            expect(res.body.filename).toBe(hourlyName());
+            expect(res.body.longRun).toBe(longName());
+            const { forecast } = res.body;
+            expect(forecast.valid_times).toHaveLength(19 + 25);
+            expect(forecast.extended).toEqual({ from: iso(hourlyInit + 19 * HOUR), init_time: iso(longInit), hours: 25 });
+            expect(forecast.stations[0].forecasts.temp_2m_c).toEqual([...Array(19).fill(1), ...Array(25).fill(2)]);
+        });
+
+        test('a long run too old to use is left off, and the hourly run is served as sent', async () => {
+            const old = hourlyInit - 20 * HOUR;
+            write(`forecasts/${hourlyName()}`, run(hourlyInit, 19, 1));
+            write(`forecasts/${longName(old)}`, run(old, 49, 2));
+            const res = await request(app).get('/api/weather-forecast/towns').expect(200);
+            expect(res.body).toEqual({ status: 'ok', filename: hourlyName(), forecast: run(hourlyInit, 19, 1) });
+        });
+
+        test('a long run that cannot be parsed does not take the hourly run down with it', async () => {
+            write(`forecasts/${hourlyName()}`, run(hourlyInit, 19, 1));
+            fs.writeFileSync(path.join(staticRoot, 'forecasts', longName()), '{half');
+            const res = await request(app).get('/api/weather-forecast/towns').expect(200);
+            expect(res.body).toEqual({ status: 'ok', filename: hourlyName(), forecast: run(hourlyInit, 19, 1) });
+        });
+
+        test('the long run alone is not a town forecast', async () => {
+            write(`forecasts/${longName()}`, run(longInit, 49, 2));
+            await request(app).get('/api/weather-forecast/towns').expect(404);
+        });
     });
 
     test('towns: 404, not a server fault, when no run has been received', async () => {
@@ -259,7 +319,7 @@ describe('gzip', () => {
         const big = await request(app).get('/public/css/main.css').set('Accept-Encoding', 'gzip').expect(200);
         expect(big.headers['content-encoding']).toBe('gzip');
         expect(big.headers.vary).toMatch(/Accept-Encoding/);
-        expect(big.text).toContain('.headline-item');
+        expect(big.text).toContain('.homepage-header');
     });
 
     test('and sent whole to a client that does not', async () => {

@@ -1,5 +1,5 @@
 import fs from 'fs';
-import { ALERTS_UNAVAILABLE, PRECIP_ICONS, alertsView, precipTable } from '../weatherHazards.js';
+import { ALERTS_UNAVAILABLE, PRECIP_ICONS, alertTexts, alertsView, bandRange, precipTable } from '../weatherHazards.js';
 import { PRECIP_ICONS as HOMEPAGE_ICONS, PRECIP_WORDS as HOMEPAGE_WORDS } from '../homepage-lights.js';
 import { PRECIP_WORDS } from '../weatherHazards.js';
 
@@ -47,6 +47,34 @@ describe('alertsView', () => {
     });
 });
 
+describe('alertTexts: the NWS\'s wording for every alert, behind one control', () => {
+    test('one entry per alert that has any text, floor first, titled by the alert and its area', () => {
+        const view = alertsView(ok([
+            alert({}),
+            alert({ event: 'Winter Storm Warning', level: 'warning', scope: 'floor', areaDesc: 'Uinta Basin', description: 'Heavy snow.', instruction: null }),
+        ]), NOW);
+        expect(alertTexts(view)).toEqual([
+            { title: 'Winter Storm Warning for Uinta Basin', text: 'Heavy snow.' },
+            { title: 'Winter Weather Advisory for Eastern Uinta Mountains', text: '* WHAT...Snow.\n\nSlow down.' },
+        ]);
+    });
+
+    test('an alert with no text has no entry; no alerts, no entries', () => {
+        expect(alertTexts(alertsView(ok([alert({ description: '', instruction: null })]), NOW))).toEqual([]);
+        expect(alertTexts(alertsView(ok([]), NOW))).toEqual([]);
+        expect(alertTexts(alertsView(null, NOW))).toEqual([]);
+    });
+
+    test('the pane draws one line an alert and one disclosure for all the texts', () => {
+        const source = fs.readFileSync(new URL('../weatherHazards.js', import.meta.url), 'utf8');
+        expect(source.match(/element\('details'/g)).toHaveLength(1);
+        expect(source).toMatch(/'Show NWS text'/);
+        expect(source).not.toMatch(/What the NWS says/);
+        // A refresh every five minutes must not shut the text on someone reading it.
+        expect(source).toMatch(/more\.open = Boolean\(box\.querySelector\('#hazard-texts'\)\?\.open\)/);
+    });
+});
+
 describe('precipTable', () => {
     const body = {
         status: 'ok',
@@ -90,5 +118,20 @@ describe('the module', () => {
         for (const file of ['../weatherHazards.js', '../townForecast.js']) {
             expect(fs.readFileSync(new URL(file, import.meta.url), 'utf8')).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
         }
+    });
+});
+
+describe('the bands\' heights in metres (issue 552)', () => {
+    test('from the edges the server sends as numbers', () => {
+        expect([
+            bandRange({ range: 'above 7,500 ft', minFt: 7500, maxFt: null }, 'metric'),
+            bandRange({ range: '5,900 to 7,500 ft', minFt: 5900, maxFt: 7500 }, 'metric'),
+            bandRange({ range: 'below 5,900 ft', minFt: null, maxFt: 5900 }, 'metric'),
+        ]).toEqual(['above 2,290 m', '1,800 to 2,290 m', 'below 1,800 m']);
+    });
+
+    test('U.S. keeps the server\'s words, and so does an answer without the numbers', () => {
+        expect(bandRange({ range: 'above 7,500 ft', minFt: 7500, maxFt: null })).toBe('above 7,500 ft');
+        expect(bandRange({ range: 'below 5,900 ft' }, 'metric')).toBe('below 5,900 ft');
     });
 });

@@ -29,8 +29,40 @@ once (and a new route 404s until a restart). Both ways below run your branch bes
 
 ### Quickest: the spare slot (no root, one branch at a time)
 
-`theme.basinwx.dev` → port 3003 already has its certificate and nginx vhost. Follow README
-"Branch previews" to put any branch there; take it down when you're done so the slot is free.
+`theme.basinwx.dev` → port 3003 already has its certificate and nginx vhost, and answers 502
+while nothing runs there. Nothing below needs root. As `deploy` on the dev box:
+
+```bash
+cd /srv/ubair-website && git fetch origin
+git worktree add --detach /srv/ubair-website-preview-theme origin/<branch>
+cd /srv/ubair-website-preview-theme
+cp /srv/ubair-website/.env .env && sed -i 's/^PORT=.*/PORT=3003/' .env && echo PREVIEW_MODE=true >> .env
+ln -s /srv/ubair-website/node_modules node_modules
+rm -rf public/api/static && ln -s /srv/ubair-website/public/api/static public/api/static
+env -i HOME=/home/deploy USER=deploy LOGNAME=deploy SHELL=/bin/bash LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin \
+  PM2_APP_NAME=basinwx-preview-theme bash -c 'cd /srv/ubair-website-preview-theme && pm2 start ecosystem.config.cjs'
+curl -s https://theme.basinwx.dev/api/health    # "commit" should be the branch's
+```
+
+To take it down, which is also the first step of pointing the slot at a different branch:
+
+```bash
+pm2 delete basinwx-preview-theme
+rm /srv/ubair-website-preview-theme/node_modules /srv/ubair-website-preview-theme/public/api/static
+git -C /srv/ubair-website worktree remove --force /srv/ubair-website-preview-theme
+```
+
+- **A PR instead of a branch:** `git fetch origin pull/<N>/head`, then use `FETCH_HEAD` in place
+  of `origin/<branch>`. **The look switcher** from the Nov 2026 comparison, also the quickest
+  way to try dark mode, is the branch `preview/theme`; it exists only in the repo on the dev box.
+- The two symlinks give the preview the dev site's packages and its live data. Unlink them
+  before removing the folder, as above. If the branch changes dependencies, run `npm install`
+  in place of the `node_modules` link.
+- `PREVIEW_MODE=true` keeps the preview's background jobs off, `env -i` keeps the calling
+  shell's variables out of the app, and there is no `pm2 save` because previews stay out of the
+  reboot set.
+- A second preview at another name needs its own port, a certificate and an nginx vhost,
+  which only root can add: the next section.
 
 ### Your own subdomain (root once, then yours)
 

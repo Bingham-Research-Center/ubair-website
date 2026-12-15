@@ -1,0 +1,71 @@
+/* The v2 launch sash: a band across the top-right corner of the page, in the manner of a
+   "NEW!" sticker. Temporary (public/js/launchBanner.js says how to retire it).
+
+   The box is a square clipped to the corner, so the ends of the rotated band never widen the
+   page. It scrolls away with the page, and clicks pass through it to whatever is beneath. */
+.launch-banner {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 11rem;
+    height: 11rem;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* The band is centred on a point 4.25rem in from the top and the right, then turned 45°.
+   It is wider than the corner it crosses, and the box above clips both ends. */
+.launch-banner-sash {
+    position: absolute;
+    top: 4.25rem;
+    right: 4.25rem;
+    width: 18rem;
+    margin: 0;
+    padding: 0.35rem 0 0.4rem;
+    transform: translate(50%, -50%) rotate(45deg);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-family: var(--font-sans);
+    text-align: center;
+    line-height: 1.15;
+}
+
+.launch-banner-headline,
+.launch-banner-detail {
+    display: block;
+}
+
+.launch-banner-headline {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.launch-banner-detail {
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+/* Two pages keep a control in that corner (the live map's "Show Study Area" button, the roads
+   units switch), and a sash across a control is worse than no sash. */
+body[data-page-type="live_aq"] .launch-banner,
+body[data-page-type="roads"] .launch-banner {
+    display: none;
+}
+
+/* Small screens and paper have no corner to spare. 1024px is where the homepage drops to one
+   column (mobile.css). */
+@media screen and (max-width: 1024px) {
+    .launch-banner {
+        display: none;
+    }
+}
+
+@media print {
+    .launch-banner {
+        display: none;
+    }
+}
