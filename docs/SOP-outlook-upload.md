@@ -15,7 +15,7 @@ The title line says which kind an outlook is, and `outlookKind()` in
 
 | Title | Kind | On the pages and the homepage tile | Emailed |
 |---|---|---|---|
-| `## Uintah Basin Winter Ozone: **Official Outlook**` | `official` | yes, as the current outlook | yes, once the outlook mailer is on for that box |
+| `## Uintah Basin Winter Ozone: **Official Outlook**` | `official` | yes, as the current outlook | yes, by the forecaster, from CHPC (`features/OZONE-OUTLOOK-EMAIL.md`) |
 | `## Uintah Basin Winter Ozone: **Interim Update**` | `interim` | yes, as the current outlook | **never** |
 
 Both meet the same template and the same check. Draft an interim update with `--interim`.

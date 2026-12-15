@@ -197,6 +197,7 @@ describe('OutlookMailer', () => {
             expect(message.replyTo).toEqual([{ address: 'forecasters@example.org', name: '' }]);
             expect(message.html).toContain('https://www.basinwx.dev/forecast_outlooks?file=outlook_20260306_1300.md');
             expect(message.text).toContain('NO RISK OF ELEVATED OZONE');
+            expect(message.attachments).toEqual([]);   // this outlook has no picture
             expect(message.headers).toMatchObject({ 'Auto-Submitted': 'auto-generated' });
         });
 
@@ -334,7 +335,26 @@ describe('OutlookMailer', () => {
             write(FILE, '## Uintah Basin Winter Ozone\n\nAll quiet.\n');
             expect(await due(mailer)).toEqual([{ filename: FILE, sent: false, reason: 'invalid' }]);
             expect(sent).toEqual([]);
-            expect(JSON.parse(ledgerText().trim().split('\n').pop())).toMatchObject({ event: 'skipped', reason: 'invalid', detail: 'No risk line for days 1 to 5' });
+            expect(JSON.parse(ledgerText().trim().split('\n').pop())).toMatchObject({ event: 'skipped', reason: 'invalid', detail: expect.stringContaining('Missing or malformed "Issued:" line') });
+        });
+
+        test('interim: an Interim Update is for the website only, however it arrives', async () => {
+            const interim = outlook().replace('Official Outlook', 'Interim Update');
+            write(FILE, interim);
+            const mailer = make();
+            expect(publish(mailer)).toEqual({ noted: false, reason: 'interim' });
+            expect(ledgerText()).toBe('');
+
+            // Official when it was published, interim by the time the hold ends.
+            write(FILE, outlook());
+            expect(publish(mailer).noted).toBe(true);
+            write(FILE, interim);
+            expect(await due(mailer)).toEqual([{ filename: FILE, sent: false, reason: 'interim' }]);
+
+            // Nor by hand, to the list or to one address.
+            expect((await mailer.sendNow(FILE)).reason).toBe('interim');
+            await expect(mailer.sendFileTo(path.join(outlooksDir, FILE), 'someone@example.org')).rejects.toThrow('Interim Update');
+            expect(sent).toEqual([]);
         });
 
         test('the check is the caller\'s to supply, and is given the filename', async () => {
@@ -458,6 +478,15 @@ describe('OutlookMailer', () => {
             expect(sent[0].bcc).toBeUndefined();
             expect(ledgerText()).toBe('');
             await expect(mailer.sendFileTo(path.join(outlooksDir, FILE), 'me@example.org, you@example.org')).rejects.toThrow('one email address');
+        });
+
+        test('the picture at the foot goes inside the message', async () => {
+            write(FILE, `${outlook()}\n![Bingham Research Center](/api/static/outlooks/UB_01_UStateLeft_Gray.png)\n`);
+            await make().sendFileTo(path.join(outlooksDir, FILE), 'someone@example.org');
+            expect(sent[0].attachments).toEqual([expect.objectContaining({
+                cid: 'UB_01_UStateLeft_Gray.png@basinwx', contentType: 'image/png', contentDisposition: 'inline',
+            })]);
+            expect(sent[0].html).toContain('src="cid:UB_01_UStateLeft_Gray.png@basinwx"');
         });
 
         test('a test send and a login check say what is not configured', async () => {

@@ -4,7 +4,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import { createRequire } from 'module';
 import { repoRoot, scanJs } from '../../scripts/style-scan.mjs';
-import { outlookEmailSubject, renderOutlookEmail } from '../outlookEmailRender.js';
+import { outlookEmailSubject, previewHtml, renderOutlookEmail } from '../outlookEmailRender.js';
 import { loadThemeTokens, TOKENS_CSS } from '../themeTokens.js';
 import { PAGE_CAVEATS } from '../../public/js/disclaimers.js';
 
@@ -78,7 +78,7 @@ describe('renderOutlookEmail', () => {
         // The same risk pills as the pages, each on its own fill and ink.
         for (const [name, phrase] of [['none', 'NO RISK'], ['low', 'LOW RISK'], ['some', 'SOME RISK']]) {
             expect(html).toContain(`border:1px solid ${c(`--risk-${name}-ink`)};background-color:${c(`--risk-${name}-fill`)};`
-                + `color:${c(`--risk-${name}-ink`)};font-weight:700;white-space:nowrap;">${phrase}</span>`);
+                + `color:${c(`--risk-${name}-ink`)};font-weight:700;white-space:nowrap;">&nbsp;${phrase}&nbsp;</span>`);
         }
         // Confidence on the status colours: HIGH is good news, LOW is not.
         expect(html).toContain(`<span style="color:${c('--status-good')};font-weight:700;">HIGH CONFIDENCE</span>`);
@@ -120,13 +120,34 @@ describe('renderOutlookEmail', () => {
         expect(html).not.toMatch(/<style|<link|<script/i);
         const addresses = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
         expect(addresses.length).toBeGreaterThanOrEqual(5);
-        for (const address of addresses) expect(address).toMatch(/^(https?:\/\/|mailto:)/);
+        for (const address of addresses) expect(address).toMatch(/^(https?:\/\/|mailto:|cid:)/);
         expect(html).toContain(`href="${SITE}/forecast_outlooks"`);
-        expect(html).toContain(`src="${SITE}/api/static/outlooks/UB_01_UStateLeft_Gray.png"`);
         // A bare address in the text is linked, as on the page.
         expect(html).toContain('href="https://www.weather.gov/slc/"');
         // The header is words, not the SVG wordmark, which many mail clients will not draw.
         expect(html).not.toMatch(/\.svg/);
+    });
+
+    test('the picture at the foot travels inside the message; any other stays an address', async () => {
+        const logo = 'UB_01_UStateLeft_Gray.png';
+        const { html, images } = await render({
+            markdown: `${OUTLOOK}\n![twice](/api/static/outlooks/${logo})\n![a chart](https://www.weather.gov/chart.png)\n![gone](/api/static/outlooks/not_here.png)\n`,
+        });
+        expect(images).toEqual([{ cid: `${logo}@basinwx`, filename: logo, contentType: 'image/png', content: expect.any(Buffer) }]);
+        expect(images[0].content.equals(fs.readFileSync(path.join(repoRoot, 'public/api/static/outlooks', logo)))).toBe(true);
+        // Its width is stated, and is never more than the card holds: Outlook ignores max-width.
+        const tag = html.match(/<img src="cid:[^>]*>/)[0];
+        expect(tag).toContain(`src="cid:${logo}@basinwx"`);
+        expect(Number(tag.match(/width="(\d+)"/)[1])).toBe(582);
+        expect(html).toContain('src="https://www.weather.gov/chart.png"');
+        expect(html).toContain(`src="${SITE}/api/static/outlooks/not_here.png"`);
+        expect(previewHtml({ html, images })).toContain('src="data:image/png;base64,');
+        expect(previewHtml({ html, images })).not.toContain('cid:');
+    });
+
+    test('it says which kind the outlook is, so a sender can refuse an Interim Update', async () => {
+        expect((await render()).kind).toBe('official');
+        expect((await render({ markdown: OUTLOOK.replace('Official Outlook', 'Interim Update') })).kind).toBe('interim');
     });
 
     test('raw HTML in an outlook reaches a mailbox as text, never as markup', async () => {
@@ -237,7 +258,36 @@ describe('scripts/outlook-email.mjs --render', () => {
         const result = run('--render', path.join(dir, FILE), '--out', out, '--site', SITE);
         expect(result.status).toBe(0);
         expect(result.stdout).toContain('Subject: BasinWx ozone outlook, 6 Mar 2026: No risk days 1–5');
-        expect(fs.readdirSync(out).sort()).toEqual(['outlook_20260306_1300.html', 'outlook_20260306_1300.txt']);
+        expect(fs.readdirSync(out).sort()).toEqual(['outlook_20260306_1300.html', 'outlook_20260306_1300.json', 'outlook_20260306_1300.txt']);
+        // The .html is for a browser; the .json is the message itself, for another sender.
+        const message = JSON.parse(fs.readFileSync(path.join(out, 'outlook_20260306_1300.json'), 'utf8'));
+        expect(Object.keys(message).sort()).toEqual(['filename', 'html', 'images', 'kind', 'subject', 'text']);
+        expect(message).toMatchObject({ filename: FILE, kind: 'official' });
+        expect(Object.keys(message.images[0]).sort()).toEqual(['base64', 'cid', 'contentType', 'filename']);
+        expect(message.html).toContain(`src="cid:${message.images[0].cid}"`);
+        expect(fs.readFileSync(path.join(out, 'outlook_20260306_1300.html'), 'utf8')).not.toContain('cid:');
+    });
+
+    // brc-data-ops bin/issue-outlook takes exactly these files from the repo and runs --render
+    // with markdown-it alone beside them. A new import here breaks the outlook email at CHPC.
+    test('--render runs from these files and markdown-it alone', () => {
+        const alone = path.join(dir, 'alone');
+        for (const file of [
+            'package.json', 'scripts/outlook-email.mjs', 'server/outlookEmailRender.js', 'server/themeTokens.js',
+            'public/js/disclaimers.js', 'public/js/outlook-highlight.js', 'public/js/outlookSeasons.js',
+            'public/js/outlookTemplate.js', 'public/css/theme/tokens.css',
+            'public/api/static/outlooks/UB_01_UStateLeft_Gray.png',
+        ]) {
+            fs.mkdirSync(path.dirname(path.join(alone, file)), { recursive: true });
+            fs.copyFileSync(path.join(repoRoot, file), path.join(alone, file));
+        }
+        fs.mkdirSync(path.join(alone, 'node_modules'));
+        const packages = path.dirname(path.dirname(createRequire(import.meta.url).resolve('markdown-it/package.json')));
+        fs.symlinkSync(path.join(packages, 'markdown-it'), path.join(alone, 'node_modules/markdown-it'));
+        const result = spawnSync(process.execPath, [path.join(alone, 'scripts/outlook-email.mjs'),
+            '--render', path.join(dir, FILE), '--out', path.join(dir, 'out'), '--site', SITE],
+        { encoding: 'utf8', cwd: dir, env: { PATH: process.env.PATH } });
+        expect([result.status, result.stderr.replace(/^\(.*\n/gm, '')]).toEqual([0, '']);
     });
 
     test('refuses to write inside a live checkout', () => {

@@ -2,7 +2,9 @@
 // The outlook email, by hand: look at it, check the mail login, send one test, see the ledger.
 //
 //   node scripts/outlook-email.mjs --render <outlook.md> --out DIR [--site URL]
-//       Write the email as DIR/<name>.html and DIR/<name>.txt and print its subject. Sends nothing.
+//       Write the email as DIR/<name>.html and DIR/<name>.txt, to look at, and DIR/<name>.json,
+//       the whole message for another sender (brc-data-ops bin/issue-outlook). Sends nothing.
+//       Needs markdown-it and nothing else from node_modules.
 //   node scripts/outlook-email.mjs --verify
 //       Log in to the SMTP server and out again. Sends nothing.
 //   node scripts/outlook-email.mjs --send <outlook.md> --to someone@example.org
@@ -16,12 +18,17 @@
 // Settings are this box's OUTLOOK_EMAIL_* in .env (server/outlookMailer.js). Run it from the
 // repo root. Exit code 0 on success, 1 on any failure, 2 for a usage error.
 
-import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { OutlookMailer } from '../server/outlookMailer.js';
-import { renderOutlookEmail } from '../server/outlookEmailRender.js';
+import { previewHtml, renderOutlookEmail } from '../server/outlookEmailRender.js';
+
+/** A mailer on this box's settings. Loaded when asked for: it needs the server's packages. */
+async function newMailer(options) {
+    await import('dotenv/config');
+    const { OutlookMailer } = await import('../server/outlookMailer.js');
+    return new OutlookMailer(options);
+}
 
 // --render writes files meant to be looked at. It never writes inside a live checkout, or
 // through a link that leads into one: a served folder would put a draft of the email online.
@@ -64,7 +71,7 @@ function realTarget(out) {
 async function render({ render: file, out, site }) {
     if (!out) return usage('--render needs --out DIR');
     const siteUrl = site ?? process.env.OUTLOOK_EMAIL_SITE_URL;
-    if (!siteUrl) return usage('--render needs --site URL (or OUTLOOK_EMAIL_SITE_URL in .env): the links are built on it');
+    if (!siteUrl) return usage('--render needs --site URL (or OUTLOOK_EMAIL_SITE_URL set): the links are built on it');
     const real = realTarget(out);
     if (LIVE_ROOTS.some((root) => real.startsWith(root))) {
         console.error(`Refusing: ${real} is inside a live checkout. Render somewhere that is not served.`);
@@ -74,15 +81,17 @@ async function render({ render: file, out, site }) {
     const message = await renderOutlookEmail({ filename, markdown: fs.readFileSync(file, 'utf8'), siteUrl });
     fs.mkdirSync(out, { recursive: true });
     const stem = path.join(out, path.basename(filename, '.md'));
-    fs.writeFileSync(`${stem}.html`, message.html);
+    fs.writeFileSync(`${stem}.html`, previewHtml(message));
     fs.writeFileSync(`${stem}.txt`, message.text);
+    const images = message.images.map(({ content, ...image }) => ({ ...image, base64: content.toString('base64') }));
+    fs.writeFileSync(`${stem}.json`, `${JSON.stringify({ filename, ...message, images }, null, 2)}\n`);
     console.log(`Subject: ${message.subject}`);
-    console.log(`Wrote ${stem}.html and ${stem}.txt`);
+    console.log(`Wrote ${stem}.html, .txt and .json`);
     return 0;
 }
 
 async function verify() {
-    const mailer = new OutlookMailer();
+    const mailer = await newMailer();
     await mailer.verify();
     console.log(`SMTP login accepted by ${mailer.config.smtpHost}:${mailer.config.smtpPort}. Nothing was sent.`);
     return 0;
@@ -90,14 +99,14 @@ async function verify() {
 
 async function send({ send: file, to }) {
     if (!to) return usage('--send needs --to <address>');
-    const result = await new OutlookMailer().sendFileTo(file, to);
+    const result = await (await newMailer()).sendFileTo(file, to);
     console.log(`Sent ${result.filename} to the one address given.`);
     console.log(`Subject: ${result.subject}`);
     return 0;
 }
 
-function status() {
-    const report = new OutlookMailer().status(20);
+async function status() {
+    const report = (await newMailer()).status(20);
     console.log(report.ready
         ? `Sending is ON: ${report.recipients} recipient(s), ${report.holdMinutes}-minute hold, links to ${report.siteUrl}`
         : `Sending is OFF: ${report.reason}${report.missing.length ? ` (${report.missing.join(', ')})` : ''}`);
@@ -114,7 +123,7 @@ function status() {
 
 async function resend({ resend: name, confirm }) {
     const filename = path.basename(name);
-    const mailer = new OutlookMailer({ outlooksDir: OUTLOOKS_DIR });
+    const mailer = await newMailer({ outlooksDir: OUTLOOKS_DIR });
     const { ok, reason } = mailer.canSend();
     if (!ok) {
         console.error(`This box does not send: ${reason}${mailer.config.missing.length ? ` (${mailer.config.missing.join(', ')})` : ''}`);

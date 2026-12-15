@@ -1,14 +1,16 @@
 # Ozone Outlook Email
 
-**What it is.** When a forecaster publishes an ozone outlook, the site emails it to a list:
-the same words as the page, in the site's colours, with the same risk pills, and a plain-text
-copy for mail programs that want one. It goes once, a few minutes after publishing.
+**What it is.** An Official Outlook is emailed to a list: the same words as the page, in the
+site's colours, with the same risk pills and links, the logo inside the message, and a plain-text
+copy for mail programs that want one. An Interim Update is never emailed.
 
-**Where it stands (1 Dec 2026):** built and tested, and switched off on both boxes. The one
-piece not yet connected is the line in the upload route that tells the mailer an outlook has
-arrived; it waits for the outlook template check (website PR 448) to merge. Until then nothing
-can be sent automatically. The tools for looking at the email and for a one-off test send work
-now.
+**Who sends it (JRL, 15 Dec 2026): the forecaster, from CHPC**, with `bin/issue-outlook` in
+`brc-data-ops` (run book: its `docs/SOP-OZONE-OUTLOOK.md`). That tool takes the email's rendering
+from this repo (`scripts/outlook-email.mjs --render`) and sends it once the forecaster says so.
+
+**The mailer in this repo is switched off on both boxes and stays off.** It is built and tested,
+but the upload route does not call it, so it cannot send by itself. With it on as well, the list
+would get two copies. The sections down to "Setting it up on a box" describe what it would do.
 
 ## What happens when an outlook is published
 
@@ -16,8 +18,8 @@ now.
 2. The mailer notes it in a ledger and **holds it for 10 minutes**. An email cannot be
    recalled, so this is the window for catching a mistake.
 3. When the hold runs out the mailer reads the file again and sends it, unless by then it has
-   been deleted, a newer outlook has landed, it is more than a day old, or it no longer passes
-   the outlook check. The ledger records which.
+   been deleted, a newer outlook has landed, it is more than a day old, it no longer passes
+   the outlook check, or its title makes it an Interim Update. The ledger records which.
 4. Everyone on the list gets one message. Recipients are in BCC, so nobody sees anybody else's
    address; the visible recipient is the sending address.
 
@@ -97,13 +99,15 @@ Measured on the dev box (2 GB, one CPU), 1 Dec 2026:
 - **Disk:** `markdown-it` and its four small dependencies, about 1.6 MB in `node_modules`,
   fetched by the `npm install` that every deploy already runs. The ledger grows by three short
   lines per outlook.
-- **Network:** one SMTP conversation per outlook. No image is attached; the logo at the foot
-  of an outlook is fetched from the site by the reader's mail program.
+- **Network:** one SMTP conversation per outlook. The logo at the foot of an outlook goes inside
+  the message (10 KB), because many mail programs do not fetch a remote picture until asked.
 
 ## For developers
 
 - `server/outlookEmailRender.js`: `renderOutlookEmail({ filename, markdown, siteUrl })` →
-  `{ subject, html, text }`. markdown-it 13.0.1, pinned to the version the pages load
+  `{ kind, subject, html, text, images }`. `images` are the PNGs beside the outlooks that `html`
+  shows as `cid:`; attach them inline. It runs at CHPC from ten files and markdown-it alone
+  (`outlookEmailRender.test.js` lists them): a new import there breaks the email. markdown-it 13.0.1, pinned to the version the pages load
   (`outlookEmailRender.test.js` fails if they part), raw HTML off, inline styles only.
 - `server/themeTokens.js`: reads `tokens.css` and resolves a token to its value. No script
   holds a hex; a test scans the files behind the email to keep it so.
@@ -111,7 +115,8 @@ Measured on the dev box (2 GB, one CPU), 1 Dec 2026:
   pages and the email.
 - `server/outlookMailer.js`: settings, the ledger (`logs/outlook-email/ledger.jsonl`, the only
   state), the hold and the sweep, `notePublished`, `sendNow`, `status`.
-- `scripts/outlook-email.mjs`: the hand tools above.
+- `scripts/outlook-email.mjs`: the hand tools above. `--render` also writes `<name>.json`, the
+  whole message, which is what `brc-data-ops` sends.
 - Started with the other background jobs (`server/startup/backgroundJobs.js`), stopped at
   shutdown, never started under `PREVIEW_MODE`.
 - The subject is fixed words built from the outlook's own risk lines: the risk for days 1–5,
@@ -119,7 +124,7 @@ Measured on the dev box (2 GB, one CPU), 1 Dec 2026:
 
 ## Not done
 
-- The upload hook (see "Where it stands").
+- The upload hook, on purpose: the email is sent from CHPC.
 - `.com` is not configured, and outbound SMTP from the prod box is untested.
 - There is no unsubscribe link: a list address run by a list service brings its own, and is
   the better home for a public list than names in `.env`.

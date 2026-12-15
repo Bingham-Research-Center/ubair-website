@@ -14,6 +14,7 @@
 //   - The ledger (logs/outlook-email/ledger.jsonl) is append-only and is the only state, so a
 //     restart loses nothing. "sending" is written before the SMTP conversation and is never
 //     retried by the sweep: a crash mid-send leaves at most one email, never two.
+//   - An Interim Update (outlookKind) is for the website only and is never mailed.
 //   - A preview app (PREVIEW_MODE=true) never sends: it carries a copy of this box's .env.
 //   - Recipients go in BCC. Logs, the ledger and the status route hold counts, never addresses.
 
@@ -21,8 +22,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { OUTLOOK_FILE_RE, describeOutlook } from '../public/js/outlookSeasons.js';
+import { outlookKind, validateOutlook } from '../public/js/outlookTemplate.js';
 import { renderOutlookEmail } from './outlookEmailRender.js';
-import { outlookRisk } from './statusLights.js';
 import { isPreviewMode } from './startup/backgroundJobs.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -89,15 +90,6 @@ export function outlookEmailConfig(env = process.env) {
     return config;
 }
 
-// What the sweep accepts as a sendable outlook. Until the outlook template's own check
-// (validateOutlook in public/js/outlookTemplate.js, website PR 448) is on this branch, the test
-// is the one the ozone tile applies: a risk line for days 1 to 5.
-function defaultValidate(markdown) {
-    if (typeof markdown !== 'string' || markdown.trim() === '') return { ok: false, errors: ['The outlook is empty'] };
-    if (!outlookRisk(markdown, 1, 5)) return { ok: false, errors: ['No risk line for days 1 to 5'] };
-    return { ok: true, errors: [] };
-}
-
 async function defaultCreateTransport(config) {
     let nodemailer;
     try {
@@ -128,7 +120,7 @@ export class OutlookMailer {
         now = () => Date.now(),
         createTransport = defaultCreateTransport,
         render = renderOutlookEmail,
-        validate = defaultValidate,
+        validate = validateOutlook,
         outlooksDir = DEFAULT_OUTLOOKS_DIR,
         log = console,
     } = {}) {
@@ -219,6 +211,8 @@ export class OutlookMailer {
         // A re-send of a file this ledger has never seen was published before the switch went
         // on (or by another route): the backlog is never mailed.
         if (!isNew) return { noted: false, reason: 'resend_of_earlier_outlook' };
+        // Read again at send time too: a re-push inside the hold can change the title.
+        if (this.#isInterim(path.join(dir ?? this.outlooksDir, filename))) return { noted: false, reason: 'interim' };
 
         const dueAt = new Date(this.now() + this.config.holdMinutes * 60 * 1000).toISOString();
         this.#append('published', filename, { dueAt, dir: dir ?? this.outlooksDir });
@@ -258,6 +252,15 @@ export class OutlookMailer {
         return this.#deliver(filename, { dir, manual });
     }
 
+    /** Whether the file is an Interim Update. One that cannot be read is left to #deliver. */
+    #isInterim(file) {
+        try {
+            return outlookKind(fs.readFileSync(file, 'utf8')) === 'interim';
+        } catch {
+            return false;
+        }
+    }
+
     #newestOutlook(dir) {
         let newest = null;
         for (const name of fs.readdirSync(dir)) {
@@ -281,6 +284,7 @@ export class OutlookMailer {
         } catch {
             return skip('withdrawn');
         }
+        if (outlookKind(markdown) === 'interim') return skip('interim');
         if (!manual) {
             if (this.#newestOutlook(dir) !== filename) return skip('superseded');
             if (this.now() - describeOutlook(filename).issued.getTime() > MAX_AGE_MS) return skip('too_old');
@@ -320,7 +324,7 @@ export class OutlookMailer {
         return this.transport;
     }
 
-    async #send({ subject, html, text, to, bcc }) {
+    async #send({ subject, html, text, images = [], to, bcc }) {
         const transport = await this.#transport();
         const prefix = this.config.subjectPrefix ? `${this.config.subjectPrefix} ` : '';
         return transport.sendMail({
@@ -333,6 +337,7 @@ export class OutlookMailer {
             subject: `${prefix}${subject}`,
             html,
             text,
+            attachments: images.map((image) => ({ ...image, contentDisposition: 'inline' })),
             // Tells mail systems this is a machine's message, so out-of-office replies stay home.
             headers: { 'Auto-Submitted': 'auto-generated' },
         });
@@ -359,7 +364,9 @@ export class OutlookMailer {
             throw new Error(`not configured: ${this.config.missingForTest.join(', ')}`);
         }
         const filename = path.basename(file);
-        const message = await this.render({ filename, markdown: fs.readFileSync(file, 'utf8'), siteUrl: this.config.siteUrl });
+        const markdown = fs.readFileSync(file, 'utf8');
+        if (outlookKind(markdown) === 'interim') throw new Error('an Interim Update is for the website only and is never emailed');
+        const message = await this.render({ filename, markdown, siteUrl: this.config.siteUrl });
         const info = await this.#send({ ...message, to: address });
         return { filename, subject: message.subject, messageId: info?.messageId ?? null };
     }
