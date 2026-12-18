@@ -83,24 +83,52 @@ function formatNumber(value) {
 
 const POLLUTANT_UNITS = { 'ppb': 'ppb', 'ppm': 'ppm', 'ug/m3': 'µg/m³', 'µg/m³': 'µg/m³' };
 
-function pollutantRow(name, value, unit) {
+function pollutantValue(name, value, unit) {
     const shown = name === 'Ozone' ? String(Math.round(value)) : formatNumber(value);
     const unitText = unit ? ` ${escapeHtml(POLLUTANT_UNITS[unit] ?? unit)}` : '';
-    let category = '';
-    if (name === 'Ozone') {
-        const band = getOzoneBand(value);
-        category = ` <span class="station-popup-category aq-status" data-status="${band.key}">${band.label}</span>`;
-    }
-    return [name, `${shown}${unitText}${category}`];
+    return `${shown}${unitText}`;
 }
 
-function weatherRows(measurements, units, imperial) {
+// The small trend a Live AQ popup carries beside ozone: the station's 8-hour average over the
+// last 7 days (ozoneWeek.js), as a button that opens the chart below the map.
+function trendButton(trend, stationName) {
+    if (!trend?.stid || !trend.d) return '';
+    const label = `Ozone at ${stationName} over the last 7 days: open the chart`;
+    return ` <button type="button" class="aq-trend" data-stid="${escapeHtml(trend.stid)}" aria-label="${escapeHtml(label)}" title="Ozone, the last 7 days">`
+        + `<svg class="aq-trend-line" viewBox="0 0 48 16" width="48" height="16" aria-hidden="true" focusable="false">`
+        + `<path d="${escapeHtml(trend.d)}"/></svg></button>`;
+}
+
+// Ozone gets its own row, with its EPA band. Any other pollutants share one row: its name when
+// there is one, "Other" with the names on the line when there are more.
+function pollutantRows(values, units, trendHtml = '') {
     const rows = [];
+    if (hasValue(values.Ozone)) {
+        const band = getOzoneBand(values.Ozone);
+        const category = ` <span class="station-popup-category aq-status" data-status="${band.key}">${band.label}</span>`;
+        rows.push(['Ozone', `${pollutantValue('Ozone', values.Ozone, units.Ozone)}${category}${trendHtml}`]);
+    }
+    const others = POLLUTANTS.filter((name) => name !== 'Ozone' && hasValue(values[name]));
+    if (others.length === 1) {
+        rows.push([others[0], pollutantValue(others[0], values[others[0]], units[others[0]])]);
+    } else if (others.length > 1) {
+        rows.push([rows.length ? 'Other' : 'Air', others.map((name) => `${name} ${pollutantValue(name, values[name], units[name])}`).join(' · ')]);
+    }
+    return rows;
+}
+
+// The weather a station reports, as [label, value, value on a shared line]. A popup with one of
+// them gives it its own row ("Wind: Calm"); with more it puts them on one "Weather" line.
+function weatherParts(measurements, units, imperial) {
+    const parts = [];
 
     const t = measurements['Temperature'];
     if (hasValue(t)) {
         const value = imperial ? toFahrenheit(t, units['Temperature']) : toCelsius(t, units['Temperature']);
-        if (value !== null) rows.push(['Temperature', `${Math.round(value)} ${imperial ? '°F' : '°C'}`]);
+        if (value !== null) {
+            const text = `${Math.round(value)} ${imperial ? '°F' : '°C'}`;
+            parts.push(['Temperature', text, text]);
+        }
     }
 
     const speed = measurements['Wind Speed'];
@@ -110,7 +138,8 @@ function weatherRows(measurements, units, imperial) {
         const value = imperial ? toMph(speed, units['Wind Speed']) : toMetresPerSecond(speed, units['Wind Speed']);
         if (value !== null) {
             const rounded = Math.round(value);
-            rows.push(['Wind', rounded === 0 ? 'Calm' : `${cardinal ? `${cardinal} ` : ''}${rounded} ${imperial ? 'mph' : 'm/s'}`]);
+            const text = rounded === 0 ? 'Calm' : `${cardinal ? `${cardinal} ` : ''}${rounded} ${imperial ? 'mph' : 'm/s'}`;
+            parts.push(['Wind', text, rounded === 0 ? 'calm' : `wind ${text}`]);
         }
     }
 
@@ -118,10 +147,22 @@ function weatherRows(measurements, units, imperial) {
     if (hasValue(snow)) {
         const mm = toMillimetres(snow, units['Snow Depth']);
         // One amount, in the unit the map's switch is on: the switch sits on the map itself.
-        if (mm !== null) rows.push(['Snow depth', snowLabel(mm / 25.4, { units: imperial ? 'us' : 'metric', brackets: false })]);
+        if (mm !== null) {
+            const text = snowLabel(mm / 25.4, { units: imperial ? 'us' : 'metric', brackets: false });
+            parts.push(['Snow depth', text, `snow depth ${text}`]);
+        }
     }
 
-    return rows;
+    return parts;
+}
+
+// One row for the weather: its own label when there is one part, "Weather" and the parts on
+// one line when there are more. Fewer rows keep the popup short, so the map does not jump to
+// make room for it.
+function weatherRow(parts) {
+    if (parts.length === 0) return [];
+    if (parts.length === 1) return [[parts[0][0], parts[0][1]]];
+    return [['Weather', parts.map(([, , inLine]) => inLine).join(' · ')]];
 }
 
 const mountainClock = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' });
@@ -152,6 +193,12 @@ export function describeObservedTime(observedAt, now = new Date(), prefix = 'Obs
 
 const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 
+// "3:00 pm", or "Nov 11, 3:00 pm" when not today in Utah: a companion's time, kept short.
+function shortTime(when, now) {
+    const clock = mountainClock.format(when).replace(/\s?(AM|PM)$/, (m, ap) => ` ${ap.toLowerCase()}`);
+    return mountainDay.format(when) === mountainDay.format(now) ? clock : `${mountainDay.format(when)}, ${clock}`;
+}
+
 // Snow depth older than this came from a once-a-day report, and the popup says so.
 const DAILY_AFTER_MINUTES = 180;
 
@@ -170,34 +217,42 @@ const DAILY_AFTER_MINUTES = 180;
  * @param {Array}  options.companions stations on the same spot: { name, measurements, observedAt, shownAt }
  * @param {boolean} options.imperial  °F, mph and inches (default) or °C, m/s and cm: one amount, never both
  * @param {boolean} options.isRoadStation adds a link to the road weather page
+ * @param {object} options.trend       Live AQ only: `{ stid, d }`, the 7-day ozone trend beside
+ *                                     ozone (ozoneWeek.js sparkline); the homepage passes none
+ *
+ * At most three rows a station (ozone, other pollutants, weather) and one a companion, so the
+ * popup stays short and the map does not jump to make room for it.
  */
 export function createStationPopup(stationName, measurements = {}, {
     units = {}, observedAt = null, shownAt = {}, lastReportAt = null, notReportingSince = null,
-    companions = [], imperial = true, isRoadStation = false, now = new Date()
+    companions = [], imperial = true, isRoadStation = false, trend = null, now = new Date()
 } = {}) {
     const group = (rows) => rows.length === 0 ? '' : `
         <dl class="station-popup-group">${rows.map(([label, value]) => `
             <dt>${label}</dt><dd>${value}</dd>`).join('')}
         </dl>`;
 
-    const sections = (values, times) => {
-        const pollution = POLLUTANTS
-            .filter((name) => hasValue(values[name]))
-            .map((name) => pollutantRow(name, values[name], units[name]));
-        const weather = weatherRows(values, units, imperial);
+    const sections = (values, times, trendHtml = '') => {
+        const pollution = pollutantRows(values, units, trendHtml);
+        const weather = weatherParts(values, units, imperial);
         const snowAt = times?.['Snow Depth'];
         const daily = snowAt && hasValue(values['Snow Depth'])
             && (now - new Date(snowAt)) / 60000 > DAILY_AFTER_MINUTES;
         return {
-            html: `${group(pollution)}${group(weather)}`,
+            rows: [...pollution, ...weatherRow(weather)],
+            // A companion's readings on one line: "snow depth 0 in", "Ozone 34 ppb · 2 °F".
+            line: [
+                ...pollution.map(([label, value]) => `${label} ${value}`),
+                ...weather.map(([, , inLine]) => inLine),
+            ].join(' · '),
             any: pollution.length + weather.length > 0,
             daily
         };
     };
 
-    const own = sections(measurements, shownAt);
+    const own = sections(measurements, shownAt, trendButton(trend, stationName));
     let timeHtml = '';
-    let body = own.html;
+    let body = group(own.rows);
     if (own.any) {
         const time = describeObservedTime(observedAt, now);
         if (time) timeHtml = `<p class="station-popup-time">${time.text}</p>`;
@@ -211,17 +266,24 @@ export function createStationPopup(stationName, measurements = {}, {
         body = '<p class="station-popup-empty">No recent observations from this station.</p>';
     }
 
+    // A station on the same spot: one row, its name and its readings, and its time when that is
+    // not within the hour of the main station's.
     let daily = own.daily;
-    const companionHtml = companions.map((companion) => {
+    const companionRows = companions.map((companion) => {
         const part = sections(companion.measurements ?? {}, companion.shownAt);
-        if (!part.any) return '';
+        if (!part.any) return null;
         daily = daily || part.daily;
-        const time = describeObservedTime(companion.observedAt, now);
-        return `
-            <h4 class="station-popup-sub">${escapeHtml(companion.name)}</h4>
-            ${time ? `<p class="station-popup-time">${time.text}</p>` : ''}
-            ${part.html}`;
-    }).join('');
+        const at = new Date(companion.observedAt);
+        const apart = !observedAt || Math.abs(at - new Date(observedAt)) > 60 * 60 * 1000;
+        const when = companion.observedAt && !Number.isNaN(at.getTime()) && apart
+            ? ` <span class="station-popup-when">${shortTime(at, now)}</span>` : '';
+        return [escapeHtml(companion.name), `${part.line}${when}`];
+    }).filter(Boolean);
+    const companionHtml = companionRows.length
+        ? `<dl class="station-popup-group station-popup-companions">${companionRows.map(([label, value]) => `
+            <dt>${label}</dt><dd>${value}</dd>`).join('')}
+        </dl>`
+        : '';
     // A quiet station whose companion reports: say nothing about the quiet one but its name.
     if (!own.any && companionHtml) body = '';
 
