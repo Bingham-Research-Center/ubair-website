@@ -9,8 +9,8 @@ things stand, and the next `*-HANDOFF-*.md` replaces it (12 to 14 Dec are in git
 `NEXT-SESSION-HANDOFF-dec12.md` at `c11dedf`).
 
 **Fifteen pull requests merged into `dev` on 18 Dec, each on John's OK by number, and `.dev`
-runs all of them since 04:35:12Z.** basinwx.com is untouched on v2.5.3: nothing is released, and
-the v2.5.4 train has not begun. What `.dev` has that prod does not: manifest 2.13.1 (§4), the
+runs all of them since 04:35:12Z.** **v2.5.4 released them: basinwx.com runs it since
+05:28:47Z on 18 Dec (§1).** What the release brought to prod: manifest 2.13.1 (§4), the
 7-day ozone chart drawing CHPC's hourly file, shorter popups on both AQ maps, slush at or
 below 32 °F in red, Open-Meteo bounded to the roads page's own places with a 40-minute hold,
 about 2,000 lines of dead roads code gone (#489), and a true start time on `/api/health`.
@@ -19,11 +19,11 @@ about 2,000 lines of dead roads code gone (#489), and a true start time on `/api
 
 | | Version | Commit |
 |---|---|---|
-| `ops` | 2.5.3, tag `v2.5.3`, GitHub release | `8e9bc83` (#599) |
-| www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`; restarted by John's reboot at 01:34Z on 18 Dec (below) |
-| `main` | v2.5.3, the same tree as `ops` | `cb53cd0` (#600) |
-| `dev` | 2.5.4-dev, manifest 2.13.1 | `c435e0c` (#616), plus this file's PR |
-| www.basinwx.dev | 2.5.4-dev, manifest 2.13.1 (`probe.py`: ok) | `c435e0c`, started 04:35:12Z on 18 Dec |
+| `ops` | 2.5.4, tag `v2.5.4`, GitHub release | `a2cf8b3` (#619, then the promotion) |
+| www.basinwx.com | 2.5.4, manifest 2.13.1 (`probe.py`: `release matches newest tag v2.5.4`) | `a2cf8b3`, started 05:28:47Z on 18 Dec (below) |
+| `main` | v2.5.3 at `cb53cd0` (#600) until #621 merges; then v2.5.4, the same tree as `ops` | staged, on John's OK |
+| `dev` | 2.5.5-dev, manifest 2.13.1 | the reopen PR on `5e62367` (#619) |
+| www.basinwx.dev | 2.5.4-dev, manifest 2.13.1 (`probe.py`: ok) | `c435e0c`, started 04:35:12Z on 18 Dec; its deploy to 2.5.5-dev is John's OK of its own |
 
 - **Health, from the dev box** (`probe.py`: ok for prod at 03:43Z and for `.dev` at 04:37Z):
   every scheduled product fresh, and none of the 2,000 uploads on record refused on either box.
@@ -33,6 +33,12 @@ about 2,000 lines of dead roads code gone (#489), and a true start time on `/api
   `/roads`, `/forecast_weather`, `/forecast_air_quality`, `/aviation` and `/fire` answer 200,
   as do `/api/health/ingest` and `/api/road-weather`. No upload was lost across the reboot:
   `map_obs` was accepted at 01:30:42Z and at 01:35:35Z.
+- **Prod's deploy of v2.5.4, 05:28Z on 18 Dec (John's pull and `npm install`, then the clean
+  restart on his OK, from the ops box):** `8e9bc83` to `a2cf8b3`. pm2 alone on 3000, no Claude
+  variable by name, `ingest.ready`, vendor assets ok, and `/api/health`'s start time equals
+  pm2's (#616). `probe.py`: ok, every scheduled product fresh; `ozone_week` is `no_data` there
+  until John's go to CHPC. The six pages and their assets answer 200 by curl; no browser check
+  was made, and no upload was watched after the restart (the last before it: 05:25:30Z).
 - **`.dev`'s deploy, 04:35Z on 18 Dec (John's OK, from the dev box):**
   - `git merge --ff-only origin/dev` from `78a230d` to `c435e0c` and `npm install`, each exit
     0; the clean restart from `CLAUDE.md`.
@@ -129,11 +135,9 @@ under `~/worktrees` and local branches for the branches merged earlier that day.
 
 ## 3. What needs John
 
-- **The v2.5.4 train.** Everything in §2 is on `.dev` only. P39 (clyfar #30) and P40's go for
-  `.com` both wait for it. **Name the release at the strip:** `dev` is `2.5.4-dev` and every
-  doc says v2.5.4, but the release adds a page feature, and the manifest called it 2.6.0 until
-  #615 took the number out.
-- **After v2.5.4 is on basinwx.com, two goes of John's:** the ozone file to `.com` (CHPC
+- **The end of the v2.5.4 train:** #621 (`ops` into `main`), then the reopen PR, each on
+  John's OK by number; then `.dev`'s deploy, on its own OK.
+- **v2.5.4 is on basinwx.com, so two goes of John's are open:** the ozone file to `.com` (CHPC
   drops its wrapper's pin to `.dev`), and clyfar #30.
 - **Clyfar's late runs: clyfar #26,** on John's word. It covers the stalled fetch (five of the
   eight); the four that waited in the queue have no fix proposed.
@@ -203,21 +207,17 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
 
 **The ops box. Start the session in `/var/www/ubair-website` as root.**
 
-> Prod runs v2.5.3 (`8e9bc83`), on kernel 6.8.0-155 since the reboot at 01:34Z on 18 Dec; from
-> the dev box at 03:45Z it was healthy, every product fresh. Nothing to deploy yet. Context:
-> `git fetch && git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`.
-> 1. **v2.5.4,** when it is tagged: the deploy from `CLAUDE.md`, on my OK. After it,
->    `/api/health`'s start time should equal pm2's (#616), and `probe.py` will show manifest
->    2.13.1 and `ozone_week` as `no_data` until I give CHPC the go.
-> 2. **Prune with `--apply`,** only on my OK, after `.dev` has run it (#168).
+> Prod runs v2.5.4 (`a2cf8b3`) since 05:28:47Z on 18 Dec, on kernel 6.8.0-155; `probe.py` was
+> ok then, every product fresh, `ozone_week` `no_data` until I give CHPC the go. Nothing to
+> deploy. Context: `git fetch && git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`.
+> 1. **Prune with `--apply`,** only on my OK, after `.dev` has run it (#168).
 
 ## 6. Next steps
 
-1. **The v2.5.4 train,** when John says: strip (and the release's number), promote, tag, prod
-   deploy, `main`, reopen.
+1. **Close the v2.5.4 train:** #621, the reopen PR, then `.dev`'s deploy, each on John's OK.
 2. **Then the two goes in §3:** the ozone file to `.com`, and clyfar #30.
 3. **The dev box's reboot,** and a look at `.dev`'s certificate after 19 Dec.
-4. **#168:** `--apply` on `.dev` on John's OK, then prod after v2.5.4.
+4. **#168:** `--apply` on `.dev` on John's OK, then prod.
 5. **clyfar #26,** on John's word.
 6. **#480's thresholds** and the rest of **#489**, on John's answers in §3.
 7. **#479's and #490's last boxes:** small, no decision needed.
