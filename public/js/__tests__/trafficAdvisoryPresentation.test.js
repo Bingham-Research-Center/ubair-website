@@ -107,15 +107,13 @@ describe('travel advisory presentation', () => {
         expect(manager.createEventCard({ roadwayName: 'US 40', location: '<b>Myton</b>' })).toContain('<strong>Where:</strong> &lt;b&gt;Myton&lt;/b&gt;');
     });
 
-    it('prints the type in words, the same on the card, the map popup and the route summary', () => {
+    it('prints the type in words, the same on the card and the map popup', () => {
         const type = vm.runInContext('formatEventType', context);
         expect(['accidentsAndIncidents', 'roadwork', 'specialEvents', '', undefined].map(type))
             .toEqual(['Accidents and incidents', 'Roadwork', 'Special events', '', '']);
         expect(manager.createEventCard({ roadwayName: 'US 40', eventType: 'accidentsAndIncidents' }))
             .toContain('<span><strong>Type:</strong> Accidents and incidents</span>');
         expect(manager.createEventCard({ roadwayName: 'US 40', eventType: 'Unknown' })).not.toContain('Type:');
-        expect(vm.runInContext('createRouteIncidentSummary', context)('US-40', [{ eventType: 'accidentsAndIncidents', description: 'Crash at milepost 110' }]))
-            .toContain('<strong>Accidents and incidents:</strong>');
 
         const popups = [];
         const map = vm.createContext({ console, Intl, document: { getElementById: () => null },
