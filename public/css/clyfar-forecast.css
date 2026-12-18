@@ -135,6 +135,31 @@
     pointer-events: none;
 }
 
+/* Numbers on the grids (Forecasters, on request). Every grid prints them where a column is wide
+   enough, and they show only while the switch is on in the Forecasters view. The script picks
+   the ink, dark or light, that reads better on each cell. */
+.clyfar-cell-number {
+    display: none;
+    fill: var(--color-text);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.clyfar-cell-number.is-on-dark {
+    fill: var(--color-on-clyfar);
+}
+
+.weather-view-panel[data-view="forecasters"].clyfar-numbers-on .clyfar-cell-number {
+    display: inline;
+}
+
+/* Where a day's column is too narrow for its number (a phone), the switch is not offered. */
+.clyfar-numbers-switch[hidden],
+.clyfar-numbers-switch.is-cramped {
+    display: none;
+}
+
 /* ── The key over the first grid ─────────────────────────────────────────────────────── */
 
 .clyfar-key {
