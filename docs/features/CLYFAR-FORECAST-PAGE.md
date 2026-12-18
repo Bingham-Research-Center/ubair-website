@@ -61,12 +61,22 @@ No operational outlook, discussion or Ffion text accompanies the trial.
   the ranges overlap: a day near 55 ppb is fully "moderate" and half "elevated". The Industry
   and Forecasters views draw the four ranges. They are **not** the EPA's AQI categories, and
   are coloured differently on purpose.
-- **Shade is how possible; no colour is "not possible".** Any possibility above zero gets a
-  shade that can be seen. A day the run has no value for is a dash, not an empty cell.
+- **Shade is how possible, in five steps; no colour is "not possible".** Any value above zero
+  takes one of five shades, which start at 0.05, 0.1, 0.2 and 0.5 (JRL, 18 Dec 2026; "The
+  shades" below). The same steps shade every grid on the page, the shares too (5, 10, 20 and 50%
+  of the runs). A day the run has no value for is a dash, not an empty cell.
 - **The first grid shows all 31 runs at once.** Its shade is the **mean** of the runs'
   possibilities, and pointing at a day also says how many runs find each level possible at
   all. Both are worked out by this site, and the page says so. JRL chose the mean (5 Dec 2026)
   over the share of runs, the highest run, or no all-runs grid.
+- **Numbered days are the LLM forecast's.** When Ffion's current file has day notes about the
+  run on the page (`day_notes`, manifest 2.14.0), the first grid frames each noted cell in ink
+  with its number in a tab, the notes are listed under the grid as "LLM forecast" with its
+  disclaimer, and pointing at a day adds its notes to the sentence. Up to three, numbered in date
+  order. Which days is Ffion's own choice, with no rule (John, 18 Dec 2026; the rule kept in
+  reserve: `CLYFAR-DAY-NOTES-FALLBACK.md`), never this site's. With no current
+  file, or one about another run, there are no frames and no list. The code: `clyfarNotes.js`;
+  the contract: `DAY_NOTES` and `placementDayNotes` in `llmForecast.js`.
 - **A scenario is Clyfar's own grouping.** Clyfar sorts its runs into one to three groups and a
   "background only" group, and names one run as nearest the middle of each. The page draws that
   run and says how many runs the group holds. Scenarios are numbered by size.
@@ -81,6 +91,16 @@ No operational outlook, discussion or Ffion text accompanies the trial.
 - **Out of season there is no forecast.** Clyfar runs in the winter ozone season. A run more
   than three days old is not shown: the page says when the last run was and draws nothing.
 - **The view is in the address.** `?view=industry` or `?view=forecasters` opens that view.
+- **Numbers on the grids (Forecasters).** A switch beside the first grid's title, "Numbers on the
+  grids", prints each cell's number in it, on every grid of the view: a possibility as the tables
+  print it ("0.38"), a share as a percentage of the runs ("13%"); an empty cell prints nothing. It
+  starts off and is not stored. It is offered only in the Forecasters view, and only where a
+  day's column is at least 34 px wide: not on a phone, where the sentence under each grid and the
+  tables give the same numbers. Each number is in dark or light ink, whichever has more contrast
+  with its cell in the theme's own colours (`themeTokens.js`): at least 3.5:1 on any shade, under
+  the 4.5:1 asked of small text on the middle shades. Every grid holds its numbers hidden, up to
+  68 text elements each; nothing more is fetched. The code: `possibilityText`, `shareText` and
+  `drawGrid`'s `numberText` and `toneInkOnDark` in `clyfarGrid.js`.
 
 ## What it costs the box
 
@@ -105,12 +125,50 @@ The four levels have their own tokens in `public/css/theme/tokens.css`,
 for separation in full colour. The gold is under 3:1 against white, so it is never the only
 cue: every row is named, and every grid has a table behind "Show the numbers".
 
+### The shades
+
+**JRL's call, 18 Dec 2026:** a value is drawn in one of five shades, by the band it falls in:
+above 0 and under 0.05, then from 0.05, from 0.1, from 0.2 and from 0.5 up to 1. An edge
+starts its band. Zero has no colour. The edges are `SHADE_EDGES` and the shades
+`SHADE_OPACITY` (0.2, 0.4, 0.6, 0.8 and 1, the level colour's opacity), both in
+`public/js/clyfarModel.js` and pinned by its test; the two ledes on the page quote the edges,
+and a test holds them to the constant.
+
+**Why.** Until then the shade rose evenly with the value (opacity 0.14 + 0.86 × value). Across
+the 561 complete runs on basinwx.com (2 Jan 2025 to 17 Dec 2026), the values the all-runs grid
+draws sit at the bottom of that ramp:
+
+| Row of the all-runs grid | Of the days above zero, under 0.05 | under 0.1 | under 0.2 |
+|---|---|---|---|
+| Moderate (3,028 days) | 50% | 71% | 88% |
+| Elevated (1,811 days) | 79% | 92% | 99% |
+| Extreme (129 days) | 100% | 100% | 100% |
+
+Background's mean is 0.9 or more on 94% of days. The shares over 50 and 60 ppb were the same:
+88% and 99% of those above zero are under 0.2. So nearly every coloured cell was drawn between
+opacity 0.14 and 0.31, and a level one run in 31 finds possible looked much like one that six
+do. The edges are spaced about evenly on a log scale (1, 2, 5) so that those small values get
+most of the shades.
+
+**What it costs.** One run's own grid (Scenarios, Run by run) spreads across the whole range,
+and there 0.5 and 1 now share a shade. The number is in the pointer's sentence and in each
+grid's table. Within a band, values look the same (0.11 and 0.19); across an edge, close values
+look different (0.099 and 0.1).
+
+**The shares are rounded.** Clyfar sends a share to hundredths, so three runs of 31 (0.097)
+arrive as 0.1 and take the shade of four to six. In runs: one; two; three to six; seven to
+fifteen; sixteen or more.
+
+**The shades are told apart** by colour difference (CIEDE2000, over white): neighbouring shades
+differ by at least 8.3 on the blue, red, purple and ink rows, and by at least 5.9 on the gold,
+whose darkest shade is the lightest of the four.
+
 ## Code map
 
 | What | Where |
 |---|---|
 | The two answers: which run, whether it may be shown, the members folded together, the mean and the counts | `server/clyfarForecast.js` (pure), `server/routes/clyfarForecast.js` (`GET /api/clyfar-forecast`, `/api/clyfar-forecast/members`) |
-| The wording, the days shown, the coarser-grid day, the levels' definition (`CLYFAR_SETS`) | `public/js/clyfarModel.js` |
+| The wording, the days shown, the coarser-grid day, the levels' definition (`CLYFAR_SETS`), the shades (`SHADE_EDGES`, `SHADE_OPACITY`) | `public/js/clyfarModel.js` |
 | A grid of days by rows, with its pointer | `public/js/clyfarGrid.js` |
 | Fetching, filling the page, the run picker, the ppb chart (on `chartStack.js`) | `public/js/forecast_air_quality.js` |
 | The views and the LLM text | `public/js/weatherViews.js`, `public/js/llmText.js` (placement `clyfar.summary` in `llmForecast.js`) |

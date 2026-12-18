@@ -1,8 +1,8 @@
 import fs from 'fs';
 import {
-    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHOWN_THRESHOLDS,
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
-    labelEveryDay, membership, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
+    labelEveryDay, membership, ppbAxis, runSentence, scenarioTitle, shadeBand, shareSentence, shownDays,
 } from '../clyfarModel.js';
 import { columnAt, dayTicks, gridLayout } from '../clyfarGrid.js';
 
@@ -89,10 +89,31 @@ describe('shade', () => {
     test('zero is empty, and anything above zero can be seen', () => {
         expect(cellOpacity(0)).toBe(0);
         expect(cellOpacity(null)).toBe(0);
-        expect(cellOpacity(0.001)).toBeGreaterThan(0.13);
+        expect(cellOpacity(-0.2)).toBe(0);
+        expect(cellOpacity(0.001)).toBe(0.2);
         expect(cellOpacity(1)).toBe(1);
         expect(cellOpacity(1.7)).toBe(1);
-        expect(cellOpacity(0.5)).toBeGreaterThan(cellOpacity(0.2));
+    });
+
+    test('five shades, with the edges JRL set on 18 Dec 2026', () => {
+        // Changed only with JRL, here and in SHADE_EDGES together, and in the page's two ledes.
+        expect(SHADE_EDGES).toEqual([0.05, 0.1, 0.2, 0.5]);
+        expect(SHADE_OPACITY).toEqual([0.2, 0.4, 0.6, 0.8, 1]);
+        expect(shadeBand(0)).toBe(0);
+        expect(shadeBand(null)).toBe(0);
+        expect([0.001, 0.049, 0.05, 0.099, 0.1, 0.199, 0.2, 0.499, 0.5, 0.99, 1].map(shadeBand))
+            .toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5]);
+    });
+
+    test('a share of 31 runs: one run, two, three to six, seven to fifteen, sixteen and more', () => {
+        // Clyfar sends shares rounded to hundredths, so three runs (0.097) arrive as 0.1.
+        const share = (runs) => Math.round((runs / 31) * 100) / 100;
+        expect([1, 2, 3, 6, 7, 15, 16, 31].map((runs) => shadeBand(share(runs)))).toEqual([1, 2, 3, 3, 4, 4, 5, 5]);
+    });
+
+    test('each shade is darker than the last', () => {
+        const shades = [0, 0.01, 0.07, 0.15, 0.3, 0.7].map(cellOpacity);
+        shades.slice(1).forEach((shade, i) => expect(shade).toBeGreaterThan(shades[i]));
     });
 });
 
@@ -235,6 +256,13 @@ describe('the page', () => {
             expect(css).toContain(`.clyfar-cell-${category} { fill: var(--clyfar-level-${category}); }`);
             expect(read('public/css/theme/tokens.css')).toMatch(new RegExp(`--clyfar-level-${category}: var\\(--ozone-[a-z]+\\);`));
         }
+    });
+
+    test('says where the shades step, with the same edges as the grids use', () => {
+        const edges = SHADE_EDGES.map(String);
+        expect(page).toContain(`in five steps that start at ${edges.slice(0, -1).join(', ')} and ${edges.at(-1)}`);
+        const percents = SHADE_EDGES.map((edge) => String(Math.round(edge * 100)));
+        expect(page).toContain(`in steps that start at ${percents.slice(0, -1).join(', ')} and ${percents.at(-1)}% of the runs`);
     });
 
     test('puts text from a file on the page as text, never as markup', () => {
