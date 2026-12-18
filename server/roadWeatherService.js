@@ -23,9 +23,18 @@ export const RETRY_SECONDS = 60;
 // views there are, and a station that leaves the feed leaves the page at most this much later.
 export const ROAD_DATA_HELD_SECONDS = 15;
 // How long Open-Meteo's answer about a place is served, a failure included (#540). With the
-// places below it fixes the number of calls: no place is asked more than four times an hour,
-// however many ask about it and whether or not Open-Meteo answers.
-export const OPEN_METEO_HELD_SECONDS = 900;
+// places below it fixes the number of calls: no place is asked more than 36 times a day,
+// however many ask about it and whether or not Open-Meteo answers. Forty minutes is John's call
+// (18 Dec 2026): 180 places make 6,480 calls a day at most, against an allowance of under
+// 10,000, with room for about 97 more places. Nothing runs on a clock: the hold starts when a
+// reader asks about a place, so it has no offset against the hour.
+export const OPEN_METEO_HELD_SECONDS = 2400;
+// What Open-Meteo is asked for. Ten variables or fewer: it counts a request for more as more
+// than one call (15 variables as 1.5). No page reads an hourly series, so none is asked for.
+export const OPEN_METEO_CURRENT = Object.freeze([
+    'temperature_2m', 'relative_humidity_2m', 'precipitation', 'snowfall', 'visibility',
+    'wind_speed_10m', 'wind_direction_10m'
+]);
 // The summary cards' place while no station on the Basin floor reports (ConditionCards.js).
 export const BASIN_SUMMARY_POINT = Object.freeze([40.3033, -109.7]);
 // A number as an address may give it: digits and a decimal point, nothing else.
@@ -314,8 +323,7 @@ class RoadWeatherService {
     async loadOpenMeteoData(latitude, longitude) {
         const url = `https://api.open-meteo.com/v1/forecast?` +
             `latitude=${latitude}&longitude=${longitude}` +
-            `&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,snowfall,visibility,wind_speed_10m,wind_direction_10m` +
-            `&hourly=temperature_2m,precipitation,snowfall,visibility` +
+            `&current=${OPEN_METEO_CURRENT.join(',')}` +
             `&timezone=America/Denver`;
 
         const data = await fetchJson(url);
@@ -329,8 +337,7 @@ class RoadWeatherService {
                 visibility: data.current.visibility,
                 windSpeed: data.current.wind_speed_10m,
                 windDirection: data.current.wind_direction_10m
-            },
-            hourly: data.hourly
+            }
         };
     }
 

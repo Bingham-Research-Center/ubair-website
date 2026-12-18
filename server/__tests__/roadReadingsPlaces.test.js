@@ -22,13 +22,13 @@ const later = (ms) => jest.setSystemTime(Date.now() + ms);
 
 // Open-Meteo's answer, cut down to what the page reads.
 const answered = { ok: true, status: 200, json: async () => ({
-    current: { temperature_2m: -4, relative_humidity_2m: 80, precipitation: 0, snowfall: 0, visibility: 9000, wind_speed_10m: 12, wind_direction_10m: 270 },
-    hourly: { time: [] } }) };
+    current: { temperature_2m: -4, relative_humidity_2m: 80, precipitation: 0, snowfall: 0, visibility: 9000, wind_speed_10m: 12, wind_direction_10m: 270 } }) };
 const asked = () => fetch.mock.calls.map(([url]) => url);
 
 let service;
 let handler;
 let OPEN_METEO_HELD_SECONDS;
+let OPEN_METEO_CURRENT;
 let BASIN_SUMMARY_POINT;
 let middleOf;
 
@@ -51,7 +51,7 @@ beforeEach(async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     jest.spyOn(console, 'log').mockImplementation(() => {});
     const module = await import('../roadWeatherService.js');
-    ({ OPEN_METEO_HELD_SECONDS, BASIN_SUMMARY_POINT, middleOf } = module);
+    ({ OPEN_METEO_HELD_SECONDS, OPEN_METEO_CURRENT, BASIN_SUMMARY_POINT, middleOf } = module);
     service = new module.default({ getCachedResults: () => [] });
     jest.spyOn(service, 'loadHRRRForecast').mockReturnValue(null);
     jest.spyOn(service, 'fetchUDOTRoadConditions').mockResolvedValue([road]);
@@ -117,17 +117,36 @@ describe('readings from Open-Meteo', () => {
         expect(asked()[0]).not.toContain('40.45561');
     });
 
-    it('are held for 15 minutes, whoever asks', async () => {
-        expect(OPEN_METEO_HELD_SECONDS).toBe(900);
+    it('ask for ten variables or fewer, so Open-Meteo counts each request as one call', async () => {
+        // Open-Meteo counts a request for more than 10 variables as more than one call (15 as
+        // 1.5). With 13, as it was, the day's ceiling could be counted a third higher.
+        await get(...cameraPoint);
+        const query = new URL(asked()[0]).searchParams;
+        const variables = ['current', 'hourly', 'daily', 'minutely_15'].flatMap((list) => (query.get(list) ?? '').split(',').filter(Boolean));
+        expect(variables).toEqual([...OPEN_METEO_CURRENT]);
+        expect(variables.length).toBeLessThanOrEqual(10);
+        expect(new Set(variables).size).toBe(variables.length);
+    });
+
+    it('are held for 40 minutes, whoever asks (JRL 2026-12-18)', async () => {
+        expect(OPEN_METEO_HELD_SECONDS).toBe(2400);
         const first = await get(...cameraPoint);
         later(5 * MINUTE);
         await get(...cameraPoint);
-        later(9.9 * MINUTE);
+        later(34.9 * MINUTE);
         expect((await get(...cameraPoint)).body).toEqual(first.body);
         expect(fetch).toHaveBeenCalledTimes(1);
         later(0.2 * MINUTE);
         await get(...cameraPoint);
         expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('ask about a place 36 times in a day at most, however often it is asked for', async () => {
+        for (let minute = 0; minute < 24 * 60; minute++) {
+            await get(...cameraPoint);
+            later(MINUTE);
+        }
+        expect(fetch).toHaveBeenCalledTimes(36);
     });
 
     it('join a request already on its way to the same place', async () => {
@@ -146,11 +165,11 @@ describe('readings from Open-Meteo', () => {
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
-    it('say nothing when Open-Meteo fails, and do not ask about that place again for 15 minutes', async () => {
+    it('say nothing when Open-Meteo fails, and do not ask about that place again for 40 minutes', async () => {
         fetch.mockRejectedValue(new Error('offline'));
         expect(await get(...cameraPoint)).toEqual({ status: 200, body: null });
         fetch.mockResolvedValue(answered);
-        later(14.9 * MINUTE);
+        later(39.9 * MINUTE);
         expect(await get(...cameraPoint)).toEqual({ status: 200, body: null });
         expect(fetch).toHaveBeenCalledTimes(1);
         // Another place is its own question.
@@ -164,7 +183,7 @@ describe('readings from Open-Meteo', () => {
     it('make no more calls than there are places while Open-Meteo refuses every one', async () => {
         fetch.mockResolvedValue({ ok: false, status: 429, json: async () => ({ error: true, reason: 'Daily API request limit exceeded' }) });
         const places = [stretchPoint, cameraPoint, BASIN_SUMMARY_POINT.map(String)];
-        for (let minute = 0; minute < 15; minute++) {
+        for (let minute = 0; minute < 40; minute++) {
             for (const [lat, lon] of places) expect(await get(lat, lon)).toEqual({ status: 200, body: null });
             later(0.99 * MINUTE);
         }

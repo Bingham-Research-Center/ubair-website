@@ -771,13 +771,19 @@ average, and a tab stays open 15 minutes.
    arriving: the core goes to it, its queue grows by about 45 entries (some 0.5 to 1 kB each) a
    second, and pm2's 512 MB restart clears the queue within a few hours but not the file.
 4. **Open-Meteo.** The free API allows under 10,000 calls a day, 5,000 an hour and 600 a
-   minute, for non-commercial use. The readings route answers for the roads page's own places
-   and no others (each stretch's middle, each camera and the summary cards' point: 180 on
-   8 Dec), holds each answer 15 minutes, a failure included, and joins a request already on
-   its way. So the box makes at most four calls an hour for each place, **720 an hour**,
-   whatever the traffic and whoever sends it. Every place asked in every quarter hour of a day
-   would be 17,280 calls, over the daily allowance; a 30-minute hold would make it 8,640. Past
-   the allowance the readings card says unavailable and nothing else fails. Before fix 5 an
+   minute, for non-commercial use, counted by IP address. A request for more than 10 variables
+   counts as more than one call (15 as 1.5), so the roads request asks for 7. The readings
+   route answers for the roads page's own places and no others (each stretch's middle, each
+   camera and the summary cards' point: 180 on 8 Dec), holds each answer 40 minutes, a failure
+   included, and joins a request already on its way. So the box makes at most 36 calls a day
+   for each place, **6,480 a day**, whatever the traffic and whoever sends it, and there is
+   room for about 97 more places. No hour can hold more than two calls for a place (360).
+   Nothing runs on a clock: a hold starts when a reader asks. Forty minutes is John's call
+   (18 Dec): at 15 minutes every place asked in every quarter hour was 17,280 calls, and at
+   30 it was 8,640, or 11,232 as Open-Meteo may count the 13 variables the request then had.
+   `/fire` asks Open-Meteo about one point from the same address, and a preview on the dev box
+   shares `.dev`'s. Past the allowance the readings card says unavailable and nothing else
+   fails. Before fix 5 an
    answer was held 5 minutes under the exact numbers in the address and a road click was a
    new point every time: by a simulation over the cameras' observed popularity the allowance
    ran out at about 25,000 views a day. That simulation has not been run again.
@@ -837,8 +843,8 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    `max-age`: a first view to about 30 ms.
 5. **Open-Meteo, done:** plain numbers only, and only the roads page's own places (stricter
    than the Basin box, which the middles of six stretches fall outside); a road click asks
-   about the stretch's middle; every answer held 15 minutes and joined. At most 720 calls an
-   hour (item 4 above; `docs/features/ROAD-WEATHER-PAGE.md`). The fire-weather coordinate
+   about the stretch's middle; every answer held 40 minutes and joined. At most 6,480 calls a
+   day (item 4 above; `docs/features/ROAD-WEATHER-PAGE.md`). The fire-weather coordinate
    route, which no page called, is removed.
 6. **#533, merged into `dev` for v2.4.0:** a hidden tab asks for nothing.
 7. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
