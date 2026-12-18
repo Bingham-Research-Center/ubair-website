@@ -24,6 +24,7 @@ import {
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { placementDayNotes } from './llmForecast.js';
+import { latestLlmFiles } from './llmText.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
 import { whenNear } from './whenNear.js';
 
@@ -501,10 +502,15 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     loadSummary();
     setInterval(loadSummary, REFRESH_MS);
     // llmText.js hands on each answer it gets, so the day notes cost no request of their own.
+    // It runs first, so its first answer can come before this listens: take that one too.
     document.addEventListener('llmfiles', (event) => {
         llmFiles = event.detail?.files ?? null;
         showDayNotes();
     });
+    if (latestLlmFiles()) {
+        llmFiles = latestLlmFiles();
+        showDayNotes();
+    }
     // Nothing is asked for the runs, or for the discussion linked above them, until the reader
     // reaches them; a hidden section is never near.
     whenNear(byId('clyfar-members'), () => {

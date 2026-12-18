@@ -2,11 +2,11 @@
 // meets (each test is a rule), when the page may show them, and how it numbers and draws them.
 
 import fs from 'fs';
-import { gridLayout } from '../clyfarGrid.js';
+import { drawGrid, gridLayout, possibilityText } from '../clyfarGrid.js';
 import { CATEGORIES, GRID_ROWS } from '../clyfarModel.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from '../clyfarNotes.js';
 import { DAY_NOTES, placementDayNotes, validateLlmForecast } from '../llmForecast.js';
-import { LLM_DISCLAIMER, LLM_LABEL } from '../llmText.js';
+import { LLM_DISCLAIMER, LLM_LABEL, latestLlmFiles } from '../llmText.js';
 
 const read = (file) => fs.readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
 
@@ -133,7 +133,10 @@ describe('drawing', () => {
         attributes: {},
         children: [],
         setAttribute(name, value) { this.attributes[name] = value; },
+        getAttribute(name) { return this.attributes[name] ?? null; },
         append(...nodes) { this.children.push(...nodes); },
+        replaceChildren(...nodes) { this.children = nodes; },
+        addEventListener() {},
         get firstElementChild() { return this.children[0]; },
     });
     beforeAll(() => { globalThis.document = { createElementNS: (namespace, tag) => node(tag) }; });
@@ -155,6 +158,30 @@ describe('drawing', () => {
         expect(Number(frames[0].attributes.y)).toBeCloseTo(top + GRID_ROWS.indexOf('elevated') * rowHeight + 1.5, 1);
         expect(Number(frames[1].attributes.x)).toBeCloseTo(left + columnWidth + 1.5, 1);
         expect(Number(frames[0].attributes.width)).toBeCloseTo(columnWidth - 3, 1);
+    });
+
+    test('a value printed in a noted cell moves under the tab, inside the frame', () => {
+        // 800 px: 32 px rows; 500 px: the narrow layout's 26 px rows. Both leave columns wide enough to print.
+        for (const width of [800, 500]) {
+            const box = node('div');
+            const dates = ['2026-12-23', '2026-12-24'];
+            drawGrid({
+                box, width, dates, ariaLabel: 'a test grid', numberText: possibilityText, inkOnDark: () => false,
+                rows: GRID_ROWS.map((level) => ({ label: level, className: `clyfar-cell-${level}`, values: [0.38, 0.07] })),
+            });
+            const printed = (row, column) => box.firstElementChild.children.find((child) => child.attributes['data-cell'] === `${row}:${column}`);
+            const untouched = Number(printed(GRID_ROWS.indexOf('moderate'), 0).attributes.y);
+            drawNotes(box, width, dates.length, gridNotes(NOTES, dates));
+            const drawn = box.firstElementChild.children;
+            const frame = drawn.find((child) => child.attributes.class === 'clyfar-note-frame');
+            const tab = drawn.find((child) => child.attributes.class === 'clyfar-note-tab');
+            const y = Number(printed(GRID_ROWS.indexOf('elevated'), 0).attributes.y);
+            // A digit stands about 7 px tall at the cell's 0.7rem: half of it either side of y.
+            expect(y - 3.5).toBeGreaterThanOrEqual(Number(tab.attributes.y) + Number(tab.attributes.height));
+            expect(y + 3.5).toBeLessThanOrEqual(Number(frame.attributes.y) + Number(frame.attributes.height) - 1.5);
+            // A cell with no note keeps its number in the middle.
+            expect(Number(printed(GRID_ROWS.indexOf('moderate'), 0).attributes.y)).toBe(untouched);
+        }
     });
 
     test('draws nothing with no notes or no grid', () => {
@@ -181,6 +208,13 @@ describe('the page', () => {
         expect(read('public/js/llmText.js')).toMatch(/new CustomEvent\('llmfiles', \{ detail: \{ files \} \}\)/);
         expect(script).toMatch(/addEventListener\('llmfiles'/);
         expect(script + notes).not.toMatch(/llm-forecasts\/latest/);
+    });
+
+    test('also takes an answer that came before it listened (llmText.js runs first)', () => {
+        expect(latestLlmFiles()).toBeNull();
+        expect(read('public/js/llmText.js')).toMatch(/files = await loadLlmFiles\(\);\n\s+latestFiles = files;/);
+        const listen = script.indexOf("addEventListener('llmfiles'");
+        expect(script.indexOf('llmFiles = latestLlmFiles()', listen)).toBeGreaterThan(listen);
     });
 
     test('never calls a possibility a probability or a chance, and puts the notes in as text', () => {

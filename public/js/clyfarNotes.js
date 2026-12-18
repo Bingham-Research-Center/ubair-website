@@ -39,7 +39,8 @@ const TAB = 13;
 
 /**
  * Frame each noted cell of the grid drawn in `box` (by drawGrid, `width` wide, `columnCount`
- * days across, the four levels down) and put its number in a tab at the cell's top corner.
+ * days across, the four levels down) and put its number in a tab at the cell's top corner. A
+ * value printed in that cell (the Forecasters switch) moves down, into the room under the tab.
  */
 export function drawNotes(box, width, columnCount, entries) {
     const chart = box.firstElementChild;
@@ -47,9 +48,14 @@ export function drawNotes(box, width, columnCount, entries) {
     const { left, right, top, rowHeight } = gridLayout(width, GRID_ROWS.length);
     const columnWidth = (right - left) / columnCount;
     const tab = Math.max(6, Math.min(TAB, columnWidth - 3, rowHeight - 3));
+    const printed = new Map([...chart.children]
+        .filter((child) => child.getAttribute?.('data-cell'))
+        .map((child) => [child.getAttribute('data-cell'), child]));
     for (const entry of entries) {
         const x = left + entry.column * columnWidth + 1.5;
         const y = top + entry.row * rowHeight + 1.5;
+        // Centred between the tab's foot and the frame's inner edge, so the tab never covers it.
+        printed.get(`${entry.row}:${entry.column}`)?.setAttribute('y', (y + (tab + rowHeight - 4.5) / 2).toFixed(1));
         chart.append(
             svg('rect', { class: 'clyfar-note-frame', x: x.toFixed(1), y: y.toFixed(1), width: (columnWidth - 3).toFixed(1), height: rowHeight - 3 }),
             svg('rect', { class: 'clyfar-note-tab', x: x.toFixed(1), y: y.toFixed(1), width: tab.toFixed(1), height: tab.toFixed(1) }),
