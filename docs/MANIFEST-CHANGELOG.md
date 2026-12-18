@@ -1,5 +1,50 @@
 # Data Manifest Change Log
 
+## Version 2.15.0 (2026-12-18)
+
+### Type: Minor - the observation feed's variable list matches what is sent (issue 241)
+
+**Summary:** The manifest's list of observation variables had drifted from the feed in both
+directions. Measured on basinwx.dev on 18 Dec 2026, over every twelfth `map_obs` file on disk
+(5,580 files, 24 Apr to 18 Dec 2026):
+
+| Variable | Units in the feed | Manifest before | In the feed |
+|---|---|---|---|
+| `wind_gust` | `m/s` | not declared | every file since `map_obs_20261121_0446Z.json` (29 stations in the 07:50Z file of 18 Dec) |
+| `visibility` | `Statute miles` | not declared | every file since the same one (27 stations) |
+| `relative_humidity` | none | declared, `%` | never |
+| `precip_accum` | none | declared, `Millimeters` | never |
+
+The other 15 declared variables were all in the feed, in the declared units.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `observations.schema` `variable.enum` | `wind_gust` and `visibility` added |
+| `observations.validation.unitMapping` | `wind_gust`: `m/s`; `visibility`: `Statute miles` |
+| `observations.products.map_obs.notes` | new: since when the two are sent, and that a gust row keeps its own `date_time` |
+| `docs/DATA-SCHEMA.md`, `docs/DATA-PIPELINE-OVERVIEW.md` | the variable names as the feed spells them (`PM_25_concentration`, not `pm25_concentration`) |
+
+### Still declared and never sent
+
+`relative_humidity` and `precip_accum` stay in the list in this commit. CHPC's variable list
+(`obs_map_vrbls` in brc-tools `brc_tools/utils/lookups.py`, read at `d3a1fef`) asks Synoptic
+for neither. Whether CHPC starts sending them or the manifest stops promising them is John's
+choice (issue 241).
+
+### Why MINOR
+
+Two variables join a list. Nothing a producer sends changes, and nothing on either box reads
+the list: no upload is checked against it (`CLAUDE.md`: "nothing enforces it").
+
+### For the producers
+
+- **Nothing to do.** The feed already matches.
+- `obs_map_vrbls` asks Synoptic for more variables than the 17 that arrive (`snow_accum`,
+  `PM_10_concentration`, `snow_water_equiv` and others). None was in any file measured. One
+  that starts to arrive would be undeclared, as these two were for four weeks.
+
 ## Version 2.13.1 (2026-12-18)
 
 ### Type: Patch - the 7-day ozone file has its schedule (P40)

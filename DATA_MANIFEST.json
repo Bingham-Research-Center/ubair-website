@@ -1,5 +1,5 @@
 {
-  "version": "2.13.1",
+  "version": "2.15.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-18",
   "dataTypes": {
@@ -27,7 +27,11 @@
           "filename": {
             "pattern": "map_obs_YYYYMMDD_HHMMZ.json",
             "example": "map_obs_20250731_0230Z.json"
-          }
+          },
+          "notes": [
+            "wind_gust (m/s) and visibility (statute miles) are in every file since map_obs_20261121_0446Z.json (producer ask P8); declared in 2.15.0. Synoptic reports a gust only while it is gusting, so a wind_gust row can be hours older than the station's other rows: read its date_time.",
+            "A station sends only the variables it measures. No code assumes a station has any one of them."
+          ]
         },
         "airport_wx": {
           "description": "The four airports' METARs (KVEL, K74V, K4V0, KU69), as reported, with their sky condition, and KVEL's TAF (the only TAF of the four), from the Aviation Weather Center's keyless Data API (aviationweather.gov/api/data/metar and /taf). Gives /aviation (website 2.5.0) what the station feed cannot: whether a missing ceiling is a clear sky or a missing report, the raw text, and the last 12 hours of ceiling and visibility.",
@@ -169,6 +173,7 @@
                 "air_temp",
                 "wind_speed",
                 "wind_direction",
+                "wind_gust",
                 "dew_point_temperature",
                 "soil_temp",
                 "snow_depth",
@@ -181,6 +186,7 @@
                 "sea_level_pressure",
                 "altimeter",
                 "ceiling",
+                "visibility",
                 "relative_humidity",
                 "precip_accum"
               ]
@@ -209,6 +215,7 @@
           "air_temp": "Celsius",
           "wind_speed": "m/s",
           "wind_direction": "Degrees",
+          "wind_gust": "m/s",
           "dew_point_temperature": "Celsius",
           "soil_temp": "Celsius",
           "relative_humidity": "%",
@@ -222,6 +229,7 @@
           "sea_level_pressure": "Pascals",
           "altimeter": "Pascals",
           "ceiling": "Meters",
+          "visibility": "Statute miles",
           "precip_accum": "Millimeters"
         }
       }
