@@ -20,7 +20,7 @@ lines of dead roads code gone (#489).
 | | Version | Commit |
 |---|---|---|
 | `ops` | 2.5.3, tag `v2.5.3`, GitHub release | `8e9bc83` (#599) |
-| www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`; started 06:57:34Z on 13 Dec, a restart nobody ran (§5, the ops handoff) |
+| www.basinwx.com | 2.5.3, manifest 2.12.3 (`probe.py`: `release matches newest tag v2.5.3`) | `8e9bc83`; started 01:34:36Z on 18 Dec, by John's reboot (below) |
 | `main` | v2.5.3, the same tree as `ops` | `cb53cd0` (#600) |
 | `dev` | 2.5.4-dev, manifest 2.13.0 | `78a230d` (#612), plus this file's PR |
 | www.basinwx.dev | 2.5.4-dev, manifest 2.13.0 (`probe.py`: ok) | `78a230d`, started 02:25:25Z on 18 Dec |
@@ -45,8 +45,24 @@ lines of dead roads code gone (#489).
     `/live_aq` asks for the ozone file's name and shows no panel).
   - The error log's one line at each start (`fireRestrictionsService: could not load
     summaries`) is old: it is there on 9 and 12 Dec too.
-- **Disk on `.dev`:** 54% of 49 GB, with 8.1 GB under `public/api/static`. Prod was at 28 of
-  49 GB on 12 Dec. Nothing prunes either (#168).
+- **Disk on `.dev`:** 54% of 49 GB, with 8.1 GB under `public/api/static`. Prod is at 29 of
+  49 GB (61%) on 18 Dec, with 19 GB there. Nothing prunes either (#168).
+- **The ops box, 02:55Z on 18 Dec** (its own session, as root; §5's block, items 1 to 4):
+  - **The 13 Dec restart was needrestart.** unattended-upgrades installed `libstdc++6` and
+    `libgcc-s1` at 06:57:05Z, and `/var/log/unattended-upgrades/unattended-upgrades-dpkg.log`
+    has "Restarting services... systemctl restart pm2-root.service". `history.log` lists only
+    the packages.
+  - **John rebooted prod at 01:34Z on 18 Dec,** onto kernel 6.8.0-155 (down about 70 s); no
+    reboot is pending. pm2 alone holds 3000 (`pm2-root` enabled, the old `node.service`
+    disabled and inactive), no Claude variable by name, `ingest.ready`, vendor assets ok,
+    nginx's config tests clean, and no upload was lost. `probe.py` at 02:52Z: ok, every
+    scheduled product fresh, none of 2,000 uploads refused, 89 days on the certificate.
+  - **The prune dry run** (nothing removed): v2.5.3's rules would remove 203,310 of 304,767
+    files and free 7.1 GB (`map_obs` 4.4 GB, the HRRR surface layers 1.6 GB, the station
+    metadata 0.8 GB). `dev`'s rules, run from a worktree with `--root`, 234,471 files and
+    15.9 GB: the images are the other 8.7 GB.
+  - **#574's timings on prod** are in `docs/DEPLOYMENT.md` §12, fix 3: a held answer is
+    13.9 ms of CPU, about 11 of it saved by holding the gzipped bytes. The choice is John's.
 - **The suite:** 2,184 tests in 138 suites on `dev` at `78a230d` (a worktree on the dev box,
   where `iconNames` cannot run; CI ran it on each PR).
 - **A browser for the dev box** is now at `~/.cache/basinwx-browser` (Chromium, with its
@@ -101,8 +117,8 @@ lines of dead roads code gone (#489).
   declarations that always lose to another rule.
 - **#168:** what will be close, warm and active storage. Until then the newer products are
   kept. `--apply` has run nowhere; the order is P41's answer, `.dev`, prod, then a daily cron.
-- **Both boxes want a reboot** (set aside 14 Dec): kernel 6.8.0-147 runs, three newer wait
-  with libc6 and dbus; the dev box is up 52 days.
+- **The dev box wants a reboot** (set aside 14 Dec): kernel 6.8.0-147 runs, three newer wait
+  with libc6 and dbus; it is up 52 days. Prod's is done (§1).
 - **Clyfar is late on most runs, and Ffion with it** (§4; set aside 14 Dec, asked of CHPC as
   read-only on 18 Dec).
 - **A question from 14 Dec with no answer:** do we already hold a dataset with the readings
@@ -155,18 +171,13 @@ rules for the live trees). `clyfar-nov2025` is a conda env, not a folder.
 
 **The ops box. Start the session in `/var/www/ubair-website` as root.**
 
-> Prod runs v2.5.3 (`8e9bc83`); `probe.py` from the dev box at 00:55Z on 18 Dec was ok,
-> every product fresh. Nothing to deploy yet. Context:
+> Prod runs v2.5.3 (`8e9bc83`), on kernel 6.8.0-155 since the reboot at 01:34Z on 18 Dec; its
+> own `probe.py` at 02:52Z was ok, every product fresh. Nothing to deploy yet. Context:
 > `git fetch && git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`.
-> 1. **The restart nobody ran:** the app started at 06:57:34Z on 13 Dec. Read
->    `/var/log/apt/history.log` and say whether needrestart did it. Check
->    `ss -ltnp 'sport = :3000'` shows pm2 alone.
-> 2. **Reboot, only on my OK in this session:** kernel 6.8.0-147 runs; three newer, libc6 and
->    dbus wait. Afterwards: `ss`, `ingest.ready`, `probe.py`.
-> 3. **Prune, dry run only:** `node scripts/prune-static.js` and `df -h /`; paste both. No
->    `--apply`. The rules there are the old ones until v2.5.4 lands.
-> 4. **#574:** prod's own timings for holding the gzipped `/api/road-weather` answer.
-> 5. **v2.5.4,** when it is tagged: the deploy from `CLAUDE.md`, on my OK.
+> The 13 Dec restart, the reboot, the prune dry run and #574's timings were answered on
+> 18 Dec (§1). What is left:
+> 1. **v2.5.4,** when it is tagged: the deploy from `CLAUDE.md`, on my OK.
+> 2. **Prune with `--apply`,** only on my OK, after P41's answer and `.dev` (#168).
 
 ## 6. Next steps
 
