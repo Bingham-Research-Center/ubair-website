@@ -1,5 +1,60 @@
 # Data Manifest Change Log
 
+## Version 2.14.0 (2026-12-18)
+
+### Type: Minor - Ffion's day notes on the Clyfar grid (`day_notes`, P42)
+
+**Summary:** John wants the days the LLM forecast is concerned about marked on the Clyfar
+page's all-runs grid (18 Dec 2026): that day's cell of that level framed in ink, a number
+beside it, and a short note. `llm_forecast/1` gets an optional top-level field, `day_notes`,
+which only `clyfar.summary` takes and only Ffion writes: up to three notes, each a day of the
+Clyfar run named in `describes.clyfar`, one of the four levels, and one line of 25 words at most.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `dataTypes.llm_forecasts.schema.properties.day_notes` | new, optional: `{ "clyfar.summary": [{ "date", "level", "note" }] }`, 1 to 3 notes |
+| `dataTypes.llm_forecasts.notes` | the rules the upload checks beyond the schema |
+| `version` | 2.13.1 → 2.14.0 |
+
+### Why MINOR
+
+A new optional field; a file without it is read as before. A site before 2.14.0 stores a file
+that has it and ignores the field (its check does not look at unknown top-level fields), so no
+older site misreads one. The usual order still holds: the release that checks and draws the
+notes is on both boxes before Ffion sends any.
+
+### What the upload checks
+
+Beyond the schema, a file is refused whole, text included, when its day notes:
+
+- belong to a placement that takes none (only `clyfar.summary`), or come from a persona other
+  than the placement's (Ffion);
+- number none or more than three, or come without `describes.clyfar`;
+- give a `date` that is not a real day of the run: from the day before the UTC date of
+  `describes.clyfar` (a run's first day is in Mountain time) to 16 days after;
+- give a `level` other than `background`, `moderate`, `elevated` or `extreme`, or the same
+  day and level twice;
+- give a `note` that is empty, longer than one line, 200 characters or 25 words, or that calls
+  a possibility a probability, a chance or a percentage (`probab`, `likel`, `chance`,
+  `percent`, `%`), or any field beyond the three.
+
+### What the site does with them
+
+The Clyfar page frames each noted cell on its all-runs grid, numbers the notes in date order
+(within a day, from the highest level), lists them under the grid as "LLM forecast" with the
+disclaimer, and adds a day's notes to the pointer's sentence. It shows them only beside the
+run they describe, and only while the file's text may be shown (`valid_until`, 12 h). A day
+the grid no longer shows takes no number.
+
+### For the producers (`brc-ffion`)
+
+- Mirror the field and its checks in `contract/llm_forecast_1.json` and `ffion/checks.py`.
+- Compute the candidate days in the digest; the prose names only facts the digest holds.
+- **Which days to mark is John's call** (producer ask P42): not yet made.
+- Send nothing until this release is on both boxes.
+
 ## Version 2.13.1 (2026-12-18)
 
 ### Type: Patch - the 7-day ozone file has its schedule (P40)

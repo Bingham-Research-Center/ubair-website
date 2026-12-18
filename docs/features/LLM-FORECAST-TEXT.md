@@ -31,6 +31,14 @@ Every block of text has three tabs and always opens on the first:
 | `clyfar.summary` | Top of the Clyfar page, in the wording written for the view chosen (wired in, hidden until a file carries it) | #411 |
 | `aviation.summary` | Aviation page | #411 |
 
+**Day notes (Clyfar page; manifest 2.14.0).** Beside `clyfar.summary`, Ffion's file may carry
+up to three `day_notes`: a day of the Clyfar run, one of the four levels, and one line of 25
+words at most. The page frames that cell of the all-runs grid in ink with its number, lists the
+notes under the grid as "LLM forecast" with the disclaimer, and adds a day's notes to the
+pointer's sentence. They show under the same guards as the text. A note that calls a
+possibility a probability, a chance or a percentage is refused at upload. Nothing sends them
+yet (producer ask P42).
+
 ## Who writes it
 
 Two "personas" (two prompts with different jobs) run on the university computer, not on the

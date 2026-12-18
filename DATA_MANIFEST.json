@@ -1,5 +1,5 @@
 {
-  "version": "2.13.1",
+  "version": "2.14.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-18",
   "dataTypes": {
@@ -1935,6 +1935,29 @@
               "minLength": 1,
               "maxLength": 200
             }
+          },
+          "day_notes": {
+            "type": "object",
+            "description": "Optional (manifest 2.14.0). Days a page's grid marks, each with a short note: a placement that takes them, then 1 to 3 notes. Only clyfar.summary takes them, written by ffion about the Clyfar run named in describes.clyfar. The site frames that day's cell of that level on the all-runs grid of /forecast_air_quality, numbers the notes in date order, and lists them under the grid with the LLM label, under the same guards as the placement's text. A site before 2.14.0 stores them and ignores them.",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "clyfar.summary": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "required": ["date", "level", "note"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "One of the run's days, as in its forecast_dates: from the day before the run's date (UTC) to 16 days after it." },
+                    "level": { "type": "string", "enum": ["background", "moderate", "elevated", "extreme"] },
+                    "note": { "type": "string", "minLength": 1, "maxLength": 200, "description": "One line of plain text, 25 words at most, about that day and level. Refused if it calls a possibility a probability, a chance or a percentage: no probab, likel, chance, percent or %." }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -1948,7 +1971,8 @@
         "The text is plain text. The site shows it as written, with blank lines as paragraph breaks; it does not render Markdown or HTML and never truncates.",
         "The JSON Schema above cannot express three rules the server also enforces: each tier is written by the persona named in \"placements\"; a text longer than budgetTolerance x its word budget is refused; the filename must match persona and issued.",
         "The site's readers see the label \"LLM forecast\", never a persona name.",
-        "Sample files: public/js/__tests__/fixtures/llm_forecasts/."
+        "Sample files: public/js/__tests__/fixtures/llm_forecasts/.",
+        "Day notes (2.14.0) are checked at upload too: each placement that takes them names its persona (clyfar.summary: ffion); 1 to 3 notes; each date one of the run's days; no day and level twice; each note one line of 25 words at most that never says probab, likel, chance, percent or %. A file whose notes break this is refused whole, text included. The page shows the notes only beside the run named in describes.clyfar, and while the text may be shown."
       ]
     },
     "aircraft": {
