@@ -85,7 +85,7 @@ lines of dead roads code gone (#489).
 |---|---|---|---|
 | this file's, `docs/handoff-dec12-dev-deploy` | Claude | This file, and the producer handoff's P39, P40 and late-Clyfar rows | Ready |
 | clyfar #30 `fix/stop-heatmap-pngs` | Claude | Clyfar stops uploading its 62 heatmap PNGs a run | Draft until manifest 2.13.0 is on both boxes; its suite is to run in the `clyfar-nov2025` env |
-| #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Draft, set aside 8 Dec |
+| #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Open, set aside 8 Dec |
 
 ## 3. What needs John
 
