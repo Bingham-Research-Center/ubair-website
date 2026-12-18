@@ -101,7 +101,8 @@ export function toneInkOnDark(row, opacity) {
  *   compact     shorter rows, for one of several small grids
  *   numberText  value => the text printed in its cell ('' for none), or null for no numbers.
  *               Printed only where a column is at least NUMBER_MIN_COLUMN wide; the stylesheet
- *               decides whether they show
+ *               decides whether they show. Each carries `data-cell="<row>:<column>"`, so a drawing
+ *               laid over the grid (clyfarNotes.js) can find it
  *   inkOnDark   (row, opacity) => true for light ink on that cell; by default, the ink that
  *               reads better on the row's colour token (`tone`) in the theme
  */
@@ -135,7 +136,7 @@ export function drawGrid({
             if (text) {
                 chart.append(svgText(text, {
                     class: inkOnDark(row, opacity) ? 'clyfar-cell-number is-on-dark' : 'clyfar-cell-number',
-                    x: (x + columnWidth / 2).toFixed(1), y: (y + rowHeight / 2).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                    x: (x + columnWidth / 2).toFixed(1), y: (y + rowHeight / 2).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'data-cell': `${r}:${column}`,
                 }));
             }
         });
