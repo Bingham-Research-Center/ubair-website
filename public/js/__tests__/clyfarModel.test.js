@@ -1,7 +1,7 @@
 import fs from 'fs';
 import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
-    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
+    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns, forecastKey,
     labelEveryDay, membership, ppbAxis, runSentence, scenarioTitle, shadeBand, shareSentence, shownDays,
 } from '../clyfarModel.js';
 import { columnAt, dayTicks, gridLayout } from '../clyfarGrid.js';
@@ -25,6 +25,17 @@ const SUMMARY = {
     scenarios: [],
 };
 const NOW = Date.parse('2026-12-05T22:00:00Z'); // 3 PM MST, Sat 5 Dec
+
+test('chart identity follows corrections to the same cycle and producer', () => {
+    const initial = { ...SUMMARY, revision: 'a' };
+    const members = { status: 'ok', run: SUMMARY.run, source: SUMMARY.source, revision: 'a' };
+    expect(forecastKey(members)).toBe(forecastKey(initial));
+    expect(forecastKey({ ...members, revision: 'b' })).not.toBe(forecastKey(initial));
+    expect(forecastKey({ ...members, status: 'unavailable' })).toBeNull();
+    expect(forecastKey(null)).toBeNull();
+    expect(forecastKey({ ...SUMMARY, source: 'Clyfar v1.0.10' })).not.toBe(forecastKey(SUMMARY));
+    expect(forecastKey(SUMMARY)).not.toBeNull();
+});
 
 describe('the four levels', () => {
     test('are Clyfar\'s, drawn highest at the top', () => {

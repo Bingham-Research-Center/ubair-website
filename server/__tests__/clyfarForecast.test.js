@@ -240,6 +240,7 @@ describe('GET /api/clyfar-forecast', () => {
         }
         const summary = async () => (await request(app).get('/api/clyfar-forecast').expect(200)).body;
         const members = async () => (await request(app).get('/api/clyfar-forecast/members').expect(200)).body;
+        const revision = async (suffix = '') => (await request(app).get('/api/clyfar-forecast' + suffix).expect(200)).headers['x-clyfar-revision'];
         expect(await summary()).toMatchObject({ memberCount: 31, source: 'Clyfar v1.0.7' });
         expect((await members()).scenarios.p50[1][2]).toBe(63);
 
@@ -256,8 +257,19 @@ describe('GET /api/clyfar-forecast', () => {
                 .attach('file', Buffer.from(JSON.stringify(doc)), name).expect(200);
         };
         try {
+            // Member 1 is not a medoid. This correction leaves the entire summary body unchanged.
+            const original = await summary();
+            const previous = await revision();
+            expect(previous).toMatch(/^[a-f0-9]{64}$/);
+            expect(await revision('/members')).toBe(previous);
             await replace(memberFiles(stamp)[1].scenarios, (doc) => { doc.scenarios.p50[2] = 40; });
             expect((await members()).scenarios.p50[1][2]).toBe(40);
+            expect(await summary()).toEqual(original);
+            const corrected = await revision();
+            expect(corrected).not.toBe(previous);
+            expect(await revision('/members')).toBe(corrected);
+            await replace(memberFiles(stamp)[1].scenarios, (doc) => { doc.scenarios.p50[2] = 40; });
+            expect(await revision()).toBe(corrected);
             await replace(`forecast_exceedance_probabilities_${stamp}.json`, (doc) => {
                 doc.exceedance_probabilities['50ppb'][2] = 0.03;
             });
@@ -271,6 +283,7 @@ describe('GET /api/clyfar-forecast', () => {
             // A partial producer upgrade must not advertise a mixture as a complete run.
             await replace(memberFiles(stamp)[0].possibility, (doc) => { doc.metadata.data_source = 'Clyfar v1.0.10'; });
             expect(await summary()).toMatchObject({ status: 'unavailable', reason: 'unreadable', run: init });
+            expect(await revision()).toBeUndefined();
             await replace(memberFiles(stamp)[0].possibility, (doc) => { doc.metadata.data_source = 'Clyfar v1.0.7'; });
             expect((await members()).status).toBe('ok');
         } finally {

@@ -1,4 +1,5 @@
 import express from 'express';
+import { createHash } from 'node:crypto';
 import { EXPERIMENT_PREFIX, experimentalHost, pairedRun } from '../clyfarExperiment.js';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -51,7 +52,12 @@ async function build(stamp, filename, files) {
     const sources = [exceedance, ...possibilityDocs, ...scenarioDocs]
         .map((doc) => doc?.metadata?.data_source).filter(Boolean);
     if (new Set(sources).size > 1) return { init };
-    return { init, ...buildRun({ stamp, init, possibilityDocs, scenarioDocs, exceedance, clustering }) };
+    const run = buildRun({ stamp, init, possibilityDocs, scenarioDocs, exceedance, clustering });
+    if (!run) return { init };
+    // A correction to one member can leave the entire summary unchanged.
+    // Hash both answers once per build so an open tab can detect that change.
+    const revision = createHash('sha256').update(JSON.stringify([run.summary, run.members])).digest('hex');
+    return { init, revision, ...run };
 }
 
 /** The newest run, built or from memory: `{ state, run, built }`. */
@@ -88,6 +94,7 @@ const answer = (part) => async (req, res) => {
         const { state, run, built: newest } = await newestRun(Date.now());
         if (state.status !== 'ok') return res.json(unavailable(state.reason, run));
         if (!newest[part]) return res.json(unavailable('unreadable', run));
+        res.set('X-Clyfar-Revision', newest.revision);
         res.json({ status: 'ok', ...newest[part] });
     } catch (error) {
         if (error.code === 'ENOENT') return res.json(unavailable('none'));
