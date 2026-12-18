@@ -135,8 +135,7 @@ Located in `server/cameraAnalysisScheduler.js`:
 ```javascript
 this.config = {
     batchSize: 1,           // Analyze 1 camera per cycle
-    intervalSeconds: 30,    // Run every 30 seconds
-    maxRetries: 3           // Retry failed analyses
+    intervalSeconds: 30     // Run every 30 seconds
 };
 ```
 
@@ -162,7 +161,6 @@ Access via:
 
 ```javascript
 const stats = cameraAnalysisScheduler.getStats();
-cameraAnalysisScheduler.printStats(); // Console output
 ```
 
 ## Testing

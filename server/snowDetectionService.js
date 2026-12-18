@@ -662,29 +662,6 @@ class SnowDetectionService {
     }
 
     /**
-     * Calculate a simple entropy measure from image buffer
-     * @param {Buffer} imageBuffer - Image data
-     * @returns {number} Simplified entropy measure
-     */
-    calculateImageEntropy(imageBuffer) {
-        const sampleSize = Math.min(1000, imageBuffer.length);
-        let sum = 0;
-        let sumSquares = 0;
-        
-        for (let i = 0; i < sampleSize; i++) {
-            const byte = imageBuffer[i];
-            sum += byte;
-            sumSquares += byte * byte;
-        }
-        
-        const mean = sum / sampleSize;
-        const variance = (sumSquares / sampleSize) - (mean * mean);
-        
-        // Normalize to 0-1 range
-        return Math.sqrt(variance) / 255;
-    }
-
-    /**
      * Determine snow level based on white pixel percentage
      * @param {number} whitePixelPercentage - Percentage of white pixels
      * @returns {string} Snow level classification
@@ -1266,98 +1243,6 @@ class SnowDetectionService {
         return results;
     }
 
-    /**
-     * Convert snow detection results to road condition data
-     * @param {Array} detectionResults - Snow detection results
-     * @param {Array} cameras - Camera data with location info
-     * @param {Array} existingRoads - Existing UDOT road segments (to avoid duplication)
-     * @returns {Array} Road condition segments
-     */
-    generateRoadConditionsFromDetections(detectionResults, cameras, existingRoads = []) {
-        // Filter cameras that provide unique coverage (not already covered by UDOT roads)
-        const uniqueCoverageDetections = detectionResults.filter(detection => {
-            const camera = cameras.find(c => c.id.toString() === detection.cameraId);
-            if (!camera) return false;
-            
-            // Check if this camera location is already covered by existing UDOT roads
-            const isCoveredByExistingRoad = existingRoads.some(road => {
-                if (!road.coordinates || road.coordinates.length === 0) return false;
-                
-                // Check if camera is within 2 miles of any existing road segment
-                return road.coordinates.some(coord => {
-                    const distance = this.calculateDistance(
-                        camera.lat, camera.lng,
-                        coord[0], coord[1]
-                    );
-                    return distance < 2; // 2 mile radius
-                });
-            });
-            
-            // Only include cameras that provide new coverage
-            return !isCoveredByExistingRoad;
-        });
-
-        console.log(`Filtered to ${uniqueCoverageDetections.length} cameras with unique road coverage (${detectionResults.length - uniqueCoverageDetections.length} already covered by UDOT roads)`);
-
-        return uniqueCoverageDetections.map(detection => {
-            const camera = cameras.find(c => c.id.toString() === detection.cameraId);
-            
-            // Map snow levels to road conditions
-            let roadCondition = 'clear';
-            let conditionColor = 'green';
-            let status = 'Clear';
-            
-            // Handle temperature overrides
-            if (detection.temperatureOverride) {
-                roadCondition = 'clear_temp';
-                conditionColor = 'green';
-                status = detection.temperature == null ? 'Clear' : `Clear (${detection.temperature}°F)`;
-            } else {
-                switch (detection.snowLevel) {
-                    case 'light':
-                        roadCondition = 'snow_light';
-                        conditionColor = 'yellow';
-                        status = 'Light Snow';
-                        break;
-                    case 'moderate':
-                        roadCondition = 'snow_moderate';
-                        conditionColor = 'orange';
-                        status = 'Moderate Snow';
-                        break;
-                    case 'heavy':
-                        roadCondition = 'snow_heavy';
-                        conditionColor = 'red';
-                        status = 'Heavy Snow';
-                        break;
-                    default:
-                        roadCondition = 'clear';
-                        conditionColor = 'green';
-                        status = 'Clear';
-                }
-            }
-            
-            // Camera analysis will be shown as colored rings around camera icons instead of road segments  
-            const roadSegmentCoords = [];
-            
-            return {
-                id: `camera_detection_${detection.cameraId}`,
-                name: `${camera.name} (Camera Analysis)`,
-                type: 'camera_monitored',
-                coordinates: roadSegmentCoords,
-                condition: conditionColor,
-                overallCondition: { condition: conditionColor, status },
-                roadCondition,
-                snowLevel: detection.snowLevel,
-                confidence: detection.confidence,
-                lastUpdated: new Date(detection.timestamp).toISOString(),
-                dataSource: 'camera_analysis',
-                cameraId: detection.cameraId,
-                detectionData: detection,
-                temperatureInfo: detection.temperatureInfo,
-                nearestStationDistance: detection.nearestStationDistance
-            };
-        });
-    }
 }
 
 export default SnowDetectionService;
