@@ -26,6 +26,7 @@ import {
 import { parseUtc, validateLlmForecast } from '../../public/js/llmForecast.js';
 import { TEMP_PREFIX, TEMP_SUFFIX, getUploadIndex } from '../uploadIndex.js';
 import { validateOutlook } from '../../public/js/outlookTemplate.js';
+import { invalidateClyfarForecast } from './clyfarForecast.js';
 import { generateOutlooksList } from '../generateOutlooksList.js';
 
 const reverseLookup = promisify(dns.reverse);
@@ -383,6 +384,7 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
     // The index is how pages and the freshness check find the newest file of each product
     // without listing the directory (server/uploadIndex.js).
     getUploadIndex().noteUpload(dataType, filename, { isNew });
+    if (dataType === 'forecasts') invalidateClyfarForecast(filename);
 
     // An accepted outlook is listed at once: the pages read outlooks_list.json, which is
     // otherwise rebuilt every five minutes. The outlook is stored either way, so a failure
