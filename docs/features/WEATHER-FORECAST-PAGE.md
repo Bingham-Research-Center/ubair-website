@@ -242,7 +242,7 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 | The map | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the layer buttons, the slider and Play |
 | GEFS charts | `public/js/gefsCharts.js` | `gefsView`, `gefsNotice`, `memberLines`, `finiteRuns`, `dayTicks`, `stepSentence` (pure, tested) and the charts, through `chartStack.js` |
 | Loading when reached | `public/js/whenNear.js` | Runs something once, when an element comes near the viewport. A hidden element is never near |
-| Colours from tokens | `public/js/themeColours.js` | Reads `--scale-*` from the theme for drawings a stylesheet cannot colour |
+| Colours from tokens | `public/js/themeColours.js` (one token alone: `themeTokens.js`) | Reads `--scale-*` from the theme for drawings a stylesheet cannot colour |
 | SVG helpers | `public/js/svgKit.js` | A dozen lines: elements, a linear scale, round ticks, redraw on resize |
 | Reading the map file | `public/js/hrrrFields.js` | `sliceFieldForHour`, `runningTotalForHour` (pure, tested) |
 | Mountain time | `public/js/mountainTime.js` | Shared with the server's status lights |

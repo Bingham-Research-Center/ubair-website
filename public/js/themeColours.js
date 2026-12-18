@@ -2,32 +2,15 @@
 // stylesheet rule: the forecast map's picture, and marks whose colour is a band of a scale.
 //
 // Raw colours live only in public/css/theme/tokens.css. A script that needs one asks for the
-// token here and gets the numbers back, so a change of theme changes the drawings too.
+// token here and gets the numbers back, so a change of theme changes the drawings too. A token
+// on its own, with no ramp, is read by themeTokens.js, which imports nothing and is re-exported
+// here: a page that needs only that does not load the map's code with it.
 // Browser only: these need a document to resolve a token against.
 
 import { rampColour } from './mapLayers.js';
+import { tokenRgb } from './themeTokens.js';
 
-const tokenCache = new Map();
-
-/** A colour token ("--color-text") as [r, g, b], or null if the page does not define it. */
-export function tokenRgb(token) {
-    if (!tokenCache.has(token)) {
-        let rgb = null;
-        // An undefined token would leave a probe at its inherited colour, which is a colour but
-        // not the one asked for: check that the token exists before resolving it.
-        if (getComputedStyle(document.documentElement).getPropertyValue(token).trim() !== '') {
-            const probe = document.createElement('span');
-            probe.hidden = true;
-            probe.style.color = `var(${token})`;
-            document.body.appendChild(probe);
-            const parts = getComputedStyle(probe).color.match(/[\d.]+/g);
-            probe.remove();
-            if (parts && parts.length >= 3) rgb = parts.slice(0, 3).map(Number);
-        }
-        tokenCache.set(token, rgb);
-    }
-    return tokenCache.get(token);
-}
+export { cssRgb, tokenRgb } from './themeTokens.js';
 
 const rampCache = new Map();
 
@@ -47,6 +30,3 @@ export function rampSteps(name) {
 export function bandRgb(colour) {
     return colour ? rampColour(rampSteps(colour.ramp), colour.t) : null;
 }
-
-/** The CSS colour for an [r, g, b], for a style property, or '' when there is no colour. */
-export const cssRgb = (rgb) => (rgb ? `rgb(${rgb.join(', ')})` : '');

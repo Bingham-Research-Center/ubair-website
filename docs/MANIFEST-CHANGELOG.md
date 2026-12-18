@@ -1,5 +1,126 @@
 # Data Manifest Change Log
 
+## Version 2.16.0 (2026-12-18)
+
+### Type: Minor - one ad hoc file for the Clyfar comparison on basinwx.dev (#618)
+
+The [Clyfar comparison](features/CLYFAR-FORECAST-PAGE.md) adds one ad hoc
+dev-only file under forecasts. Its prefix is `experiment_clyfar_background_`.
+One file carries both sides so another live initialization cannot change
+the reference. Operational products and schedules stay unchanged.
+
+Numbered 2.16.0 at the merge: #626 took 2.14.0 and #627 took 2.15.0 first. basinwx.com
+is sent no such file, so it reports nothing for the product, which is not "late".
+
+## Version 2.15.0 (2026-12-18)
+
+### Type: Minor - the observation feed's variable list matches what is sent (issue 241)
+
+**Summary:** The manifest's list of observation variables had drifted from the feed in both
+directions. Measured on basinwx.dev on 18 Dec 2026, over every twelfth `map_obs` file on disk
+(5,580 files, 24 Apr to 18 Dec 2026):
+
+| Variable | Units in the feed | Manifest before | In the feed |
+|---|---|---|---|
+| `wind_gust` | `m/s` | not declared | every file since `map_obs_20261121_0446Z.json` (29 stations in the 07:50Z file of 18 Dec) |
+| `visibility` | `Statute miles` | not declared | every file since the same one (27 stations) |
+| `relative_humidity` | none | declared, `%` | never |
+| `precip_accum` | none | declared, `Millimeters` | never |
+
+The other 15 declared variables were all in the feed, in the declared units.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `observations.schema` `variable.enum` | `wind_gust` and `visibility` added; `relative_humidity` and `precip_accum` removed |
+| `observations.validation.unitMapping` | `wind_gust`: `m/s`; `visibility`: `Statute miles`; the two removed |
+| `observations.products.map_obs.notes` | new: since when the two are sent, that a gust row keeps its own `date_time`, and where relative humidity comes from |
+| `docs/DATA-SCHEMA.md`, `docs/DATA-PIPELINE-OVERVIEW.md` | the variable names as the feed spells them (`PM_25_concentration`, not `pm25_concentration`), without `relative_humidity` |
+| `CLAUDE.md` | "No file has the declared `relative_humidity`" loses "the declared" |
+
+### Removed: two variables never sent
+
+`relative_humidity` and `precip_accum` leave the list. CHPC's variable list (`obs_map_vrbls`
+in brc-tools `brc_tools/utils/lookups.py`, read at `d3a1fef`) asks Synoptic for neither, and
+neither was in any file measured. A page that coded against the manifest got a branch that
+never ran (the sports page's heat index, issue 241). Relative humidity is derived in the
+browser from `air_temp` and `dew_point_temperature` (`relativeHumidityFromDewPoint` in `public/js/met.js`).
+No page reads `precip_accum`.
+
+### Why MINOR
+
+Two variables join a list and two that never arrived leave it, as `timeseries` left in 2.1.0.
+Nothing a producer sends changes, and the app does not read the list: no upload is checked
+against it (`CLAUDE.md`: "nothing enforces it"). The old `scripts/chpc_uploader.py` reads
+`unitMapping` and only warns when a listed variable's units differ.
+
+### For the producers
+
+- **Nothing to do.** The feed already matches.
+- **If either comes back:** add it here first, with its units, then send it (`CLAUDE.md`: a
+  field is declared before the producer sends it).
+- `obs_map_vrbls` asks Synoptic for more variables than the 17 that arrive (`snow_accum`,
+  `PM_10_concentration`, `snow_water_equiv` and others). None was in any file measured. One
+  that starts to arrive would be undeclared, as these two were for four weeks.
+
+## Version 2.14.0 (2026-12-18)
+
+### Type: Minor - Ffion's day notes on the Clyfar grid (`day_notes`, P42)
+
+**Summary:** John wants the days the LLM forecast is concerned about marked on the Clyfar
+page's all-runs grid (18 Dec 2026): that day's cell of that level framed in ink, a number
+beside it, and a short note. `llm_forecast/1` gets an optional top-level field, `day_notes`,
+which only `clyfar.summary` takes and only Ffion writes: up to three notes, each a day of the
+Clyfar run named in `describes.clyfar`, one of the four levels, and one line of 25 words at most.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `dataTypes.llm_forecasts.schema.properties.day_notes` | new, optional: `{ "clyfar.summary": [{ "date", "level", "note" }] }`, 1 to 3 notes |
+| `dataTypes.llm_forecasts.notes` | the rules the upload checks beyond the schema |
+| `version` | 2.13.1 → 2.14.0 |
+
+### Why MINOR
+
+A new optional field; a file without it is read as before. A site before 2.14.0 stores a file
+that has it and ignores the field (its check does not look at unknown top-level fields), so no
+older site misreads one. The usual order still holds: the release that checks and draws the
+notes is on both boxes before Ffion sends any.
+
+### What the upload checks
+
+Beyond the schema, a file is refused whole, text included, when its day notes:
+
+- belong to a placement that takes none (only `clyfar.summary`), or come from a persona other
+  than the placement's (Ffion);
+- number none or more than three, or come without `describes.clyfar`;
+- give a `date` that is not a real day of the run: from the day before the UTC date of
+  `describes.clyfar` (a run's first day is in Mountain time) to 16 days after;
+- give a `level` other than `background`, `moderate`, `elevated` or `extreme`, or the same
+  day and level twice;
+- give a `note` that is empty, longer than one line, 200 characters or 25 words, or that calls
+  a possibility a probability, a chance or a percentage (`probab`, `likel`, `chance`,
+  `percent`, `%`), or any field beyond the three.
+
+### What the site does with them
+
+The Clyfar page frames each noted cell on its all-runs grid, numbers the notes in date order
+(within a day, from the highest level), lists them under the grid as "LLM forecast" with the
+disclaimer, and adds a day's notes to the pointer's sentence. It shows them only beside the
+run they describe, and only while the file's text may be shown (`valid_until`, 12 h). A day
+the grid no longer shows takes no number.
+
+### For the producers (`brc-ffion`)
+
+- Mirror the field and its checks in `contract/llm_forecast_1.json` and `ffion/checks.py`.
+- Put each day's run count and mean possibility per level in the digest; a note names only
+  facts the digest holds.
+- **Ffion chooses the days** (John, 18 Dec 2026): up to three, or none, with no rule. The rule
+  kept in reserve: `docs/features/CLYFAR-DAY-NOTES-FALLBACK.md`.
+- Send nothing until this release is on both boxes.
+
 ## Version 2.13.1 (2026-12-18)
 
 ### Type: Patch - the 7-day ozone file has its schedule (P40)
