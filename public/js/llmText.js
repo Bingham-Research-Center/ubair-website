@@ -184,6 +184,13 @@ export async function loadLlmFiles() {
     }
 }
 
+// The newest answer any block on this page was drawn from. A page that draws more from it (the
+// Clyfar page's day notes) may start listening for "llmfiles" after the first answer came.
+let latestFiles = null;
+
+/** The newest answer from /api/llm-forecasts/latest on this page, or null before the first. */
+export const latestLlmFiles = () => latestFiles;
+
 /**
  * Keep every `[data-llm-placement]` element on the page up to date: drawn while its text is
  * current, gone when it is not. Each chart exposes its displayed run on the document.
@@ -218,7 +225,10 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
         if (!containers.some(wanted)) return;
         askedAtMs = Date.now();
         files = await loadLlmFiles();
+        latestFiles = files;
         draw();
+        // A page that draws more from the same answer (the Clyfar page's day notes) listens.
+        if (typeof CustomEvent === 'function') document.dispatchEvent?.(new CustomEvent('llmfiles', { detail: { files } }));
     };
     // A page that names the tier on the block may change it: draw again from the files in hand.
     if (typeof MutationObserver !== 'undefined') {

@@ -197,7 +197,7 @@ describe('weather forecast page', () => {
         }
         // themeColours.js is the one place a script reads a colour, and it reads a token.
         expect(read('public/js/themeColours.js')).toMatch(/`--scale-\$\{name\}-\$\{step\}`/);
-        for (const file of ['themeColours.js', 'basinProfile.js', 'townChart.js', 'snowLine.js', 'svgKit.js', 'chartStack.js',
+        for (const file of ['themeColours.js', 'themeTokens.js', 'basinProfile.js', 'townChart.js', 'snowLine.js', 'svgKit.js', 'chartStack.js',
             'routeStrip.js', 'weatherViews.js', 'weatherPlaces.js', 'gefsCharts.js', 'gefsPrecip.js', 'whenNear.js']) {
             expect(read(`public/js/${file}`)).not.toMatch(/#[0-9a-fA-F]{6}\b|rgba?\(\s*\d/);
         }

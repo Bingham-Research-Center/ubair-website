@@ -15,14 +15,18 @@
 // tested. This file fetches, fills the page and wires the pointer to the words.
 
 import { NARROW_PX, drawStack } from './chartStack.js';
-import { drawGrid, gridLayout } from './clyfarGrid.js';
+import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } from './clyfarGrid.js';
 import {
-    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHOWN_THRESHOLDS,
-    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
+    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
     labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
+import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
+import { placementDayNotes } from './llmForecast.js';
+import { latestLlmFiles } from './llmText.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
+import { currentView } from './weatherViews.js';
 import { whenNear } from './whenNear.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
@@ -34,8 +38,13 @@ let summary = null;      // the answer from /api/clyfar-forecast, or null before
 let members = null;      // the answer from /api/clyfar-forecast/members, or null
 let days = [];           // the days drawn, as indexes into summary.dates
 let chosen = null;       // the run shown in "Run by run", "clyfar003"
+let llmFiles = null;     // the newest LLM forecast file of each persona, from llmText.js
+let dayNotes = [];       // its notes on the first grid, numbered for the days drawn
 let drawnKey = null;     // the run and days the page last drew
 let membersWanted = false;
+let comparison = null;
+let generation = 0;
+const experimental = () => currentView() === 'experimental';
 const redraws = [];      // one per chart that is drawn at its own width
 
 const byId = (id) => document.getElementById(id);
@@ -62,7 +71,7 @@ const number = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(di
 
 /** The grid's rows for one set of possibilities, highest level at the top. */
 const categoryRows = (possibility) => GRID_ROWS.map((category) => ({
-    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, values: pick(possibility?.[category]),
+    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, tone: `--clyfar-level-${category}`, values: pick(possibility?.[category]),
 }));
 
 /** The drawn column that the coarser-grid line goes before, or -1. */
@@ -75,32 +84,61 @@ function coarseColumn() {
 
 function drawEnsemble(width) {
     if (!days.length) return;
+    // Where a day's column is too narrow for its number, the switch is not offered.
+    const { left, right } = gridLayout(width, GRID_ROWS.length);
+    byId('clyfar-numbers').classList.toggle('is-cramped', (right - left) / days.length < NUMBER_MIN_COLUMN);
     drawGrid({
         box: byId('clyfar-ensemble-chart'),
         width,
         dates: shownDates(),
         rows: categoryRows(summary.ensemble.mean),
+        numberText: possibilityText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `Clyfar ozone forecast for the Basin, ${summary.memberCount} runs together: the mean possibility of background, moderate, elevated `
             + `and extreme ozone on each of the next ${days.length} days`,
-        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : ensembleSentence(summary, days[column]); },
+        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : ensembleSentence(summary, days[column]) + noteSentence(dayNotes, column); },
     });
+    drawNotes(byId('clyfar-ensemble-chart'), width, days.length, dayNotes);
 }
 
-/** The key: each level's colour from "not possible" to "fully possible", in the cells' own shades. */
+/** Number the LLM forecast's day notes for the days drawn, list them, and frame their cells. */
+function showDayNotes() {
+    // The archived comparison carries no LLM text, so none of its notes either.
+    const fresh = summary?.status === 'ok' && !comparison && days.length > 0
+        ? gridNotes(placementDayNotes('clyfar.summary', llmFiles, { now: Date.now(), chartClyfar: summary.run }), shownDates())
+        : [];
+    const changed = JSON.stringify(fresh) !== JSON.stringify(dayNotes);
+    dayNotes = fresh;
+    byId('clyfar-notes').hidden = dayNotes.length === 0;
+    byId('clyfar-notes-list').replaceChildren(...dayNotes.map((entry) => el('li', {}, noteLine(entry))));
+    if (changed) for (const entry of redraws.filter((candidate) => !candidate.members)) entry.redraw();
+}
+
+/**
+ * The key: an empty cell for "not possible", then each level's five shades, palest first, with
+ * the edges between them written under the joins. The cells sit in the middle of the drawing,
+ * with as much room above them as the labels take below, so the words either side line up
+ * with the cells.
+ */
 function drawKey() {
-    const steps = [0.2, 0.4, 0.6, 0.8, 1];
-    const cell = 18;
+    const cell = 26;
     const row = 7;
-    const width = cell * (steps.length + 1);
-    const key = svg('svg', { class: 'clyfar-key-ramp', width, height: row * GRID_ROWS.length, viewBox: `0 0 ${width} ${row * GRID_ROWS.length}` });
+    const pad = 14;
+    const cells = row * GRID_ROWS.length;
+    const width = cell * (SHADE_OPACITY.length + 1) + 6;
+    const height = pad + cells + pad;
+    const key = svg('svg', { class: 'clyfar-key-ramp', width, height, viewBox: `0 0 ${width} ${height}` });
     GRID_ROWS.forEach((category, r) => {
-        steps.forEach((step, i) => {
-            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: r * row, width: cell - 1, height: row - 1, 'fill-opacity': cellOpacity(step) }));
+        SHADE_OPACITY.forEach((opacity, i) => {
+            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: pad + r * row, width: cell - 1, height: row - 1, 'fill-opacity': opacity }));
         });
     });
-    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: 0.5, width: cell - 2, height: row * GRID_ROWS.length - 2 }));
+    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: pad + 0.5, width: cell - 2, height: cells - 2 }));
+    // 0 where colour starts, each edge where one shade gives way to the next, and 1 at the end.
+    [0, ...SHADE_EDGES, 1].forEach((edge, i) => {
+        key.append(svgText(String(edge), { class: 'chart-tick', x: cell * (i + 1) - 0.5, y: pad + cells + 11, 'text-anchor': 'middle' }));
+    });
     byId('clyfar-key').replaceChildren(el('span', {}, 'Not possible'), key, el('span', {}, 'Fully possible'));
 }
 
@@ -165,6 +203,7 @@ function buildScenarios() {
             width,
             dates: shownDates(),
             rows: categoryRows(scenario.possibility),
+            numberText: possibilityText,
             markBefore: coarseColumn(),
             markLabel: COARSE_LABEL,
             compact: true,
@@ -188,7 +227,8 @@ function drawShares(width) {
         box: byId('clyfar-shares-chart'),
         width,
         dates: shownDates(),
-        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', values: pick(summary.exceedance.shares[threshold]) })),
+        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', tone: '--clyfar-share', values: pick(summary.exceedance.shares[threshold]) })),
+        numberText: shareText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `The share of Clyfar's runs whose middle estimate of the day's peak ozone is over ${thresholds.join(', ')} ppb, by day`,
@@ -231,6 +271,7 @@ function drawMemberGrid(width) {
         width,
         dates: shownDates(),
         rows: categoryRows(memberPossibility(at)),
+        numberText: possibilityText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `Run ${chosen}: the possibility of each ozone level by day`,
@@ -250,7 +291,8 @@ function drawMemberPpb(width) {
     const narrow = width < NARROW_PX;
     const times = days.map((index) => dateMs(summary.dates[index]));
     const grid = gridLayout(width, GRID_ROWS.length);
-    const [low, high, step] = ppbAxis(ppb.p10, ppb.p50, ppb.p90);
+    const original = comparison ? pick(comparison.control.scenarios.p50[at]) : [];
+    const [low, high, step] = ppbAxis(ppb.p10, [...ppb.p50, ...original], ppb.p90);
     const ticks = [];
     for (let tick = low; tick <= high; tick += step) ticks.push(tick);
     const every = labelEveryDay(times.length, grid.right - grid.left, 44);
@@ -279,6 +321,10 @@ function drawMemberPpb(width) {
                     }
                     group.append(svg('polygon', { class: 'gefs-band', points: [...upper, ...lower].join(' ') }));
                 }
+                for (const [first, last] of finiteRuns(original)) {
+                    const points = original.slice(first, last + 1).map((value, i) => at2(first + i, value));
+                    group.append(svg('polyline', { class: 'clyfar-original', points: points.join(' ') }));
+                }
                 for (const [first, last] of finiteRuns(ppb.p50)) {
                     if (last === first) continue;
                     const points = [];
@@ -299,10 +345,12 @@ function fillMemberTable() {
     if (at < 0) return;
     const possibility = memberPossibility(at);
     const ppb = memberPpb(at);
+    const original = comparison?.control.scenarios.p50[at];
     byId('clyfar-member-table').replaceChildren(table(
-        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)'],
+        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)', ...(comparison ? ['Operational 50th', 'Change (ppb)'] : [])],
         days.map((index) => [dayLabel(members.dates[index]), ...CATEGORIES.map((category) => number(possibility[category][index])),
-            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0))]),
+            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0)),
+            ...(comparison ? [number(original[index], 0), signed(difference(ppb.p50[index], original[index]))] : [])]),
     ));
 }
 
@@ -356,6 +404,60 @@ function fillMembers() {
     choose(members.members.includes(chosen) ? chosen : members.members[0]);
 }
 
+const signed = (n) => Number.isFinite(n) ? ((n > 0 ? '+' : '') + Number(n.toFixed(1))) : '—';
+const difference = (a, b) => Number.isFinite(a) && Number.isFinite(b) ? a - b : null;
+const median = (values) => {
+    const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length ? (sorted[mid] + sorted[sorted.length - 1 - mid]) / 2 : null;
+};
+
+function showComparison() {
+    const { control, candidate, centers, windows, trainingCutoff, lookupSha256 } = comparison;
+    byId('experiment-method').textContent = 'Research comparison only. Both forecasts use the same 31 runs from '
+        + summary.run.slice(0, 10) + ' at ' + summary.run.slice(11, 13) + ' UTC. Clyfar ' + candidate
+        + ' moves the background estimate with the season. Operational v' + control.version + ' centers it on 35 ppb.';
+    byId('experiment-source').textContent = 'The comparison uses prior winters through ' + trainingCutoff
+        + ' (lookup ' + lookupSha256.slice(0, 12) + '). A zero-day window uses 35 ppb. The charts below show the experimental run.';
+    const rows = days.map((d) => {
+        const old = control.scenarios.p50.map((series) => series[d]);
+        const next = members.scenarios.p50.map((series) => series[d]);
+        const changes = next.map((value, i) => difference(value, old[i])).filter(Number.isFinite);
+        const shares = SHOWN_THRESHOLDS.map((t) => {
+            const delta = difference(summary.exceedance.shares[t]?.[d], control.exceedance.shares[t]?.[d]);
+            return delta === null ? '—' : signed(delta * 100);
+        });
+        return { day: dayLabel(summary.dates[d]), before: median(old), after: median(next),
+            change: median(changes), count: changes.length, center: centers[d], window: windows[d], shares };
+    });
+    const partial = rows.filter((r) => r.count < members.memberCount);
+    if (partial.length) {
+        byId('experiment-method').textContent += ' Fewer paired values on '
+            + partial.map((r) => r.day + ' (' + r.count + ' of ' + members.memberCount + ')').join(', ') + '.';
+    }
+    const bound = Math.max(1, ...rows.map(({ change }) => Math.abs(change ?? 0)));
+    const bars = rows.map(({ day, change }) => {
+        const bar = svg('svg', { class: 'experiment-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none' });
+        if (Number.isFinite(change)) {
+            bar.append(svg('rect', {
+                x: 50 + 50 * Math.min(0, change) / bound, y: 0,
+                width: 50 * Math.abs(change) / bound, height: 10,
+            }));
+        }
+        return el('div', { class: 'experiment-row' }, el('span', {}, day),
+            el('span', { class: 'experiment-scale', 'aria-hidden': 'true' }, bar),
+            el('strong', {}, signed(change)));
+    });
+    byId('experiment-differences').replaceChildren(...bars);
+    byId('experiment-table').replaceChildren(table(
+        ['Day', 'Paired runs', 'Background (ppb)', 'Window (days)', 'Operational median (ppb)', 'Experimental median (ppb)',
+            'Median change (ppb)', ...SHOWN_THRESHOLDS.map((t) => 'Change over ' + t + ' ppb (percentage points)')],
+        rows.map((r) => [r.day, String(r.count), number(r.center, 1), String(r.window), number(r.before, 1),
+            number(r.after, 1), signed(r.change), ...r.shares]),
+    ));
+    byId('experiment-results').hidden = false;
+}
+
 // ── loading ───────────────────────────────────────────────────────────────────────────────
 
 async function ask(url) {
@@ -370,8 +472,9 @@ async function ask(url) {
 
 function showSummary() {
     const notice = clyfarNotice(summary);
-    days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, Date.now()) : [];
+    days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, comparison ? Date.parse(summary.run) : Date.now()) : [];
     const drawable = notice === null && days.length > 0;
+    showDayNotes();
     const status = byId('clyfar-run-status');
     // A run with no day left to show says so; it never leaves an empty grid.
     status.textContent = drawable ? clyfarSource(summary, Date.now()) : (notice ?? CLYFAR_UNAVAILABLE);
@@ -379,9 +482,13 @@ function showSummary() {
     document.querySelector('main.content').classList.toggle('clyfar-none', !drawable);
     byId('clyfar-ensemble').hidden = !drawable;
     // The ozone text follows the Clyfar run drawn below it.
-    if (drawable) document.documentElement.dataset.chartClyfar = summary.run;
+    if (drawable && !comparison) document.documentElement.dataset.chartClyfar = summary.run;
     else document.documentElement.removeAttribute('data-chart-clyfar');
-    if (!drawable) return;
+    if (!drawable) {
+        if (experimental()) status.textContent = 'No complete experimental pair is available.';
+        return;
+    }
+    if (comparison) status.textContent = 'Archived research comparison · ' + summary.run.slice(0, 10) + ' · ' + summary.run.slice(11, 13) + ' UTC';
 
     const key = `${summary.run}|${days.join(',')}`;
     if (key === drawnKey) return;
@@ -396,15 +503,30 @@ function showSummary() {
 }
 
 async function loadSummary() {
-    summary = await ask('/api/clyfar-forecast');
+    const request = ++generation;
+    const trial = experimental();
+    const result = await ask(trial ? '/api/clyfar-forecast/experimental' : '/api/clyfar-forecast');
+    if (request !== generation) return;
+    comparison = trial && result?.status === 'ok' ? result : null;
+    summary = comparison?.summary ?? result;
+    if (trial) {
+        members = comparison?.members ?? null;
+        byId('experiment-results').hidden = !comparison;
+        if (!comparison) byId('experiment-method').textContent = 'Waiting for a matched pair of forecasts.';
+    }
     showSummary();
-    if (membersWanted) loadMembers();
+    if (comparison) {
+        showComparison();
+        fillMembers();
+    } else if (!trial && membersWanted) loadMembers();
 }
 
-// The 31 runs, for the Forecasters view. Asked for again only when the run changes.
 async function loadMembers() {
-    if (summary?.status !== 'ok' || members?.run === summary.run) return;
-    members = await ask('/api/clyfar-forecast/members');
+    if (experimental() || summary?.status !== 'ok' || members?.run === summary.run) return;
+    const request = generation;
+    const result = await ask('/api/clyfar-forecast/members');
+    if (request !== generation || experimental()) return;
+    members = result;
     fillMembers();
 }
 
@@ -442,6 +564,14 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     chart('clyfar-member-grid', drawMemberGrid, true);
     chart('clyfar-member-ppb', drawMemberPpb, true);
 
+    // The numbers switch shows what every grid already holds; nothing is drawn again.
+    const numbers = byId('clyfar-numbers');
+    numbers.addEventListener('click', () => {
+        const on = numbers.getAttribute('aria-pressed') !== 'true';
+        numbers.setAttribute('aria-pressed', String(on));
+        byId('weather-view-panel').classList.toggle('clyfar-numbers-on', on);
+    });
+
     byId('clyfar-member').addEventListener('change', (event) => choose(event.target.value));
     byId('clyfar-member-previous').addEventListener('click', () => step(-1));
     byId('clyfar-member-next').addEventListener('click', () => step(1));
@@ -453,9 +583,35 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         if (event.key === '>' || event.key === '.') step(1);
     });
 
+    let showingTrial = experimental();
+    document.querySelector('main.content').classList.toggle('clyfar-trial', showingTrial);
+    document.addEventListener('weatherview', () => {
+        if (showingTrial === experimental()) return;
+        showingTrial = experimental();
+        comparison = summary = members = drawnKey = null;
+        const main = document.querySelector('main.content');
+        main.classList.toggle('clyfar-trial', showingTrial);
+        main.classList.add('clyfar-none');
+        byId('experiment-results').hidden = true;
+        byId('experiment-method').textContent = 'Loading the paired forecasts…';
+        byId('clyfar-run-status').textContent = 'Loading…';
+        document.documentElement.removeAttribute('data-chart-clyfar');
+        fillMembers();
+        loadSummary();
+    });
     loadFfionLink('outlook');
     loadSummary();
     setInterval(loadSummary, REFRESH_MS);
+    // llmText.js hands on each answer it gets, so the day notes cost no request of their own.
+    // It runs first, so its first answer can come before this listens: take that one too.
+    document.addEventListener('llmfiles', (event) => {
+        llmFiles = event.detail?.files ?? null;
+        showDayNotes();
+    });
+    if (latestLlmFiles()) {
+        llmFiles = latestLlmFiles();
+        showDayNotes();
+    }
     // Nothing is asked for the runs, or for the discussion linked above them, until the reader
     // reaches them; a hidden section is never near.
     whenNear(byId('clyfar-members'), () => {

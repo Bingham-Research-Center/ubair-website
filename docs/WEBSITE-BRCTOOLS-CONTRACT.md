@@ -312,7 +312,7 @@ no LLM key on either box. One file per run per persona. Each text belongs to a *
 **This is the one dataType the server validates against its contract.** A file that breaks it
 gets `400` with every reason in `errors` (the first 25; `errorCount` is the total), is not stored, and shows in
 `/api/monitoring/uploads` as `llm_forecast refused: <first reason>`. Beyond the JSON Schema,
-the server enforces three rules the schema cannot express:
+the server enforces four rules the schema cannot express:
 
 1. **Who writes what.** Each tier of each placement belongs to one persona (the manifest's
    `placements` table). Rhiannon writes `expert` tiers only; a file in which she writes a
@@ -321,6 +321,11 @@ the server enforces three rules the schema cannot express:
    The site never truncates, so the producer must write to length.
 3. **Name and time.** The filename's persona matches `persona`, its stamp is `issued` to the
    minute (UTC), and `issued` is not more than 15 minutes ahead of the server's clock.
+4. **Day notes** (optional, manifest 2.14.0). `day_notes` go with a placement that takes them
+   (`clyfar.summary` only, written by Ffion): 1 to 3 notes, each a `date` of the run named
+   in `describes.clyfar`, a `level` (`background`, `moderate`, `elevated`, `extreme`) and a
+   `note` of one line and 25 words at most that never says probab, likel, chance, percent or
+   %. No day and level twice. A file whose notes break this is refused whole.
 
 **`latest_<persona>.json`.** After a valid upload the server copies it to
 `latest_ffion.json` or `latest_rhiannon.json` in the same directory, unless the copy already
@@ -331,7 +336,9 @@ there was issued later (so a late backfill cannot roll the site back). Pages rea
 paragraph breaks, no Markdown or HTML. A block is hidden, never replaced by a placeholder,
 when its file is missing, past `valid_until`, older than the persona's `staleHours` (Ffion
 12 h, Rhiannon 6 h), or describes an older GEFS cycle than the chart beside it. Readers see
-the label "LLM forecast", never a persona name.
+the label "LLM forecast", never a persona name. Day notes frame their cells on the Clyfar
+page's all-runs grid and are listed under it, beside the run they describe and under the same
+guards as the text.
 
 ### 5e. `aircraft` (1.7.3+)
 
