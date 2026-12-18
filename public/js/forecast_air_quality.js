@@ -15,10 +15,10 @@
 // tested. This file fetches, fills the page and wires the pointer to the words.
 
 import { NARROW_PX, drawStack } from './chartStack.js';
-import { drawGrid, gridLayout } from './clyfarGrid.js';
+import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } from './clyfarGrid.js';
 import {
-    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHOWN_THRESHOLDS,
-    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
+    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
     labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
@@ -66,7 +66,7 @@ const number = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(di
 
 /** The grid's rows for one set of possibilities, highest level at the top. */
 const categoryRows = (possibility) => GRID_ROWS.map((category) => ({
-    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, values: pick(possibility?.[category]),
+    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, tone: `--clyfar-level-${category}`, values: pick(possibility?.[category]),
 }));
 
 /** The drawn column that the coarser-grid line goes before, or -1. */
@@ -79,11 +79,15 @@ function coarseColumn() {
 
 function drawEnsemble(width) {
     if (!days.length) return;
+    // Where a day's column is too narrow for its number, the switch is not offered.
+    const { left, right } = gridLayout(width, GRID_ROWS.length);
+    byId('clyfar-numbers').classList.toggle('is-cramped', (right - left) / days.length < NUMBER_MIN_COLUMN);
     drawGrid({
         box: byId('clyfar-ensemble-chart'),
         width,
         dates: shownDates(),
         rows: categoryRows(summary.ensemble.mean),
+        numberText: possibilityText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `Clyfar ozone forecast for the Basin, ${summary.memberCount} runs together: the mean possibility of background, moderate, elevated `
@@ -105,19 +109,30 @@ function showDayNotes() {
     if (changed) for (const entry of redraws.filter((candidate) => !candidate.members)) entry.redraw();
 }
 
-/** The key: each level's colour from "not possible" to "fully possible", in the cells' own shades. */
+/**
+ * The key: an empty cell for "not possible", then each level's five shades, palest first, with
+ * the edges between them written under the joins. The cells sit in the middle of the drawing,
+ * with as much room above them as the labels take below, so the words either side line up
+ * with the cells.
+ */
 function drawKey() {
-    const steps = [0.2, 0.4, 0.6, 0.8, 1];
-    const cell = 18;
+    const cell = 26;
     const row = 7;
-    const width = cell * (steps.length + 1);
-    const key = svg('svg', { class: 'clyfar-key-ramp', width, height: row * GRID_ROWS.length, viewBox: `0 0 ${width} ${row * GRID_ROWS.length}` });
+    const pad = 14;
+    const cells = row * GRID_ROWS.length;
+    const width = cell * (SHADE_OPACITY.length + 1) + 6;
+    const height = pad + cells + pad;
+    const key = svg('svg', { class: 'clyfar-key-ramp', width, height, viewBox: `0 0 ${width} ${height}` });
     GRID_ROWS.forEach((category, r) => {
-        steps.forEach((step, i) => {
-            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: r * row, width: cell - 1, height: row - 1, 'fill-opacity': cellOpacity(step) }));
+        SHADE_OPACITY.forEach((opacity, i) => {
+            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: pad + r * row, width: cell - 1, height: row - 1, 'fill-opacity': opacity }));
         });
     });
-    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: 0.5, width: cell - 2, height: row * GRID_ROWS.length - 2 }));
+    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: pad + 0.5, width: cell - 2, height: cells - 2 }));
+    // 0 where colour starts, each edge where one shade gives way to the next, and 1 at the end.
+    [0, ...SHADE_EDGES, 1].forEach((edge, i) => {
+        key.append(svgText(String(edge), { class: 'chart-tick', x: cell * (i + 1) - 0.5, y: pad + cells + 11, 'text-anchor': 'middle' }));
+    });
     byId('clyfar-key').replaceChildren(el('span', {}, 'Not possible'), key, el('span', {}, 'Fully possible'));
 }
 
@@ -182,6 +197,7 @@ function buildScenarios() {
             width,
             dates: shownDates(),
             rows: categoryRows(scenario.possibility),
+            numberText: possibilityText,
             markBefore: coarseColumn(),
             markLabel: COARSE_LABEL,
             compact: true,
@@ -205,7 +221,8 @@ function drawShares(width) {
         box: byId('clyfar-shares-chart'),
         width,
         dates: shownDates(),
-        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', values: pick(summary.exceedance.shares[threshold]) })),
+        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', tone: '--clyfar-share', values: pick(summary.exceedance.shares[threshold]) })),
+        numberText: shareText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `The share of Clyfar's runs whose middle estimate of the day's peak ozone is over ${thresholds.join(', ')} ppb, by day`,
@@ -248,6 +265,7 @@ function drawMemberGrid(width) {
         width,
         dates: shownDates(),
         rows: categoryRows(memberPossibility(at)),
+        numberText: possibilityText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `Run ${chosen}: the possibility of each ozone level by day`,
@@ -459,6 +477,14 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     chart('clyfar-shares-chart', drawShares);
     chart('clyfar-member-grid', drawMemberGrid, true);
     chart('clyfar-member-ppb', drawMemberPpb, true);
+
+    // The numbers switch shows what every grid already holds; nothing is drawn again.
+    const numbers = byId('clyfar-numbers');
+    numbers.addEventListener('click', () => {
+        const on = numbers.getAttribute('aria-pressed') !== 'true';
+        numbers.setAttribute('aria-pressed', String(on));
+        byId('weather-view-panel').classList.toggle('clyfar-numbers-on', on);
+    });
 
     byId('clyfar-member').addEventListener('change', (event) => choose(event.target.value));
     byId('clyfar-member-previous').addEventListener('click', () => step(-1));

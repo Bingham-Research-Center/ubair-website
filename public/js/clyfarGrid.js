@@ -3,13 +3,14 @@
 // The Clyfar page draws its ozone categories with it (four rows, shaded by possibility) and
 // the share of runs over each ozone level (three rows). Plain SVG through svgKit.js, in the
 // style of the weather page's charts: coloured by the stylesheet, no zoom, and a pointer that
-// reads one day in words. A row's colour is a class; the value is the cell's opacity.
+// reads one day in words. A row's colour is a class; the value's shade is the cell's opacity.
 //
 // The functions above the "drawing" line are pure and tested.
 
 import { NARROW_PX } from './chartStack.js';
 import { cellOpacity, dateMs, labelEveryDay } from './clyfarModel.js';
 import { svg, svgText } from './svgKit.js';
+import { blendRgb, lightInkReads, tokenRgb } from './themeTokens.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -60,7 +61,35 @@ export function columnAt(px, innerWidth, count) {
     return Math.min(count - 1, Math.floor((px / innerWidth) * count));
 }
 
+/** The narrowest column, in pixels, that a cell's number is printed in. */
+export const NUMBER_MIN_COLUMN = 34;
+
+/**
+ * A possibility as a cell prints it: "0.38", as the tables do, and "<0.01" for one above zero
+ * that would round to nothing. Zero and no value print nothing. Never a percentage.
+ */
+export function possibilityText(value) {
+    if (!Number.isFinite(value) || value <= 0) return '';
+    return value < 0.005 ? '<0.01' : Math.min(1, value).toFixed(2);
+}
+
+/** A share of the runs as a cell prints it: "13%", as its table does. Zero and no value print nothing. */
+export function shareText(value) {
+    if (!Number.isFinite(value) || value <= 0) return '';
+    return value < 0.005 ? '<1%' : `${Math.round(Math.min(1, value) * 100)}%`;
+}
+
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * True when a cell's number reads better in light ink than in dark: the row's colour (its `tone`,
+ * a token) at the cell's opacity over the page, against the theme's text colour and the light
+ * ink on Clyfar's colours. Dark ink when any of them is not known.
+ */
+export function toneInkOnDark(row, opacity) {
+    const [fill, surface, dark, light] = [row.tone, '--color-surface', '--color-text', '--color-on-clyfar'].map((token) => (token ? tokenRgb(token) : null));
+    return Boolean(fill && surface && dark && light) && lightInkReads(blendRgb(fill, opacity, surface), dark, light);
+}
 
 /**
  * Draw a grid into `box`.
@@ -70,8 +99,15 @@ export function columnAt(px, innerWidth, count) {
  *   markBefore  a column to draw a dashed line before, with `markLabel` beside it, or -1
  *   onPoint     called with the column under the pointer, or null when it leaves
  *   compact     shorter rows, for one of several small grids
+ *   numberText  value => the text printed in its cell ('' for none), or null for no numbers.
+ *               Printed only where a column is at least NUMBER_MIN_COLUMN wide; the stylesheet
+ *               decides whether they show
+ *   inkOnDark   (row, opacity) => true for light ink on that cell; by default, the ink that
+ *               reads better on the row's colour token (`tone`) in the theme
  */
-export function drawGrid({ box, width, dates, rows, markBefore = -1, markLabel = '', onPoint = () => {}, ariaLabel, compact = false }) {
+export function drawGrid({
+    box, width, dates, rows, markBefore = -1, markLabel = '', onPoint = () => {}, ariaLabel, compact = false, numberText = null, inkOnDark = toneInkOnDark,
+}) {
     const layout = gridLayout(width, rows.length, { compact });
     const { left, right, top, rowHeight, bottom } = layout;
     const inner = right - left;
@@ -95,6 +131,13 @@ export function drawGrid({ box, width, dates, rows, markBefore = -1, markLabel =
             chart.append(svg('rect', {
                 class: `clyfar-cell ${row.className}`, x: (x + 1).toFixed(1), y: y + 1, width: Math.max(1, columnWidth - 2).toFixed(1), height: rowHeight - 2, 'fill-opacity': opacity,
             }));
+            const text = numberText && columnWidth >= NUMBER_MIN_COLUMN ? numberText(value) : '';
+            if (text) {
+                chart.append(svgText(text, {
+                    class: inkOnDark(row, opacity) ? 'clyfar-cell-number is-on-dark' : 'clyfar-cell-number',
+                    x: (x + columnWidth / 2).toFixed(1), y: (y + rowHeight / 2).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                }));
+            }
         });
     });
     // Rules between the rows and a frame, drawn over the cells so an empty row still reads as a row.
