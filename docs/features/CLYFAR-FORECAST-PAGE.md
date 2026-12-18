@@ -1,8 +1,10 @@
 # Clyfar Forecast Page
 
 **What it is.** The page at `/forecast_air_quality`: Clyfar's ozone forecast for the Basin,
-about two weeks ahead, drawn by the site from the numbers Clyfar sends. It has three views,
+about two weeks ahead, drawn by the site from the numbers Clyfar sends. It has three operational views,
 chosen by the same tabs as the weather page, and opens on **Public**.
+The table covers those views. On basinwx.dev only, the rightmost
+[Experimental](#experimental-on-dev) tab compares a matched pair.
 
 | Part of the page | Views | Question | Where the answer comes from |
 |---|---|---|---|
@@ -18,6 +20,34 @@ chosen by the same tabs as the weather page, and opens on **Public**.
 
 **Since:** the page showed one of Clyfar's PNG figures at a time until it was redrawn from
 JSON, after v2.1.1.
+
+## Experimental on dev
+
+[Open the comparison](https://www.basinwx.dev/forecast_air_quality?view=experimental)
+after the dev deployment. The page reuses the Forecasters charts for
+the experimental run. The timestamp labels it as an archive. The four
+possibility levels stay unchanged. Only the background contribution
+to ppb moves. The definition diagram keeps the v1 reference ranges.
+No operational outlook, discussion or Ffion text accompanies the trial.
+
+- Each bar shows the median of paired changes in the daily peak p50,
+  experimental minus archived operational, in ppb. The dashed line on
+  each member chart is its original p50. A day with no rule support
+  has no ppb value for that member.
+- The detail table reports paired counts, both medians, the seasonal
+  center, calendar window and changes in threshold shares in percentage
+  points. A difference of medians can differ from a median of differences.
+  A higher value by itself says nothing about accuracy.
+- The [CHPC pilot](https://github.com/Bingham-Research-Center/clyfar/blob/exp/background/dev-pilot/docs/BACKGROUND-PILOT.md)
+  sends one file, `experiment_clyfar_background_YYYYMMDD_HHMMZ.json`,
+  to the dev forecasts bucket. Both sides travel together. No recurring
+  schedule, operational prefix, Ffion input or production upload is involved.
+- `GET /api/clyfar-forecast/experimental` requires the dev hostname and
+  development environment. It reads only that prefix, validates provenance,
+  init, 31 members, dates, support and category parity, and returns the
+  matched comparison or an unavailable state. The route returns 404
+  elsewhere. A new live run never changes the reference. Never substitute
+  the operational response for a missing pair.
 
 ## How to read it
 

@@ -66,6 +66,19 @@
              data-llm-tier), and follows the same Clyfar run as the grid below. -->
         <section class="llm-block pane" id="clyfar-llm" data-llm-placement="clyfar.summary" data-llm-follows-view data-llm-tier="public" aria-label="LLM forecast summary" hidden></section>
 
+        <section class="gefs-charts pane" id="clyfar-experiment" data-views="experimental" hidden>
+            <div class="section-header"><h2>How seasonal background changes the forecast</h2></div>
+            <p class="chart-lede" id="experiment-method" role="status">Loading the paired forecasts…</p>
+            <div id="experiment-results" hidden>
+                <p class="town-source">Each bar shows the median change in daily peak ozone across paired runs, in ppb. Positive means higher in the experiment. The four category possibilities stay the same.</p>
+                <div id="experiment-differences"></div>
+                <details class="hazard-more chart-table"><summary>Compare daily values and threshold shares</summary>
+                    <div class="town-table-wrap" id="experiment-table"></div>
+                </details>
+                <p class="town-source" id="experiment-source"></p>
+            </div>
+        </section>
+
         <!-- All 31 runs at once: every view. -->
         <section class="gefs-charts clyfar-pane pane" id="clyfar-ensemble" aria-labelledby="clyfar-ensemble-title" hidden>
             <div class="section-header">
@@ -84,17 +97,17 @@
         </section>
 
         <!-- What the four names mean: Industry and Forecasters. -->
-        <section class="gefs-charts clyfar-pane pane" id="clyfar-sets" aria-labelledby="clyfar-sets-title" data-views="industry forecasters" hidden>
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-sets" aria-labelledby="clyfar-sets-title" data-views="industry forecasters experimental" hidden>
             <div class="section-header">
                 <h2 id="clyfar-sets-title">What the four levels mean</h2>
             </div>
             <p class="chart-lede">Clyfar's levels are overlapping ranges of the day's peak ozone, not bins with hard edges. Each is fully possible across its flat top and less so toward its ends, so a day near 55 ppb is fully &ldquo;moderate&rdquo; and half &ldquo;elevated&rdquo;.</p>
             <div class="gefs-chart clyfar-chart" id="clyfar-sets-chart"></div>
-            <p class="town-source">From the definition in Clyfar version 1; no forecast file carries it.</p>
+            <p class="town-source">From the definition in Clyfar version 1.<span data-views="experimental" hidden> This reference diagram shows the original ranges. The experiment shifts the background range when calculating ppb.</span></p>
         </section>
 
         <!-- Clyfar's scenarios: Industry and Forecasters. -->
-        <section class="gefs-charts clyfar-pane pane" id="clyfar-scenarios" aria-labelledby="clyfar-scenarios-title" data-views="industry forecasters" hidden>
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-scenarios" aria-labelledby="clyfar-scenarios-title" data-views="industry forecasters experimental" hidden>
             <div class="section-header">
                 <h2 id="clyfar-scenarios-title">Scenarios</h2>
             </div>
@@ -103,7 +116,7 @@
         </section>
 
         <!-- The share of runs over each level: Industry and Forecasters. -->
-        <section class="gefs-charts clyfar-pane pane" id="clyfar-shares" aria-labelledby="clyfar-shares-title" data-views="industry forecasters" hidden>
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-shares" aria-labelledby="clyfar-shares-title" data-views="industry forecasters experimental" hidden>
             <div class="section-header">
                 <h2 id="clyfar-shares-title">Runs over 50, 60 and 75 ppb</h2>
             </div>
@@ -122,7 +135,7 @@
         </div>
 
         <!-- One run at a time: Forecasters. Its 12 kB answer is asked for when the reader gets here. -->
-        <section class="gefs-charts clyfar-pane pane" id="clyfar-members" aria-labelledby="clyfar-members-title" data-views="forecasters" hidden>
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-members" aria-labelledby="clyfar-members-title" data-views="forecasters experimental" hidden>
             <div class="section-header">
                 <h2 id="clyfar-members-title">Run by run</h2>
                 <div class="clyfar-picker" id="clyfar-picker" hidden>
@@ -135,6 +148,7 @@
             <p class="chart-lede">Each run is Clyfar driven by one member of the GEFS weather ensemble. The grid is that run's possibilities; the chart under it is its daily peak ozone, as a band from its 10th to its 90th percentile and a line for its 50th.</p>
             <p class="chart-verdict" id="clyfar-members-notice">Loading the runs…</p>
             <div class="gefs-chart clyfar-chart" id="clyfar-member-grid"></div>
+            <p class="town-source" data-views="experimental" hidden>The solid line shows the experimental median. The dashed line shows the operational median from the same run.</p>
             <div class="gefs-chart clyfar-chart" id="clyfar-member-ppb"></div>
             <p class="chart-readout" id="clyfar-member-readout"></p>
             <details class="hazard-more chart-table" id="clyfar-member-numbers" hidden>

@@ -1,4 +1,5 @@
 import express from 'express';
+import { EXPERIMENT_PREFIX, experimentalHost, pairedRun } from '../clyfarExperiment.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { CLYFAR_MESSAGES, EXCEEDANCE_PREFIX, buildRun, clusteringFile, clyfarState, memberFiles, runStamp } from '../clyfarForecast.js';
@@ -79,6 +80,22 @@ const answer = (part) => async (req, res) => {
 
 router.get('/clyfar-forecast', answer('summary'));
 router.get('/clyfar-forecast/members', answer('members'));
+
+router.get('/clyfar-forecast/experimental', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!experimentalHost(req.hostname, process.env.NODE_ENV)) return res.sendStatus(404);
+    try {
+        const index = getUploadIndex(staticRoot());
+        await index.ready();
+        const name = index.latest('forecasts', EXPERIMENT_PREFIX)?.filename;
+        const stamp = /^experiment_clyfar_background_(\d{8}_(?:00|06|12|18)00Z)\.json$/.exec(name)?.[1];
+        if (!stamp) return res.json(unavailable('none'));
+        const file = await readJson(path.join(staticRoot(), 'forecasts'), name);
+        return res.json(pairedRun(file, stamp, Date.now()) ?? unavailable('unreadable'));
+    } catch {
+        return res.json(unavailable('unreadable'));
+    }
+});
 
 /** Test hook. */
 export function _resetClyfarForecastForTests() {

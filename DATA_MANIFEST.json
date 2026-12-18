@@ -1,5 +1,5 @@
 {
-  "version": "2.13.1",
+  "version": "2.14.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-18",
   "dataTypes": {
@@ -386,6 +386,25 @@
         "gefsLatency": "~3 hours for full GEFS ensemble availability"
       },
       "products": {
+        "clyfar_background_experiment": {
+          "description": "Single archived comparison for the dev ozone page. Each side has 31 member possibilities and percentile scenarios, threshold shares and clusters. Same GEFS initialization and members, changed background ppb projection only. Excluded from operational latest prefixes and Ffion.",
+          "schedule": { "frequency": "ad-hoc", "timezone": "UTC", "automation": "manual" },
+          "filename": {
+            "pattern": "experiment_clyfar_background_YYYYMMDD_HHMMZ.json",
+            "example": "experiment_clyfar_background_20261217_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["schema", "stamp", "init", "candidate", "operational", "commit", "trainingCutoff", "lookupSha256", "inputSha256", "projectionSha256", "centers", "windows", "control", "experiment"],
+            "properties": {
+              "schema": { "const": "clyfar.background.v1" },
+              "control": { "type": "object", "required": ["possibilityDocs", "scenarioDocs", "exceedance", "clustering"] },
+              "experiment": { "type": "object", "required": ["possibilityDocs", "scenarioDocs", "exceedance", "clustering"] },
+              "centers": { "type": "array", "description": "Daily background centers in ppb" },
+              "windows": { "type": "array", "description": "Calendar days used per center, 0 for the 35 ppb fallback" }
+            }
+          }
+        },
         "possibility_heatmap": {
           "description": "Per-member possibility values for ozone categories (31 files)",
           "notes": [

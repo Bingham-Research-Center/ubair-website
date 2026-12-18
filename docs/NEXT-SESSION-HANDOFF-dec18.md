@@ -15,6 +15,31 @@ the v2.5.4 train has not begun. What `.dev` has that prod does not: manifest 2.1
 below 32 °F in red, Open-Meteo bounded to the roads page's own places with a 40-minute hold,
 about 2,000 lines of dead roads code gone (#489), and a true start time on `/api/health`.
 
+## Dev deployment pending for the Clyfar comparison
+
+After this change merges, deploy on **www.basinwx.dev only**. CHPC owns
+the [one paired issue](features/CLYFAR-FORECAST-PAGE.md#experimental-on-dev).
+Look for `experiment_clyfar_background_20261217_1800Z.json` under
+`/api/static/forecasts/` on dev. Its SHA-256 is
+`a630a65decbd4ac81a844a87067836ee789482475d5b272431b5d351ee5e1ab9`.
+The interface needs manifest 2.14.0 and the new app code.
+
+As deploy in a clean normal operator shell, after checking the branch,
+the incoming commits and the deployment instructions in `CLAUDE.md`, run
+
+```bash
+cd /srv/ubair-website && test "$(git branch --show-current)" = dev && test -z "$(git status --porcelain)" && git pull --ff-only origin dev && npm install && pm2 restart basinwx-dev
+python3 scripts/probe.py www.basinwx.dev
+```
+
+In a Claude shell use the clean-environment PM2 procedure in `CLAUDE.md`.
+Confirm the running commit, vendor assets, manifest and 31 paired members
+on `/api/clyfar-forecast/experimental`. At 390 and 1366 px open the fourth
+tab, check the December 17 18Z comparison, 30 paired values on January 2
+and the dashed member reference. Return to Forecasters and confirm the
+latest operational init and its own outlook. Check that .com still has
+three tabs. No production deployment or schedule change belongs here.
+
 ## 1. Where things stand
 
 | | Version | Commit |

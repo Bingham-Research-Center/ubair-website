@@ -1,5 +1,12 @@
 # Data Manifest Change Log
 
+## Version 2.14.0 (2026-12-18)
+
+The [Clyfar comparison](features/CLYFAR-FORECAST-PAGE.md) adds one ad hoc
+dev-only file under forecasts. Its prefix is `experiment_clyfar_background_`.
+One file carries both sides so another live initialization cannot change
+the reference. Operational products and schedules stay unchanged.
+
 ## Version 2.13.1 (2026-12-18)
 
 ### Type: Patch - the 7-day ozone file has its schedule (P40)

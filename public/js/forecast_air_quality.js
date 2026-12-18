@@ -23,6 +23,7 @@ import {
 } from './clyfarModel.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
+import { currentView } from './weatherViews.js';
 import { whenNear } from './whenNear.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
@@ -36,6 +37,9 @@ let days = [];           // the days drawn, as indexes into summary.dates
 let chosen = null;       // the run shown in "Run by run", "clyfar003"
 let drawnKey = null;     // the run and days the page last drew
 let membersWanted = false;
+let comparison = null;
+let generation = 0;
+const experimental = () => currentView() === 'experimental';
 const redraws = [];      // one per chart that is drawn at its own width
 
 const byId = (id) => document.getElementById(id);
@@ -250,7 +254,8 @@ function drawMemberPpb(width) {
     const narrow = width < NARROW_PX;
     const times = days.map((index) => dateMs(summary.dates[index]));
     const grid = gridLayout(width, GRID_ROWS.length);
-    const [low, high, step] = ppbAxis(ppb.p10, ppb.p50, ppb.p90);
+    const original = comparison ? pick(comparison.control.scenarios.p50[at]) : [];
+    const [low, high, step] = ppbAxis(ppb.p10, [...ppb.p50, ...original], ppb.p90);
     const ticks = [];
     for (let tick = low; tick <= high; tick += step) ticks.push(tick);
     const every = labelEveryDay(times.length, grid.right - grid.left, 44);
@@ -279,6 +284,10 @@ function drawMemberPpb(width) {
                     }
                     group.append(svg('polygon', { class: 'gefs-band', points: [...upper, ...lower].join(' ') }));
                 }
+                for (const [first, last] of finiteRuns(original)) {
+                    const points = original.slice(first, last + 1).map((value, i) => at2(first + i, value));
+                    group.append(svg('polyline', { class: 'clyfar-original', points: points.join(' ') }));
+                }
                 for (const [first, last] of finiteRuns(ppb.p50)) {
                     if (last === first) continue;
                     const points = [];
@@ -299,10 +308,12 @@ function fillMemberTable() {
     if (at < 0) return;
     const possibility = memberPossibility(at);
     const ppb = memberPpb(at);
+    const original = comparison?.control.scenarios.p50[at];
     byId('clyfar-member-table').replaceChildren(table(
-        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)'],
+        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)', ...(comparison ? ['Operational 50th', 'Change (ppb)'] : [])],
         days.map((index) => [dayLabel(members.dates[index]), ...CATEGORIES.map((category) => number(possibility[category][index])),
-            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0))]),
+            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0)),
+            ...(comparison ? [number(original[index], 0), signed(difference(ppb.p50[index], original[index]))] : [])]),
     ));
 }
 
@@ -356,6 +367,60 @@ function fillMembers() {
     choose(members.members.includes(chosen) ? chosen : members.members[0]);
 }
 
+const signed = (n) => Number.isFinite(n) ? ((n > 0 ? '+' : '') + Number(n.toFixed(1))) : '—';
+const difference = (a, b) => Number.isFinite(a) && Number.isFinite(b) ? a - b : null;
+const median = (values) => {
+    const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length ? (sorted[mid] + sorted[sorted.length - 1 - mid]) / 2 : null;
+};
+
+function showComparison() {
+    const { control, candidate, centers, windows, trainingCutoff, lookupSha256 } = comparison;
+    byId('experiment-method').textContent = 'Research comparison only. Both forecasts use the same 31 runs from '
+        + summary.run.slice(0, 10) + ' at ' + summary.run.slice(11, 13) + ' UTC. Clyfar ' + candidate
+        + ' moves the background estimate with the season. Operational v' + control.version + ' centers it on 35 ppb.';
+    byId('experiment-source').textContent = 'The comparison uses prior winters through ' + trainingCutoff
+        + ' (lookup ' + lookupSha256.slice(0, 12) + '). A zero-day window uses 35 ppb. The charts below show the experimental run.';
+    const rows = days.map((d) => {
+        const old = control.scenarios.p50.map((series) => series[d]);
+        const next = members.scenarios.p50.map((series) => series[d]);
+        const changes = next.map((value, i) => difference(value, old[i])).filter(Number.isFinite);
+        const shares = SHOWN_THRESHOLDS.map((t) => {
+            const delta = difference(summary.exceedance.shares[t]?.[d], control.exceedance.shares[t]?.[d]);
+            return delta === null ? '—' : signed(delta * 100);
+        });
+        return { day: dayLabel(summary.dates[d]), before: median(old), after: median(next),
+            change: median(changes), count: changes.length, center: centers[d], window: windows[d], shares };
+    });
+    const partial = rows.filter((r) => r.count < members.memberCount);
+    if (partial.length) {
+        byId('experiment-method').textContent += ' Fewer paired values on '
+            + partial.map((r) => r.day + ' (' + r.count + ' of ' + members.memberCount + ')').join(', ') + '.';
+    }
+    const bound = Math.max(1, ...rows.map(({ change }) => Math.abs(change ?? 0)));
+    const bars = rows.map(({ day, change }) => {
+        const bar = svg('svg', { class: 'experiment-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none' });
+        if (Number.isFinite(change)) {
+            bar.append(svg('rect', {
+                x: 50 + 50 * Math.min(0, change) / bound, y: 0,
+                width: 50 * Math.abs(change) / bound, height: 10, rx: 0.5,
+            }));
+        }
+        return el('div', { class: 'experiment-row' }, el('span', {}, day),
+            el('span', { class: 'experiment-scale', 'aria-hidden': 'true' }, bar),
+            el('strong', {}, signed(change)));
+    });
+    byId('experiment-differences').replaceChildren(...bars);
+    byId('experiment-table').replaceChildren(table(
+        ['Day', 'Paired runs', 'Background (ppb)', 'Window (days)', 'Operational median (ppb)', 'Trial median (ppb)',
+            'Median change (ppb)', ...SHOWN_THRESHOLDS.map((t) => 'Change over ' + t + ' ppb (percentage points)')],
+        rows.map((r) => [r.day, String(r.count), number(r.center, 1), String(r.window), number(r.before, 1),
+            number(r.after, 1), signed(r.change), ...r.shares]),
+    ));
+    byId('experiment-results').hidden = false;
+}
+
 // ── loading ───────────────────────────────────────────────────────────────────────────────
 
 async function ask(url) {
@@ -370,7 +435,7 @@ async function ask(url) {
 
 function showSummary() {
     const notice = clyfarNotice(summary);
-    days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, Date.now()) : [];
+    days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, comparison ? Date.parse(summary.run) : Date.now()) : [];
     const drawable = notice === null && days.length > 0;
     const status = byId('clyfar-run-status');
     // A run with no day left to show says so; it never leaves an empty grid.
@@ -379,9 +444,13 @@ function showSummary() {
     document.querySelector('main.content').classList.toggle('clyfar-none', !drawable);
     byId('clyfar-ensemble').hidden = !drawable;
     // The ozone text follows the Clyfar run drawn below it.
-    if (drawable) document.documentElement.dataset.chartClyfar = summary.run;
+    if (drawable && !comparison) document.documentElement.dataset.chartClyfar = summary.run;
     else document.documentElement.removeAttribute('data-chart-clyfar');
-    if (!drawable) return;
+    if (!drawable) {
+        if (experimental()) status.textContent = 'No complete experimental pair is available.';
+        return;
+    }
+    if (comparison) status.textContent = 'Archived research comparison · ' + summary.run.slice(0, 10) + ' · ' + summary.run.slice(11, 13) + ' UTC';
 
     const key = `${summary.run}|${days.join(',')}`;
     if (key === drawnKey) return;
@@ -396,15 +465,30 @@ function showSummary() {
 }
 
 async function loadSummary() {
-    summary = await ask('/api/clyfar-forecast');
+    const request = ++generation;
+    const trial = experimental();
+    const result = await ask(trial ? '/api/clyfar-forecast/experimental' : '/api/clyfar-forecast');
+    if (request !== generation) return;
+    comparison = trial && result?.status === 'ok' ? result : null;
+    summary = comparison?.summary ?? result;
+    if (trial) {
+        members = comparison?.members ?? null;
+        byId('experiment-results').hidden = !comparison;
+        if (!comparison) byId('experiment-method').textContent = 'Waiting for a matched pair of forecasts.';
+    }
     showSummary();
-    if (membersWanted) loadMembers();
+    if (comparison) {
+        showComparison();
+        fillMembers();
+    } else if (!trial && membersWanted) loadMembers();
 }
 
-// The 31 runs, for the Forecasters view. Asked for again only when the run changes.
 async function loadMembers() {
-    if (summary?.status !== 'ok' || members?.run === summary.run) return;
-    members = await ask('/api/clyfar-forecast/members');
+    if (experimental() || summary?.status !== 'ok' || members?.run === summary.run) return;
+    const request = generation;
+    const result = await ask('/api/clyfar-forecast/members');
+    if (request !== generation || experimental()) return;
+    members = result;
     fillMembers();
 }
 
@@ -453,6 +537,22 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         if (event.key === '>' || event.key === '.') step(1);
     });
 
+    let showingTrial = experimental();
+    document.querySelector('main.content').classList.toggle('clyfar-trial', showingTrial);
+    document.addEventListener('weatherview', () => {
+        if (showingTrial === experimental()) return;
+        showingTrial = experimental();
+        comparison = summary = members = drawnKey = null;
+        const main = document.querySelector('main.content');
+        main.classList.toggle('clyfar-trial', showingTrial);
+        main.classList.add('clyfar-none');
+        byId('experiment-results').hidden = true;
+        byId('experiment-method').textContent = 'Loading the paired forecasts…';
+        byId('clyfar-run-status').textContent = 'Loading…';
+        document.documentElement.removeAttribute('data-chart-clyfar');
+        fillMembers();
+        loadSummary();
+    });
     loadFfionLink('outlook');
     loadSummary();
     setInterval(loadSummary, REFRESH_MS);

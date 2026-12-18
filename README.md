@@ -9,6 +9,9 @@ policymakers. Node/Express server, plain JavaScript in the browser.
 > All products are experimental: do not use them for critical decisions. Feedback to
 > [john.lawson@usu.edu](mailto:john.lawson@usu.edu).
 
+The dev ozone page also has a [Clyfar Experimental tab](docs/features/CLYFAR-FORECAST-PAGE.md#experimental-on-dev)
+for a single archived comparison with the same 31 operational members.
+
 ## Run it on your computer
 You need Node 22 or newer and git.
 

@@ -86,7 +86,9 @@
 }
 
 /* With no run to show there is nothing to choose between: the tabs and the panes go. */
-.clyfar-none #weather-view-tabs,
+.clyfar-trial #ffion-outlook-btn,
+.clyfar-trial #clyfar-llm,
+.clyfar-none #weather-view-tabs:not(:has(#weather-view-experimental)),
 .clyfar-none .clyfar-pane,
 .clyfar-pane.clyfar-empty {
     display: none;
@@ -258,4 +260,57 @@
     .clyfar-facts {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* The archived comparison is available only on the development host. */
+#weather-view-tabs:has(#weather-view-experimental) {
+    flex-wrap: wrap;
+}
+
+.clyfar-original {
+    stroke: var(--color-text-muted);
+    stroke-width: 2;
+    stroke-dasharray: 5 3;
+    fill: none;
+}
+
+#experiment-differences {
+    margin: 1rem 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.experiment-row {
+    display: grid;
+    grid-template-columns: 7rem 1fr 3rem;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    line-height: 1.65;
+}
+
+.experiment-row strong {
+    text-align: right;
+}
+
+.experiment-scale {
+    position: relative;
+    height: 0.65rem;
+    background: var(--color-surface);
+}
+
+.experiment-scale::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -0.4rem;
+    bottom: -0.4rem;
+    border-left: 1px solid var(--color-text-muted);
+}
+
+.experiment-bar {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--color-text);
 }
