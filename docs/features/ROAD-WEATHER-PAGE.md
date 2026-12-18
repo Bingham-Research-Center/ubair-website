@@ -330,10 +330,16 @@ to the cards when a stretch or a camera is chosen. The page asks this box
 - **The address is looked up, never passed on.** Anything but two plain numbers is a 400,
   numbers that are not one of the places a 404, and what goes to Open-Meteo is the place as
   this box holds it, to three decimals (about 100 m).
-- **An answer is held 15 minutes, and so is a failure** (`OPEN_METEO_HELD_SECONDS`). Requests
-  for the same place that arrive together share one call. A place Open-Meteo refused is not
+- **An answer is held 40 minutes, and so is a failure** (`OPEN_METEO_HELD_SECONDS`; John's
+  call, 18 Dec 2026, from 15). Nothing runs on a clock: the hold starts when a reader asks
+  about a place, and Open-Meteo's own readings step every 15 minutes, so a card's reading is
+  at most about 55 minutes old. Requests for the same place that arrive together share one
+  call. A place Open-Meteo refused is not
   asked again any sooner, so a refusal never raises the rate. Until then the cards keep what
   the stretch or the camera itself reports and add nothing: no reading is made up.
+- **The request asks for seven current readings and no hourly series**
+  (`OPEN_METEO_CURRENT`). Open-Meteo counts a request for more than 10 variables as more than
+  one call (15 as 1.5). It asked for 13, four of them an hourly series no page read.
 - **The fire-weather coordinate route is gone** (`/api/fire-weather/forecast/:lat/:lon`). No
   page called it, and it sent any numbers on to the NWS.
 
@@ -341,15 +347,19 @@ What it costs the box, measured on 8 Dec 2026 with the dev box's road answer:
 
 | | Before | Now |
 |---|---|---|
-| Calls to Open-Meteo | one for each new pair of numbers, again after 5 minutes; no ceiling | at most 4 an hour for each place: 720 an hour |
+| Calls to Open-Meteo | one for each new pair of numbers, again after 5 minutes; no ceiling | at most 36 a day for each place: 6,480 a day |
 | A request for anywhere else | a call to Open-Meteo | refused in under 1 µs, no call |
 | A request for a place whose answer is held | not measured | 45 µs |
-| Answers held | one for every pair of numbers asked in 5 minutes | at most 180, about 6 kB each as JSON (1.1 kB compressed on the wire) |
+| Answers held | one for every pair of numbers asked in 5 minutes | at most 180, about 130 bytes each as JSON (6 kB with the hourly series, until 18 Dec) |
 
-Open-Meteo's free allowance is under 10,000 calls a day, 5,000 an hour and 600 a minute. The
-hour's ceiling (720) and the minute's (180, every place asked at once) are inside it. The
-day's is not: all 180 places asked in every quarter hour, round the clock, would be 17,280. A
-30-minute hold would make it 8,640.
+Open-Meteo's free allowance is under 10,000 calls a day, 5,000 an hour and 600 a minute,
+counted by IP address. The day's ceiling (6,480: 180 places, 36 times each), the hour's (360:
+no place more than twice) and the minute's (180, every place asked at once) are all inside it,
+with room for about 97 more places. At 15 minutes the day's ceiling was 17,280. At 30 it was
+8,640, or 11,232 if Open-Meteo counted the 13 variables the request then had as 1.3 calls:
+its pricing page says a request over 10 variables counts as more than one call, and does not
+say whether current readings are among them. `/fire` asks Open-Meteo about one point from the
+same address.
 
 The code is `readingPlaces`, `readingPlace` and `fetchOpenMeteoData` in
 `server/roadWeatherService.js` and `showRoadReadings` in `public/js/roads/RoadWeatherMap.js`;
