@@ -30,7 +30,8 @@
           },
           "notes": [
             "wind_gust (m/s) and visibility (statute miles) are in every file since map_obs_20261121_0446Z.json (producer ask P8); declared in 2.15.0. Synoptic reports a gust only while it is gusting, so a wind_gust row can be hours older than the station's other rows: read its date_time.",
-            "A station sends only the variables it measures. No code assumes a station has any one of them."
+            "A station sends only the variables it measures. No code assumes a station has any one of them.",
+            "relative_humidity and precip_accum were declared until 2.15.0 and never sent (issue 241): CHPC asks Synoptic for neither. A page that needs relative humidity derives it from air_temp and dew_point_temperature (public/js/met.js) and says so."
           ]
         },
         "airport_wx": {
@@ -186,9 +187,7 @@
                 "sea_level_pressure",
                 "altimeter",
                 "ceiling",
-                "visibility",
-                "relative_humidity",
-                "precip_accum"
+                "visibility"
               ]
             },
             "value": {
@@ -218,7 +217,6 @@
           "wind_gust": "m/s",
           "dew_point_temperature": "Celsius",
           "soil_temp": "Celsius",
-          "relative_humidity": "%",
           "snow_depth": "Millimeters",
           "ozone_concentration": "ppb",
           "PM_25_concentration": "ug/m3",
@@ -229,8 +227,7 @@
           "sea_level_pressure": "Pascals",
           "altimeter": "Pascals",
           "ceiling": "Meters",
-          "visibility": "Statute miles",
-          "precip_accum": "Millimeters"
+          "visibility": "Statute miles"
         }
       }
     },

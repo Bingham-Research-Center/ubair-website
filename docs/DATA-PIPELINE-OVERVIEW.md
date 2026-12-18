@@ -154,7 +154,7 @@ python chpc_uploader.py --health-check
 
 **Required variables per station:** `air_temp`, `wind_speed`, `wind_direction`
 
-**Optional variables:** `dew_point_temperature`, `relative_humidity`, `snow_depth`, `ozone_concentration`, `PM_25_concentration`, `wind_gust`, `visibility` and the rest of the list in `DATA_MANIFEST.json`.
+**Optional variables:** `dew_point_temperature`, `snow_depth`, `ozone_concentration`, `PM_25_concentration`, `wind_gust`, `visibility` and the rest of the list in `DATA_MANIFEST.json`.
 
 ### Metadata
 

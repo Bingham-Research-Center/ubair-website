@@ -127,7 +127,7 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   file or agrees its own prefix first (P24).
 - **No page uses the site's own Synoptic token:** everything comes from CHPC's files (they
   carry `K4V0`, `DNOC2` and `SURC2`; keyless sources for the edges are not wired, by JRL's choice).
-- **Check the payload, not the manifest.** No file has the declared `relative_humidity`
+- **Check the payload, not the manifest.** No file has `relative_humidity`
   (derive it with `met.js`). `visibility` is in statute miles. A `wind_gust` row can be hours
   older than the station's others: read its `date_time`.
 
