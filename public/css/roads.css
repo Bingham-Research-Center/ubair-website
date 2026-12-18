@@ -177,12 +177,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
 }
 
 /* Units Toggle */
-.units-toggle-container {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    z-index: 1001;
-}
 
 .units-toggle {
     background: rgba(255, 255, 255, 0.95);
@@ -389,134 +383,7 @@ body[data-page-type="roads"] .leaflet-drag-target {
     background: var(--roads-good);
 }
 
-/* Routes Container */
-.routes-container {
-    display: grid;
-    gap: 2rem;
-    margin-bottom: 2rem;
-}
-
-.route-section {
-    background: white;
-    border-radius: var(--radius-lg);
-    padding: 2rem;
-    box-shadow: var(--shadow-card);
-    border: 1px solid rgba(30, 58, 138, 0.1);
-    position: relative;
-    overflow: hidden;
-}
-
-.route-section::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--roads-primary), var(--roads-accent), var(--roads-secondary));
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-
-.route-section::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    width: 150px;
-    height: 150px;
-    background: radial-gradient(circle, var(--roads-accent) 0%, transparent 70%);
-    opacity: 0.03;
-    pointer-events: none;
-}
-
-.route-section h2 {
-    color: var(--roads-primary);
-    font-size: 1.3rem;
-    font-weight: 600;
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.route-section h2 i {
-    color: var(--roads-secondary);
-    font-size: 1.1rem;
-}
-
-.route-content {
-    color: #555;
-    line-height: 1.6;
-}
-
-.route-details p {
-    margin-bottom: 1rem;
-    font-weight: 500;
-}
-
-.route-details strong {
-    color: var(--roads-primary);
-}
-
 /* Route Conditions */
-.route-conditions {
-    margin-top: 1rem;
-    border-radius: var(--radius-lg);
-    background: white;
-    box-shadow: var(--shadow-card);
-}
-
-.conditions-loading {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-    color: #64748b;
-}
-
-.conditions-loading i {
-    font-size: 1.5rem;
-    margin-bottom: 1rem;
-    color: var(--roads-secondary);
-}
-
-.route-summary {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 1rem;
-    padding: 1.5rem;
-}
-
-.route-metric {
-    background: #f8fafc;
-    border-radius: var(--radius-lg);
-    padding: 1rem;
-    text-align: center;
-    border-left: 4px solid var(--roads-accent);
-    transition: transform 0.2s ease;
-}
-
-.route-metric.temperature {
-    border-left-color: #dc2626;
-}
-
-.route-metric.surface {
-    border-left-color: #059669;
-}
-
-.route-metric.incidents {
-    border-left-color: #f59e0b;
-}
-
-.route-metric.travel-time {
-    border-left-color: var(--roads-primary);
-}
-
-.metric-icon {
-    font-size: 1.5rem;
-    margin-bottom: 0.5rem;
-}
 
 .metric-value {
     font-size: 1.5rem;
@@ -529,180 +396,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     font-size: 0.9rem;
     color: #6b7280;
     font-weight: 500;
-}
-
-.metric-status {
-    font-size: 0.8rem;
-    margin-top: 0.5rem;
-    padding: 2px 8px;
-    border-radius: var(--radius-lg);
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.metric-status.good {
-    background: rgba(16, 185, 129, 0.1);
-    color: var(--roads-good);
-}
-
-.metric-status.caution {
-    background: rgba(245, 158, 11, 0.1);
-    color: var(--roads-warning);
-}
-
-.metric-status.poor {
-    background: rgba(220, 38, 38, 0.1);
-    color: var(--roads-danger);
-}
-
-.route-incidents {
-    padding: 0 1.5rem 1.5rem;
-}
-
-.route-incident-summary {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid #fed7aa;
-    border-radius: var(--radius-lg);
-    background: #fffbeb;
-    font-size: 0.9rem;
-}
-
-.route-incident-summary.none {
-    border-color: #bbf7d0;
-    background: #f0fdf4;
-}
-
-.incident-summary-count {
-    color: #92400e;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.incident-summary-text {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.incident-details-link {
-    color: var(--roads-primary);
-    font-weight: 700;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.incident-details-link:hover,
-.incident-details-link:focus-visible {
-    text-decoration: underline;
-}
-
-.no-incidents {
-    color: #059669;
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-/* Road Carousel Styles */
-.road-carousel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex: 1;
-    margin-left: 1rem;
-}
-
-.current-road-name {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--roads-secondary);
-    background: rgba(59, 130, 246, 0.1);
-    padding: 4px 12px;
-    border-radius: var(--radius-lg);
-    border: 1px solid rgba(59, 130, 246, 0.3);
-}
-
-.carousel-controls {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.carousel-btn {
-    background: var(--roads-accent);
-    border: none;
-    border-radius: 50%;
-    width: 36px;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    color: white;
-    font-size: 0.9rem;
-}
-
-.carousel-btn:hover {
-    background: var(--roads-primary);
-}
-
-.carousel-btn:active {
-    transform: scale(0.95);
-}
-
-.carousel-indicators {
-    display: flex;
-    gap: 0.25rem;
-    margin: 0 0.5rem;
-}
-
-.carousel-indicator {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: rgba(59, 130, 246, 0.3);
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.carousel-indicator.active {
-    background: var(--roads-secondary);
-    transform: scale(1.3);
-}
-
-.carousel-indicator:hover {
-    background: var(--roads-accent);
-}
-
-.carousel-container {
-    position: relative;
-    overflow: hidden;
-}
-
-.road-slide {
-    opacity: 0;
-    transform: translateX(20px);
-    transition: all 0.5s ease;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-}
-
-.road-slide.active {
-    opacity: 1;
-    transform: translateX(0);
-    position: relative;
-}
-
-.road-slide.exiting {
-    opacity: 0;
-    transform: translateX(-20px);
 }
 
 .road-description {
@@ -728,22 +421,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-}
-
-.advisory-placeholder {
-    padding: 2rem;
-    background: #fefce8;
-    border-radius: var(--radius-lg);
-    border: 2px dashed var(--roads-warning);
-    text-align: center;
-    color: #92400e;
-}
-
-.advisory-levels {
-    display: flex;
-    justify-content: space-around;
-    margin-top: 2rem;
-    gap: 1rem;
 }
 
 .level-indicator {
@@ -849,31 +526,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     transform: translateX(2px);
 }
 
-/* Route-specific styling */
-.route-section:nth-child(1) {
-    border-left: 4px solid #f59e0b;
-}
-
-.route-section:nth-child(1)::before {
-    background: #f59e0b;
-}
-
-.route-section:nth-child(2) {
-    border-left: 4px solid #10b981;
-}
-
-.route-section:nth-child(2)::before {
-    background: #10b981;
-}
-
-.route-section:nth-child(3) {
-    border-left: 4px solid #8b5cf6;
-}
-
-.route-section:nth-child(3)::before {
-    background: #8b5cf6;
-}
-
 /* Responsive Design */
 @media (max-width: 768px) {
     body[data-page-type="roads"] .content {
@@ -904,11 +556,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
         gap: 1rem;
     }
 
-    .advisory-levels {
-        flex-direction: column;
-        gap: 1rem;
-    }
-
     .level-indicator {
         min-width: auto;
     }
@@ -926,65 +573,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     .udot-alerts-section .udot-alerts h3 {
         font-size: 1.1rem;
     }
-
-    .route-section {
-        padding: 1.5rem;
-    }
-
-    /* Mobile Road Carousel */
-    .road-carousel-header {
-        flex-direction: column;
-        gap: 0.5rem;
-        align-items: flex-start;
-        margin-left: 0.5rem;
-    }
-
-    .current-road-name {
-        font-size: 1rem;
-        padding: 3px 10px;
-    }
-
-    .carousel-controls {
-        gap: 0.3rem;
-    }
-
-    .carousel-btn {
-        width: 32px;
-        height: 32px;
-        font-size: 0.8rem;
-    }
-
-    .carousel-indicators {
-        margin: 0 0.3rem;
-    }
-
-    .route-summary {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.75rem;
-    }
-
-    .route-incidents {
-        padding: 0 0.75rem 1rem;
-    }
-
-    .route-incident-summary {
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 0.4rem 0.75rem;
-    }
-
-    .incident-summary-text {
-        flex-basis: 100%;
-        display: -webkit-box;
-        overflow: hidden;
-        white-space: normal;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
-
-    .incident-details-link {
-        margin-left: auto;
-    }
 }
 
 /* Animation for loading states */
@@ -999,14 +587,7 @@ body[data-page-type="roads"] .leaflet-drag-target {
     color: var(--roads-accent);
 }
 
-/* Hover effects for interactivity */
-.route-section:hover {
-    box-shadow: var(--shadow-card-hover);
-    transition: all 0.3s ease;
-}
-
 /* Focus states for accessibility */
-.route-section:focus-within,
 .resource-card:focus-within {
     outline: 2px solid var(--roads-accent);
     outline-offset: 2px;
@@ -1198,68 +779,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     margin: 12px 0;
 }
 
-.weather-station-info .weather-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 13px;
-}
-
-.weather-station-info .weather-label {
-    color: #6b7280;
-    font-weight: 500;
-}
-
-.weather-station-info .weather-value {
-    color: var(--roads-primary);
-    font-weight: 600;
-}
-
-.weather-station-info .weather-value.temp {
-    color: #dc2626;
-}
-
-.weather-station-info .weather-value.humidity {
-    color: #0891b2;
-}
-
-.weather-station-info .weather-value.wind {
-    color: #059669;
-}
-
-.weather-station-info .weather-value.surface {
-    color: var(--roads-surface);
-}
-
-.weather-station-info .status-badge {
-    display: inline-block;
-    padding: 4px 8px;
-    border-radius: var(--radius-lg);
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: 8px;
-}
-
-.weather-station-info .status-badge.green {
-    background: rgba(16, 185, 129, 0.1);
-    color: var(--roads-good);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.weather-station-info .status-badge.yellow {
-    background: rgba(245, 158, 11, 0.1);
-    color: var(--roads-warning);
-    border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.weather-station-info .status-badge.red {
-    background: rgba(220, 38, 38, 0.1);
-    color: var(--roads-danger);
-    border: 1px solid rgba(220, 38, 38, 0.3);
-}
-
 .weather-station-info .last-updated {
     font-size: 11px;
     color: #9ca3af;
@@ -1267,46 +786,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     margin-top: 12px;
     padding-top: 8px;
     border-top: 1px solid #e5e7eb;
-}
-
-/* Camera-Monitored Road Badges */
-.camera-monitored-badge {
-    display: inline-block;
-    padding: 3px 8px;
-    font-size: 10px;
-    font-weight: bold;
-    border-radius: var(--radius-lg);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    background: rgba(59, 130, 246, 0.1);
-    color: var(--roads-secondary);
-    border: 1px solid rgba(59, 130, 246, 0.3);
-}
-
-.monitored-badge {
-    display: inline-block;
-    padding: 3px 8px;
-    font-size: 10px;
-    font-weight: bold;
-    border-radius: var(--radius-lg);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    background: rgba(16, 185, 129, 0.1);
-    color: var(--roads-good);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.estimated-badge {
-    display: inline-block;
-    padding: 3px 8px;
-    font-size: 10px;
-    font-weight: bold;
-    border-radius: var(--radius-lg);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    background: rgba(245, 158, 11, 0.1);
-    color: var(--roads-warning);
-    border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
 /* Camera icon with condition ring */
@@ -1330,9 +809,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
 }
 
 @media (max-width: 768px) {
-    .road-map-section {
-        height: 350px;
-    }
 
     /* Mobile full-screen map layout */
     .map-container-fullscreen {
@@ -1350,10 +826,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     }
 
     /* Mobile units toggle */
-    .units-toggle-container {
-        top: 15px;
-        right: 15px;
-    }
 
     .units-toggle {
         padding: 6px 12px;
@@ -1431,10 +903,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
         grid-template-columns: 1fr 1fr;
         gap: 1rem;
     }
-
-    .camera-marker-with-ring {
-        font-size: 16px;
-    }
 }
 
 @media (max-width: 480px) {
@@ -1490,47 +958,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     }
 }
 
-/* Traffic Events within Travel Advisories */
-.traffic-events-container {
-    background: white;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    box-shadow: var(--shadow-card);
-    margin-bottom: 2rem;
-}
-
-.general-advisories {
-    background: white;
-    border-radius: var(--radius-lg);
-    padding: 1.5rem;
-    box-shadow: var(--shadow-card);
-}
-
-.general-advisories h3 {
-    color: var(--roads-primary);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 1rem;
-    font-size: 1.1rem;
-}
-
-.advisory-note {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    background: #f8fafc;
-    border-radius: var(--radius-lg);
-    font-size: 0.9rem;
-    color: #64748b;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.advisory-note i {
-    color: var(--roads-secondary);
-}
-
 /* UDOT Alerts */
 .udot-alerts {
     background: white;
@@ -1570,21 +997,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     font-size: 1.2rem;
     color: var(--roads-secondary);
     margin-bottom: 1rem;
-}
-
-.alerts-loading {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
-    color: #64748b;
-}
-
-.alerts-loading i {
-    font-size: 1.5rem;
-    margin-bottom: 1rem;
-    color: var(--roads-secondary);
 }
 
 .alert-card {
@@ -1672,113 +1084,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     margin-top: 0.5rem;
 }
 
-.no-alerts {
-    text-align: center;
-    padding: 2rem;
-    color: #10b981;
-}
-
-.no-alerts i {
-    font-size: 2rem;
-    margin-bottom: 0.5rem;
-}
-
-/* Digital Signs Styling */
-.digital-signs-section {
-    margin-top: 1.5rem;
-}
-
-.digital-sign-card {
-    border: 1px solid #e5e7eb;
-    border-radius: var(--radius-lg);
-    padding: 1rem;
-    margin-bottom: 0.75rem;
-    background: white;
-    transition: all 0.2s ease;
-}
-
-.digital-sign-card:hover {
-    box-shadow: var(--shadow-card-hover);
-}
-
-.digital-sign-card.high-priority {
-    border-left: 4px solid #dc2626;
-    background: #fef2f2;
-}
-
-.digital-sign-card.medium-priority {
-    border-left: 4px solid #f59e0b;
-    background: #fffbeb;
-}
-
-.sign-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 0.75rem;
-}
-
-.sign-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.sign-location {
-    font-weight: 600;
-    color: #374151;
-    font-size: 14px;
-}
-
-.sign-priority {
-    padding: 2px 8px;
-    border-radius: var(--radius-lg);
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.sign-priority.high-priority {
-    background: #dc2626;
-    color: white;
-}
-
-.sign-priority.medium-priority {
-    background: #f59e0b;
-    color: white;
-}
-
-.sign-category {
-    font-size: 12px;
-    color: #6b7280;
-    font-weight: 500;
-    text-transform: capitalize;
-}
-
-.sign-message {
-    font-size: 14px;
-    line-height: 1.4;
-    color: #374151;
-    margin-bottom: 0.75rem;
-    font-weight: 500;
-    padding: 8px;
-    background: #f8fafc;
-    border-radius: var(--radius-sm);
-    border-left: 3px solid #1e40af;
-}
-
-.sign-details {
-    display: flex;
-    gap: 1rem;
-    flex-wrap: wrap;
-    font-size: 11px;
-    color: #6b7280;
-}
-
-.sign-details span {
-    white-space: nowrap;
-}
-
 .events-tabs {
     display: flex;
     background: #f8fafc;
@@ -1860,21 +1165,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     box-shadow: var(--shadow-card-hover) !important;
 }
 
-.status-active {
-    background: #dc2626 !important;
-    color: white !important;
-}
-
-.status-info {
-    background: #3b82f6 !important;
-    color: white !important;
-}
-
-.status-completed {
-    background: #10b981 !important;
-    color: white !important;
-}
-
 /* Traffic Event Map Markers */
 .traffic-event-marker {
     cursor: pointer;
@@ -1919,13 +1209,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
 
 /* Mobile Traffic Events */
 @media (max-width: 768px) {
-    .traffic-events-container {
-        margin-bottom: 1.5rem;
-    }
-
-    .general-advisories {
-        padding: 1rem;
-    }
 
     .events-tabs {
         flex-wrap: wrap;
@@ -1974,17 +1257,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     font-family: var(--font-sans);
     max-width: 240px !important;
     width: 100% !important;
-}
-
-.camera-loading-indicator {
-    transition: opacity 0.3s ease;
-}
-
-.camera-loading-indicator.hidden {
-    opacity: 0;
-    height: 0;
-    padding: 0 !important;
-    overflow: hidden;
 }
 
 .camera-popup h4 {
@@ -2140,23 +1412,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
 }
 
 /* Camera detection info section */
-.camera-detection-info {
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: var(--radius-md);
-    padding: 10px;
-    margin-top: 10px;
-}
-
-.camera-detection-info p {
-    margin: 6px 0;
-    font-size: 0.9em;
-}
-
-.camera-detection-info p strong {
-    color: #495057;
-    font-weight: 600;
-}
 
 .data-source {
     margin-top: 10px;
@@ -2547,18 +1802,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     display: none !important;
 }
 
-.hrrr-guidance-disclaimer {
-    margin: 0.75rem 0 0;
-    color: #64748b;
-    font-size: 0.78rem;
-    line-height: 1.45;
-}
-
-.hrrr-guidance-disclaimer i {
-    margin-right: 0.3rem;
-    color: var(--roads-secondary);
-}
-
 @keyframes hrrr-status-pulse {
     0%, 100% { opacity: 0.35; }
     50% { opacity: 1; }
@@ -2610,13 +1853,6 @@ body[data-page-type="roads"] .leaflet-drag-target {
     }
 }
 
-.hrrr-route-forecast {
-    margin-top: 1.1rem;
-    padding-top: 1rem;
-    border-top: 1px solid #dbeafe;
-}
-
-.hrrr-route-loading,
 .hrrr-route-unavailable {
     display: flex;
     align-items: center;
@@ -2906,7 +2142,7 @@ body[data-page-type="roads"] .leaflet-drag-target {
     }
 }
 
-/* Roads-only icon and label cleanup. The kiosk also uses this stylesheet. */
+/* Roads-only icon and label cleanup. */
 body[data-page-type="roads"] .content .fas {
     color: var(--color-text-muted) !important;
     font-size: 0.875rem !important;
@@ -2984,7 +2220,7 @@ body[data-page-type="roads"] .weather-station-marker {
     justify-content: center;
 }
 
-/* Corridor summary: scoped so kiosk maps and legacy cards keep their styles. */
+/* Corridor summary. */
 body[data-page-type="roads"] .hrrr-guidance-panel {
     margin-bottom: 1.25rem;
     background: var(--color-surface);

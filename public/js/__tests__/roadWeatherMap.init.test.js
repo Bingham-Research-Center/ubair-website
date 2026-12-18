@@ -83,7 +83,7 @@ describe('the page at start', () => {
             window: { mapStateManager },
             RoadWeatherMap: function RoadWeatherMap() { return roadWeatherMap; },
             TrafficEventsManager: function TrafficEventsManager() {},
-            updateConditionCards: noop, loadRouteConditions: noop,
+            updateConditionCards: noop,
         });
         vm.runInContext(read('initialization.js'), context);
         ready();

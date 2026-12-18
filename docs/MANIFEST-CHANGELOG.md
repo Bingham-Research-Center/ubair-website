@@ -1,5 +1,85 @@
 # Data Manifest Change Log
 
+## Version 2.13.0 (2026-12-14)
+
+### Type: Minor - a new file: each station's ozone for the last 7 days (P40)
+
+**Summary:** John wants a 7-day ozone chart on /live_aq: a small trend in each ozone station's
+popup, and below the map the hourly readings with the rolling 8-hour average. He chose CHPC as
+the source (14 Dec 2026), not a series built on the boxes from `map_obs` files. Those files hold
+each station's latest reading only, and Michael's count on #538 found 142 to 164 of 168 hours
+per site. Synoptic's time series holds every hour it has. John's note: send the week once,
+then add to it. So the producer keeps its own copy, asks Synoptic only for the last few hours
+each run, and sends the whole window every time. The boxes keep no state.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `dataTypes.observations.products.ozone_week` | new: `ozone_week_YYYYMMDD_HHMMZ.json`, one complete file a run, schedule `ad-hoc` until CHPC's line is installed |
+| its schema | `product`, `generated_at`, `units.ozone` = `ppb`, `hours` (175 UTC hours, oldest first, none skipped), `stations[]` with `stid`, optional `name`, and `ozone` (one value per hour, or null) |
+
+### Why MINOR
+
+A new file. No field of an existing file changes. Until the page that reads it is on a box,
+the file sits there unread. The schedule is `ad-hoc` so no box calls it late before it flows.
+It turns into a cron expression when CHPC reports its installed line, as the aviation files
+did (2.12.1).
+
+**Order:** this manifest is on both boxes before CHPC sends to `.com`. The first files go to
+`.dev` alone, as for every new product.
+
+### Also in 2.13.0: nothing is expected under `images` (P39)
+
+**Summary:** John retired Clyfar's ozone heatmap PNGs on 14 Dec 2026 (producer ask P39): 62 a
+run (`heatmap_UB-dailymax_ozone_*` and `heatmap_UB-poss_ozone_*`, one each per member), about
+19 MB a day to each box, and read by no page since 2.2.0, which draws the heatmaps from the
+`possibility_heatmap` JSON. The meteograms stopped on 5 Dec (P20), so once Clyfar stops the
+heatmaps nothing sends an image. `images` kept a six-hourly seasonal schedule: from 12 h after
+the last PNG until the seven-day dormant rule, both boxes would have called it stale, and
+CHPC's availability check (O14) would have mailed.
+
+#### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `dataTypes.images.schedule` | `0 */6 * * *`, seasonal | `ad-hoc`, `automation: none`: freshness reports `unscheduled` at any age, as for `outlooks` |
+| `dataTypes.images.description` | "Visualization images (maps, charts, satellite)" | says nothing is asked for, what stopped and when, and that no page reads them |
+| `monitoring.expectedDataFlow.images` | every 6 hours, GEFS meteograms | nothing expected (P20, P39) |
+
+#### Why this alone would be a patch
+
+No field or file a page reads changes. The upload route still takes a PNG, and the old files
+stay until the keep-window (#168). **Order:** this manifest is on both boxes before CHPC pulls
+the clyfar change that stops the PNGs, so neither box calls `images` stale meanwhile.
+
+## Version 2.12.4 (2026-12-12)
+
+### Type: Patch - two descriptions brought in line with the producer and the site
+
+**Summary:** `forecasts.products.nbm_airports` said NBS covers "6 to 72 h" and that the
+producer sends "FHR 27 to 72". NBS's forecast hours follow the run hour, because its columns
+are valid at 00, 03, ... UTC: FHR 06 to 72 for the 18Z run, 04 to 70 for the 23Z run
+(brc-tools `brc_tools/nwp/nbm_text.py`, `parse_nbs(after_fhr=25)`). The exporter reads the
+`FHR` row and sends the steps after NBH's last hour (f25) to the bulletin's end. Found in the
+contract check of brc-tools #107 and #108 (handoff §4). And `road-forecast` said the site
+reads only the first step of each station's series, which has not been true since the
+forecast columns on `/roads` (#490 lists it).
+
+### Changes Made
+
+| Where | Before | After |
+|---|---|---|
+| `nbm_airports.description` | "the 3-hourly NBS (6 to 72 h, ...)" | "the hours after those, to 70 or 72 h" |
+| `nbm_airports.notes[0]` | "send its FHR 27 to 72" | the forecast hours follow the run hour (two examples); read the `FHR` row; send the steps after f25 to the bulletin's end |
+| `road-forecast` `stations[].forecasts.description` | "Website currently reads index 0 only" | the website reads the whole series: `/roads` (the steps nearest 1, 3, 6 and 12 h, `HRRRForecastModel.js`), the snow line and the homepage's road tile (issue 490) |
+
+### Why PATCH
+
+Wording only. No field, file or schedule changes, and the producers already send what the
+new text says. `public/js/flightGuidance.js` reads `three_hourly.valid_times` as sent and
+assumes no hours.
+
 ## Version 2.12.3 (2026-12-12)
 
 ### Type: Patch - a page reads GEFS precipitation

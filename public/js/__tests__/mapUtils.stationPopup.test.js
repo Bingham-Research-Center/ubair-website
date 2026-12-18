@@ -21,20 +21,49 @@ describe('createStationPopup', () => {
         'Snow Depth': 0, Pressure: 102000
     };
 
-    it('lists pollutants, then weather, converted for display', () => {
+    it('lists ozone, then other pollutants, then the weather on one line, converted for display', () => {
         const html = createStationPopup('Myton', myton, { units: UNITS, now: NOW });
         expect(rows(html)).toEqual([
             'Ozone: 17 ppb Good',
             'NOx: 4.8 ppb',
-            'Temperature: 33 °F',
-            'Wind: WNW 5 mph',
-            'Snow depth: 0 in'
+            'Weather: 33 °F · wind WNW 5 mph · snow depth 0 in'
         ]);
     });
 
     it('switches to °C, m/s and cm together', () => {
         const html = createStationPopup('Myton', { ...myton, 'Snow Depth': 120 }, { units: UNITS, imperial: false, now: NOW });
-        expect(rows(html).slice(2)).toEqual(['Temperature: 1 °C', 'Wind: WNW 2 m/s', 'Snow depth: 12 cm']);
+        expect(rows(html).slice(2)).toEqual(['Weather: 1 °C · wind WNW 2 m/s · snow depth 12 cm']);
+    });
+
+    // Fewer rows keep the popup short, so the map does not jump to make room for it (John, 14 Dec).
+    it('puts several other pollutants on one row, so a station has at most three', () => {
+        const html = createStationPopup('Ouray', { ...myton, 'PM2.5': 3.2, NO2: 2.1 }, { units: UNITS, now: NOW });
+        expect(rows(html)).toEqual([
+            'Ozone: 17 ppb Good',
+            'Other: PM2.5 3.2 µg/m³ · NOx 4.8 ppb · NO2 2.1',
+            'Weather: 33 °F · wind WNW 5 mph · snow depth 0 in'
+        ]);
+    });
+
+    it('names the pollutants "Air" when the station has no ozone', () => {
+        const html = createStationPopup('WBB', { 'PM2.5': 3.2, NOx: 4.8 }, { units: UNITS, now: NOW });
+        expect(rows(html)).toEqual(['Air: PM2.5 3.2 µg/m³ · NOx 4.8 ppb']);
+    });
+
+    it('carries the 7-day trend beside ozone only when one is given (Live AQ)', () => {
+        const plain = createStationPopup('Roosevelt', { Ozone: 30 }, { units: UNITS, now: NOW });
+        expect(plain).not.toContain('aq-trend');
+        const html = createStationPopup('Roosevelt', { Ozone: 30 }, { units: UNITS, now: NOW, trend: { stid: 'QRS', d: 'M0 8 L48 4' } });
+        expect(html).toContain('<button type="button" class="aq-trend" data-stid="QRS"');
+        expect(html).toContain('aria-label="Ozone at Roosevelt over the last 7 days: open the chart"');
+        expect(html).toContain('<path d="M0 8 L48 4"/>');
+        expect(rows(html)).toEqual(['Ozone: 30 ppb Good']);
+    });
+
+    it('escapes what goes into the trend button', () => {
+        const html = createStationPopup('<b>', { Ozone: 30 }, { units: UNITS, now: NOW, trend: { stid: '"x', d: 'M0 0' } });
+        expect(html).toContain('data-stid="&quot;x"');
+        expect(html).toContain('Ozone at &lt;b&gt;');
     });
 
     // Live AQ printed "Wind Direction: N Degrees" and "Snow Depth: 0.0 Millimeters".
@@ -98,7 +127,7 @@ describe('createStationPopup for a quiet station', () => {
         expect(html).not.toContain('Not reporting since');
     });
 
-    it('lists a station on the same spot under its own name and time', () => {
+    it('gives a station on the same spot one row: its name, its readings, and its time when it differs', () => {
         const html = createStationPopup('Dinosaur NM', { Ozone: 34 }, {
             units: UNITS, observedAt: '2026-11-12T10:00:00Z', now: NOW,
             companions: [{
@@ -106,8 +135,7 @@ describe('createStationPopup for a quiet station', () => {
                 observedAt: '2026-11-11T22:00:00Z', shownAt: { 'Snow Depth': '2026-11-11T22:00:00Z' }
             }]
         });
-        expect(html).toContain('<h4 class="station-popup-sub">Dinosaur NM co-op</h4>');
-        expect(rows(html)).toEqual(['Ozone: 34 ppb Good', 'Snow depth: 0 in']);
+        expect(rows(html)).toEqual(['Ozone: 34 ppb Good', 'Dinosaur NM co-op: snow depth 0 in Nov 11, 3:00 pm']);
         expect(html).toContain('Snow depth is a once-a-day report.');
     });
 

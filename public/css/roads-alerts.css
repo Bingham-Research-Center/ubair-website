@@ -1,4 +1,4 @@
-/* Shared roads.css also serves the kiosk; keep the combined list local to /roads. */
+/* The combined list of alerts and advisories on /roads. */
 body[data-page-type="roads"] #travel-advisories {
     border: 0;
     border-radius: 0;
@@ -7,14 +7,6 @@ body[data-page-type="roads"] #travel-advisories {
 }
 
 body[data-page-type="roads"] #travel-advisories h2 { color: #374151; }
-body[data-page-type="roads"] #travel-advisories .traffic-events-container {
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    overflow: visible;
-}
 body[data-page-type="roads"] #travel-advisories .events-content { min-height: 0; }
 body[data-page-type="roads"] #travel-advisories .events-tabs {
     flex-direction: row;

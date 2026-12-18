@@ -157,7 +157,7 @@ Never use RED for confidence levels (reserve for danger/alerts).
 ### 1. Snow Detection (Camera Analysis)
 ```javascript
 // server/snowDetectionService.js
-import { getConfidenceLevel, getConfidenceBadge } from './confidenceThresholds.js';
+import { getConfidenceLevel, calculateCompositeConfidence, adjustConfidenceForQuality, validateConfidence } from './confidenceThresholds.js';
 
 const detection = await analyzeImageForSnow(imageUrl, cameraId, weatherData);
 const confidenceLevel = getConfidenceLevel(detection.confidence);
@@ -165,16 +165,14 @@ console.log(`Snow detection: ${confidenceLevel.displayText} (${Math.round(detect
 ```
 
 ### 2. Road Conditions Display
-```javascript
-// public/js/roads.js
-import { getConfidenceBadge } from '/api/confidence-utilities';
+`public/js/roads.js` and `/api/confidence-utilities` are gone, and no page imports this
+module. `getConfidenceBadge` has no caller outside its tests, so no page draws the badge.
 
-const badge = getConfidenceBadge(segment.confidence, {
-    showIcon: true,
-    showPercentage: false,
-    showTooltip: true
-});
-```
+What exists: `server/snowDetectionService.js` puts `confidence` (0 to 1) and `confidenceLevel`
+on each camera detection. `GET /api/road-weather` sends the detections as `cameraDetections`
+(`server/roadWeatherService.js`). The camera popup in `public/js/roads/RoadWeatherMap.js`
+shows `confidence` as a plain percentage, and `public/js/roads/ConditionCards.js` counts a
+Basin-floor camera as snow only at `confidence >= 0.5`.
 
 ### 3. Air Quality Forecasts
 - **Confirmed**: Direct sensor measurements (O₃ monitors)
@@ -247,8 +245,8 @@ const badge = getConfidenceBadge(confidence, { showPercentage: true });
 
 - Snow Detection Service: `/server/snowDetectionService.js`
 - Confidence Utilities: `/server/confidenceThresholds.js`
-- Test Suite: `/server/__tests__/snowDetection.test.js`
-- UI Components: `/public/js/roads.js`
+- Test Suite: `/server/__tests__/snowDetection.test.js`, `/server/__tests__/confidenceThresholds.test.js`
+- UI: no page draws the badge; the camera popup in `/public/js/roads/RoadWeatherMap.js` shows the percentage (`/public/js/roads.js` is gone)
 
 ---
 

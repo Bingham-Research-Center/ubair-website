@@ -223,10 +223,6 @@ describe('SnowDetectionService - Synthetic Data Tests', () => {
         it('still skips the picture for a dry pavement report, and quotes no temperature', () => {
             const check = service.checkTemperatureConditions({ surfaceStatus: 'Dry' });
             expect(check).toMatchObject({ temperature: null, skipAnalysis: true });
-            const [road] = service.generateRoadConditionsFromDetections(
-                [{ cameraId: '7', snowDetected: false, snowLevel: 'none', confidence: 0.95, temperatureOverride: true, temperature: null, timestamp: Date.now() }],
-                [{ id: 7, name: 'US-40 @ Somewhere', lat: 40.3, lng: -110.0, roadway: 'US-40' }]);
-            expect(road.overallCondition).toEqual({ condition: 'green', status: 'Clear' });
         });
 
         it('keeps a measured temperature exactly as before', () => {
