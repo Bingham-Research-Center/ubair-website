@@ -104,7 +104,8 @@ function drawEnsemble(width) {
 
 /** Number the LLM forecast's day notes for the days drawn, list them, and frame their cells. */
 function showDayNotes() {
-    const fresh = summary?.status === 'ok' && days.length > 0
+    // The archived comparison carries no LLM text, so none of its notes either.
+    const fresh = summary?.status === 'ok' && !comparison && days.length > 0
         ? gridNotes(placementDayNotes('clyfar.summary', llmFiles, { now: Date.now(), chartClyfar: summary.run }), shownDates())
         : [];
     const changed = JSON.stringify(fresh) !== JSON.stringify(dayNotes);
@@ -440,7 +441,7 @@ function showComparison() {
         if (Number.isFinite(change)) {
             bar.append(svg('rect', {
                 x: 50 + 50 * Math.min(0, change) / bound, y: 0,
-                width: 50 * Math.abs(change) / bound, height: 10, rx: 0.5,
+                width: 50 * Math.abs(change) / bound, height: 10,
             }));
         }
         return el('div', { class: 'experiment-row' }, el('span', {}, day),
@@ -449,7 +450,7 @@ function showComparison() {
     });
     byId('experiment-differences').replaceChildren(...bars);
     byId('experiment-table').replaceChildren(table(
-        ['Day', 'Paired runs', 'Background (ppb)', 'Window (days)', 'Operational median (ppb)', 'Trial median (ppb)',
+        ['Day', 'Paired runs', 'Background (ppb)', 'Window (days)', 'Operational median (ppb)', 'Experimental median (ppb)',
             'Median change (ppb)', ...SHOWN_THRESHOLDS.map((t) => 'Change over ' + t + ' ppb (percentage points)')],
         rows.map((r) => [r.day, String(r.count), number(r.center, 1), String(r.window), number(r.before, 1),
             number(r.after, 1), signed(r.change), ...r.shares]),

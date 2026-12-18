@@ -28,7 +28,8 @@ after the dev deployment. The page reuses the Forecasters charts for
 the experimental run. The timestamp labels it as an archive. The four
 possibility levels stay unchanged. Only the background contribution
 to ppb moves. The definition diagram keeps the v1 reference ranges.
-No operational outlook, discussion or Ffion text accompanies the trial.
+No operational outlook, discussion or Ffion text accompanies the trial,
+nor any of Ffion's day notes.
 
 - Each bar shows the median of paired changes in the daily peak p50,
   experimental minus archived operational, in ppb. The dashed line on
