@@ -266,8 +266,11 @@ node scripts/prune-static.js --apply         # remove what the dry run lists
 
 - **The windows are `RULES` in the script**, so the policy changes by pull request: 30 days for
   observations, station metadata, road forecasts and the HRRR forecasts (cut R4, JRL
-  2026-11-20). Everything Clyfar sends, outlooks and `llm_outlooks` are kept for ever until a
-  window is chosen: the air-quality forecast page offers every Clyfar run on disk.
+  2026-11-20), and for `images` (JRL 2026-12-14: no page reads a PNG); 2 days for the 7-day
+  ozone files, which each hold the whole week. Clyfar's JSON, outlooks and `llm_outlooks` are
+  kept for ever until a window is chosen: the air-quality forecast page offers every Clyfar run
+  on disk. The airport files, GEFS precipitation, Ffion's text and the aircraft files are kept
+  too, until John sets close, warm and active storage (2026-12-18).
 - **Never removed:** the newest file of each product, a file with no time stamp in its name,
   indexes and `latest*.json`, and any file git tracks. Age is the stamp in the name, not mtime.
 - **No cron is installed, and `--apply` has not been run on either box.** Measured dry on

@@ -81,6 +81,20 @@ describe('the rules', () => {
         expect(ruleFor('observations', 'map_obs_20261214_1240Z.json').days).toBe(30);
     });
 
+    test('the airport files, GEFS precipitation, Ffion\'s text and the aircraft files have a rule and no window yet (JRL 2026-12-18)', () => {
+        for (const [dataType, name] of [
+            ['observations', 'airport_wx_20261209_0540Z.json'],
+            ['forecasts', 'forecast_nbm_airports_20261209_0500Z.json'],
+            ['forecasts', 'forecast_refs_airports_20261209_0600Z.json'],
+            ['forecasts', 'forecast_gefs_precip_20261204_1800Z.json'],
+            ['llm_forecasts', 'llm_forecast_ffion_20261217_1825Z.json'],
+            ['aircraft', 'aircraft_tropopause_kvel_20261208_0000Z.json'],
+        ]) {
+            const rule = ruleFor(dataType, name);
+            expect([name, rule?.days, /close, warm and active storage/.test(rule?.why ?? '')]).toEqual([name, null, true]);
+        }
+    });
+
     test('indexes, lists, the server\'s copies and temporary files are not data', () => {
         for (const name of ['forecast_hrrr_surface_layers_index.json', 'outlooks_list.json', 'filelist.json', 'latest.json', 'latest_ffion.json', '.upload-1-abc.part']) {
             expect([name, isNeverPruned(name)]).toEqual([name, true]);
