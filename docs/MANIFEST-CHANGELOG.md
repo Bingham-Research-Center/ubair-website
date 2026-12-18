@@ -51,8 +51,10 @@ the grid no longer shows takes no number.
 ### For the producers (`brc-ffion`)
 
 - Mirror the field and its checks in `contract/llm_forecast_1.json` and `ffion/checks.py`.
-- Compute the candidate days in the digest; the prose names only facts the digest holds.
-- **Which days to mark is John's call** (producer ask P42): not yet made.
+- Put each day's run count and mean possibility per level in the digest; a note names only
+  facts the digest holds.
+- **Ffion chooses the days** (John, 18 Dec 2026): up to three, or none, with no rule. The rule
+  kept in reserve: `docs/features/CLYFAR-DAY-NOTES-FALLBACK.md`.
 - Send nothing until this release is on both boxes.
 
 ## Version 2.13.1 (2026-12-18)

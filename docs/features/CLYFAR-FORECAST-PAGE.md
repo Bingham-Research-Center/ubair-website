@@ -43,7 +43,8 @@ JSON, after v2.1.1.
   run on the page (`day_notes`, manifest 2.14.0), the first grid frames each noted cell in ink
   with its number in a tab, the notes are listed under the grid as "LLM forecast" with its
   disclaimer, and pointing at a day adds its notes to the sentence. Up to three, numbered in date
-  order. Which days is Ffion's choice, by a rule of John's, never this site's. With no current
+  order. Which days is Ffion's own choice, with no rule (John, 18 Dec 2026; the rule kept in
+  reserve: `CLYFAR-DAY-NOTES-FALLBACK.md`), never this site's. With no current
   file, or one about another run, there are no frames and no list. The code: `clyfarNotes.js`;
   the contract: `DAY_NOTES` and `placementDayNotes` in `llmForecast.js`.
 - **A scenario is Clyfar's own grouping.** Clyfar sorts its runs into one to three groups and a

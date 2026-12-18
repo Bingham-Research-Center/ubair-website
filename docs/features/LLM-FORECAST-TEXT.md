@@ -36,8 +36,9 @@ up to three `day_notes`: a day of the Clyfar run, one of the four levels, and on
 words at most. The page frames that cell of the all-runs grid in ink with its number, lists the
 notes under the grid as "LLM forecast" with the disclaimer, and adds a day's notes to the
 pointer's sentence. They show under the same guards as the text. A note that calls a
-possibility a probability, a chance or a percentage is refused at upload. Nothing sends them
-yet (producer ask P42).
+possibility a probability, a chance or a percentage is refused at upload. Ffion chooses the
+days, with no rule (John, 18 Dec 2026; the rule kept in reserve:
+`CLYFAR-DAY-NOTES-FALLBACK.md`). Nothing sends them yet (producer ask P42).
 
 ## Who writes it
 
