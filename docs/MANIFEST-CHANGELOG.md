@@ -1,5 +1,38 @@
 # Data Manifest Change Log
 
+## Version 2.13.1 (2026-12-18)
+
+### Type: Patch - the 7-day ozone file has its schedule (P40)
+
+**Summary:** CHPC built the `ozone_week` producer (brc-tools #111) and its wrapper and line
+(brc-data-ops #25, backlog O33). The line was installed at 03:39Z on 18 Dec 2026 and its
+first cron run reached basinwx.dev at 03:42Z; a run by hand had sent the first file at 02:54Z.
+So `frequency` changes from `ad-hoc` to the installed line and the freshness check judges
+the file, as 2.12.1 did for the aviation files.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `observations.products.ozone_week.schedule.frequency` | `ad-hoc` → `42 * * * *` (UTC; CHPC's line is the same minute) |
+| its description | where the line comes from; why :42 (the observation and airport jobs start at :40, the HRRR surface job at :45); `.dev` alone for now |
+| the product's description | "from website 2.6.0" → "from the website release after v2.5.3": no release has that number yet |
+| `lastUpdated` | 2026-12-18 (it had stayed at 9 Dec through 2.13.0) |
+
+### Why PATCH
+
+No field or file changes. An older site reads every product as before.
+
+### For the producers
+
+- `ozone_week` reads `stale` after two intervals: 2 hours with no file. A failed Synoptic
+  request, or an answer with no reading at all, sends nothing.
+- **basinwx.com gets no file yet.** CHPC's wrapper is pinned to `.dev`; the pin ends on John's
+  go, once the release that reads the file is on basinwx.com. Until then that box reports
+  `no_data` for the product, which is not "late".
+- **Open, John's call:** Synoptic's QC flag is not applied, as in `map_obs`. Whether the chart
+  should drop flagged readings is not decided (brc-tools #111).
+
 ## Version 2.13.0 (2026-12-14)
 
 ### Type: Minor - a new file: each station's ozone for the last 7 days (P40)

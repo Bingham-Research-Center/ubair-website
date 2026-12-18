@@ -1,7 +1,7 @@
 {
-  "version": "2.13.0",
+  "version": "2.13.1",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-09",
+  "lastUpdated": "2026-12-18",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -99,10 +99,10 @@
           ]
         },
         "ozone_week": {
-          "description": "Each air-quality station's hourly ozone for the last 7 days, plus the 7 hours before them, so a rolling 8-hour average exists for every hour of the week. One complete file each run, never a part to merge. Asked of CHPC as P40 (John, 14 Dec 2026); read by /live_aq from website 2.6.0: a small trend in each ozone station's popup and a 7-day chart below the map, the hourly readings and the 8-hour average together. The page works out the 8-hour average itself (the mean of the hours with a reading among the 8 ending at each hour, John's rule) and says so. Hidden on the page until a file arrives.",
+          "description": "Each air-quality station's hourly ozone for the last 7 days, plus the 7 hours before them, so a rolling 8-hour average exists for every hour of the week. One complete file each run, never a part to merge. Asked of CHPC as P40 (John, 14 Dec 2026); read by /live_aq from the website release after v2.5.3: a small trend in each ozone station's popup and a 7-day chart below the map, the hourly readings and the 8-hour average together. The page works out the 8-hour average itself (the mean of the hours with a reading among the 8 ending at each hour, John's rule) and says so. Hidden on the page until a file arrives.",
           "schedule": {
-            "frequency": "ad-hoc",
-            "description": "Hourly once CHPC installs its line (P40); ad-hoc until then, so freshness reports its age and does not judge it. The intended line runs after the hour's readings arrive, about 25 to 90 minutes after the hour, and asks again for the last few hours so a late reading is filled in.",
+            "frequency": "42 * * * *",
+            "description": "Hourly at :42 (the crontab line on notchpeak1, `42 * * * *`, installed 2026-12-18 03:39Z; the same minute in UTC): after the observation and airport jobs at :40 and before the HRRR surface job at :45. An hour's reading reaches Synoptic 25 to 90 minutes after it, and each run asks again for the last 6 hours, so a late reading fills its hour. Sent to basinwx.dev alone from 2026-12-18 02:54Z; basinwx.com on John's go, once the release that reads it is there. A failed request, or an answer with no reading at all, sends nothing, so two missed runs read stale.",
             "timezone": "UTC"
           },
           "filename": {

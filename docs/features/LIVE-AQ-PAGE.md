@@ -13,7 +13,9 @@ of John's, what each part costs, and where the code is. **John's calls are his t
 | Trend in the popup | A 48 × 16 px line: the station's 8-hour average over the week, on its own scale. A button: it opens the chart below on that station | newest `ozone_week_*` |
 | Ozone, the last 7 days | A panel docked under the map: one station at a time, ‹ and › to step, the hourly readings as dots and the 8-hour average as a line over the EPA bands, a pointer readout, and a closed table of each day's highest reading and average | newest `ozone_week_*` |
 
-The trend and the panel do not show until an `ozone_week_*` file is on the box.
+The trend and the panel do not show until an `ozone_week_*` file is on the box. CHPC sends one
+an hour at :42 to basinwx.dev since 18 Dec 2026 (manifest 2.13.1); basinwx.com has none until
+John's go, so the page there shows neither.
 
 ## John's calls (14 Dec 2026)
 
@@ -76,4 +78,4 @@ before, 152 px trimmed, and 155 px with the trend. At 390 px: 182 px before, 152
 | `public/js/mapUtils.js` | The popup both maps build (`createStationPopup`, its `trend` option) |
 | `public/css/live_aq.css`, `public/css/map.css` | The panel and chart; the popup and its trend |
 | `views/live_aq.html` | The panel's markup |
-| `DATA_MANIFEST.json` | `observations.products.ozone_week` (P40), from 2.13.0 |
+| `DATA_MANIFEST.json` | `observations.products.ozone_week` (P40), from 2.13.0; hourly at :42 from 2.13.1 |
