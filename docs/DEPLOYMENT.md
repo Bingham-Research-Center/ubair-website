@@ -281,7 +281,7 @@ node scripts/prune-static.js --apply         # remove what the dry run lists
   the images; v2.5.3's rules, which keep the images, 203,310 files and 7.1 GB. Run as the
   user that owns the files: `deploy` on dev, `root` on prod.
 - Run it from the box's own checkout; it finds `public/api/static` beside itself. A day's
-  uploads are about 40 MB, so monthly is often enough.
+  uploads on prod were 110 to 124 MB (15 to 17 Dec 2026), so monthly is often enough.
 
 ### Certificate renewal
 
