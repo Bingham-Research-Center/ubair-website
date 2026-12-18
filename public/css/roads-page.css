@@ -1,4 +1,4 @@
-/* Presentation for /roads only. The kiosk continues to use roads.css. */
+/* Presentation for /roads only. */
 body[data-page-type="roads"] {
     --roads-primary: #30343b;
     --roads-secondary: #626872;
@@ -99,13 +99,7 @@ body[data-page-type="roads"] .content > section {
     overflow: visible;
 }
 
-body[data-page-type="roads"] .route-section::before,
-body[data-page-type="roads"] .route-section::after {
-    content: none;
-}
-
-body[data-page-type="roads"] .content > section > h2,
-body[data-page-type="roads"] .route-section-heading h2 {
+body[data-page-type="roads"] .content > section > h2 {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -119,25 +113,6 @@ body[data-page-type="roads"] .route-description {
     color: var(--roads-muted);
     font-size: 0.9rem;
     line-height: 1.6;
-}
-
-body[data-page-type="roads"] .route-section-heading {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-}
-
-body[data-page-type="roads"] .route-section-heading .road-carousel-header {
-    flex: 1;
-    margin-left: 0;
-}
-
-body[data-page-type="roads"] .current-road-name {
-    padding: 0;
-    color: var(--roads-primary);
-    background: none;
-    border: 0;
 }
 
 /* A consistent frame for actual units and controls, including inline styles. */
@@ -276,15 +251,12 @@ body[data-page-type="roads"] .content .leaflet-popup-tip {
 }
 
 body[data-page-type="roads"] .weather-station-marker:hover { filter: none; }
-body[data-page-type="roads"] .carousel-indicator { background: var(--roads-border); }
-body[data-page-type="roads"] .carousel-indicator.active { background: var(--roads-muted); }
 
 body[data-page-type="roads"] .weather-details :is(.temperature, .wind, .humidity) {
     color: var(--roads-primary);
 }
 
 /* Forecast cells and stat tiles are the only frames within a corridor. */
-body[data-page-type="roads"] .hrrr-route-forecast { margin: 1.25rem 0; }
 body[data-page-type="roads"] .hrrr-map-controls { margin-top: 1rem; }
 body[data-page-type="roads"] .hrrr-map-control-group { min-width: 0; }
 body[data-page-type="roads"] :is(.hrrr-map-toggle, .hrrr-map-hours) { flex-wrap: wrap; gap: 0.4rem; }
@@ -292,14 +264,7 @@ body[data-page-type="roads"] .hrrr-map-hours button { min-width: 3.4rem; }
 body[data-page-type="roads"] .hrrr-period-time strong { color: var(--roads-primary); }
 body[data-page-type="roads"] .hrrr-period-metric dt { color: var(--roads-muted); }
 body[data-page-type="roads"] :is(.hrrr-route-title, .hrrr-period-metric dd, .hrrr-period-reason) { color: var(--roads-primary); }
-body[data-page-type="roads"] .route-summary { gap: 0.75rem; }
-body[data-page-type="roads"] .route-metric { padding: 1rem; }
-body[data-page-type="roads"] .metric-icon { display: none; }
 body[data-page-type="roads"] .metric-value { margin-top: 0; font-size: 1.25rem; }
-body[data-page-type="roads"] .metric-status.good { color: #187644; background: #eef8f1; }
-body[data-page-type="roads"] .metric-status.caution { color: #946200; background: #fff8e6; }
-body[data-page-type="roads"] .metric-status.poor { color: #b42323; background: #fff1f0; }
-body[data-page-type="roads"] .route-incidents { padding: 0; margin-top: 1rem; }
 
 /* Advisories retain individual item frames, not a frame around the list. */
 body[data-page-type="roads"] .events-tabs {
@@ -312,7 +277,6 @@ body[data-page-type="roads"] .events-tabs {
 body[data-page-type="roads"] .tab-btn { flex: 0 1 auto; padding: 0.55rem 0.85rem; }
 body[data-page-type="roads"] .tab-btn.active::after { content: none; }
 body[data-page-type="roads"] .tab-content { padding: 0; }
-body[data-page-type="roads"] .event-header { gap: 0.75rem; flex-wrap: wrap; }
 body[data-page-type="roads"] .event-title { min-width: 0; }
 body[data-page-type="roads"] .event-title h4 { flex-wrap: wrap; }
 body[data-page-type="roads"] .event-comment {
@@ -321,9 +285,6 @@ body[data-page-type="roads"] .event-comment {
     border: 0;
     border-radius: 0 !important;
 }
-
-body[data-page-type="roads"] .no-alerts { color: var(--roads-muted); }
-body[data-page-type="roads"] .no-alerts > i { color: var(--roads-good); }
 
 body[data-page-type="roads"] .resource-card a {
     padding: 0;
@@ -351,7 +312,6 @@ body[data-page-type="roads"] .main-footer {
 
     body[data-page-type="roads"] .condition-card-compact { padding: 0.65rem; }
     body[data-page-type="roads"] .card-data .value { font-size: 0.9rem; }
-    body[data-page-type="roads"] .route-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     body[data-page-type="roads"] .resources-grid { grid-template-columns: 1fr; }
 }
 
