@@ -23,6 +23,8 @@ John's go, so the page there shows neither.
   boxes' own `map_obs` files. Those hold each station's latest reading only, and Michael's count
   on #538 found 142 to 164 of 168 hours per site. His note: send the week once, then add to it.
   So the producer keeps its own copy and sends the whole window each run. The boxes keep no state.
+- **No QC flag is applied to the series** (18 Dec 2026, CHPC's question on brc-tools #111):
+  Synoptic's flag is not applied to `map_obs` either, so the chart and the map's dots agree.
 - **The 8-hour average is the mean of the hours with a reading among the 8 ending at each hour**,
   however many that is. EPA's rule wants 6 of the 8, so every average says how many hours it
   stands on, in the readout and in the table, and the page says the rule under the chart.

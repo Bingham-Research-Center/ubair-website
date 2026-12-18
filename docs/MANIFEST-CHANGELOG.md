@@ -30,8 +30,8 @@ No field or file changes. An older site reads every product as before.
 - **basinwx.com gets no file yet.** CHPC's wrapper is pinned to `.dev`; the pin ends on John's
   go, once the release that reads the file is on basinwx.com. Until then that box reports
   `no_data` for the product, which is not "late".
-- **Open, John's call:** Synoptic's QC flag is not applied, as in `map_obs`. Whether the chart
-  should drop flagged readings is not decided (brc-tools #111).
+- **Synoptic's QC flag stays unapplied (John, 18 Dec 2026),** as in `map_obs`, so the chart
+  and the map's dots agree. brc-tools #111 asked; nothing changes at CHPC.
 
 ## Version 2.13.0 (2026-12-14)
 
