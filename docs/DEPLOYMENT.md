@@ -275,10 +275,13 @@ node scripts/prune-static.js --apply         # remove what the dry run lists
   indexes and `latest*.json`, and any file git tracks. Age is the stamp in the name, not mtime.
 - **No cron is installed, and `--apply` has not been run on either box.** Measured dry on
   2026-11-21: `.dev` would lose 107,518 of 128,249 files and get back 3.9 GB of 5.6 GB; `.com`
-  would lose about 186,500 files by name (its sizes cannot be seen from outside). Run as the
+  would lose about 186,500 files by name (its sizes cannot be seen from outside). **Measured
+  dry on `.com` itself on 2026-12-18** (305,990 files and 19 GB under `public/api/static`, the
+  disk at 29 of 49 GB): these rules would remove 234,471 files and free 15.9 GB, 8.7 GB of it
+  the images; v2.5.3's rules, which keep the images, 203,310 files and 7.1 GB. Run as the
   user that owns the files: `deploy` on dev, `root` on prod.
 - Run it from the box's own checkout; it finds `public/api/static` beside itself. A day's
-  uploads are about 40 MB, so monthly is often enough.
+  uploads on prod were 110 to 124 MB (15 to 17 Dec 2026), so monthly is often enough.
 
 ### Certificate renewal
 
@@ -837,8 +840,16 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    held answer goes on turning the 475 kB answer into JSON and gzipping it again for each
    request. That is more than the 2 ms proposed above: a first view costs about 130 ms, not
    115, and an open tab 0.07 ms a second. **Holding the gzipped bytes too** would bring a held
-   answer to about 2 ms; #555 left that call until this timing. Prod's own numbers are still
-   to be taken on the box.
+   answer to about 2 ms; #555 left that call until this timing.
+   **Measured on prod** (18 Dec 2026, v2.5.3 at `8e9bc83`, the same way, with CPU summed over
+   the app's threads from `/proc/<pid>/task/*/schedstat`, which agreed with `/proc/<pid>/stat`):
+   a build costs **131 ms** (100 to 187) and a held answer **13.9 ms** (11.6 to 17.3), 50.9 kB
+   gzipped from 327 kB; as wall time 155 ms and 42 ms. The same held answer asked for without
+   gzip costs **7.2 ms** and `/api/health` 2.5 ms, so about 6.7 ms of a held answer is gzip and
+   about 4.7 ms is writing the 327 kB as JSON. Holding the gzipped bytes would save about 11 of
+   the 14 ms; holding the JSON text alone, about 5. All 648 answers were 200, no other request
+   for the route arrived during the run, and the app otherwise used 2.4 ms of CPU a second. The
+   choice is still John's.
 4. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
    `max-age`: a first view to about 30 ms.
 5. **Open-Meteo, done:** plain numbers only, and only the roads page's own places (stricter
