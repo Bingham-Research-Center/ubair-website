@@ -79,7 +79,8 @@ token.
 
 Data drawn on maps and charts has its own families too: `--scale-*` (one hue in five steps;
 temperature diverges about freezing) and `--precip-*`. A script that must draw in a token's
-colour reads it through `public/js/themeColours.js`; no script holds a hex. The basemap is
+colour reads it through `public/js/themeColours.js` (a single token, with no ramp: `themeTokens.js`,
+which imports nothing, so a page need not load the map's code); no script holds a hex. The basemap is
 greyed by `--basemap-filter`.
 
 ## Changing the theme

@@ -15,7 +15,7 @@
 // tested. This file fetches, fills the page and wires the pointer to the words.
 
 import { NARROW_PX, drawStack } from './chartStack.js';
-import { drawGrid, gridLayout } from './clyfarGrid.js';
+import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } from './clyfarGrid.js';
 import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
@@ -62,7 +62,7 @@ const number = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(di
 
 /** The grid's rows for one set of possibilities, highest level at the top. */
 const categoryRows = (possibility) => GRID_ROWS.map((category) => ({
-    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, values: pick(possibility?.[category]),
+    label: CATEGORY_LABELS[category], className: `clyfar-cell-${category}`, tone: `--clyfar-level-${category}`, values: pick(possibility?.[category]),
 }));
 
 /** The drawn column that the coarser-grid line goes before, or -1. */
@@ -75,11 +75,15 @@ function coarseColumn() {
 
 function drawEnsemble(width) {
     if (!days.length) return;
+    // Where a day's column is too narrow for its number, the switch is not offered.
+    const { left, right } = gridLayout(width, GRID_ROWS.length);
+    byId('clyfar-numbers').classList.toggle('is-cramped', (right - left) / days.length < NUMBER_MIN_COLUMN);
     drawGrid({
         box: byId('clyfar-ensemble-chart'),
         width,
         dates: shownDates(),
         rows: categoryRows(summary.ensemble.mean),
+        numberText: possibilityText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `Clyfar ozone forecast for the Basin, ${summary.memberCount} runs together: the mean possibility of background, moderate, elevated `
@@ -176,6 +180,7 @@ function buildScenarios() {
             width,
             dates: shownDates(),
             rows: categoryRows(scenario.possibility),
+            numberText: possibilityText,
             markBefore: coarseColumn(),
             markLabel: COARSE_LABEL,
             compact: true,
@@ -199,7 +204,8 @@ function drawShares(width) {
         box: byId('clyfar-shares-chart'),
         width,
         dates: shownDates(),
-        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', values: pick(summary.exceedance.shares[threshold]) })),
+        rows: [...thresholds].reverse().map((threshold) => ({ label: `Over ${threshold} ppb`, className: 'clyfar-cell-share', tone: '--clyfar-share', values: pick(summary.exceedance.shares[threshold]) })),
+        numberText: shareText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `The share of Clyfar's runs whose middle estimate of the day's peak ozone is over ${thresholds.join(', ')} ppb, by day`,
@@ -242,6 +248,7 @@ function drawMemberGrid(width) {
         width,
         dates: shownDates(),
         rows: categoryRows(memberPossibility(at)),
+        numberText: possibilityText,
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `Run ${chosen}: the possibility of each ozone level by day`,
@@ -452,6 +459,14 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     chart('clyfar-shares-chart', drawShares);
     chart('clyfar-member-grid', drawMemberGrid, true);
     chart('clyfar-member-ppb', drawMemberPpb, true);
+
+    // The numbers switch shows what every grid already holds; nothing is drawn again.
+    const numbers = byId('clyfar-numbers');
+    numbers.addEventListener('click', () => {
+        const on = numbers.getAttribute('aria-pressed') !== 'true';
+        numbers.setAttribute('aria-pressed', String(on));
+        byId('weather-view-panel').classList.toggle('clyfar-numbers-on', on);
+    });
 
     byId('clyfar-member').addEventListener('change', (event) => choose(event.target.value));
     byId('clyfar-member-previous').addEventListener('click', () => step(-1));

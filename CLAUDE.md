@@ -217,7 +217,8 @@ Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
   lengths in `rem`, never CSS `zoom`. Dark mode is a draft, not switched on (#355).
 - **A colour that carries meaning has its own token** (status, AQI, confidence, fire
   restriction, map scale, precipitation), never a page's decorative palette. A script reads
-  it through `public/js/themeColours.js`; no script holds a hex.
+  it through `public/js/themeColours.js` (a single token: `themeTokens.js`, which imports
+  nothing); no script holds a hex.
 
 ## Protected branches
 **Never push directly to `dev`, `ops` or `main`.** Every change goes through a PR: merges,
