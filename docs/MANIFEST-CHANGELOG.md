@@ -1,5 +1,57 @@
 # Data Manifest Change Log
 
+## Version 2.15.0 (2026-12-18)
+
+### Type: Minor - the observation feed's variable list matches what is sent (issue 241)
+
+**Summary:** The manifest's list of observation variables had drifted from the feed in both
+directions. Measured on basinwx.dev on 18 Dec 2026, over every twelfth `map_obs` file on disk
+(5,580 files, 24 Apr to 18 Dec 2026):
+
+| Variable | Units in the feed | Manifest before | In the feed |
+|---|---|---|---|
+| `wind_gust` | `m/s` | not declared | every file since `map_obs_20261121_0446Z.json` (29 stations in the 07:50Z file of 18 Dec) |
+| `visibility` | `Statute miles` | not declared | every file since the same one (27 stations) |
+| `relative_humidity` | none | declared, `%` | never |
+| `precip_accum` | none | declared, `Millimeters` | never |
+
+The other 15 declared variables were all in the feed, in the declared units.
+
+### Changes Made
+
+| Where | What |
+|---|---|
+| `observations.schema` `variable.enum` | `wind_gust` and `visibility` added; `relative_humidity` and `precip_accum` removed |
+| `observations.validation.unitMapping` | `wind_gust`: `m/s`; `visibility`: `Statute miles`; the two removed |
+| `observations.products.map_obs.notes` | new: since when the two are sent, that a gust row keeps its own `date_time`, and where relative humidity comes from |
+| `docs/DATA-SCHEMA.md`, `docs/DATA-PIPELINE-OVERVIEW.md` | the variable names as the feed spells them (`PM_25_concentration`, not `pm25_concentration`), without `relative_humidity` |
+| `CLAUDE.md` | "No file has the declared `relative_humidity`" loses "the declared" |
+
+### Removed: two variables never sent
+
+`relative_humidity` and `precip_accum` leave the list. CHPC's variable list (`obs_map_vrbls`
+in brc-tools `brc_tools/utils/lookups.py`, read at `d3a1fef`) asks Synoptic for neither, and
+neither was in any file measured. A page that coded against the manifest got a branch that
+never ran (the sports page's heat index, issue 241). Relative humidity is derived in the
+browser from `air_temp` and `dew_point_temperature` (`relativeHumidityFromDewPoint` in `public/js/met.js`).
+No page reads `precip_accum`.
+
+### Why MINOR
+
+Two variables join a list and two that never arrived leave it, as `timeseries` left in 2.1.0.
+Nothing a producer sends changes, and the app does not read the list: no upload is checked
+against it (`CLAUDE.md`: "nothing enforces it"). The old `scripts/chpc_uploader.py` reads
+`unitMapping` and only warns when a listed variable's units differ.
+
+### For the producers
+
+- **Nothing to do.** The feed already matches.
+- **If either comes back:** add it here first, with its units, then send it (`CLAUDE.md`: a
+  field is declared before the producer sends it).
+- `obs_map_vrbls` asks Synoptic for more variables than the 17 that arrive (`snow_accum`,
+  `PM_10_concentration`, `snow_water_equiv` and others). None was in any file measured. One
+  that starts to arrive would be undeclared, as these two were for four weeks.
+
 ## Version 2.14.0 (2026-12-18)
 
 ### Type: Minor - Ffion's day notes on the Clyfar grid (`day_notes`, P42)

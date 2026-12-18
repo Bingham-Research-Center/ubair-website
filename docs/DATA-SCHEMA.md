@@ -51,9 +51,9 @@ it at startup.)
 ## Variable Names
 - `air_temp` - Air temperature
 - `ozone_concentration` - Ozone levels
-- `pm25_concentration` - PM2.5 particles
-- `relative_humidity` - Humidity
-- `wind_speed`, `wind_direction` - Wind data
+- `PM_25_concentration` - PM2.5 particles
+- `wind_speed`, `wind_direction`, `wind_gust` - Wind data (a gust row can be hours older than the others: read its `date_time`)
+- `visibility` - Visibility, in statute miles
 - `latitude`, `longitude` - Station coordinates
 
 ## API Endpoints
