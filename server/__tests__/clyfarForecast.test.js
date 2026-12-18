@@ -229,6 +229,71 @@ describe('GET /api/clyfar-forecast', () => {
         jest.restoreAllMocks();
     });
 
+    test('accepted replacements refresh both views for a complete, unchanged run stamp', async () => {
+        const init = writeRun(12);
+        const stamp = stampOf(Date.parse(init));
+        // Fill the remaining 28 members so this exercises the long-lived cache.
+        for (const { member, possibility, scenarios } of memberFiles(stamp).slice(3)) {
+            const copy = (doc) => ({ ...doc, metadata: { ...doc.metadata, member, init_datetime: init } });
+            write(possibility, copy(POSSIBILITY[0]));
+            write(scenarios, copy(SCENARIOS[0]));
+        }
+        const summary = async () => (await request(app).get('/api/clyfar-forecast').expect(200)).body;
+        const members = async () => (await request(app).get('/api/clyfar-forecast/members').expect(200)).body;
+        const revision = async (suffix = '') => (await request(app).get('/api/clyfar-forecast' + suffix).expect(200)).headers['x-clyfar-revision'];
+        expect(await summary()).toMatchObject({ memberCount: 31, source: 'Clyfar v1.0.7' });
+        expect((await members()).scenarios.p50[1][2]).toBe(63);
+
+        const oldKey = process.env.DATA_UPLOAD_API_KEY;
+        const oldHosts = process.env.UPLOAD_ALLOWED_HOSTS;
+        process.env.DATA_UPLOAD_API_KEY = 'test-key';
+        delete process.env.UPLOAD_ALLOWED_HOSTS;
+        const replace = async (name, change) => {
+            const doc = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+            change(doc);
+            await request(app).post('/api/upload/forecasts')
+                .set('x-api-key', 'test-key')
+                .set('x-client-hostname', 'notchpeak1.int.chpc.utah.edu')
+                .attach('file', Buffer.from(JSON.stringify(doc)), name).expect(200);
+        };
+        try {
+            // Member 1 is not a medoid. This correction leaves the entire summary body unchanged.
+            const original = await summary();
+            const previous = await revision();
+            expect(previous).toMatch(/^[a-f0-9]{64}$/);
+            expect(await revision('/members')).toBe(previous);
+            await replace(memberFiles(stamp)[1].scenarios, (doc) => { doc.scenarios.p50[2] = 40; });
+            expect((await members()).scenarios.p50[1][2]).toBe(40);
+            expect(await summary()).toEqual(original);
+            const corrected = await revision();
+            expect(corrected).not.toBe(previous);
+            expect(await revision('/members')).toBe(corrected);
+            await replace(memberFiles(stamp)[1].scenarios, (doc) => { doc.scenarios.p50[2] = 40; });
+            expect(await revision()).toBe(corrected);
+            await replace(`forecast_exceedance_probabilities_${stamp}.json`, (doc) => {
+                doc.exceedance_probabilities['50ppb'][2] = 0.03;
+            });
+            expect((await summary()).exceedance.shares['50'][2]).toBe(0.03);
+            await replace(clusteringFile(stamp), (doc) => { doc.spread_summary = 'reissued'; });
+            expect((await members()).clustering.spread).toBe('reissued');
+            await replace(memberFiles(stamp)[0].possibility, (doc) => { doc.heatmap.moderate[1] = 0.6; });
+            expect((await summary()).ensemble.above.moderate[1]).toBe(2);
+            expect((await members()).possibility.moderate[0][1]).toBe(0.6);
+
+            // A partial producer upgrade must not advertise a mixture as a complete run.
+            await replace(memberFiles(stamp)[0].possibility, (doc) => { doc.metadata.data_source = 'Clyfar v1.0.10'; });
+            expect(await summary()).toMatchObject({ status: 'unavailable', reason: 'unreadable', run: init });
+            expect(await revision()).toBeUndefined();
+            await replace(memberFiles(stamp)[0].possibility, (doc) => { doc.metadata.data_source = 'Clyfar v1.0.7'; });
+            expect((await members()).status).toBe('ok');
+        } finally {
+            if (oldKey === undefined) delete process.env.DATA_UPLOAD_API_KEY;
+            else process.env.DATA_UPLOAD_API_KEY = oldKey;
+            if (oldHosts === undefined) delete process.env.UPLOAD_ALLOWED_HOSTS;
+            else process.env.UPLOAD_ALLOWED_HOSTS = oldHosts;
+        }
+    });
+
     test('the newest run for every view, never cached by the browser', async () => {
         writeRun(30);
         const init = writeRun(12);

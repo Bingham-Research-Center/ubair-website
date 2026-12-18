@@ -112,11 +112,25 @@ Measured on the dev box on 5 Dec 2026, with the 06Z run.
 | Finding the run | the whole image list, 279 kB (16 kB compressed), on every view | none: the server looks it up in its upload index |
 | The forecast itself | one PNG, about 115 kB, and another for each run or cluster chosen | 3.4 kB (0.8 kB compressed) for every view; 11.7 kB (1.2 kB compressed) more on Forecasters |
 | A chart library | Plotly from a CDN, 1.1 MB compressed, loaded and never used | none: 43 kB of the site's own scripts |
-| Work on the server | none | reads 64 small files (102 kB) once per run, in about 7 ms, and keeps the two answers in memory until the next run |
+| Work on the server | none | reads 64 small files (102 kB) in about 7 ms and keeps both answers until a new run or a correction arrives |
 
-Nothing is asked of the producer: every number the page shows is in files Clyfar already
-sends. A run still sends 62 heatmap PNGs (8 MB with the meteograms) that no page reads once
-this is released on both boxes; asking CHPC to stop them is a separate step.
+## Correcting a published run
+
+An accepted upload replacing any of the 64 inputs invalidates both chart
+answers. The server discards a read overtaken by an upload. While the
+member and exceedance files carry mixed producer versions the charts say
+unavailable. Uploads are individual files, so check the completed set.
+
+The server hashes both answers once per build and sends the same
+`X-Clyfar-Revision` header on both. A member correction can leave the
+summary body unchanged. An open page checks the header on its usual
+ten-minute refresh and redraws changed data. It requests members again
+only if the reader has reached that section. A member response from
+another revision stays hidden until the next matching refresh.
+
+After a correction, check the two headers, the source, all 31 members
+and the shares against the producer files on each host. Check the Ffion
+issue and PDF separately. The chart revision covers neither product.
 
 ## The colours
 
@@ -180,7 +194,7 @@ whose darkest shade is the lightest of the four.
 
 ## Traps
 
-- **The run's stamp is its GEFS cycle.** The page publishes it as `data-chart-gefs`, so LLM text
+- **The run's stamp is its GEFS cycle.** The page publishes it as `data-chart-clyfar`, so LLM text
   that describes an older cycle than the grid is hidden (`llmForecast.js`, `fileState`).
 - **`weatherViews.js` finds the tabs by id** (`weather-view-tabs`, `weather-view-panel`): this
   page uses the same ids. Do not load `gefsCharts.js` here: on a change of view it clears
