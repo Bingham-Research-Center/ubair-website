@@ -340,6 +340,11 @@ no longer moves with traffic. The status email states the same figure
   (0 of 31 lines changed on the 4 Dec data). A pavement temperature of 0 °F counts as a
   temperature. UDOT's precipitation field ("Yes", "0" or nothing) still does not colour a
   station: what it should do is open in #483.
+- **Slush at or below 32 °F is red, "Freezing Slush" (#503; John's call, 14 Dec 2026, as
+  Michael advised).** Slush already holds ice, so it is no safer than freezing wet pavement.
+  Above 32 °F it stays yellow; damp pavement is yellow at any temperature. Both slushy
+  stations of 4 Dec were below freezing (28.2 °F and 29.1 °F), so both turn red. The card and
+  the server rule change together and the same test holds them.
 - **The camera snow check no longer guesses a temperature (#419).** With no current station
   within 50 miles and no HRRR forecast, it used to take one from the month and the hour of the
   server's clock (20 °F on any winter night, 85 °F on a summer afternoon) and let that decide

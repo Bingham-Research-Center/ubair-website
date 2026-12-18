@@ -33,7 +33,8 @@ function getSurfaceReport(data) {
     if (/ice|icy|frost|closed|heavy snow/i.test(text)) level = 'red';
     else if (/^no snow detected$|dry|clear/i.test(text)) level = 'green';
     else if (/snow|slush|wet|damp/i.test(text)) {
-        level = /snow|wet/i.test(text) && Number.isFinite(surfaceTemp) && surfaceTemp <= 32 ? 'red' : 'yellow';
+        // Snow, wet or slush at or below 32 °F is red (slush: issue 503); damp is yellow at any temperature.
+        level = /snow|wet|slush/i.test(text) && Number.isFinite(surfaceTemp) && surfaceTemp <= 32 ? 'red' : 'yellow';
     }
     return { text, level };
 }

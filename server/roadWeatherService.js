@@ -1030,9 +1030,15 @@ class RoadWeatherService {
             condition = 'yellow';
             status = 'Wet Surface';
             reason = 'Wet road conditions';
+        } else if (surfaceStatus.includes('slush') && freezing) {
+            // Slush already holds ice, so at or below 32 °F it is no safer than freezing wet
+            // pavement (issue 503, John, 14 Dec 2026). The Road Surface card reads it the same way.
+            condition = 'red';
+            status = 'Freezing Slush';
+            reason = 'Slush on road surface at or below 32 °F';
         } else if (surfaceStatus.includes('slush') || surfaceStatus.includes('damp')) {
-            // UDOT also sends "Slushy" and "Damp". Caution at any temperature, as the page's Road
-            // Surface card already reads them (getSurfaceReport in ConditionCards.js).
+            // UDOT also sends "Slushy" and "Damp": caution, as the page's Road Surface card reads
+            // them (getSurfaceReport in ConditionCards.js). Damp is yellow at any temperature.
             const slush = surfaceStatus.includes('slush');
             condition = 'yellow';
             status = slush ? 'Slushy Surface' : 'Damp Surface';
