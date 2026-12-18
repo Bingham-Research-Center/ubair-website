@@ -833,18 +833,6 @@ class RoadWeatherMap {
         }
     }
 
-    determineStationCondition(station) {
-        const surfaceStatus = (station.surfaceStatus || '').toLowerCase();
-        const temp = parseFloat(station.roadTemp) || parseFloat(station.airTemp);
-
-        if (surfaceStatus.includes('ice') || surfaceStatus.includes('closed')) {
-            return 'danger';
-        } else if (surfaceStatus.includes('snow') || (temp && temp <= 32)) {
-            return 'caution';
-        }
-        return surfaceStatus.includes('dry') ? 'good' : 'unknown';
-    }
-
     getConditionColor(condition) {
         switch(condition) {
             case 'danger': return '#dc3545';
@@ -852,25 +840,6 @@ class RoadWeatherMap {
             case 'good': return '#28a745';
             default: return '#6c757d';
         }
-    }
-
-    interpretWeatherCode(code) {
-        // Open-Meteo weather codes interpretation
-        const weatherCodes = {
-            0: 'Clear',
-            1: 'Mainly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
-            45: 'Fog', 48: 'Depositing Rime Fog',
-            51: 'Light Drizzle', 53: 'Moderate Drizzle', 55: 'Dense Drizzle',
-            56: 'Light Freezing Drizzle', 57: 'Dense Freezing Drizzle',
-            61: 'Light Rain', 63: 'Moderate Rain', 65: 'Heavy Rain',
-            66: 'Light Freezing Rain', 67: 'Heavy Freezing Rain',
-            71: 'Light Snow', 73: 'Moderate Snow', 75: 'Heavy Snow',
-            77: 'Snow Grains',
-            80: 'Light Rain Showers', 81: 'Moderate Rain Showers', 82: 'Violent Rain Showers',
-            85: 'Slight Snow Showers', 86: 'Heavy Snow Showers',
-            95: 'Thunderstorm', 96: 'Thunderstorm with Light Hail', 99: 'Thunderstorm with Heavy Hail'
-        };
-        return weatherCodes[code] || 'Unknown';
     }
 
     setupMapControlCluster() {
@@ -1070,18 +1039,6 @@ class RoadWeatherMap {
         this.cameraMarkers.clear();
     }
 
-    clearLayers() {
-        this.clearRoadLayers();
-        this.clearCameraLayers();
-        this.stationMarkers.forEach(marker => this.map.removeLayer(marker));
-        this.stationMarkers.clear();
-        this.restAreaMarkers.forEach(marker => this.map.removeLayer(marker));
-        this.restAreaMarkers.clear();
-
-        // Note: Traffic event markers and closure overlays are intentionally NOT cleared here
-        // They have their own lifecycle managed by loadTrafficEvents()
-    }
-
     /**
      * The map asks the site again on a timer. Since #479 a page request reads the copy the
      * server's jobs hold, so no tick reaches UDOT.
@@ -1120,15 +1077,6 @@ class RoadWeatherMap {
         this.loadMountainPasses();
         await this.loadRoadWeatherData({ refresh: true });
         updateConditionCards();
-    }
-
-    destroy() {
-        if (this.refreshTimer) clearInterval(this.refreshTimer);
-        this.clearLayers();
-        if (this.map) {
-            this.map.remove();
-            this.map = null;
-        }
     }
 }
 
@@ -1842,14 +1790,9 @@ RoadWeatherMap.prototype.renderRestAreas = function(restAreas) {
     });
 }
 
-// Removed duplicate clearLayers method - using instance method instead
-
 // TrafficEventsManager class moved to /public/js/roads/TrafficEventsManager.js
 
 let trafficEventsManager;
-
-// Route conditions functions moved to /public/js/roads/RouteConditions.js
-
 
 // Utility functions moved to /public/js/roads/utils.js
 
