@@ -22,6 +22,19 @@ export const RETRY_SECONDS = 60;
 // view of the roads page costs the box: this makes it four a minute at most, however many
 // views there are, and a station that leaves the feed leaves the page at most this much later.
 export const ROAD_DATA_HELD_SECONDS = 15;
+// How long Open-Meteo's answer about a place is served, a failure included (#540). With the
+// places below it fixes the number of calls: no place is asked more than four times an hour,
+// however many ask about it and whether or not Open-Meteo answers.
+export const OPEN_METEO_HELD_SECONDS = 900;
+// The summary cards' place while no station on the Basin floor reports (ConditionCards.js).
+export const BASIN_SUMMARY_POINT = Object.freeze([40.3033, -109.7]);
+// A number as an address may give it: digits and a decimal point, nothing else.
+const DECIMAL = /^-?\d{1,3}(\.\d{1,15})?$/;
+// A place as it is held and as Open-Meteo is asked about it: to about 100 m.
+const placeKey = (lat, lon) => `${Number(lat).toFixed(3)},${Number(lon).toFixed(3)}`;
+/** A stretch's own point, the middle of UDOT's line: its forecast and its readings are read here. */
+export const middleOf = (coordinates) => (
+    Array.isArray(coordinates) && coordinates.length > 0 ? coordinates[Math.floor(coordinates.length / 2)] : null);
 const pending = new Map();
 const lastAttempt = new Map();
 // A station's time, kept while it is one that arrived ahead of the clock (`rememberFutureStamps`).
@@ -237,39 +250,88 @@ class RoadWeatherService {
         }
     }
 
-    async fetchOpenMeteoData(lat, lon) {
-        const cacheKey = `openmeteo_${lat}_${lon}`;
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
-
-        try {
-            const url = `https://api.open-meteo.com/v1/forecast?` +
-                `latitude=${lat}&longitude=${lon}` +
-                `&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,snowfall,visibility,wind_speed_10m,wind_direction_10m` +
-                `&hourly=temperature_2m,precipitation,snowfall,visibility` +
-                `&timezone=America/Denver`;
-
-            const data = await fetchJson(url);
-
-            const processedData = {
-                current: {
-                    temperature: data.current.temperature_2m,
-                    humidity: data.current.relative_humidity_2m,
-                    precipitation: data.current.precipitation,
-                    snowfall: data.current.snowfall,
-                    visibility: data.current.visibility,
-                    windSpeed: data.current.wind_speed_10m,
-                    windDirection: data.current.wind_direction_10m
-                },
-                hourly: data.hourly
-            };
-
-            cache.set(cacheKey, processedData);
-            return processedData;
-        } catch (error) {
-            console.error('Error fetching Open-Meteo data:', error);
-            return null;
+    /**
+     * The places the roads page asks Open-Meteo about: the middle of each stretch, each camera
+     * and the summary cards' point, from the road answer last built (one is built if there is
+     * none yet). Readings are given for these and for nowhere else.
+     */
+    async readingPlaces() {
+        const data = this.heldRoadData?.data ?? await this.getHeldRoadData().catch(() => null);
+        if (this.placesRead?.from !== data) {
+            const places = new Set([placeKey(...BASIN_SUMMARY_POINT)]);
+            for (const segment of data?.segments ?? []) {
+                const middle = middleOf(segment.coordinates);
+                if (middle) places.add(placeKey(...middle));
+            }
+            for (const camera of data?.cameras ?? []) {
+                if (Number.isFinite(camera.lat) && Number.isFinite(camera.lng)) places.add(placeKey(camera.lat, camera.lng));
+            }
+            this.placesRead = { from: data, places };
         }
+        return this.placesRead.places;
+    }
+
+    /**
+     * The place an address names, or why it names none: 400 for anything but two plain
+     * numbers, 404 for numbers that are not one of the page's places. A page view must never
+     * set the pace of an outside service, so the address is only looked up here. What goes to
+     * Open-Meteo is the place this box holds, never the address's own text.
+     */
+    async readingPlace(latText, lonText) {
+        if (!DECIMAL.test(latText) || !DECIMAL.test(lonText)) return { refused: 400 };
+        const key = placeKey(latText, lonText);
+        if (!(await this.readingPlaces()).has(key)) return { refused: 404 };
+        const [lat, lon] = key.split(',');
+        return { lat, lon };
+    }
+
+    /**
+     * Open-Meteo's readings at one place, null when they cannot be had. The answer is served
+     * for OPEN_METEO_HELD_SECONDS, and so is a failure: a place Open-Meteo refused is not asked
+     * again any sooner. A request joins one already on its way to the same place.
+     */
+    async fetchOpenMeteoData(lat, lon) {
+        const [latitude, longitude] = placeKey(lat, lon).split(',');
+        const cacheKey = `openmeteo_${latitude}_${longitude}`;
+        const held = cache.get(cacheKey);
+        if (held !== undefined) return held;
+        if (pending.has(cacheKey)) return pending.get(cacheKey);
+
+        const request = this.loadOpenMeteoData(latitude, longitude)
+            .catch(error => {
+                console.error('Error fetching Open-Meteo data:', error);
+                return null;
+            })
+            .then(data => {
+                cache.set(cacheKey, data, OPEN_METEO_HELD_SECONDS);
+                return data;
+            })
+            .finally(() => pending.delete(cacheKey));
+        pending.set(cacheKey, request);
+        return request;
+    }
+
+    async loadOpenMeteoData(latitude, longitude) {
+        const url = `https://api.open-meteo.com/v1/forecast?` +
+            `latitude=${latitude}&longitude=${longitude}` +
+            `&current=temperature_2m,relative_humidity_2m,precipitation,rain,showers,snowfall,visibility,wind_speed_10m,wind_direction_10m` +
+            `&hourly=temperature_2m,precipitation,snowfall,visibility` +
+            `&timezone=America/Denver`;
+
+        const data = await fetchJson(url);
+
+        return {
+            current: {
+                temperature: data.current.temperature_2m,
+                humidity: data.current.relative_humidity_2m,
+                precipitation: data.current.precipitation,
+                snowfall: data.current.snowfall,
+                visibility: data.current.visibility,
+                windSpeed: data.current.wind_speed_10m,
+                windDirection: data.current.wind_direction_10m
+            },
+            hourly: data.hourly
+        };
     }
 
     determineRoadCondition(station, weatherData) {
@@ -442,9 +504,8 @@ class RoadWeatherService {
         }
 
         // 2. HRRR forecast at segment midpoint
-        if (hrrrForecast && segment.coordinates && segment.coordinates.length > 0) {
-            const midIdx = Math.floor(segment.coordinates.length / 2);
-            const midpoint = segment.coordinates[midIdx];
+        const midpoint = middleOf(segment.coordinates);
+        if (hrrrForecast && midpoint) {
             const hrrrWeather = this.getHRRRConditionAtPoint(midpoint[0], midpoint[1], hrrrForecast);
             if (hrrrWeather) {
                 const hrrrRoadCondition = this.estimateRoadCondition({ route: segment.route || segment.name || '', name: segment.name || '' }, hrrrWeather);
