@@ -44,7 +44,7 @@ the key, the last uploads. Set the key without printing it:
 
 | Endpoint | What it tells you |
 |---|---|
-| `GET /api/health` | version, commit, start time (the first health or monitoring request after the start, up to a minute after the process), `vendorAssets`, `ingest.ready`. Always 200. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted) |
+| `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted) |
 | `GET /api/monitoring/freshness` | each product's newest file against its manifest schedule. `unscheduled`, `dormant` and `no_data` are not "late"; `undeclared` is a file the manifest does not list. Stale only after two intervals |
 | `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts with source host, refusals in `rejected`. Kept across restarts: compare `ts` with `startedAt` |
 | `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending). Pages and routes ask this, never `/api/filelist` or a directory listing |
@@ -52,9 +52,9 @@ the key, the last uploads. Set the key without printing it:
 
 **Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran (unattended
 upgrades restart pm2 through needrestart after any library node links, such as libc6 or
-libstdc++6: "systemctl restart pm2-root.service" in
-`/var/log/unattended-upgrades/unattended-upgrades-dpkg.log`; `apt/history.log` lists only the
-packages), check
+libstdc++6: "systemctl restart pm2-root.service" (`pm2-deploy` on dev) in
+`/var/log/unattended-upgrades/unattended-upgrades-dpkg.log`, which only root reads;
+`apt/history.log` lists only the packages), check
 `ss -ltnp 'sport = :3000'` (3001 on dev) and `ingest.ready`: a stray systemd unit once held
 prod's port and every upload 500ed while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
 

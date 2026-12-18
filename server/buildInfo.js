@@ -55,14 +55,19 @@ export function checkVendorAssets(repoRoot = REPO_ROOT) {
     return { ok: missing.length === 0, missing };
 }
 
+// When this module loaded: server.js imports the routes, and they this, before it listens,
+// so it is when the process came up. Until 18 Dec 2026 it was taken at the first call, the
+// first /api/health after a start: 59 s late on prod after that day's reboot.
+const STARTED_AT = new Date().toISOString();
+
 let cached = null;
 
-/** The block /api/health embeds. Computed on first call, then frozen for the process lifetime. */
+/** The block /api/health embeds. Git and disk are read on first call, then frozen for the process lifetime. */
 export function getBuildInfo(repoRoot = REPO_ROOT) {
     if (!cached) {
         cached = Object.freeze({
             ...readGitInfo(repoRoot),
-            startedAt: new Date().toISOString(),
+            startedAt: STARTED_AT,
             vendorAssets: checkVendorAssets(repoRoot),
         });
     }
