@@ -94,6 +94,78 @@ const isLine = (value) => typeof value === 'string' && value.trim() !== '' && va
 // Tab, line feed and carriage return are fine in running text; no other control character is.
 const hasControlChars = (text) => /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(text);
 
+// Day notes: days on a page's grid that the text points to, each with a short note, carried
+// beside the placements as "day_notes": { "<placement>": [{ date, level, note }] }. Only the
+// Clyfar page's all-runs grid takes them. The page frames that day's cell of that level and
+// numbers the notes in date order. A note is about Clyfar, so it never calls a possibility a
+// probability, a chance or a percentage.
+export const DAY_NOTES = Object.freeze({
+    'clyfar.summary': Object.freeze({
+        persona: 'ffion',
+        max: 3,
+        words: 25,
+        // Clyfar's four levels (CATEGORIES in clyfarModel.js; a test holds them equal).
+        levels: Object.freeze(['background', 'moderate', 'elevated', 'extreme']),
+        // A run's days start on the day it was run, or the day before in Mountain time, and go 16 on.
+        daysBefore: 1,
+        daysAfter: 16,
+    }),
+});
+const NOTE_KEYS = Object.freeze(['date', 'level', 'note']);
+const NOT_A_CHANCE = /probab|likel|\bchance|percent|%/i;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Every reason one placement's day notes break the contract, or [] when they keep it.
+ * `describes` is the file's: the notes are days of the Clyfar run it names.
+ */
+export function dayNoteErrors(placementKey, notes, describes) {
+    const spec = DAY_NOTES[placementKey];
+    const where = `"day_notes" for "${placementKey}"`;
+    if (!Array.isArray(notes) || notes.length === 0 || notes.length > spec.max) {
+        return [`${where} must list 1 to ${spec.max} notes.`];
+    }
+    const errors = [];
+    const run = parseUtc(describes?.clyfar);
+    if (run === null) errors.push(`${where} need "describes.clyfar": each note is a day of one Clyfar run.`);
+    const runDay = run === null ? null : Date.parse(`${dayKey(run)}T00:00:00Z`);
+    const seen = new Set();
+    notes.forEach((entry, i) => {
+        const at = `${where}, note ${i + 1}`;
+        if (!isPlainObject(entry)) {
+            errors.push(`${at} must be an object with "date", "level" and "note".`);
+            return;
+        }
+        const extra = Object.keys(entry).filter((key) => !NOTE_KEYS.includes(key));
+        if (extra.length) errors.push(`${at} has fields the contract does not know: ${extra.join(', ')}.`);
+        const day = typeof entry.date === 'string' && DAY_RE.test(entry.date) ? Date.parse(`${entry.date}T00:00:00Z`) : NaN;
+        if (!Number.isFinite(day) || dayKey(day) !== entry.date) {
+            errors.push(`${at}: "date" must be a day such as "2026-12-23".`);
+        } else if (runDay !== null && (day < runDay - spec.daysBefore * DAY_MS || day > runDay + spec.daysAfter * DAY_MS)) {
+            errors.push(`${at}: "date" must be one of the run's days, ${dayKey(runDay - spec.daysBefore * DAY_MS)} to ${dayKey(runDay + spec.daysAfter * DAY_MS)}.`);
+        }
+        if (!spec.levels.includes(entry.level)) errors.push(`${at}: "level" must be one of: ${spec.levels.join(', ')}.`);
+        if (typeof entry.note !== 'string' || entry.note.trim() === '') {
+            errors.push(`${at}: "note" must be a non-empty string.`);
+        } else {
+            if (hasControlChars(entry.note) || /[\t\n\r]/.test(entry.note) || entry.note.length > MAX_LINE_CHARS) {
+                errors.push(`${at}: "note" must be one line of plain text, ${MAX_LINE_CHARS} characters at most.`);
+            }
+            const count = wordCount(entry.note);
+            if (count > spec.words) errors.push(`${at}: "note" is ${count} words; the limit is ${spec.words}.`);
+            if (NOT_A_CHANCE.test(entry.note)) {
+                errors.push(`${at}: "note" must not call a possibility a probability, a chance or a percentage (no "probab", "likel", "chance", "percent" or "%").`);
+            }
+        }
+        const pair = `${entry.date}|${entry.level}`;
+        if (seen.has(pair)) errors.push(`${at} marks a day and level already marked.`);
+        seen.add(pair);
+    });
+    return errors;
+}
+
 /**
  * Check one parsed llm_forecast file.
  *
@@ -184,6 +256,22 @@ export function validateLlmForecast(doc, { filename = null, now = null } = {}) {
                 if (count > wordLimit(spec.words)) {
                     errors.push(`${where} is ${count} words; the budget is about ${spec.words} `
                         + `and the limit is ${wordLimit(spec.words)}.`);
+                }
+            }
+        }
+    }
+
+    if (doc.day_notes !== undefined) {
+        if (!isPlainObject(doc.day_notes) || Object.keys(doc.day_notes).length === 0) {
+            errors.push('"day_notes", when given, must hold the notes of at least one placement.');
+        } else {
+            for (const [key, notes] of Object.entries(doc.day_notes)) {
+                if (!Object.hasOwn(DAY_NOTES, key)) {
+                    errors.push(`"day_notes" for "${key}": that placement takes none (only ${Object.keys(DAY_NOTES).join(', ')} does).`);
+                } else if (persona && DAY_NOTES[key].persona !== persona) {
+                    errors.push(`"day_notes" for "${key}" are written by ${DAY_NOTES[key].persona}, not ${persona}.`);
+                } else {
+                    errors.push(...dayNoteErrors(key, notes, doc.describes));
                 }
             }
         }
@@ -285,4 +373,21 @@ export function placementText(placementKey, files, { now, chartGefs = null, char
         });
     }
     return tiers.length > 0 ? { tiers } : null;
+}
+
+/**
+ * The day notes of one placement that may be drawn beside the Clyfar run on the page, as
+ * `[{ date, level, note }]`, or [] for none. The same guards as its text: the persona's newest
+ * file is current and describes the very run drawn. A file a box stored before it checked day
+ * notes is checked again here, and shows none if any note breaks the contract.
+ */
+export function placementDayNotes(placementKey, files, { now, chartClyfar = null } = {}) {
+    const spec = Object.hasOwn(DAY_NOTES, placementKey) ? DAY_NOTES[placementKey] : null;
+    const run = parseUtc(chartClyfar);
+    const doc = spec ? files?.[spec.persona] : null;
+    if (!spec || run === null || !isPlainObject(doc) || !fileState(doc, { now }).show) return [];
+    if (doc.persona !== spec.persona || parseUtc(doc.describes?.clyfar) !== run) return [];
+    const notes = doc.day_notes?.[placementKey];
+    if (notes === undefined || dayNoteErrors(placementKey, notes, doc.describes).length > 0) return [];
+    return notes.map(({ date, level, note }) => ({ date, level, note: note.trim() }));
 }
