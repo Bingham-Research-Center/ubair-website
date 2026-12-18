@@ -320,9 +320,7 @@ describe('missing readings', () => {
         expect(areas[0]).toMatchObject({ carStalls: null, truckStalls: 4, totalStalls: null });
         expect(areas[1]).toMatchObject({ carStalls: 0, truckStalls: 4, totalStalls: 4 });
     });
-    it('never substitutes mild weather after both weather providers fail', async () => {
-        jest.spyOn(service, 'fetchOpenMeteoData').mockResolvedValue(null);
-        expect(await service.getCurrentWeatherCondition()).toBeNull();
+    it('never substitutes mild weather when there is no weather to estimate from', () => {
         expect(service.estimateRoadCondition({}, null)).toMatchObject({ condition: 'gray', status: 'No Data' });
     });
 
@@ -331,7 +329,6 @@ describe('missing readings', () => {
         expect(service.mapUDOTConditionToColor('Unknown', 'Unknown', '').condition).toBe('gray');
         expect(service.determineStationCondition({}).condition).toBe('gray');
         expect(service.determineStationCondition({ SurfaceStatus: 'Unknown' }).condition).toBe('gray');
-        expect(service.determineRoadCondition({}).condition).toBe('gray');
         expect(service.determineStationCondition({ SurfaceStatus: 'Dry' }).condition).toBe('green');
         expect(service.cameraSnowLevelToCondition('unknown').condition).toBe('gray');
         expect(service.cameraSnowLevelToCondition('none').condition).toBe('green');

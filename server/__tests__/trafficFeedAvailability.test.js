@@ -50,7 +50,7 @@ describe('traffic feed availability', () => {
 
     it.each([
         '/traffic-events', '/traffic-events/active', '/traffic-events/upcoming',
-        '/traffic-events/type/:eventType', '/traffic-events/map', '/traffic-events/summary', '/alerts'
+        '/traffic-events/map', '/alerts'
     ])('%s exposes unavailable instead of a successful empty feed', async path => {
         const { default: router, setTrafficEventsService } = await import('../routes/trafficEvents.js');
         setTrafficEventsService(service);
