@@ -197,7 +197,10 @@ map and **his calls, which are his to change**. Read it before changing the page
   (`svgKit.js`, `chartStack.js`): a pointer reads one time in words; no zoom, no Plotly; any
   table behind a closed disclosure. A hidden section never loads its data (`whenNear.js`).
 - **Clyfar: a possibility is never a probability, a chance or a percentage**, and a level has
-  no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing.
+  no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing. **One exception, on
+  `.dev` alone** (JRL, 18 Dec 2026; #618): a fourth tab, Experimental, shows one archived
+  comparison from CHPC's `experiment_clyfar_background_*` file, with no LLM text or day notes
+  beside it. Its route 404s on any other host.
 - **Aviation:** no part is in two views. NBM is a chance, REFS a count of members, HRRR a yes
   or no: never blended or called by each other's names. Runways come from the FAA table in
   `airports.js`; a ceiling the feed does not send is not known, never "none".

@@ -1,5 +1,17 @@
 # Data Manifest Change Log
 
+## Version 2.16.0 (2026-12-18)
+
+### Type: Minor - one ad hoc file for the Clyfar comparison on basinwx.dev (#618)
+
+The [Clyfar comparison](features/CLYFAR-FORECAST-PAGE.md) adds one ad hoc
+dev-only file under forecasts. Its prefix is `experiment_clyfar_background_`.
+One file carries both sides so another live initialization cannot change
+the reference. Operational products and schedules stay unchanged.
+
+Numbered 2.16.0 at the merge: #626 took 2.14.0 and #627 took 2.15.0 first. basinwx.com
+is sent no such file, so it reports nothing for the product, which is not "late".
+
 ## Version 2.15.0 (2026-12-18)
 
 ### Type: Minor - the observation feed's variable list matches what is sent (issue 241)

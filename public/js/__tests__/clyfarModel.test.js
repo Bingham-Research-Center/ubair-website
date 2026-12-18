@@ -232,7 +232,9 @@ describe('the page', () => {
     test('has the three views, and LLM text that follows them', () => {
         for (const view of ['public', 'industry', 'forecasters']) expect(page).toContain(`data-view="${view}"`);
         expect(page).toMatch(/data-llm-placement="clyfar\.summary"[^>]*data-llm-follows-view/);
-        expect(page).toMatch(/id="clyfar-members"[^>]*data-views="forecasters"/);
+        expect(page).toMatch(/id="clyfar-members"[^>]*data-views="forecasters experimental"/);
+        expect(page).not.toContain('data-view="experimental"');
+        expect(page).toMatch(/data-views="forecasters" hidden>\s*<a id="ffion-discussion-btn"/);
         // The first grid is on every view: it carries no data-views.
         expect(page).not.toMatch(/id="clyfar-ensemble"[^>]*data-views/);
     });

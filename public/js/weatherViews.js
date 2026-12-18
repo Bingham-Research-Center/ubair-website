@@ -1,5 +1,5 @@
 // The three views of /forecast_weather: Public, Industry, Forecasters. The Clyfar page
-// (/forecast_air_quality) has the same three and uses this module as it is, with the same ids.
+// (/forecast_air_quality) adds a research comparison on the dev host only.
 //
 // One page, read by three kinds of reader. Each section says which views it belongs to
 // (`data-views="industry forecasters"`), and this module shows the sections of the view chosen
@@ -10,7 +10,10 @@
 //
 // The functions above the "drawing" line are pure and tested.
 
-export const VIEWS = Object.freeze(['public', 'industry', 'forecasters']);
+export const hasExperiment = (host, path) => ['www.basinwx.dev', 'basinwx.dev'].includes(host)
+    && /^\/forecast_air_quality\/?$/.test(path);
+const pilot = typeof location !== 'undefined' && hasExperiment(location.hostname, location.pathname);
+export const VIEWS = Object.freeze(['public', 'industry', 'forecasters', ...(pilot ? ['experimental'] : [])]);
 export const DEFAULT_VIEW = 'public';
 export const VIEW_LABELS = Object.freeze({ public: 'Public', industry: 'Industry', forecasters: 'Forecasters' });
 // The tier of LLM text each view reads (llmForecast.js names the tiers).
@@ -96,13 +99,21 @@ function show(view, { focus = false, write = true } = {}) {
     }
     // The LLM text follows the view: llmText.js redraws when this attribute changes.
     for (const block of document.querySelectorAll('[data-llm-follows-view]')) {
-        block.dataset.llmTier = VIEW_TIER[view];
+        if (view !== 'experimental') block.dataset.llmTier = VIEW_TIER[view];
     }
     if (write) replaceSearch(searchWith(location.search, { view }));
     document.dispatchEvent(new CustomEvent('weatherview', { detail: { view } }));
 }
 
 if (typeof document !== 'undefined' && document.getElementById('weather-view-tabs')) {
+    if (pilot) {
+        const last = document.getElementById('weather-view-forecasters');
+        const tab = last.cloneNode(false);
+        tab.id = 'weather-view-experimental';
+        tab.dataset.view = 'experimental';
+        tab.textContent = 'Experimental';
+        last.after(tab);
+    }
     const tabs = [...document.querySelectorAll('#weather-view-tabs [data-view]')];
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => show(tab.dataset.view));
