@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 18
 
-Where things stood at 08:40Z on 18 Dec 2026 (the v2.5.5 train, at its reopen; the parts not
+Where things stood at 08:55Z on 18 Dec 2026 (the v2.5.5 train, at its reopen; the parts not
 about it are as they stood at 06:15Z), for John and for the next agent on either website
 box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
 with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`. CHPC sessions start from
@@ -20,25 +20,38 @@ about 2,000 lines of dead roads code gone (#489), and a true start time on `/api
 (#624), numbers on its grids (#625) and the LLM forecast's day notes (#626); manifest 2.14.0
 to 2.16.0; the observation variable list as the feed sends it (#627, closing #241); and
 Clyfar's archived background comparison, a fourth tab on `.dev` alone (#618). `.dev` runs
-them since 08:27:11Z. `ops` is tagged `v2.5.5`; **basinwx.com is deployed by John's pull and
-restart on the ops box, and until then `probe.py` says `deploy pending`.**
+them since 08:27:11Z, and **basinwx.com since 08:46:34Z, by John's pull and restart on the ops
+box** (`probe.py`: `release matches newest tag v2.5.5`).
 
 ## 1. Where things stand
 
 | | Version | Commit |
 |---|---|---|
 | `ops` | 2.5.5, tag `v2.5.5`, GitHub release | `0114ff6` (#628, then #629, the promotion) |
-| www.basinwx.com | 2.5.4, manifest 2.13.1 at 08:37Z (`probe.py`: `serving 2.5.4, newest tag is v2.5.5: deploy pending`) | `a2cf8b3`, started 05:28:47Z on 18 Dec (below) |
-| `main` | v2.5.4 until #630 merges, after prod's deploy | `a5a130f` (#621) |
-| `dev` | 2.5.6-dev, manifest 2.16.0 | this reopen, on `7ff36a1` (#628) |
-| www.basinwx.dev | 2.5.5-dev, manifest 2.16.0 (`/api/health`) | `2f9e465` (#618), started 08:27:11Z on 18 Dec (below) |
+| www.basinwx.com | 2.5.5, manifest 2.16.0 (`probe.py`: `release matches newest tag v2.5.5`) | `0114ff6`, started 08:46:34Z on 18 Dec (below) |
+| `main` | v2.5.5, the same tree as `ops` | `8dc56fe` (#630) |
+| `dev` | 2.5.6-dev, manifest 2.16.0 | #631, this reopen, on `7ff36a1` (#628) |
+| www.basinwx.dev | 2.5.5-dev, manifest 2.16.0 (`/api/health`) | `2f9e465` (#618), started 08:27:11Z on 18 Dec (below); the reopen's deploy follows its merge, on John's OK |
 
+- **Prod's deploy of v2.5.5, 08:46Z on 18 Dec (John's pull, `npm install` and restart on the
+  ops box), seen from the dev box:**
+  - `probe.py`: ok, `a2cf8b3` to `0114ff6`, manifest 2.16.0, every scheduled product fresh.
+    `airport_wx` was accepted at 08:50:14Z, after the restart; nothing refused.
+  - `/api/clyfar-forecast/experimental` answers 404 there.
+  - **Headless Chromium at 390 and 1366 px, no failed request, console error or sideways
+    scroll:** `/forecast_air_quality` (Public, Industry, Forecasters, and `?view=experimental`,
+    which opens Public: three tabs each time and no request to the experimental route), `/`,
+    `/forecast_weather`, `/aviation`, `/live_aq` and `/roads`.
+  - **A new WARN line on prod's probe:** `clyfar_background_experiment no_data`. The manifest
+    declares #618's file and basinwx.com is never sent it. `RESULT` stays ok (§3).
+  - Not seen from here: pm2's own view (one process on 3000, no Claude variable by name).
 - **`.dev`'s deploy of the six, 08:27Z on 18 Dec (John's OK, from the dev box):**
   - `git merge --ff-only origin/dev` from `a6a4e61` to `2f9e465` and `npm install`, each exit
     0; the clean restart from `CLAUDE.md`. pm2 alone on 3001, no Claude variable by name on
     either app, `ingest.ready`, vendor assets ok. Uploads accepted at 08:30:31Z and 08:31:07Z.
-  - `probe.py`: ok, manifest 2.16.0. `clyfar_background_experiment` reads `unscheduled`; the
-    one file still not in the manifest is the RRFS draft of 21 Nov (§3).
+  - `probe.py`: ok, manifest 2.16.0. `clyfar_background_experiment` reads `unscheduled`. The
+    one file then still not in the manifest, the hand-run RRFS draft of 21 Nov and its index,
+    was deleted from `.dev` at 08:51Z on John's word; nothing read it.
   - `/api/clyfar-forecast/experimental` answers with the 17 Dec 18Z pair and 31 runs on
     `.dev`, and 404 on basinwx.com.
   - **Headless Chromium at 390 and 1366 px, no failed request, console error or sideways
@@ -157,6 +170,8 @@ restart on the ops box, and until then `probe.py` says `deploy pending`.**
 | #618 | Codex, CHPC | The archived Clyfar comparison, a fourth tab on `.dev` alone (manifest 2.16.0). John's one exception to "three views" and "Clyfar is frozen", now in `CLAUDE.md` | `2f9e465` |
 | #628 | Claude | The strip for v2.5.5 | `7ff36a1` |
 | #629 | Claude | `dev` into `ops`: v2.5.5, tagged and released | `0114ff6` |
+| #630 | Claude | `ops` into `main`, after prod's deploy | `8dc56fe` |
+| #631 | Claude | This reopen: `dev` at 2.5.6-dev, and this file | the squash that carries it |
 
 - **#618 met #626:** a Ffion file whose notes describe the archived run drew them on the
   Experimental tab, where no LLM text is shown. Seen with a made-up file, fixed on the branch
@@ -168,7 +183,6 @@ restart on the ops box, and until then `probe.py` says `deploy pending`.**
 
 | PR | Who | What | State |
 |---|---|---|---|
-| #630 `ops` into `main` | Claude | `main` mirrors prod at v2.5.5 | A draft until basinwx.com is deployed |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Open, set aside 8 Dec |
 
 **Merged by the CHPC session on 18 Dec:** clyfar #26 as Clyfar 1.0.9 (05:01Z, pulled 05:02Z);
@@ -179,31 +193,34 @@ heatmap PNGs a run), before its suite ran in the `clyfar-nov2025` env; CHPC's ch
 pulled it.
 
 **Branches.** The remote holds `dev`, `ops`, `main`, `feat/outlook-email`,
-`feat/road-surface-study`, `parked/unfinished-pages`, `quinten-changes`, and eight merged on
-18 Dec that wait for John's word to delete: `docs/trim-claude-readme-dec18`,
-`feat/clyfar-shade-bands`, `feat/clyfar-grid-numbers`, `feat/clyfar-day-notes`,
-`manifest/obs-variables-241`, `feat/clyfar-experimental`, `chore/strip-dev-2.5.5` and this
-reopen's `chore/reopen-dev-2.5.6`. The five merged after the ops box's clean-up
+`feat/road-surface-study`, `parked/unfinished-pages`, `quinten-changes` and this reopen's
+`chore/reopen-dev-2.5.6`, which goes after its merge. Seven merged on 18 Dec were deleted at
+08:51Z on John's word (`docs/trim-claude-readme-dec18`, `feat/clyfar-shade-bands`,
+`feat/clyfar-grid-numbers`, `feat/clyfar-day-notes`, `manifest/obs-variables-241`,
+`feat/clyfar-experimental`, `chore/strip-dev-2.5.5`). The five merged after the ops box's clean-up
 (`manifest/ozone-week-hourly`, `fix/health-started-at`, `docs/handoff-dec18-closeout`,
 `chore/strip-dev-2.5.4`, `chore/reopen-dev-2.5.5`) were deleted at 06:09Z on John's word. The
 dev box still has worktrees under `~/worktrees` and local branches for branches merged that day.
 
 ## 3. What needs John
 
-- **The v2.5.5 train, what is left:** John's pull, `npm install` and restart on the ops box
-  (`CLAUDE.md`, "Deploying"); then, each on his OK by number, #630 (`ops` into `main`) and
-  this reopen; then `.dev`'s deploy of the reopen, on its own OK. After prod's deploy, check
-  from the dev box: `probe.py` says `release matches newest tag v2.5.5` with manifest 2.16.0,
-  and `/forecast_air_quality` on basinwx.com has three tabs.
-- **P42, Ffion's day notes:** nothing is sent until v2.5.5 is on both boxes; then the
-  `brc-ffion` work can start, on John's word (§4).
+- **The v2.5.5 train is closed** on John's OKs by number: #628, #629 with the tag and the
+  release, his deploy of prod, #630, then #631, this reopen. Left: `.dev`'s deploy of the
+  reopen, which he has OK'd.
+- **P42, Ffion's day notes:** v2.5.5 is on both boxes, so the `brc-ffion` work waits only on
+  John's go (§4, and the note to CHPC in §5).
 - **The Clyfar comparison on `.dev` (#618):** one archived pair, John's one exception. A second
   comparison or a later candidate is a new decision of his, and needs a website change first
   (the route accepts only `1.1.0-rc.1`).
-- **The RRFS draft on `.dev`:** `forecast_rrfs_surface_layers_20261121_0000Z.json` and its
-  index, sent by hand on 21 Nov, read by nothing, and now the only file `probe.py` lists as
-  not in the manifest. Deleting the two is John's OK.
-- **Eight merged branches** wait for his word to delete (§2).
+- **Prod's probe warns about a file it is never sent** (`clyfar_background_experiment
+  no_data`, §1). Quieting it needs a way to say "this product is for one box", which the
+  manifest does not have: John's call whether it is worth one.
+- **`npm install` reports 23 advisories on `.dev`, one critical** (18 Dec): `cross-spawn`
+  7.0.0 to 7.1.0, command injection when spawning batch files on Windows; not a direct
+  dependency, and neither box is Windows. `npm audit` says a fix is available. The lockfile is
+  per box, so it is `npm update` on each, then the suite: not done, on John's word.
+- **Nothing checked the feed's variables against the manifest** (#241 was found by hand, twice).
+  A check in `probe.py` comes as its own PR after this reopen.
 - **clyfar #30 is merged (06:02Z); CHPC's clyfar checkout is to pull it and run the suite in
   `clyfar-nov2025`,** best after the 10:15Z run has landed, so that run judges Clyfar 1.0.9 and
   `lawson-np` (brc-data-ops #31) on their own. The ozone file goes to both hosts since
@@ -267,10 +284,10 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
   `experiment_clyfar_background_20261217_1800Z.json` on `.dev`, from clyfar's
   `exp/background/dev-pilot`, ad hoc, never sent to basinwx.com. It was sent before any
   manifest declared it; the next new file is declared first.
-- **P42, Ffion's day notes: the website half is released** (#626, v2.5.5). The field is
-  checked at upload and drawn on the first grid. Nothing is sent until v2.5.5 runs on
-  basinwx.com too; then `brc-ffion` mirrors the field, feeds the digest and prompts for the
-  notes (the ask's row in `NWP-PRODUCER-HANDOFF-nov20.md` §0 has the steps).
+- **P42, Ffion's day notes: the website half is on both boxes** (#626, v2.5.5; basinwx.com
+  since 08:46Z). The field is checked at upload and drawn on the first grid. On John's go,
+  `brc-ffion` mirrors the field, feeds the digest and prompts for the notes (the ask's row in
+  `NWP-PRODUCER-HANDOFF-nov20.md` §0 has the steps). Nothing is sent before that.
 - **The observation variable list matches the feed** (manifest 2.15.0, #627): the 17 variables
   both boxes carried at 08:06Z on 18 Dec. CHPC changes nothing. `obs_map_vrbls` in brc-tools
   asks Synoptic for more than those 17, so another can arrive undeclared; nothing checks.
@@ -279,10 +296,9 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
 
 **CHPC. Start the session in `~/gits/brc-data-ops` on notchpeak1.**
 
-> From the website, 18 Dec, 06:00Z. Context: `git -C ~/gits/ubair-website fetch -q && git -C ~/gits/ubair-website show origin/dev:docs/NWP-PRODUCER-HANDOFF-nov20.md` (§0: P39, P40, "Late Clyfar runs"; §13).
-> 1. **The ozone file is done:** website v2.5.4 is on basinwx.com (manifest 2.13.1), and your
->    05:42Z file reached both hosts, the same bytes. Left: `bin/crontab-sync` for the comment
->    line, on my OK.
+> From the website, 18 Dec, 08:55Z. Context: `git -C ~/gits/ubair-website fetch -q && git -C ~/gits/ubair-website show origin/dev:docs/NWP-PRODUCER-HANDOFF-nov20.md` (§0: P39, P40, P42, "Late Clyfar runs"; §13).
+> 1. **The ozone file is done:** your 05:42Z file reached both hosts, the same bytes. Left:
+>    `bin/crontab-sync` for the comment line, on my OK.
 > 2. **Clyfar 1.0.9's first cron run, 10:15Z:** tell me its version, any lead-hour retry and how
 >    late it landed, both upload receipts, and whether Ffion's slot sent.
 > 3. **clyfar #30 is merged** (06:02Z, `7da7ae7`). After the 10:15Z run has landed, pull your
@@ -293,24 +309,23 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
 >    pair on the Experimental tab (manifest 2.16.0). Send nothing more under
 >    `experiment_clyfar_background_` without my word: the route accepts only candidate
 >    `1.1.0-rc.1`, so a later one needs a website change first.
-> 6. **Ffion's day notes (P42):** wait for my go, which comes once website v2.5.5 is on
->    basinwx.com. The contract is `docs/WEBSITE-BRCTOOLS-CONTRACT.md` §5d, rule 4.
+> 6. **Ffion's day notes (P42):** website v2.5.5 is on both boxes (basinwx.com since 08:46Z on
+>    18 Dec), so the website is ready. Wait for my go before any `brc-ffion` change or any file
+>    with `day_notes`. The contract is `docs/WEBSITE-BRCTOOLS-CONTRACT.md` §5d, rule 4.
 
 **The ops box. Start the session in `/var/www/ubair-website` as root.**
 
-> Prod runs v2.5.4 (`a2cf8b3`) since 05:28:47Z on 18 Dec. **v2.5.5 is to deploy:** `ops` is at
-> `0114ff6`, tagged `v2.5.5`. Context: `git fetch && git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`.
-> 1. **Deploy v2.5.5** on my OK: the pull and `npm install`, then the restart (`CLAUDE.md`,
->    "Deploying"; server files change). After it: pm2 alone on 3000, no Claude variable by
->    name, `ingest.ready`, manifest 2.16.0, and `curl -s -o /dev/null -w '%{http_code}'
->    localhost:3000/api/clyfar-forecast/experimental` answers 404.
+> Prod runs v2.5.5 (`0114ff6`) since 08:46:34Z on 18 Dec; from outside, `probe.py` was ok then
+> and every scheduled product fresh. Nothing to deploy. Context: `git fetch && git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`.
+> 1. **Confirm what the dev box cannot see:** pm2 alone on 3000, and no Claude variable by name
+>    in the app (`CLAUDE.md`, "Deploying").
 > 2. **Prune with `--apply`,** only on my OK, after `.dev` has run it (#168).
 
 ## 6. Next steps
 
-1. **Close the v2.5.5 train:** prod's deploy (John, the ops box), the check from the dev box,
-   #630, this reopen, `.dev`'s deploy (§3).
-2. **P42:** John's go to CHPC for Ffion's day notes, once prod runs v2.5.5.
+1. **`.dev`'s deploy of this reopen** (John's OK given), then the `probe.py` variable check as
+   its own PR.
+2. **P42:** John's go to CHPC for Ffion's day notes; the website is ready on both boxes.
 3. **Clyfar 1.0.9's 10:15Z run** and Ffion's slot after it; then CHPC's pull of **clyfar #30**
    and its suite.
 4. **The dev box's reboot,** and a look at `.dev`'s certificate after 19 Dec.
