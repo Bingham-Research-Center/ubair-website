@@ -2,6 +2,12 @@
 
 **A Plain-English Guide for Everyone**
 
+> **Advisory only.** The roads page is a guide, not official road information. For a travel
+> decision, use UDOT: [udottraffic.utah.gov](https://udottraffic.utah.gov) or 511. The camera
+> snow check is a guess from pixel colours. Its accuracy on real cameras has not been
+> measured, and #480 lists ways it has gone wrong on live cameras. The test counts below are
+> counts of passing tests on made-up images, not accuracy.
+
 ---
 
 ## Table of Contents
@@ -33,7 +39,7 @@ Without knowing the confidence level, you can't decide if you should:
 
 ### The Solution
 
-We built a **3-level confidence system** that tells you exactly how sure we are about the road conditions. Think of it like a weather forecast that says "30% chance of rain" instead of just "might rain."
+We built a **3-level confidence system** that tells you how sure the system is about the road conditions. Think of it like a weather forecast that says "30% chance of rain" instead of just "might rain."
 
 ---
 
@@ -83,7 +89,7 @@ We use **three levels** to communicate uncertainty, inspired by how weather fore
 **What you should do:**
 - Plan as if the condition exists
 - Drive carefully with appropriate precautions
-- Good enough reliability for most decisions
+- Check UDOT ([udottraffic.utah.gov](https://udottraffic.utah.gov) or 511) before a travel decision
 
 ---
 
@@ -102,8 +108,8 @@ We use **three levels** to communicate uncertainty, inspired by how weather fore
 - Why? UDOT station reports "snow/ice", surface temp 25°F, camera shows white accumulation, data 10 minutes old
 
 **What you should do:**
-- Trust this information for critical decisions
-- This is as reliable as it gets
+- Treat it as advice: the sources agree, but this is not official road information
+- Check UDOT ([udottraffic.utah.gov](https://udottraffic.utah.gov) or 511) before a travel decision
 - Plan accordingly
 
 ---
@@ -185,7 +191,7 @@ Temperature is **super important** for snow detection:
 - Clouds in the sky
 - Morning fog
 
-This prevents **false alarms**!
+This is meant to prevent **false alarms**.
 
 ---
 
@@ -193,7 +199,7 @@ This prevents **false alarms**!
 
 ### Why Testing Matters
 
-Imagine if your GPS told you the wrong turn 30% of the time - you'd stop trusting it! We need to **prove** our confidence system works before you rely on it.
+Tests check that the code does what it was written to do. They use made-up images, so they do not measure how often the snow check is right on real cameras. A passing test is not an accuracy figure.
 
 ### What We Test
 
@@ -214,26 +220,25 @@ Generate image with 25% snow  → Should say "Moderate snow" ✅
 Generate image with 40% snow  → Should say "Heavy snow" ✅
 ```
 
-**Results (Updated 2025-10-07):**
-- ✅ **100% accuracy** - All snow levels correctly detected
-- ✅ **0% false positive rate** - No false alarms
-- ✅ **All 54 tests passing**
+**Results (2025-10-07):**
+- The tests pass on these made-up images. That is a test result, not accuracy: real camera pictures fail in ways these images do not (#480).
 
 #### 2. **False Positive Tests** (Making Sure We Don't Cry Wolf)
 
 We test conditions that **look like snow but aren't**:
 
-| Test Scenario | What We Test | Result (2025-10-07) |
+| Test Scenario | What We Test | Test result on a made-up image (2025-10-07) |
 |---------------|--------------|---------------------|
 | **Overcast day** | Grey sky, no snow | ✅ No false detection |
 | **Camera noise** | Grainy, static-y image | ✅ Correctly filtered |
 | **Sun glare** | Bright reflections | ✅ Properly rejected |
 
-**Fixed with RGB pixel analysis!** The algorithm now:
-- ✅ Distinguishes white (snow) from grey (clouds/pavement)
-- ✅ Filters decorrelated noise using RGB balance check
-- ✅ Rejects sun glare using saturation measurement
-- ✅ Achieves **0% false positive rate** in testing
+**The RGB pixel analysis is meant to:**
+- Tell white (snow) from grey (clouds/pavement)
+- Filter decorrelated noise using the RGB balance check
+- Reject sun glare using the saturation measurement
+
+It passes these three tests. That says nothing of how often it is right on real cameras.
 
 #### 3. **Confidence Level Tests** (Does The Badge System Work?)
 
@@ -247,7 +252,7 @@ Test: -5% confidence → Should throw error (invalid) ✅
 Test: 150% confidence → Should throw error (invalid) ✅
 ```
 
-**Result:** 38 out of 38 tests pass! ✅ The confidence system is rock-solid.
+**Result:** these tests pass. They check the arithmetic of the levels, not whether a level is right about the road.
 
 #### 4. **Real-World Scenario Tests**
 
@@ -283,23 +288,20 @@ A reusable module that **any part of the website** can use to communicate uncert
 - Generate colored badges for the UI
 - Validate calculations to catch bugs
 
-**Test Results:** ✅ **100% pass rate** (38/38 tests)
+**Tests:** `server/__tests__/confidenceThresholds.test.js`. They check the code, not accuracy.
 
 ### 2. Snow Detection Test Suite (`snowDetection.test.js`)
 
-A comprehensive set of tests that ensure snow detection works correctly.
+A set of tests that check the snow detection code on made-up images.
 
 **What it tests:**
-- ✅ Detection accuracy (100% correct!)
-- ✅ Temperature override system (100% pass)
+- ✅ Snow levels on made-up images
+- ✅ Temperature override system
 - ✅ Temporal smoothing (reduces false alarms over time)
-- ✅ False positive rate (0% - excellent!)
+- ✅ Made-up images that look like snow but are not
 - ✅ RGB pixel analysis (distinguishes snow from grey/noise)
 
-**Test Results:** ✅ **100% pass rate** (16/16 tests)
-- All snow levels correctly detected
-- Zero false positives achieved
-- Real pixel analysis implemented
+**Test results:** the tests pass. That is a test result, not accuracy on real cameras (#480).
 
 ### 3. User Interface Updates
 
@@ -340,37 +342,35 @@ We created three documents:
 
 ### What Works ✅
 
-1. **Confidence system** - 100% tested, production ready (38/38 tests passing)
+1. **Confidence system** - three levels and their arithmetic, with tests
 2. **RGB pixel analysis** - Real color-space analysis of camera images
 3. **Temperature logic** - Prevents false snow alarms when warm
 4. **Multi-source confidence** - Combines sensors, cameras, weather data
 5. **UI badges** - Clear visual communication with colors and icons
-6. **Test framework** - Comprehensive testing with 100% pass rate
-7. **Zero false positives** - Accurately distinguishes snow from grey pixels, noise, and sun glare
-8. **Snow detection** - 100% accuracy on all snow levels (none/light/moderate/heavy)
+6. **Test framework** - tests on made-up images
+7. **False-positive tests** - grey pixels, noise and sun glare in made-up images are not read as snow
+8. **Snow detection** - four levels (none/light/moderate/heavy), a guess from pixel colours
 
-### Performance Metrics ✅
+### Performance Metrics
 
-- ✅ **Accuracy: 100%** (4/4 test cases correct)
-- ✅ **False Positive Rate: 0%** (target was <20%)
-- ✅ **Test Pass Rate: 100%** (54/54 tests passing)
+- **Accuracy on real cameras:** not measured. #480 lists live failures.
+- **Tests:** they pass on made-up images. A test count is not accuracy.
 - ✅ **Processing Time: ~350ms** (well under 500ms target)
-- ✅ **Confidence Calibration: Perfect** (high confidence = high accuracy)
 
 ### How We Fixed False Positives
 
 **Problem (Original):**
 - Used entropy-based simulation
-- 100% false positive rate on noisy images
+- Read every noisy test image as snow
 - Couldn't distinguish white from grey
 
 **Solution (Current):**
 - Implemented actual RGB pixel analysis
 - Check brightness, saturation, AND RGB balance
 - Filter out grey pixels, noise, and sun glare
-- Achieved 0% false positive rate
+- No noisy, grey or glare test image is read as snow (a test result, not accuracy)
 
-**The Fix Works Because:**
+**How the check decides:**
 1. **Brightness check** - Ensures pixels are bright enough (≥200/255)
 2. **Saturation check** - Ensures pixels are white/grey, not colorful (≤30%)
 3. **RGB balance check** - Ensures R≈G≈B, not tinted (≥0.8)
@@ -382,15 +382,14 @@ We created three documents:
 
 ### Completed ✅
 - ✅ Real RGB pixel analysis (replaced simulation)
-- ✅ Fixed all false positives (0% FP rate achieved)
-- ✅ 100% test pass rate (54/54 tests)
-- ✅ Production-ready confidence system
+- ✅ False-positive tests on made-up images
+- ✅ Confidence levels in `server/confidenceThresholds.js`
 
 ### Potential Future Work
 
 ### Phase 1: Advanced Image Processing (Optional Enhancement)
 
-Current RGB analysis works great, but could be enhanced with:
+The current RGB analysis could be enhanced with:
 
 **Possible additions:**
 ```javascript
@@ -400,10 +399,7 @@ Current RGB analysis works great, but could be enhanced with:
 // Pattern recognition (accumulation patterns)
 ```
 
-**Current RGB analysis already achieves:**
-- ✅ 100% accuracy
-- ✅ 0% false positive rate
-- ✅ Distinguishes snow/grey/noise/glare
+The current RGB analysis has not been measured against real cameras; #480 lists where it has failed.
 
 ### Phase 2: Machine Learning (Later)
 
@@ -421,7 +417,7 @@ Model learns:
 - Difference between snow and sun glare
 ```
 
-**Expected improvement:** Could increase accuracy from current 100% to 100% with lower processing time
+**Expected improvement:** fewer misreads (fog, glare), and an accuracy measured on labelled real images, which the current check does not have
 
 ### Phase 3: Historical Analysis
 
@@ -452,27 +448,19 @@ Use the confidence system for:
 
 ### What We Accomplished
 
-✅ Built a **3-level confidence system** that works perfectly (100% test pass)
+✅ Built a **3-level confidence system** (its tests pass; accuracy not measured)
 ✅ Implemented **actual RGB pixel analysis** for snow detection
-✅ Achieved **0% false positive rate** (exceeds target of <20%)
-✅ Created comprehensive **test suite** to catch problems
+✅ Created a **test suite** to catch problems
 ✅ Integrated **temperature-aware** snow detection
 ✅ Updated **user interface** with clear visual badges
 ✅ Documented **everything** for future developers
-✅ **100% test pass rate** - production ready
 
-### Test Results (Updated 2025-10-07)
+### Test Results (2025-10-07)
 
-```
-Overall: 54/54 tests pass (100%) ✅
-
-Confidence System: 38/38 pass ✅ (100%)
-Snow Detection: 16/16 pass ✅ (100%)
-```
+On that date 54 of 54 tests passed: 38 for the confidence system, 16 for snow detection. That is a test count, not accuracy, and the suites have changed since.
 
 **Performance:**
-- Accuracy: 100% (exceeds 70% target)
-- False Positive Rate: 0% (exceeds <20% target)
+- Accuracy on real cameras: not measured (#480)
 - Processing Time: ~350ms (well under 500ms target)
 
 ### What It Means For You
@@ -481,7 +469,7 @@ When you visit the roads page now:
 
 **Before:** "Snow on US-40" - Trust it? Don't know. 🤷
 
-**After:** "✓ Confirmed snow on US-40" - Trust it! Multiple sensors agree. ✅
+**After:** "✓ Confirmed snow on US-40" - several sources agree. Still advisory: check UDOT or 511 before you travel.
 
 Or: "? Possible ice on SR-121" - Hmm, not super confident. Check other sources. ⚠️
 
@@ -491,25 +479,25 @@ Or: "? Possible ice on SR-121" - Hmm, not super confident. Check other sources. 
 
 ### Q: Is the image analysis perfect now?
 
-**A:** Yes! We've implemented actual RGB pixel analysis that achieves 100% accuracy with 0% false positive rate. The algorithm analyzes brightness, saturation, and RGB balance to correctly identify snow while filtering out grey pixels, noise, and sun glare.
+**A:** No. It guesses from pixel colours: brightness, saturation and RGB balance. It passes its tests on made-up images, but its accuracy on real cameras has not been measured, and #480 lists ways it has gone wrong on live cameras. Treat it as a hint.
 
 ### Q: What if the detector is wrong?
 
-**A:** That's why we show confidence! If it says "Possible" (low confidence), you know to verify with other sources. If it says "Confirmed" (high confidence), multiple sensors agree so it's very likely correct.
+**A:** It can be, at any level. A level is the system's own score, not a measurement of the road. If it says "Possible", verify with other sources; if it says "Confirmed", still check UDOT ([udottraffic.utah.gov](https://udottraffic.utah.gov) or 511) before a travel decision.
 
 ### Q: Can I trust the "Confirmed" badge?
 
-**A:** Yes! "Confirmed" means:
+**A:** As advice only. "Confirmed" means:
 - Multiple data sources agree
 - Data is recent (within 15 minutes)
 - Temperature makes sense
 - 75%+ confidence
 
-It's as reliable as we can make it without you physically being there.
+It is not official road information. For a travel decision, use UDOT ([udottraffic.utah.gov](https://udottraffic.utah.gov) or 511).
 
 ### Q: Do all tests pass now?
 
-**A:** Yes! All 54 tests pass (100%). We fixed the false positive issues by implementing actual RGB pixel analysis. The algorithm now correctly distinguishes snow from grey pixels, random noise, and sun glare.
+**A:** The suite on `dev` is green. A passing test checks the code on made-up images; it is not an accuracy figure for real cameras.
 
 ### Q: How do I see the confidence badges?
 
@@ -518,7 +506,7 @@ It's as reliable as we can make it without you physically being there.
 ---
 
 **Document Version:** 2.0
-**Last Updated:** 2025-10-07
-**Status:** Production Ready - 100% Tests Passing
+**Last Updated:** 2025-10-07; accuracy claims removed 2026-12-14 (#490)
+**Status:** Advisory. Accuracy on real cameras not measured (#480)
 **Written for:** Everyone on the team (developers and non-developers)
 **Feedback:** Please suggest improvements to make this even clearer!
