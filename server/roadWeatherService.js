@@ -4,7 +4,6 @@ import NodeCache from 'node-cache';
 import { fetchJson } from './outboundFetch.js';
 import { FLOOR_BOX } from './statusLights.js';
 import SnowDetectionService from './snowDetectionService.js';
-import { fetchNWSGridpointForecast } from './nwsHelpers.js';
 import { CLOSED_STATUS, classifyUdotRoad, isMajorBasinRoute } from './roadConditionRules.js';
 import { AHEAD_TOLERANCE_MS, roadStationIsCurrent } from './statusLights.js';
 import { routeOf } from './roadConditionRules.js';
@@ -243,22 +242,6 @@ class RoadWeatherService {
         return { condition, status, reason };
     }
 
-    async fetchNWSData(lat, lon) {
-        const cacheKey = `nws_${lat}_${lon}`;
-        const cached = cache.get(cacheKey);
-        if (cached) return cached;
-
-        try {
-            const { current, upcoming } = await fetchNWSGridpointForecast(lat, lon);
-            const processedForecast = { current, upcoming, warnings: [] };
-            cache.set(cacheKey, processedForecast);
-            return processedForecast;
-        } catch (error) {
-            console.error('Error fetching NWS data:', error);
-            return null;
-        }
-    }
-
     /**
      * The places the roads page asks Open-Meteo about: the middle of each stretch, each camera
      * and the summary cards' point, from the road answer last built (one is built if there is
@@ -339,64 +322,6 @@ class RoadWeatherService {
                 windDirection: data.current.wind_direction_10m
             }
         };
-    }
-
-    determineRoadCondition(station, weatherData) {
-        let condition = 'gray';
-        let status = 'No Data';
-        let reason = 'Road surface not reported';
-
-        if (!station) {
-            return { condition: 'gray', status: 'No Data', reason: 'Station data unavailable' };
-        }
-
-        const surfaceStatus = (station.surfaceStatus || '').toLowerCase();
-        const surfaceTemp = parseFloat(station.roadTemp) || parseFloat(station.airTemp);
-        const visibility = parseFloat(station.visibility);
-        const precipitation = station.precipitation || '';
-        const windSpeed = parseFloat(station.windSpeed);
-
-        if (surfaceStatus.includes('ice') || surfaceStatus.includes('icy')) {
-            condition = 'red';
-            status = 'Dangerous';
-            reason = 'Icy conditions';
-        } else if (surfaceStatus.includes('closed')) {
-            condition = 'red';
-            status = 'Closed';
-            reason = 'Road closed';
-        } else if (surfaceStatus.includes('snow') || precipitation.toLowerCase().includes('snow')) {
-            if (surfaceTemp && surfaceTemp <= 32) {
-                condition = 'yellow';
-                status = 'Caution';
-                reason = 'Snow on road';
-            } else {
-                condition = 'yellow';
-                status = 'Caution';
-                reason = 'Wet snow conditions';
-            }
-        } else if (visibility && visibility < 0.25) {
-            condition = 'red';
-            status = 'Dangerous';
-            reason = 'Very low visibility';
-        } else if (visibility && visibility < 1) {
-            condition = 'yellow';
-            status = 'Caution';
-            reason = 'Reduced visibility';
-        } else if (windSpeed && windSpeed > 40) {
-            condition = 'yellow';
-            status = 'Caution';
-            reason = 'High wind advisory';
-        } else if (surfaceStatus.includes('wet') || precipitation.toLowerCase().includes('rain')) {
-            condition = 'green';
-            status = 'Passable';
-            reason = 'Wet roads';
-        } else if (surfaceStatus.includes('dry')) {
-            condition = 'green';
-            status = 'Passable';
-            reason = 'Normal conditions';
-        }
-
-        return { condition, status, reason };
     }
 
     /**
@@ -784,42 +709,6 @@ class RoadWeatherService {
 
         // Default to road name if no pattern matches
         return roadName.split(' ')[0] || 'Local';
-    }
-
-    async getCurrentWeatherCondition(lat = 40.3033, lon = -109.7) {
-        // Try HRRR forecast first for per-waypoint resolution
-        try {
-            const hrrrForecast = this.loadHRRRForecast();
-            if (hrrrForecast) {
-                const hrrrCondition = this.getHRRRConditionAtPoint(lat, lon, hrrrForecast);
-                if (hrrrCondition) {
-                    console.log('Using HRRR forecast for weather condition');
-                    return hrrrCondition;
-                }
-            }
-        } catch (error) {
-            console.warn('HRRR lookup failed, falling back to Open-Meteo:', error.message);
-        }
-
-        // Fall back to Open-Meteo
-        try {
-            console.log('Falling back to Open-Meteo for weather condition');
-            const weather = await this.fetchOpenMeteoData(lat, lon);
-
-            if (weather && weather.current) {
-                return {
-                    temperature: weather.current.temperature,
-                    precipitation: weather.current.precipitation,
-                    snowfall: weather.current.snowfall,
-                    windSpeed: weather.current.windSpeed,
-                    visibility: weather.current.visibility
-                };
-            }
-        } catch (error) {
-            console.warn('Could not fetch current weather for road estimation:', error);
-        }
-
-        return null;
     }
 
     estimateRoadCondition(road, weather) {

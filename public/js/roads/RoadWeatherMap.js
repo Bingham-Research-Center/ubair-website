@@ -248,8 +248,6 @@ class RoadWeatherMap {
         const cached = this.roadDataCached || this.roadFeedUnavailable || segment.cached === true;
         let source = 'Source unavailable';
         if (segment.type === 'hrrr_estimated' || segment.source === 'HRRR') source = 'HRRR model estimate';
-        else if (segment.type === 'estimated') source = 'Estimated from regional weather';
-        else if (segment.type === 'camera_monitored') source = 'Camera analysis';
         else if (segment.source === 'UDOT') source = 'UDOT road record';
         else if (segment.source) source = String(segment.source);
         const names = { udot: 'UDOT road report', hrrr: 'HRRR model estimate', camera: 'camera analysis', station: 'weather stations' };
@@ -324,8 +322,7 @@ class RoadWeatherMap {
         if (!Array.isArray(line) || line.length < 2) return;
 
         const level = roadLineLevel(segment);
-        const dashArray = segment.type === 'camera_monitored' ? '15, 8'
-            : (segment.type === 'estimated' || segment.type === 'hrrr_estimated') ? '5, 10' : null;
+        const dashArray = segment.type === 'hrrr_estimated' ? '5, 10' : null;
         const part = (className, style) => L.polyline(line, {
             className, opacity: 1, smoothFactor: 1, lineCap: 'butt', interactive: false, ...style
         });
