@@ -42,18 +42,19 @@ describe('the stations of 4 Dec', () => {
         expect(Object.fromEntries(Object.entries(colours).map(([word, set]) => [word, [...set].sort()]))).toEqual({
             Wet: ['red', 'yellow'],
             Snow: ['red'],
-            Slushy: ['yellow'],
+            Slushy: ['red'],
             Damp: ['yellow'],
             Dry: ['green'],
             'not reported': ['gray'],
         });
     });
 
-    it('slush and damp pavement read "use caution", with the word UDOT used', () => {
+    it('slush at or below 32 °F is red (#503); damp reads "use caution", with the word UDOT used', () => {
+        // Both slushy stations of 4 Dec were below freezing: 28.2 °F and 29.1 °F.
         expect(service.determineStationCondition(asUdotSends(named('US-40 @ MP 66 Fruitland'))))
-            .toEqual({ condition: 'yellow', status: 'Slushy Surface', reason: 'Slush on road surface' });
+            .toEqual({ condition: 'red', status: 'Freezing Slush', reason: 'Slush on road surface at or below 32 °F' });
         expect(service.determineStationCondition(asUdotSends(named('US-191 @ MP 386 Willie Spring'))))
-            .toEqual({ condition: 'yellow', status: 'Slushy Surface', reason: 'Slush on road surface' });
+            .toEqual({ condition: 'red', status: 'Freezing Slush', reason: 'Slush on road surface at or below 32 °F' });
         expect(service.determineStationCondition(asUdotSends(named('US-40 @ MP 105 Myton'))))
             .toEqual({ condition: 'yellow', status: 'Damp Surface', reason: 'Damp road surface' });
     });
@@ -73,12 +74,12 @@ describe('the stations of 4 Dec', () => {
         }
     });
 
-    it('reaches the page: the feed\'s Fruitland station is yellow, not grey', async () => {
+    it('reaches the page: the feed\'s Fruitland station is red, not grey', async () => {
         fetch.mockResolvedValue({ ok: true, json: async () => STATIONS.map(asUdotSends) });
         const stations = await service.fetchUDOTWeatherStations();
         expect(stations).toHaveLength(32);
         expect(stations.find((station) => station.name === 'US-40 @ MP 66 Fruitland')).toMatchObject({
-            surfaceStatus: 'Slushy', condition: { condition: 'yellow', status: 'Slushy Surface' },
+            surfaceStatus: 'Slushy', condition: { condition: 'red', status: 'Freezing Slush' },
         });
     });
 });
@@ -94,6 +95,12 @@ describe('a pavement temperature of 0 °F', () => {
         ['Wet', null, 'yellow', 'Wet Surface'],
         ['Wet', '', 'yellow', 'Wet Surface'],
         ['Snow', null, 'yellow', 'Snow Present'],
+        ['Slushy', '28.2', 'red', 'Freezing Slush'],
+        ['Slushy', '32', 'red', 'Freezing Slush'],
+        ['Slushy', '0', 'red', 'Freezing Slush'],
+        ['Slushy', '32.1', 'yellow', 'Slushy Surface'],
+        ['Slushy', null, 'yellow', 'Slushy Surface'],
+        ['Damp', '20', 'yellow', 'Damp Surface'],
     ])('%s at %j is %s (%s)', (SurfaceStatus, SurfaceTemp, condition, status) => {
         expect(service.determineStationCondition({ SurfaceStatus, SurfaceTemp })).toMatchObject({ condition, status });
     });

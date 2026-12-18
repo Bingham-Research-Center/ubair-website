@@ -248,8 +248,6 @@ class RoadWeatherMap {
         const cached = this.roadDataCached || this.roadFeedUnavailable || segment.cached === true;
         let source = 'Source unavailable';
         if (segment.type === 'hrrr_estimated' || segment.source === 'HRRR') source = 'HRRR model estimate';
-        else if (segment.type === 'estimated') source = 'Estimated from regional weather';
-        else if (segment.type === 'camera_monitored') source = 'Camera analysis';
         else if (segment.source === 'UDOT') source = 'UDOT road record';
         else if (segment.source) source = String(segment.source);
         const names = { udot: 'UDOT road report', hrrr: 'HRRR model estimate', camera: 'camera analysis', station: 'weather stations' };
@@ -324,8 +322,7 @@ class RoadWeatherMap {
         if (!Array.isArray(line) || line.length < 2) return;
 
         const level = roadLineLevel(segment);
-        const dashArray = segment.type === 'camera_monitored' ? '15, 8'
-            : (segment.type === 'estimated' || segment.type === 'hrrr_estimated') ? '5, 10' : null;
+        const dashArray = segment.type === 'hrrr_estimated' ? '5, 10' : null;
         const part = (className, style) => L.polyline(line, {
             className, opacity: 1, smoothFactor: 1, lineCap: 'butt', interactive: false, ...style
         });
@@ -340,17 +337,16 @@ class RoadWeatherMap {
         if (ROAD_LINE_INNER[level]) parts.push(part('road-line-inner', ROAD_LINE_INNER[level]));
         parts.push(ring(line[0]), ring(line[line.length - 1]), hit);
 
-        const choose = (point) => {
+        const choose = () => {
             this.selectRoad(segment.id);
-            this.showRoadReadings(segment, point);
+            this.showRoadReadings(segment);
         };
-        hit.on('click', (event) => choose(event.latlng));
+        hit.on('click', choose);
         hit.on('keydown', (event) => {
             const key = event.originalEvent?.key;
             if (key !== 'Enter' && key !== ' ') return;
             event.originalEvent.preventDefault();
-            const [lat, lng] = line[Math.floor(line.length / 2)];
-            choose({ lat, lng });
+            choose();
         });
         // Leaflet makes the path anew each time the layer goes onto the map.
         hit.on('add', () => {
@@ -429,8 +425,11 @@ class RoadWeatherMap {
         return [heading, status, facts, make('p', 'data-source', this.getRoadSourceLabel(segment))];
     }
 
-    // The summary cards under the map, for the stretch chosen and the weather at the point.
-    async showRoadReadings(segment, point) {
+    // The summary cards under the map, for the stretch chosen and the weather at its own point:
+    // the middle of UDOT's line, wherever the stretch was pressed. The server gives readings
+    // for the places this page shows and no others, so every reader asks about the same one.
+    async showRoadReadings(segment) {
+        const [lat, lng] = segment.coordinates[Math.floor(segment.coordinates.length / 2)];
         const locationData = {
             name: segment.name,
             sourceType: 'Road',
@@ -441,7 +440,7 @@ class RoadWeatherMap {
         updateConditionCardsWithLocation(locationData);
 
         try {
-            const weatherResponse = await fetch(`/api/road-weather/openmeteo/${point.lat}/${point.lng}`);
+            const weatherResponse = await fetch(`/api/road-weather/openmeteo/${lat}/${lng}`);
             if (weatherResponse.ok) {
                 const weatherData = await weatherResponse.json();
                 if (weatherData && weatherData.current) {
@@ -831,18 +830,6 @@ class RoadWeatherMap {
         }
     }
 
-    determineStationCondition(station) {
-        const surfaceStatus = (station.surfaceStatus || '').toLowerCase();
-        const temp = parseFloat(station.roadTemp) || parseFloat(station.airTemp);
-
-        if (surfaceStatus.includes('ice') || surfaceStatus.includes('closed')) {
-            return 'danger';
-        } else if (surfaceStatus.includes('snow') || (temp && temp <= 32)) {
-            return 'caution';
-        }
-        return surfaceStatus.includes('dry') ? 'good' : 'unknown';
-    }
-
     getConditionColor(condition) {
         switch(condition) {
             case 'danger': return '#dc3545';
@@ -850,25 +837,6 @@ class RoadWeatherMap {
             case 'good': return '#28a745';
             default: return '#6c757d';
         }
-    }
-
-    interpretWeatherCode(code) {
-        // Open-Meteo weather codes interpretation
-        const weatherCodes = {
-            0: 'Clear',
-            1: 'Mainly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
-            45: 'Fog', 48: 'Depositing Rime Fog',
-            51: 'Light Drizzle', 53: 'Moderate Drizzle', 55: 'Dense Drizzle',
-            56: 'Light Freezing Drizzle', 57: 'Dense Freezing Drizzle',
-            61: 'Light Rain', 63: 'Moderate Rain', 65: 'Heavy Rain',
-            66: 'Light Freezing Rain', 67: 'Heavy Freezing Rain',
-            71: 'Light Snow', 73: 'Moderate Snow', 75: 'Heavy Snow',
-            77: 'Snow Grains',
-            80: 'Light Rain Showers', 81: 'Moderate Rain Showers', 82: 'Violent Rain Showers',
-            85: 'Slight Snow Showers', 86: 'Heavy Snow Showers',
-            95: 'Thunderstorm', 96: 'Thunderstorm with Light Hail', 99: 'Thunderstorm with Heavy Hail'
-        };
-        return weatherCodes[code] || 'Unknown';
     }
 
     setupMapControlCluster() {
@@ -1068,18 +1036,6 @@ class RoadWeatherMap {
         this.cameraMarkers.clear();
     }
 
-    clearLayers() {
-        this.clearRoadLayers();
-        this.clearCameraLayers();
-        this.stationMarkers.forEach(marker => this.map.removeLayer(marker));
-        this.stationMarkers.clear();
-        this.restAreaMarkers.forEach(marker => this.map.removeLayer(marker));
-        this.restAreaMarkers.clear();
-
-        // Note: Traffic event markers and closure overlays are intentionally NOT cleared here
-        // They have their own lifecycle managed by loadTrafficEvents()
-    }
-
     /**
      * The map asks the site again on a timer. Since #479 a page request reads the copy the
      * server's jobs hold, so no tick reaches UDOT.
@@ -1118,15 +1074,6 @@ class RoadWeatherMap {
         this.loadMountainPasses();
         await this.loadRoadWeatherData({ refresh: true });
         updateConditionCards();
-    }
-
-    destroy() {
-        if (this.refreshTimer) clearInterval(this.refreshTimer);
-        this.clearLayers();
-        if (this.map) {
-            this.map.remove();
-            this.map = null;
-        }
     }
 }
 
@@ -1840,14 +1787,9 @@ RoadWeatherMap.prototype.renderRestAreas = function(restAreas) {
     });
 }
 
-// Removed duplicate clearLayers method - using instance method instead
-
 // TrafficEventsManager class moved to /public/js/roads/TrafficEventsManager.js
 
 let trafficEventsManager;
-
-// Route conditions functions moved to /public/js/roads/RouteConditions.js
-
 
 // Utility functions moved to /public/js/roads/utils.js
 

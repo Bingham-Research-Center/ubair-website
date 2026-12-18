@@ -50,7 +50,6 @@ class CameraAnalysisScheduler {
         this.config = {
             batchSize: parseInt(process.env.CAMERA_BATCH_SIZE, 10) || 1,
             intervalSeconds: parseInt(process.env.CAMERA_INTERVAL_SECONDS, 10) || 30,
-            maxRetries: parseInt(process.env.CAMERA_MAX_RETRIES, 10) || 3,
             baseCacheTTLSeconds: DEFAULT_CACHE_TTL_SECONDS,
             rotationBufferSeconds: 600
         };
@@ -502,43 +501,6 @@ class CameraAnalysisScheduler {
         return camerasPerCycle * callsPerCamera * cyclesPerHour;
     }
     
-    /**
-     * Print statistics
-     */
-    printStats() {
-        const stats = this.getStats();
-        
-        console.log('\n' + '='.repeat(60));
-        console.log('Camera Analysis Scheduler Statistics');
-        console.log('='.repeat(60));
-        console.log(`Status: ${stats.isRunning ? '🟢 Running' : '🔴 Stopped'}`);
-        console.log(`Camera Queue: ${stats.cameraQueue} cameras`);
-        console.log(`Current Batch: ${stats.currentBatch + 1}`);
-        console.log('');
-        console.log('Analysis Stats:');
-        console.log(`  Total Analyses: ${stats.totalAnalyses}`);
-        console.log(`  Failed Analyses: ${stats.failedAnalyses}`);
-        console.log(`  Average Time: ${stats.averageAnalysisTime}`);
-        console.log(`  Last Analysis: ${stats.lastAnalysisTime ? stats.lastAnalysisTime.toISOString() : 'Never'}`);
-        console.log('');
-        console.log('Cache Performance:');
-        console.log(`  Cache Hits: ${stats.cacheHits}`);
-        console.log(`  Cache Misses: ${stats.cacheMisses}`);
-        console.log(`  Hit Rate: ${stats.cacheHitRate}`);
-        console.log(`  Cached Cameras: ${stats.cachedCameras}`);
-        console.log(`  Cache TTL: ${stats.cacheTTLMinutes} minutes`);
-        console.log('');
-        console.log('Rate Limit:');
-        console.log(`  Estimated API Calls/Hour: ${stats.estimatedApiCallsPerHour}`);
-        console.log(`  UDOT Rate Limit: 600 calls/hour (10 calls/minute)`);
-        console.log(`  Usage: ${((stats.estimatedApiCallsPerHour / 600) * 100).toFixed(1)}% of limit`);
-        console.log('');
-        console.log('Configuration:');
-        console.log(`  Batch Size: ${stats.config.batchSize} cameras`);
-        console.log(`  Interval: ${stats.config.intervalSeconds} seconds`);
-        console.log(`  Max Retries: ${stats.config.maxRetries}`);
-        console.log('='.repeat(60) + '\n');
-    }
 }
 
 export default CameraAnalysisScheduler;

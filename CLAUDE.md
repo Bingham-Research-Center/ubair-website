@@ -51,7 +51,10 @@ the key, the last uploads. Set the key without printing it:
 | `POST /api/upload/<a made-up dataType>` | with the key and `x-client-hostname: <name>`: 400 = that host is allowed, 403 = it is not, 401 = wrong key. Leaves one refused line in the log |
 
 **Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran (unattended
-upgrades restart pm2 through needrestart: `/var/log/apt/history.log`), check
+upgrades restart pm2 through needrestart after any library node links, such as libc6 or
+libstdc++6: "systemctl restart pm2-root.service" (`pm2-deploy` on dev) in
+`/var/log/unattended-upgrades/unattended-upgrades-dpkg.log`, which only root reads;
+`apt/history.log` lists only the packages), check
 `ss -ltnp 'sport = :3000'` (3001 on dev) and `ingest.ready`: a stray systemd unit once held
 prod's port and every upload 500ed while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
 
@@ -183,7 +186,7 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 Each page with rules of JRL's has a doc in `docs/features/`: each part, its cost, the code
 map and **his calls, which are his to change**. Read it before changing the page:
 `HOMEPAGE-STATUS-LIGHTS.md`, `ROAD-WEATHER-PAGE.md` (`/roads`), `WEATHER-FORECAST-PAGE.md`,
-`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`.
+`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`, `LIVE-AQ-PAGE.md`.
 
 - **The server decides, the browser draws.** Each light is a pure function with a named
   threshold in `server/statusLights.js`, changed only with JRL, in the constant and its test.
@@ -278,6 +281,8 @@ ask a **second time**.
 - `npm run dev`: nodemon server. `npm run test-api`: loopback POST against the upload route.
 
 ## Housekeeping
+- **Nothing prunes the uploads on its own** (#168): `node scripts/prune-static.js` is a dry run,
+  free on either box; `--apply` is JRL's OK, per box (`docs/DEPLOYMENT.md` §5).
 - **Secrets** are in `.env` (gitignored); required: `DATA_UPLOAD_API_KEY`, `UDOT_API_KEY`.
   The app does not read `SYNOPTIC_API_TOKEN`. Never commit them, never echo a value to logs
   or chat; share by password manager.

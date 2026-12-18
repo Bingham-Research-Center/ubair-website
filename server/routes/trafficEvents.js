@@ -73,39 +73,6 @@ router.get('/traffic-events/upcoming', async (req, res) => {
     }
 });
 
-// Get traffic events by type
-router.get('/traffic-events/type/:eventType', async (req, res) => {
-    try {
-        const { eventType } = req.params;
-        const validTypes = ['roadwork', 'closures', 'accidentsandincidents'];
-        
-        if (!validTypes.includes(eventType.toLowerCase())) {
-            return res.status(400).json({
-                success: false,
-                error: 'Invalid event type',
-                validTypes: validTypes
-            });
-        }
-
-        const events = await trafficEventsService.getEventsByType(eventType);
-        res.json({
-            success: true,
-            ...trafficEventsService.feedStatus?.events,
-            timestamp: new Date().toISOString(),
-            eventType: eventType,
-            count: events.length,
-            events: events
-        });
-    } catch (error) {
-        console.error('Error fetching traffic events by type:', error);
-        res.status(error.statusCode || 500).json({
-            success: false,
-            status: 'unavailable',
-            error: 'Failed to fetch traffic events by type'
-        });
-    }
-});
-
 // Get UDOT alerts
 router.get('/alerts', async (req, res) => {
     try {
@@ -123,24 +90,6 @@ router.get('/alerts', async (req, res) => {
             success: false,
             status: 'unavailable',
             error: 'Failed to fetch UDOT alerts'
-        });
-    }
-});
-
-// Get complete traffic data summary
-router.get('/traffic-events/summary', async (req, res) => {
-    try {
-        const trafficData = await trafficEventsService.getAllTrafficData();
-        res.json({
-            success: true,
-            ...trafficData
-        });
-    } catch (error) {
-        console.error('Error fetching traffic events summary:', error);
-        res.status(error.statusCode || 500).json({
-            success: false,
-            status: 'unavailable',
-            error: 'Failed to fetch traffic events summary'
         });
     }
 });
