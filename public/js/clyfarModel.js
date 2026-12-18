@@ -105,12 +105,30 @@ export function coarseFrom(dates, initMs) {
 }
 
 /**
- * A cell's opacity for a possibility or a share. Zero is empty; anything above zero starts
- * at a shade that can be seen, so "a little" never reads as "none".
+ * Where one shade of a cell ends and the next begins (JRL, 18 Dec 2026). Every grid on the page
+ * draws a value from 0 to 1 (a possibility, a mean of possibilities or a share of runs) in one
+ * of five shades: above 0 and under 0.05, then from 0.05, 0.1, 0.2 and 0.5. The edges are about
+ * evenly spaced on a log scale (1, 2, 5) because most of what the all-runs grid and the shares
+ * show is small: an even ramp drew nearly all of it in its palest fifth.
+ */
+export const SHADE_EDGES = Object.freeze([0.05, 0.1, 0.2, 0.5]);
+
+/** The five shades as the level colour's opacity, palest first: even steps of lightness over white. */
+export const SHADE_OPACITY = Object.freeze([0.2, 0.4, 0.6, 0.8, 1]);
+
+/** The shade a value falls in: 0 for zero or no value, 1 (palest) to 5 above zero. An edge starts its shade. */
+export function shadeBand(value) {
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    return 1 + SHADE_EDGES.filter((edge) => value >= edge).length;
+}
+
+/**
+ * A cell's opacity for a possibility or a share: its shade's. Zero is empty; anything above
+ * zero takes at least the palest shade, so "a little" never reads as "none".
  */
 export function cellOpacity(value) {
-    if (!Number.isFinite(value) || value <= 0) return 0;
-    return Number((0.14 + 0.86 * Math.min(1, value)).toFixed(3));
+    const band = shadeBand(value);
+    return band === 0 ? 0 : SHADE_OPACITY[band - 1];
 }
 
 // A value above zero that rounds to 0.00 is not printed as zero.

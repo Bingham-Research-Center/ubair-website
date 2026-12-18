@@ -17,8 +17,8 @@
 import { NARROW_PX, drawStack } from './chartStack.js';
 import { drawGrid, gridLayout } from './clyfarGrid.js';
 import {
-    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHOWN_THRESHOLDS,
-    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
+    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
     labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
@@ -88,19 +88,30 @@ function drawEnsemble(width) {
     });
 }
 
-/** The key: each level's colour from "not possible" to "fully possible", in the cells' own shades. */
+/**
+ * The key: an empty cell for "not possible", then each level's five shades, palest first, with
+ * the edges between them written under the joins. The cells sit in the middle of the drawing,
+ * with as much room above them as the labels take below, so the words either side line up
+ * with the cells.
+ */
 function drawKey() {
-    const steps = [0.2, 0.4, 0.6, 0.8, 1];
-    const cell = 18;
+    const cell = 26;
     const row = 7;
-    const width = cell * (steps.length + 1);
-    const key = svg('svg', { class: 'clyfar-key-ramp', width, height: row * GRID_ROWS.length, viewBox: `0 0 ${width} ${row * GRID_ROWS.length}` });
+    const pad = 14;
+    const cells = row * GRID_ROWS.length;
+    const width = cell * (SHADE_OPACITY.length + 1) + 6;
+    const height = pad + cells + pad;
+    const key = svg('svg', { class: 'clyfar-key-ramp', width, height, viewBox: `0 0 ${width} ${height}` });
     GRID_ROWS.forEach((category, r) => {
-        steps.forEach((step, i) => {
-            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: r * row, width: cell - 1, height: row - 1, 'fill-opacity': cellOpacity(step) }));
+        SHADE_OPACITY.forEach((opacity, i) => {
+            key.append(svg('rect', { class: `clyfar-cell clyfar-cell-${category}`, x: cell * (i + 1), y: pad + r * row, width: cell - 1, height: row - 1, 'fill-opacity': opacity }));
         });
     });
-    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: 0.5, width: cell - 2, height: row * GRID_ROWS.length - 2 }));
+    key.append(svg('rect', { class: 'clyfar-key-empty', x: 0.5, y: pad + 0.5, width: cell - 2, height: cells - 2 }));
+    // 0 where colour starts, each edge where one shade gives way to the next, and 1 at the end.
+    [0, ...SHADE_EDGES, 1].forEach((edge, i) => {
+        key.append(svgText(String(edge), { class: 'chart-tick', x: cell * (i + 1) - 0.5, y: pad + cells + 11, 'text-anchor': 'middle' }));
+    });
     byId('clyfar-key').replaceChildren(el('span', {}, 'Not possible'), key, el('span', {}, 'Fully possible'));
 }
 

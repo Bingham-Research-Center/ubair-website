@@ -3,7 +3,7 @@
 // The Clyfar page draws its ozone categories with it (four rows, shaded by possibility) and
 // the share of runs over each ozone level (three rows). Plain SVG through svgKit.js, in the
 // style of the weather page's charts: coloured by the stylesheet, no zoom, and a pointer that
-// reads one day in words. A row's colour is a class; the value is the cell's opacity.
+// reads one day in words. A row's colour is a class; the value's shade is the cell's opacity.
 //
 // The functions above the "drawing" line are pure and tested.
 
