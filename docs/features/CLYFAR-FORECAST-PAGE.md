@@ -37,6 +37,13 @@ JSON, after v2.1.1.
   possibilities, and pointing at a day also says how many runs find each level possible at
   all. Both are worked out by this site, and the page says so. JRL chose the mean (5 Dec 2026)
   over the share of runs, the highest run, or no all-runs grid.
+- **Numbered days are the LLM forecast's.** When Ffion's current file has day notes about the
+  run on the page (`day_notes`, manifest 2.14.0), the first grid frames each noted cell in ink
+  with its number in a tab, the notes are listed under the grid as "LLM forecast" with its
+  disclaimer, and pointing at a day adds its notes to the sentence. Up to three, numbered in date
+  order. Which days is Ffion's choice, by a rule of John's, never this site's. With no current
+  file, or one about another run, there are no frames and no list. The code: `clyfarNotes.js`;
+  the contract: `DAY_NOTES` and `placementDayNotes` in `llmForecast.js`.
 - **A scenario is Clyfar's own grouping.** Clyfar sorts its runs into one to three groups and a
   "background only" group, and names one run as nearest the middle of each. The page draws that
   run and says how many runs the group holds. Scenarios are numbered by size.

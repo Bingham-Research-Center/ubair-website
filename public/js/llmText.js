@@ -219,6 +219,8 @@ export function mountLlmBlocks({ getChartGefs = () => document.documentElement.d
         askedAtMs = Date.now();
         files = await loadLlmFiles();
         draw();
+        // A page that draws more from the same answer (the Clyfar page's day notes) listens.
+        if (typeof CustomEvent === 'function') document.dispatchEvent?.(new CustomEvent('llmfiles', { detail: { files } }));
     };
     // A page that names the tier on the block may change it: draw again from the files in hand.
     if (typeof MutationObserver !== 'undefined') {

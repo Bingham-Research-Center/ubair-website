@@ -21,7 +21,9 @@ import {
     cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
     labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
+import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
+import { placementDayNotes } from './llmForecast.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
 import { whenNear } from './whenNear.js';
 
@@ -34,6 +36,8 @@ let summary = null;      // the answer from /api/clyfar-forecast, or null before
 let members = null;      // the answer from /api/clyfar-forecast/members, or null
 let days = [];           // the days drawn, as indexes into summary.dates
 let chosen = null;       // the run shown in "Run by run", "clyfar003"
+let llmFiles = null;     // the newest LLM forecast file of each persona, from llmText.js
+let dayNotes = [];       // its notes on the first grid, numbered for the days drawn
 let drawnKey = null;     // the run and days the page last drew
 let membersWanted = false;
 const redraws = [];      // one per chart that is drawn at its own width
@@ -84,8 +88,21 @@ function drawEnsemble(width) {
         markLabel: COARSE_LABEL,
         ariaLabel: `Clyfar ozone forecast for the Basin, ${summary.memberCount} runs together: the mean possibility of background, moderate, elevated `
             + `and extreme ozone on each of the next ${days.length} days`,
-        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : ensembleSentence(summary, days[column]); },
+        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : ensembleSentence(summary, days[column]) + noteSentence(dayNotes, column); },
     });
+    drawNotes(byId('clyfar-ensemble-chart'), width, days.length, dayNotes);
+}
+
+/** Number the LLM forecast's day notes for the days drawn, list them, and frame their cells. */
+function showDayNotes() {
+    const fresh = summary?.status === 'ok' && days.length > 0
+        ? gridNotes(placementDayNotes('clyfar.summary', llmFiles, { now: Date.now(), chartClyfar: summary.run }), shownDates())
+        : [];
+    const changed = JSON.stringify(fresh) !== JSON.stringify(dayNotes);
+    dayNotes = fresh;
+    byId('clyfar-notes').hidden = dayNotes.length === 0;
+    byId('clyfar-notes-list').replaceChildren(...dayNotes.map((entry) => el('li', {}, noteLine(entry))));
+    if (changed) for (const entry of redraws.filter((candidate) => !candidate.members)) entry.redraw();
 }
 
 /** The key: each level's colour from "not possible" to "fully possible", in the cells' own shades. */
@@ -372,6 +389,7 @@ function showSummary() {
     const notice = clyfarNotice(summary);
     days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, Date.now()) : [];
     const drawable = notice === null && days.length > 0;
+    showDayNotes();
     const status = byId('clyfar-run-status');
     // A run with no day left to show says so; it never leaves an empty grid.
     status.textContent = drawable ? clyfarSource(summary, Date.now()) : (notice ?? CLYFAR_UNAVAILABLE);
@@ -456,6 +474,11 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     loadFfionLink('outlook');
     loadSummary();
     setInterval(loadSummary, REFRESH_MS);
+    // llmText.js hands on each answer it gets, so the day notes cost no request of their own.
+    document.addEventListener('llmfiles', (event) => {
+        llmFiles = event.detail?.files ?? null;
+        showDayNotes();
+    });
     // Nothing is asked for the runs, or for the discussion linked above them, until the reader
     // reaches them; a hidden section is never near.
     whenNear(byId('clyfar-members'), () => {

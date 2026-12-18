@@ -177,6 +177,55 @@
     font-weight: 500;
 }
 
+/* ── The LLM forecast's day notes on the first grid ─────────────────────────────────────── */
+
+/* A noted cell: framed in ink, with the note's number in a tab at its corner. */
+.clyfar-note-frame {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 3;
+    pointer-events: none;
+}
+
+.clyfar-note-tab {
+    fill: var(--color-text);
+    pointer-events: none;
+}
+
+.clyfar-note-number {
+    fill: var(--color-surface);
+    font-size: 0.65rem;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.clyfar-notes {
+    margin: 0.25rem 0 0.75rem;
+}
+
+.clyfar-notes[hidden] {
+    display: none;
+}
+
+.clyfar-notes-title {
+    margin: 0 0 0.25rem;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.clyfar-notes-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text);
+}
+
+.clyfar-notes-list li + li {
+    margin-top: 0.2rem;
+}
+
 /* ── Scenarios ───────────────────────────────────────────────────────────────────────── */
 
 .clyfar-scenario + .clyfar-scenario {
