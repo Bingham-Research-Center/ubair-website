@@ -51,6 +51,16 @@ JSON, after v2.1.1.
 - **Out of season there is no forecast.** Clyfar runs in the winter ozone season. A run more
   than three days old is not shown: the page says when the last run was and draws nothing.
 - **The view is in the address.** `?view=industry` or `?view=forecasters` opens that view.
+- **Numbers on the grids (Forecasters).** A switch beside the first grid's title, "Numbers on the
+  grids", prints each cell's number in it, on every grid of the view: a possibility as the tables
+  print it ("0.38"), a share as a percentage of the runs ("13%"); an empty cell prints nothing. It
+  starts off and is not stored. It is offered only in the Forecasters view, and only where a
+  day's column is at least 34 px wide: not on a phone, where the sentence under each grid and the
+  tables give the same numbers. Each number is in dark or light ink, whichever has more contrast
+  with its cell in the theme's own colours (`themeTokens.js`): at least 3.5:1 on any shade, under
+  the 4.5:1 asked of small text on the middle shades. Every grid holds its numbers hidden, up to
+  68 text elements each; nothing more is fetched. The code: `possibilityText`, `shareText` and
+  `drawGrid`'s `numberText` and `toneInkOnDark` in `clyfarGrid.js`.
 
 ## What it costs the box
 
