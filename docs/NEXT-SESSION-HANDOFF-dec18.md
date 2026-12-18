@@ -1,6 +1,6 @@
 # Next Session Handoff — Dec 18
 
-Where things stood at 06:00Z on 18 Dec 2026, for John and for the next agent on either website
+Where things stood at 06:00Z on 18 Dec 2026 (updated 06:15Z: `.dev` runs #622, clyfar #30 is merged, and the five merged branches are deleted), for John and for the next agent on either website
 box: the dev box reads it from `origin/dev`, and the ops box, which has no route to the dev box,
 with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`. CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0 instead. Check every line against `scripts/probe.py` and
@@ -23,7 +23,7 @@ about 2,000 lines of dead roads code gone (#489), and a true start time on `/api
 | www.basinwx.com | 2.5.4, manifest 2.13.1 (`probe.py`: `release matches newest tag v2.5.4`) | `a2cf8b3`, started 05:28:47Z on 18 Dec (below) |
 | `main` | v2.5.4, the same tree as `ops` | `a5a130f` (#621) |
 | `dev` | 2.5.5-dev, manifest 2.13.1 | #622, this reopen, on `5e62367` (#619) |
-| www.basinwx.dev | 2.5.4-dev, manifest 2.13.1 (`probe.py`: ok) | `c435e0c`, started 04:35:12Z on 18 Dec, until its deploy of #622 (John's OK, 18 Dec): `probe.py` names the commit it runs |
+| www.basinwx.dev | 2.5.5-dev, manifest 2.13.1 (`/api/health`) | `a6a4e61` (#622), started 05:56:32Z on 18 Dec |
 
 - **Health, from the dev box** (`probe.py`: ok for prod at 03:43Z and for `.dev` at 04:37Z):
   every scheduled product fresh, and none of the 2,000 uploads on record refused on either box.
@@ -127,30 +127,33 @@ about 2,000 lines of dead roads code gone (#489), and a true start time on `/api
 | PR | Who | What | State |
 |---|---|---|---|
 | #618 `feat/clyfar-experimental` | Codex, CHPC | A paired Clyfar background experiment as a fourth view on `.dev`'s ozone page | Open; waited for this reopen. Reviewed on the PR: it changes three of `CLAUDE.md`'s rules (three views, Clyfar frozen, nothing unfinished on `dev`), which are John's |
-| clyfar #30 `fix/stop-heatmap-pngs` | Claude | Clyfar stops uploading its 62 heatmap PNGs a run | Draft. basinwx.com has manifest 2.13.1 since v2.5.4; its suite is to run in the `clyfar-nov2025` env, then John's go |
 | #451 `feat/outlook-email` | John | An outlook emailed once, after a hold | Open, set aside 8 Dec |
 
 **Merged by the CHPC session on 18 Dec:** clyfar #26 as Clyfar 1.0.9 (05:01Z, pulled 05:02Z);
 brc-data-ops #26 (04:18Z), #27 and #28 (Ffion's third try, and that it was not enough), #29
-(docs) and #30 (the ozone file to both hosts, 05:33Z). See §3 and §4.
+(docs), #30 (the ozone file to both hosts, 05:33Z) and #31 (Clyfar's job on `lawson-np`, 05:52Z).
+See §3 and §4. **Merged by John:** clyfar #30 at 06:02Z (`7da7ae7`, Clyfar stops sending its 62
+heatmap PNGs a run), before its suite ran in the `clyfar-nov2025` env; CHPC's checkout has not
+pulled it.
 
 **Branches.** The remote holds `dev`, `ops`, `main`, `feat/outlook-email`,
-`feat/road-surface-study`, `parked/unfinished-pages`, `quinten-changes`, #618's
-`feat/clyfar-experimental`, and four merged on 18 Dec after the ops box's clean-up:
-`manifest/ozone-week-hourly`, `fix/health-started-at`, `docs/handoff-dec18-closeout` and
-`chore/strip-dev-2.5.4`; this reopen's `chore/reopen-dev-2.5.5` joins them when it merges.
-Deleting each is John's word, by name. The dev box still has worktrees under `~/worktrees`
-and local branches for the branches merged earlier that day.
+`feat/road-surface-study`, `parked/unfinished-pages`, `quinten-changes` and #618's
+`feat/clyfar-experimental`. The five merged after the ops box's clean-up
+(`manifest/ozone-week-hourly`, `fix/health-started-at`, `docs/handoff-dec18-closeout`,
+`chore/strip-dev-2.5.4`, `chore/reopen-dev-2.5.5`) were deleted at 06:09Z on John's word. The
+dev box still has worktrees under `~/worktrees` and local branches for branches merged that day.
 
 ## 3. What needs John
 
 - **The v2.5.4 train is closed** on John's OKs by number: #621 (`main`, `a5a130f`), then #622,
-  this reopen; `.dev`'s deploy of it follows (his OK, 18 Dec).
+  this reopen; `.dev` runs it since 05:56:32Z.
 - **#618, Clyfar's background experiment on `.dev`:** John's call on the rules it changes
   (review on the PR). Its file is already on `.dev`, sent before any manifest declared it.
-- **clyfar #30 is John's go,** after its suite. The ozone file goes to both hosts since
-  brc-data-ops #30; its crontab comment changed, so `bin/crontab-sync` shows a one-line diff
-  until it is installed, on John's OK.
+- **clyfar #30 is merged (06:02Z); CHPC's clyfar checkout is to pull it and run the suite in
+  `clyfar-nov2025`,** best after the 10:15Z run has landed, so that run judges Clyfar 1.0.9 and
+  `lawson-np` (brc-data-ops #31) on their own. The ozone file goes to both hosts since
+  brc-data-ops #30; its crontab comment changed (the only change to the crontab copy since the
+  03:39Z install), so `bin/crontab-sync` shows a one-line diff until it is installed, on John's OK.
 - **Clyfar 1.0.9 (clyfar #26) is live since 05:02Z; its first cron run is 10:15Z.** A run with
   a missing lead hour now retries in place and lands about 55 min late, instead of publishing
   with the gap. Ffion gives up after about 115 min, so watch that run and Ffion's slot. The
@@ -200,7 +203,7 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
 - **P41, answered (CHPC):** nothing is held only on the website boxes. CHPC keeps 90 days of
   `map_obs` and every other product from its first run.
 - **P39, the heatmap PNGs:** both boxes call `images` unscheduled (manifest 2.13.1). clyfar #30
-  waits on its suite and John's go.
+  merged at 06:02Z; the PNGs stop once CHPC's checkout pulls it.
 - **Clyfar's late runs, explained (CHPC, read only):** five of the eight are the stalled GEFS
   fetch of clyfar #26 (a member task stops, the pool waits 90 minutes, the job resubmits 30
   minutes later); four waited in the `notchpeak-shared-short` queue, up to 5 h 34 min; one had
@@ -219,8 +222,9 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
 >    line, on my OK.
 > 2. **Clyfar 1.0.9's first cron run, 10:15Z:** tell me its version, any lead-hour retry and how
 >    late it landed, both upload receipts, and whether Ffion's slot sent.
-> 3. **clyfar #30:** run its suite in the `clyfar-nov2025` env on a compute node, for me to OK
->    its merge and your pull.
+> 3. **clyfar #30 is merged** (06:02Z, `7da7ae7`). After the 10:15Z run has landed, pull your
+>    clyfar checkout and run its suite in the `clyfar-nov2025` env on a compute node; tell me the
+>    result, and that the next run sent no heatmap PNG.
 > 4. **Ffion's rejected texts** (brc-data-ops #28): propose the `brc-ffion` change, for my word.
 > 5. **The Clyfar background pilot:** send nothing more under `experiment_clyfar_background_`
 >    until I decide on website #618 (the review is on the PR).
@@ -230,14 +234,16 @@ Every ask and its state is in `NWP-PRODUCER-HANDOFF-nov20.md` §0; P39 to P41 ar
 > Prod runs v2.5.4 (`a2cf8b3`) since 05:28:47Z on 18 Dec, on kernel 6.8.0-155; `probe.py` was
 > ok then, every product fresh, and `ozone_week` arrives hourly since CHPC's 05:42Z run. Nothing
 > to deploy. Context: `git fetch && git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`.
+> `CLAUDE.md` changed on `dev` after v2.5.4: read `git show origin/dev:CLAUDE.md`; `ops` carries it
+> from the next release.
 > 1. **Prune with `--apply`,** only on my OK, after `.dev` has run it (#168).
 
 ## 6. Next steps
 
 1. **#618:** John's call on the rules it changes (§3); then its merge and `.dev`'s deploy,
    each on his OK.
-2. **Clyfar 1.0.9's 10:15Z run** and Ffion's slot after it; **clyfar #30,** John's go after
-   its suite.
+2. **Clyfar 1.0.9's 10:15Z run** and Ffion's slot after it; then CHPC's pull of **clyfar #30**
+   and its suite.
 3. **The dev box's reboot,** and a look at `.dev`'s certificate after 19 Dec.
 4. **#168:** `--apply` on `.dev` on John's OK, then prod.
 5. **Ffion's rejected texts:** the `brc-ffion` fix, on John's word.
