@@ -14,6 +14,7 @@ import {
     getRecentUploadAttempts
 } from '../monitoring/uploadAttempts.js';
 import { getBuildInfo } from '../buildInfo.js';
+import { getOutlookMailer } from '../outlookMailer.js';
 
 const router = express.Router();
 
@@ -78,6 +79,24 @@ router.get('/monitoring/uploads', validateApiKey, (req, res) => {
         rejectedCount: countRejectedAttempts(),
         recent: getRecentUploadAttempts(limit),
         rejected: getRecentRejectedAttempts(limit)
+    });
+});
+
+/**
+ * GET /api/monitoring/outlook-email
+ * Whether this box emails the ozone outlook, what it still needs before it can (setting names
+ * only), and what happened to each outlook it was told about: held, sent, skipped and why.
+ * Counts of recipients, never their addresses. See server/outlookMailer.js.
+ *
+ * API-key gated, as /monitoring/uploads is: it says how a box is configured.
+ */
+router.get('/monitoring/outlook-email', validateApiKey, (req, res) => {
+    const asked = Number.parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(asked) && asked > 0 ? Math.min(asked, 200) : 20;
+    res.json({
+        timestamp: new Date().toISOString(),
+        startedAt: getBuildInfo().startedAt,
+        ...getOutlookMailer().status(limit)
     });
 });
 
