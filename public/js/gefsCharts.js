@@ -101,7 +101,20 @@ export function gefsView(body, units = 'us') {
         if (bands.p50.some((value) => value !== null)) variables[variable.key] = bands;
     }
     if (Object.keys(variables).length === 0) return null;
-    return { run: body.run, initMs: Date.parse(doc.metadata?.init_datetime), times, units: units === 'metric' ? 'metric' : 'us', variables };
+    const view = { run: body.run, initMs: Date.parse(doc.metadata?.init_datetime), times, units: units === 'metric' ? 'metric' : 'us', variables };
+    const sun = doc.solar_3h;
+    const grid = Array.isArray(sun?.forecast_times) ? sun.forecast_times.map(Date.parse) : [];
+    const pct = ['p10', 'p50', 'p90'];
+    if (variables.solar && sun?.method === 'paired_3h_v1' && sun.units === 'W/m²'
+        && grid.length >= 2 && grid.at(-1) === times.at(-1) && grid[0] === times[0]
+        && grid.every((time, i) => time === view.initMs + i * 3 * HOUR)
+        && pct.every((key) => Array.isArray(sun[key]) && sun[key].length === grid.length
+            && sun[key].every((v) => v === null || (Number.isFinite(v) && v >= 0)))
+        && sun.p50.some(Number.isFinite)) {
+        view.solarTimes = grid;
+        variables.solar = Object.fromEntries(pct.map((key) => [key, sun[key]]));
+    }
+    return view;
 }
 
 /**
@@ -123,6 +136,13 @@ export function memberLines(membersBody, view, key) {
     if (!variable || !view || membersBody?.status !== 'ok' || membersBody.run !== view.run) return [];
     const times = (Array.isArray(membersBody.times) ? membersBody.times : []).map((time) => Date.parse(time));
     if (times.length !== view.times.length || times.some((time, i) => time !== view.times[i])) return [];
+    if (key === 'solar' && view.solarTimes) {
+        const sun = membersBody.solar3h;
+        if (!Array.isArray(sun?.times) || sun.times.length !== view.solarTimes.length
+            || sun.times.some((t, i) => Date.parse(t) !== view.solarTimes[i]) || !Array.isArray(sun.values)) return [];
+        return sun.values.filter((row) => Array.isArray(row) && row.length === sun.times.length)
+            .map((row) => row.map((v) => Number.isFinite(v) && v >= 0 ? v : null));
+    }
     const unit = membersBody.variables?.[key]?.units;
     if (variable.convert(1, unit) === null) return [];
     return (Array.isArray(membersBody.series?.[key]) ? membersBody.series[key] : []).map((values) => convertAll(values, times, variable, unit));
@@ -176,12 +196,13 @@ const amount = (value, variable) => value.toFixed(variable.digits);
  * middle 31°F; snow on the ground 0.4 to 2.1 in, middle 0.8 in (1 to 5.3 cm, middle 2 cm)."
  * In the units the view was built in.
  */
-export function stepSentence(view, keys, index) {
-    const t = view.times[index];
+export function stepSentence(view, keys, point) {
+    const t = (keys.includes('solar') && view.solarTimes ? view.solarTimes : view.times)[point];
     if (!Number.isFinite(t)) return '';
     const parts = [];
     for (const key of keys) {
         const variable = gefsVariables(view.units).find((candidate) => candidate.key === key);
+        const index = (key === 'solar' && view.solarTimes ? view.solarTimes : view.times).indexOf(t);
         const bands = view.variables[key];
         if (!variable || !bands || ![bands.p10[index], bands.p50[index], bands.p90[index]].every(Number.isFinite)) continue;
         const [low, middle, high] = [bands.p10[index], bands.p50[index], bands.p90[index]].map((value) => amount(value, variable));
@@ -203,7 +224,8 @@ export function stepSentence(view, keys, index) {
 export function gefsSource(view, now) {
     const age = Math.max(0, Math.round((now - view.initMs) / HOUR));
     return `GEFS ensemble run from ${modelRunLabel(view.initMs)}, ${age} hour${age === 1 ? '' : 's'} old: 31 model runs for one point that `
-        + 'represents the Basin, every 3 hours for 10 days and every 6 after. Model output, not a forecast for any one town.';
+        + 'represents the Basin, every 3 hours for 10 days and every 6 after. Model output, not a forecast for any one town.'
+        + (view.solarTimes ? ' Sunshine uses three-hour averages. Beyond day 10, each run’s earlier daily pattern divides the six-hour total into two estimates.' : '');
 }
 
 // ── drawing ───────────────────────────────────────────────────────────────────────────────
@@ -216,6 +238,8 @@ let members = null;       // the answer from /api/weather-forecast/gefs/members,
 const charts = [];        // { section, box, readout, notice, source, legend, keys, withMembers, redraw }
 
 function panelFor(variable, view, lines, narrow, height) {
+    const solar = variable.key === 'solar' && view.solarTimes;
+    const grid = solar || view.times;
     const bands = view.variables[variable.key];
     const all = [bands.p10, bands.p90, bands.p50, ...lines].flat().filter(Number.isFinite);
     const low = variable.fromZero ? 0 : Math.min(...all);
@@ -223,13 +247,13 @@ function panelFor(variable, view, lines, narrow, height) {
     const step = niceStep(high - low || 1);
     const ticks = ticksBetween(low, high, step);
     return {
-        title: variable.title,
+        title: solar ? 'Sunshine · 3 h means (W/m²)' : variable.title,
         height,
         domain: [ticks[0], ticks.at(-1)],
         ticks,
         tickLabel: (tick) => (step < 1 ? tick.toFixed(1) : String(tick)),
         draw({ group, x, y }) {
-            const at = (i, value) => `${x(view.times[i]).toFixed(1)},${y(value).toFixed(1)}`;
+            const at = (i, value) => `${x(grid[i]).toFixed(1)},${y(value).toFixed(1)}`;
             // Each of the 31 runs, faint, behind the band.
             for (const line of lines) {
                 for (const [first, last] of finiteRuns(line)) {
@@ -277,7 +301,7 @@ function drawChart(chart, width) {
     drawStack({
         box: chart.box,
         width,
-        times: view.times,
+        times: chart.keys.includes('solar') && view.solarTimes ? view.solarTimes : view.times,
         panels: variables.map((variable) => panelFor(variable, view, chart.withMembers ? memberLines(members, view, variable.key) : [], narrow, height)),
         ticks: dayTicks(view.times, frame.right - frame.left),
         nowMs: Date.now(),

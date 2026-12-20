@@ -21,6 +21,28 @@ The table covers those views. On basinwx.dev only, the rightmost
 **Since:** the page showed one of Clyfar's PNG figures at a time until it was redrawn from
 JSON, after v2.1.1.
 
+## Optional forecast tree in Forecasters
+
+Clyfar 1.2.0 can supply a `scenario_tree` inside the clustering file.
+The existing member endpoint checks the cycle, dates, counts, member set,
+child references and example membership. Older runs and incomplete trees
+retain the ordinary picker. The tree does not change the Public or Industry
+views, the established scenario list or the seasonal comparison.
+
+The grid places group 0 first. Each folded row shows one real member.
+Choose **Show every run** to see isolated runs and all dates, **+** to
+open a single branch or a fork to fold its leaves. Choosing an example
+also updates the individual charts below. Counts use every reporting
+member and the selected branch separately. Changing the threshold or
+heatmap layer leaves the membership fixed. The grouping selector switches
+between the producer's category and peak-ppb trees. Both have the same
+dates. See Clyfar's `docs/SCENARIOS.md` for interpretation.
+
+On the weather page, a `solar_3h` object in the GEFS percentiles file
+carries its own time axis. Only solar uses it. Overlay lines require
+matching member estimates on exactly the same grid. If this object is
+absent, show the original mixed-window forecast.
+
 ## Experimental on dev
 
 [Open the comparison](https://www.basinwx.dev/forecast_air_quality?view=experimental)

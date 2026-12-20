@@ -202,6 +202,8 @@ export function buildRun({ stamp, init, possibilityDocs, scenarioDocs, exceedanc
         members: {
             ...base,
             members: bundle.members,
+            ...(clustering?.init === stamp && clustering.scenario_tree
+                ? { tree: readTree(clustering.scenario_tree, bundle) } : {}),
             possibility: bundle.possibility,
             scenarios: bundle.scenarios,
             assignment: Object.fromEntries(bundle.members.map((member) => [member, finite(clustering?.init === stamp ? clustering.member_assignment?.[member] : null)])),
@@ -219,4 +221,56 @@ export function buildRun({ stamp, init, possibilityDocs, scenarioDocs, exceedanc
             } : null,
         },
     };
+}
+
+
+/** Validate the optional review tree independently. Older runs retain their member picker. */
+export function readTree(tree, bundle) {
+    if (tree?.method !== 'dated_trajectories_v1' || !sameList(tree.dates, bundle.dates)) return null;
+    const { members, background, unplaced, compared, patterns } = tree;
+    if (![members, background, unplaced, compared].every(Array.isArray)) return null;
+    const all = [...members, ...background, ...unplaced];
+    if (!all.length || all.length > CLYFAR_MEMBER_COUNT || !sameList(all.sort(), [...bundle.members].sort())
+        || new Set(all).size !== all.length || (members.length && !compared.length)) return null;
+    const validDays = (days) => Array.isArray(days) && days.every((i, k) => Number.isInteger(i)
+        && i >= 0 && i < bundle.dates.length && (!k || i > days[k - 1]));
+    if (!validDays(compared) || compared.some((i) => members.some((name) =>
+        !Number.isFinite(bundle.scenarios.p50[bundle.members.indexOf(name)][i])))) return null;
+    if (!sameList(tree.reporting, bundle.dates.map((_, i) => bundle.scenarios.p50.filter((row) => Number.isFinite(row[i])).length))) return null;
+    const labels = {};
+    for (const name of all) {
+        const pattern = patterns?.[name];
+        if (!['quiet', 'brief', 'sustained', 'unavailable'].includes(pattern?.label)
+            || !validDays(pattern.gaps) || !validDays(pattern.higher_days)) return null;
+        labels[name] = { label: pattern.label, gaps: pattern.gaps, higher: pattern.higher_days };
+    }
+    const support = hierarchy(tree.support, members);
+    const p50 = hierarchy(tree.p50, members);
+    return support && p50 ? { members, background, unplaced, compared, labels, support, p50 } : null;
+}
+
+function hierarchy(branch, members) {
+    const { merges, stable_groups: groups, isolated } = branch ?? {};
+    const n = members.length;
+    if (![merges, groups, isolated].every(Array.isArray) || merges.length !== Math.max(0, n - 1)) return null;
+    const nodes = members.map((name) => [name]);
+    const open = new Set(members.map((_, i) => i));
+    const joins = [];
+    let last = 0;
+    for (const merge of merges) {
+        if (!merge) return null;
+        const { left, right, height, example } = merge;
+        if (!open.delete(left) || !open.delete(right) || !Number.isFinite(height) || height < last) return null;
+        const leaves = [...nodes[left], ...nodes[right]];
+        if (!leaves.includes(example)) return null;
+        last = height;
+        open.add(nodes.length);
+        nodes.push(leaves);
+        joins.push({ left, right, height, example });
+    }
+    if (groups.some((i) => !Number.isInteger(i) || i < n || i >= nodes.length)
+        || isolated.some((name) => !members.includes(name))) return null;
+    const named = [...groups.flatMap((i) => nodes[i]), ...isolated];
+    if (new Set(named).size !== named.length || (groups.length && named.length !== n)) return null;
+    return { groups, isolated, merges: joins };
 }

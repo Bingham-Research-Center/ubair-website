@@ -1,7 +1,7 @@
 {
-  "version": "2.16.0",
+  "version": "2.17.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-18",
+  "lastUpdated": "2026-12-20",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -582,6 +582,7 @@
                 "type": "array",
                 "items": {"type": "string"}
               },
+              "reporting_members": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "Number of finite member peak medians by forecast date" },
               "exceedance_probabilities": {
                 "type": "object",
                 "description": "Probability of exceeding each threshold",
@@ -1211,6 +1212,11 @@
               "init": { "type": "string", "pattern": "^\\d{8}_\\d{4}Z$" },
               "n_members": { "type": "integer", "minimum": 1 },
               "n_clusters": { "type": "integer", "minimum": 1 },
+              "scenario_tree": {
+                "type": "object",
+                "description": "Optional Forecasters comparison of two date-aligned trees. The existing clusters retain their assignments.",
+                "required": ["method", "dates", "members", "unplaced", "background", "patterns", "compared", "reporting", "support", "p50"]
+              },
               "clusters": {
                 "type": "array",
                 "items": {
@@ -1270,6 +1276,7 @@
                 }
               },
               "forecast_times": { "type": "array", "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" } },
+              "solar_3h": { "type": "object", "required": ["method", "forecast_times", "units", "p10", "p50", "p90"], "description": "Three-hour solar means on their own grid, estimated beyond hour 240 for each member before taking quantiles" },
               "weather_percentiles": {
                 "type": "object",
                 "description": "For each variable, { p10, p50, p90 }: arrays index-aligned with forecast_times",
@@ -1316,6 +1323,7 @@
                 }
               },
               "forecast_times": { "type": "array", "items": { "type": "string" } },
+              "solar_3h": { "type": "object", "required": ["method", "forecast_times", "units", "values"], "description": "Three-hour solar means on their own grid, estimated beyond hour 240" },
               "weather": { "type": "object", "description": "snow, mslp, wind, solar, temp: one array each, index-aligned with forecast_times" }
             }
           }
