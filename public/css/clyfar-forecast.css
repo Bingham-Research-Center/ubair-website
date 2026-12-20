@@ -409,3 +409,8 @@
 .ozone-scroll .toggle text { font-weight: 600; }
 .ozone-tree h3 { color: var(--color-text); margin: 1.2rem 0 .5rem; }
 .ozone-tree .chart-verdict { margin: .65rem 0; }
+.ozone-tree .ozone-timing { font-size: .92rem; padding-inline-start: 1.25rem; line-height: 1.5; }
+.ozone-tree .ozone-timing li { margin-block: .35rem; }
+.ozone-scroll .cut { stroke: var(--color-focus); stroke-width: 1.5; pointer-events: none; }
+.ozone-tree .ozone-key summary { cursor: pointer; color: var(--color-text); font-size: .92rem; }
+.ozone-tree .ozone-key { margin-block: .8rem; }

@@ -36,7 +36,12 @@ also updates the individual charts below. Counts use every reporting
 member and the selected branch separately. Changing the threshold or
 heatmap layer leaves the membership fixed. The grouping selector switches
 between the producer's category and peak-ppb trees. Both have the same
-dates. See Clyfar's `docs/SCENARIOS.md` for interpretation.
+dates. Automatic cuts test two through five branches beyond group 0.
+Use the split selector to inspect other distinct cuts. The dashed line
+marks the comparison height. Singletons count as branches. The captions
+identify the example's strongest higher category, give its dates and peak support
+and count how many members show that category in the same time windows
+on dates shared by the tree. See Clyfar's `docs/SCENARIOS.md`.
 
 On the weather page, a `solar_3h` object in the GEFS percentiles file
 carries its own time axis. Only solar uses it. Overlay lines require

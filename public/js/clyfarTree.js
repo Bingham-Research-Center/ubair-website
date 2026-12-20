@@ -2,14 +2,15 @@
 import { svg, svgText } from './svgKit.js';
 import { dayLabel } from './clyfarModel.js';
 
-export function treeLayout(tree, mode, folded) {
-    const { merges, groups, isolated } = tree[mode];
+export function treeLayout(tree, mode, folded, cut) {
+    const { merges } = tree[mode];
+    const { groups, isolated } = cut ?? tree[mode];
     const nodes = tree.members.map((name) => ({ leaves: [name], height: 0, example: name }));
     for (const merge of merges) {
         nodes.push({ ...merge, leaves: [...nodes[merge.left].leaves, ...nodes[merge.right].leaves] });
     }
     const root = nodes.length - 1;
-    const closed = folded ?? new Set(['background', ...(groups.length ? groups : [root])]);
+    const closed = folded ?? new Set(['background', ...(cut || groups.length ? groups : [root])]);
     const rows = [], forks = [];
     function visit(id) {
         const node = nodes[id];
@@ -68,6 +69,32 @@ function picker(label, items) {
     return select;
 }
 
+const windows = (days) => [...new Set(days.map((d) => d < 5 ? 'early' : d < 10 ? 'middle' : 'late'))].join(' + ');
+
+export function timingText(tree, dates, row, strengths) {
+    const p = tree.labels[row.example];
+    if (!p?.days || row.background || row.unplaced) return '';
+    const category = p.peak;
+    const days = category ? p.days[category] : [];
+    const when = windows(days);
+    const shared = (indices) => windows(indices.filter((d) => tree.compared.includes(d)));
+    const matching = row.leaves.filter((m) => {
+        const q = tree.labels[m];
+        return q.days && (category ? shared(q.days[category]) === shared(days) : !shared(q.higher));
+    }).length;
+    const count = row.leaves.length;
+    const agreement = count > 1 && (!category || shared(days))
+        ? ' · ' + matching + ' of ' + count + (category ? ' share these time windows' : ' also quiet on shared dates') : '';
+    if (!category) return 'No higher support on available dates' + agreement;
+    const name = category[0].toUpperCase() + category.slice(1);
+    const period = when.replace('middle', 'mid-forecast');
+    const timing = when.includes('+') || p.gaps.length || dates.length <= 5 ? period : period + ' only';
+    const peak = Math.max(...days.map((d) => strengths?.[d]).filter(Number.isFinite));
+    const strength = Number.isFinite(peak) ? ' · peak ' + (peak === 0 ? '<0.01' : peak.toFixed(2)) : '';
+    const stamps = days.map((i) => dates[i].slice(5).replace('-', '/')).join(', ');
+    return name + ' support ' + timing + (p.gaps.length ? ' on available dates' : '') + ' · ' + stamps + strength + agreement;
+}
+
 export function drawTree(box, data, choose) {
     box.replaceChildren();
     box.hidden = !data?.tree;
@@ -84,18 +111,26 @@ export function drawTree(box, data, choose) {
     const expand = element('button', 'Show every run', 'strip-chip');
     const reset = element('button', 'Examples', 'strip-chip');
     expand.type = reset.type = 'button';
-    controls.append(method, layer, threshold, expand, reset);
+    const split = picker('Number of branches beyond group 0', []);
+    controls.append(method, layer, threshold, split, expand, reset);
     const message = element('p', '', 'chart-verdict');
     message.setAttribute('aria-live', 'polite');
     const scroll = element('div', null, 'ozone-scroll');
     scroll.tabIndex = 0;
     const facts = element('p', '', 'town-source');
-    box.append(title, legend, controls, message, scroll, facts);
+    const timing = element('ul', null, 'ozone-timing');
+    const help = element('details', null, 'ozone-key');
+    help.append(element('summary', 'How to read the branches, dates and counts'), facts);
+    box.append(title, legend, controls, message, scroll, timing, help);
     let folded, selected;
 
     function render() {
         const mode = method.value;
-        const { rows, nodes, closed, root, forks } = treeLayout(tree, mode, folded);
+        const branch = tree[mode];
+        const cuts = branch.cuts || [];
+        const manual = split.value !== 'auto';
+        const cut = cuts.find((c) => c.k === (manual ? Number(split.value) : branch.selectedK));
+        const { rows, nodes, closed, root, forks } = treeLayout(tree, mode, folded, cut);
         folded = closed;
         const values = layer.value === 'p50' ? scenarios.p50 : possibility[layer.value];
         const ppb = layer.value === 'p50';
@@ -124,6 +159,13 @@ export function drawTree(box, data, choose) {
         const scale = nodes[root]?.height || 1;
         const px = (node) => edge - node.height * (edge - 10) / scale;
         const endpoint = (id) => folded.has(id) ? edge : px(nodes[id]);
+        if (cut && forks.length) {
+            const xCut = px(cut);
+            const first = rows.findIndex((r) => !r.background);
+            const end = rows.filter((r) => !r.unplaced).length;
+            chart.append(svg('line', { x1: xCut, x2: xCut, y1: top + first * dy, y2: top + end * dy,
+                class: 'cut', 'stroke-dasharray': '3 3' }));
+        }
         for (const id of forks) {
             const node = nodes[id], a = nodes[node.left], b = nodes[node.right];
             const label = 'Fold ' + node.leaves.length + ' runs into ' + node.example;
@@ -134,8 +176,15 @@ export function drawTree(box, data, choose) {
             action(g, label, () => { folded.add(id); selected = node.leaves; choose(node.example); render(); });
             chart.append(g);
         }
+        timing.replaceChildren();
         rows.forEach(({ id, leaves, example, isolated, background, unplaced }, r) => {
             const pattern = tree.labels[example];
+            const summary = timingText(tree, dates, rows[r], possibility[pattern.peak]?.[members.indexOf(example)]);
+            if (summary && (leaves.length > 1 || example === box.dataset.selected || rows.length <= 7)) {
+                const item = element('li');
+                item.append(element('strong', 'Run ' + example.slice(-3) + ' · '), summary);
+                timing.append(item);
+            }
             const row = values[members.indexOf(example)];
             const multi = leaves.length > 1;
             const tag = background ? 'Group 0' : unplaced ? 'Unplaced' : isolated ? 'Isolated' : pattern.label;
@@ -162,21 +211,31 @@ export function drawTree(box, data, choose) {
                     class: ppb ? 'peak' : 'clyfar-cell-' + layer.value, 'fill-opacity': alpha }),
                 at(text, x(d), y(r)));
             });
-            const desc = example + ' · ' + tag + ' · ' + row.map((v, i) => dayLabel(dates[i]) + ' ' + (v ?? 'missing')).join(', ');
+            const desc = example + ' · ' + tag + ' · ' + (summary ? summary + ' · ' : '') + row.map((v, i) => dayLabel(dates[i]) + ' ' + (v ?? 'missing')).join(', ');
             g.append(svg('title', {}, desc));
             action(g, desc, () => { selected = leaves; choose(example); render(); });
             chart.append(g);
         });
-        const n = tree[mode].groups.length;
+        timing.hidden = !timing.childElementCount;
+        const checked = cut?.agreement == null ? 'too few runs to check stability'
+            : Math.round(cut.agreement * tree.members.length) + '/' + tree.members.length + ' single-run removals kept the split';
+        const n = branch.groups.length;
+        const splitInfo = cut ? (manual ? 'Preview' : 'Automatic') + ' · ' + cut.k + ' branches beyond group 0 · '
+            + (cut.gap * 100).toFixed(1) + '% gap in tree height · ' + checked + '.'
+            : (n ? n + ' groups survived every single-run removal.' : 'No recommended split beyond group 0.');
         message.textContent = (ppb ? 'Daily peak p50 in ppb' : layer.options[layer.selectedIndex].text + ' from 0 to 1')
             + ' · ' + rows.length + ' rows for ' + members.length + ' runs · '
-            + (n ? n + ' groups survived every single-run removal.' : 'No stable split beyond group 0.')
-            + ' ' + tree.background.length + ' in group 0, ' + tree[mode].isolated.length + ' isolated.'
+            + splitInfo
+            + ' ' + tree.background.length + ' in group 0, ' + (cut || branch).isolated.length + ' isolated.'
             + (selected ? ' Selected ' + selected.length + ' runs.' : '') + (compact ? ' Swipe for later dates.' : '');
         facts.textContent = 'Trial using ' + tree.compared.length + ' shared dates. Underlined dates were excluded. '
             + 'Group 0 has full background only. Quiet means no higher support on available dates. '
             + 'Brief means one or two consecutive days with higher support, sustained means at least three. '
-            + '† marks a gap. A dash means no estimate. Counts always use daily peak p50.';
+            + '† marks a gap. A dash means no estimate. Counts always use daily peak p50. '
+            + (timing.hidden ? '' : 'Each example lists dates of support for its strongest higher category. '
+                + 'Peak is support on a 0–1 scale. It is not a probability. A match uses the same windows on shared dates, '
+                + 'even if exact days differ. Early covers days 1–5, mid-forecast 6–10 and late the rest. ')
+            + (cut ? 'The dashed line marks the chosen cut. A branch can be a single isolated run.' : '');
         const active = document.activeElement;
         const hadFocus = scroll.contains(active);
         scroll.replaceChildren(chart);
@@ -185,8 +244,19 @@ export function drawTree(box, data, choose) {
     function examples() { folded = selected = undefined; render(); }
     expand.addEventListener('click', () => { folded = new Set(); selected = undefined; render(); });
     reset.addEventListener('click', examples);
-    method.addEventListener('change', examples);
+    function loadCuts() {
+        const branch = tree[method.value];
+        split.replaceChildren(new Option('Automatic split', 'auto'));
+        for (const c of branch.cuts || []) {
+            split.add(new Option('Try ' + c.k + ' branches' + (c.k === branch.selectedK ? ' (suggested)' : ''), c.k));
+        }
+        split.hidden = split.options.length === 1;
+        split.value = 'auto';
+        examples();
+    }
+    method.addEventListener('change', loadCuts);
+    split.addEventListener('change', examples);
     layer.addEventListener('change', render);
     threshold.addEventListener('change', render);
-    render();
+    loadCuts();
 }

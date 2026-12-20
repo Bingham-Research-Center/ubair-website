@@ -1214,7 +1214,7 @@
               "n_clusters": { "type": "integer", "minimum": 1 },
               "scenario_tree": {
                 "type": "object",
-                "description": "Optional Forecasters comparison of two date-aligned trees. The existing clusters retain their assignments.",
+                "description": "Optional Forecasters comparison of two date-aligned trees with optional two-to-five branch cuts beyond group 0. The existing clusters retain their assignments.",
                 "required": ["method", "dates", "members", "unplaced", "background", "patterns", "compared", "reporting", "support", "p50"]
               },
               "clusters": {

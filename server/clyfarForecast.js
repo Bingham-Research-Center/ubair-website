@@ -242,7 +242,17 @@ export function readTree(tree, bundle) {
         const pattern = patterns?.[name];
         if (!['quiet', 'brief', 'sustained', 'unavailable'].includes(pattern?.label)
             || !validDays(pattern.gaps) || !validDays(pattern.higher_days)) return null;
-        labels[name] = { label: pattern.label, gaps: pattern.gaps, higher: pattern.higher_days };
+        const days = pattern.category_days;
+        const peak = pattern.peak_category;
+        const cats = CLYFAR_CATEGORIES.slice(1);
+        if (days !== undefined) {
+            if (!cats.every((c) => validDays(days?.[c]))) return null;
+            const active = [...new Set(cats.flatMap((c) => days[c]))].sort((a, b) => a - b);
+            if (!sameList(active, pattern.higher_days) || active.some((d) => pattern.gaps.includes(d))
+                || (active.length ? !cats.includes(peak) || !days[peak].length : peak !== null)) return null;
+        }
+        labels[name] = { label: pattern.label, gaps: pattern.gaps, higher: pattern.higher_days,
+            ...(days ? { days: Object.fromEntries(cats.map((c) => [c, days[c]])), peak } : {}) };
     }
     const support = hierarchy(tree.support, members);
     const p50 = hierarchy(tree.p50, members);
@@ -257,7 +267,9 @@ function hierarchy(branch, members) {
     const open = new Set(members.map((_, i) => i));
     const joins = [];
     let last = 0;
+    const frontiers = new Map();
     for (const merge of merges) {
+        if (open.size <= 5) frontiers.set(open.size, [...open].sort((a, b) => a - b));
         if (!merge) return null;
         const { left, right, height, example } = merge;
         if (!open.delete(left) || !open.delete(right) || !Number.isFinite(height) || height < last) return null;
@@ -272,5 +284,24 @@ function hierarchy(branch, members) {
         || isolated.some((name) => !members.includes(name))) return null;
     const named = [...groups.flatMap((i) => nodes[i]), ...isolated];
     if (new Set(named).size !== named.length || (groups.length && named.length !== n)) return null;
-    return { groups, isolated, merges: joins };
+    const cuts = [];
+    if (branch.cuts !== undefined) {
+        if (!Array.isArray(branch.cuts) || branch.cuts.length > 4) return null;
+        for (const c of branch.cuts) {
+            if (!c || !sameList(c.nodes, frontiers.get(c.k)) || cuts.some((item) => item.k === c.k)) return null;
+            const low = joins[n - c.k - 1]?.height ?? 0;
+            const high = joins[n - c.k].height;
+            if (high <= low || !Number.isFinite(c.height) || Math.abs(c.height - (low + high) / 2) > .00001
+                || unit(c.gap_fraction) === null || typeof c.eligible !== 'boolean'
+                || (c.deletion_agreement !== null && unit(c.deletion_agreement) === null)) return null;
+            const multi = c.nodes.filter((id) => id >= n);
+            if (c.eligible && (multi.length < 2 || c.deletion_agreement !== 1)) return null;
+            cuts.push({ k: c.k, groups: multi, isolated: c.nodes.filter((id) => id < n).map((id) => members[id]),
+                height: c.height, gap: c.gap_fraction, agreement: c.deletion_agreement, eligible: c.eligible });
+        }
+        const chosen = cuts.find((c) => c.k === branch.selected_k);
+        if (chosen ? !chosen.eligible || !sameList(chosen.groups, groups) || !sameList(chosen.isolated, isolated)
+            : branch.selected_k !== Math.min(n, 1) || groups.length || cuts.some((c) => c.eligible)) return null;
+    }
+    return { groups, isolated, merges: joins, cuts, selectedK: branch.selected_k };
 }
