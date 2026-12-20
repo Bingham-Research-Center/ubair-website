@@ -7,7 +7,7 @@
 // with the same risk pills. A token that is missing or is not a plain colour throws, and the
 // caller sends nothing.
 //
-// The markdown is rendered by the same markdown-it version the pages load (13.0.1, pinned in
+// The markdown is rendered by the same markdown-it version the pages load (14.3.4, pinned in
 // package.json and checked against the views by outlookEmailRender.test.js), with raw HTML
 // off: whatever the file holds reaches a mailbox as text, never as markup.
 //

@@ -107,7 +107,7 @@ Measured on the dev box (2 GB, one CPU), 1 Dec 2026:
 - `server/outlookEmailRender.js`: `renderOutlookEmail({ filename, markdown, siteUrl })` →
   `{ kind, subject, html, text, images }`. `images` are the PNGs beside the outlooks that `html`
   shows as `cid:`; attach them inline. It runs at CHPC from ten files and markdown-it alone
-  (`outlookEmailRender.test.js` lists them): a new import there breaks the email. markdown-it 13.0.1, pinned to the version the pages load
+  (`outlookEmailRender.test.js` lists them): a new import there breaks the email. markdown-it 14.3.4, pinned to the version the pages load
   (`outlookEmailRender.test.js` fails if they part), raw HTML off, inline styles only.
 - `server/themeTokens.js`: reads `tokens.css` and resolves a token to its value. No script
   holds a hex; a test scans the files behind the email to keep it so.
