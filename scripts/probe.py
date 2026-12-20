@@ -14,6 +14,9 @@ Per host it reports:
   vendor   HEAD of a file served out of node_modules -- tells you whether `npm install` ran
   fresh    /api/monitoring/freshness, one line per dataType and, from 1.7.9, per product
            (FAIL if observations are missing or > 60 min old)
+  feed     the newest map_obs file's variables and units against DATA_MANIFEST.json in this
+           checkout, if run inside the repo: WARN for a variable the manifest does not list or
+           a unit it does not give (two requests, one file of about 40 kB)
   uploads  /api/monitoring/uploads, last 5 attempts and the refused ones (only with the key)
   release  the newest v* tag in this checkout, if run inside the repo, against the version served
 
@@ -82,12 +85,77 @@ def newest_tag():
         return None
 
 
+def manifest_observations():
+    """(version, {variable: unit}) from the DATA_MANIFEST.json beside this script's folder, or None."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DATA_MANIFEST.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        obs = manifest["dataTypes"]["observations"]
+        names = obs["schema"]["items"]["properties"]["variable"]["enum"]
+        units = obs.get("validation", {}).get("unitMapping", {})
+        return manifest.get("version"), {name: units.get(name) for name in names}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def feed_drift(rows, declared):
+    """Compare one map_obs file with the manifest's list: (sent, undeclared, wrong_units, absent).
+
+    undeclared: variables in the file that the manifest does not list. wrong_units: (variable,
+    units in the file, units declared), where the manifest gives a unit. absent: declared but
+    not in this file, which one file cannot call a fault: a station sends a variable only while
+    it reports it.
+    """
+    sent = {}
+    for row in rows if isinstance(rows, list) else []:
+        if isinstance(row, dict) and isinstance(row.get("variable"), str):
+            sent.setdefault(row["variable"], set()).add(row.get("units"))
+    undeclared = sorted(set(sent) - set(declared))
+    wrong_units = sorted((name, str(unit), declared[name]) for name, units in sent.items()
+                         if declared.get(name) for unit in units if unit != declared[name])
+    absent = sorted(set(declared) - set(sent))
+    return sent, undeclared, wrong_units, absent
+
+
+def check_feed(base, served_manifest, manifest):
+    version, declared = manifest
+    status, body = fetch(f"{base}/api/latest/observations?prefix=map_obs_")
+    name = None
+    if status == 200:
+        try:
+            name = json.loads(body).get("filename")
+        except ValueError:
+            name = None
+    if not name:
+        say("WARN", f"feed     no newest map_obs file to read ({status})")
+        return
+    status, body = fetch(f"{base}/api/static/observations/{name}")
+    try:
+        rows = json.loads(body) if status == 200 else None
+    except ValueError:
+        rows = None
+    if not isinstance(rows, list):
+        say("WARN", f"feed     {name} could not be read ({status})")
+        return
+    sent, undeclared, wrong_units, absent = feed_drift(rows, declared)
+    which = f"manifest {version}" + ("" if version == served_manifest else f" in this checkout (the box runs {served_manifest})")
+    if undeclared:
+        say("WARN", f"feed     {name} sends what {which} does not list: {', '.join(undeclared)}")
+    for variable, got, want in wrong_units:
+        say("WARN", f"feed     {name}: {variable} is in {got!r}, {which} says {want!r}")
+    if not undeclared and not wrong_units:
+        say("ok", f"feed     {name}: {len(sent)} variables, all in {which}, units as declared")
+    if absent:
+        say("ok", f"feed       declared, not in this file: {', '.join(absent)}")
+
+
 def version_tuple(v):
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", v or "")
     return tuple(int(x) for x in m.groups()) if m else None
 
 
-def probe(host, tag):
+def probe(host, tag, manifest=None):
     print(f"== {host} ==")
     base = f"https://{host}"
 
@@ -185,6 +253,9 @@ def probe(host, tag):
     else:
         say("WARN", f"fresh    {status} {body[:100]}")
 
+    if manifest:
+        check_feed(base, h.get("manifestVersion"), manifest)
+
     key = os.environ.get("DATA_UPLOAD_API_KEY")
     if key:
         status, body = fetch(f"{base}/api/monitoring/uploads?limit=5", headers={"x-api-key": key})
@@ -225,8 +296,9 @@ def probe(host, tag):
 def main(argv):
     hosts = argv[1:] or DEFAULT_HOSTS
     tag = newest_tag()
+    manifest = manifest_observations()
     for host in hosts:
-        probe(host, tag)
+        probe(host, tag, manifest)
     print("RESULT:", "FAIL" if FAILED else "ok")
     return 1 if FAILED else 0
 

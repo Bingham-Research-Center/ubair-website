@@ -1,8 +1,12 @@
 /**
- * Shared outlook risk/confidence highlighting.
- * Loaded by index.html and forecast_outlooks.html before their own scripts.
+ * Shared outlook risk/confidence highlighting: wraps "LOW RISK", "HIGH CONFIDENCE" and the
+ * like in a span that names a class and nothing else.
+ *
+ * A module, imported by the homepage, by /forecast_outlooks and by the outlook email
+ * (server/outlookEmailRender.js), so all three mark the same words. The pages colour the
+ * classes in outlooks.css; the email swaps each class for the same tokens' colours inline.
  */
-window.highlightRiskWords = function(html) {
+export function highlightRiskWords(html) {
     return html
         // Risk level pills (order matters: specific phrases before standalone words)
         .replace(/\bNO RISK\b/gi, '<span class="risk-indicator risk-no">NO RISK</span>')
@@ -30,4 +34,4 @@ window.highlightRiskWords = function(html) {
             const name = word === 'HIGH' ? 'high' : word === 'LOW' ? 'low' : 'medium';
             return `<span class="outlook-confidence outlook-confidence-${name}">${match.toUpperCase()}</span>`;
         });
-};
+}
