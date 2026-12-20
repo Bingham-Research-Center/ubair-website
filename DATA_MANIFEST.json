@@ -1,7 +1,7 @@
 {
-  "version": "2.12.4",
+  "version": "2.16.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-09",
+  "lastUpdated": "2026-12-18",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -27,7 +27,12 @@
           "filename": {
             "pattern": "map_obs_YYYYMMDD_HHMMZ.json",
             "example": "map_obs_20250731_0230Z.json"
-          }
+          },
+          "notes": [
+            "wind_gust (m/s) and visibility (statute miles) are in every file since map_obs_20261121_0446Z.json (producer ask P8); declared in 2.15.0. Synoptic reports a gust only while it is gusting, so a wind_gust row can be hours older than the station's other rows: read its date_time.",
+            "A station sends only the variables it measures. No code assumes a station has any one of them.",
+            "relative_humidity and precip_accum were declared until 2.15.0 and never sent (issue 241): CHPC asks Synoptic for neither. A page that needs relative humidity derives it from air_temp and dew_point_temperature (public/js/met.js) and says so."
+          ]
         },
         "airport_wx": {
           "description": "The four airports' METARs (KVEL, K74V, K4V0, KU69), as reported, with their sky condition, and KVEL's TAF (the only TAF of the four), from the Aviation Weather Center's keyless Data API (aviationweather.gov/api/data/metar and /taf). Gives /aviation (website 2.5.0) what the station feed cannot: whether a missing ceiling is a clear sky or a missing report, the raw text, and the last 12 hours of ceiling and visibility.",
@@ -97,6 +102,58 @@
             "The page derives the flight category itself from ceiling_ft_agl and visibility_sm (AIM 7-1-7, a standard rule). Do not send AWC's fltCat.",
             "The station feed (map_obs) stays the source of the wind and of the five-minute ceiling and visibility; this file adds what a METAR says and the feed cannot."
           ]
+        },
+        "ozone_week": {
+          "description": "Each air-quality station's hourly ozone for the last 7 days, plus the 7 hours before them, so a rolling 8-hour average exists for every hour of the week. One complete file each run, never a part to merge. Asked of CHPC as P40 (John, 14 Dec 2026); read by /live_aq from the website release after v2.5.3: a small trend in each ozone station's popup and a 7-day chart below the map, the hourly readings and the 8-hour average together. The page works out the 8-hour average itself (the mean of the hours with a reading among the 8 ending at each hour, John's rule) and says so. Hidden on the page until a file arrives.",
+          "schedule": {
+            "frequency": "42 * * * *",
+            "description": "Hourly at :42 (the crontab line on notchpeak1, `42 * * * *`, installed 2026-12-18 03:39Z; the same minute in UTC): after the observation and airport jobs at :40 and before the HRRR surface job at :45. An hour's reading reaches Synoptic 25 to 90 minutes after it, and each run asks again for the last 6 hours, so a late reading fills its hour. Sent to basinwx.dev alone from 2026-12-18 02:54Z; basinwx.com on John's go, once the release that reads it is there. A failed request, or an answer with no reading at all, sends nothing, so two missed runs read stale.",
+            "timezone": "UTC"
+          },
+          "filename": {
+            "pattern": "ozone_week_YYYYMMDD_HHMMZ.json",
+            "example": "ozone_week_20261214_1240Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["product", "generated_at", "units", "hours", "stations"],
+            "properties": {
+              "product": { "type": "string", "enum": ["ozone_week"] },
+              "generated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+              "source": { "type": "string", "description": "Where the readings came from, e.g. \"Synoptic time series\"." },
+              "units": {
+                "type": "object",
+                "required": ["ozone"],
+                "properties": { "ozone": { "type": "string", "enum": ["ppb"] } }
+              },
+              "hours": {
+                "type": "array",
+                "description": "The hours of the window, oldest first, one an hour with none skipped, each the top of a UTC hour (\"2026-12-07T06:00:00Z\"). 175 of them: the 168 hours of the week ending at the newest hour, and the 7 before. The last is the newest hour any station has a reading for.",
+                "items": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:00:00Z$" }
+              },
+              "stations": {
+                "type": "array",
+                "description": "Every station in the Basin's air-quality set with at least one ozone reading in the window, in any order. No code assumes how many.",
+                "items": {
+                  "type": "object",
+                  "required": ["stid", "ozone"],
+                  "properties": {
+                    "stid": { "type": "string", "description": "Synoptic's station ID, as in map_obs (e.g. QRS, A1386). The page keys by it, never by name." },
+                    "name": { "type": "string" },
+                    "ozone": {
+                      "type": "array",
+                      "description": "One value per entry of `hours`, in ppb as the monitor reported it for that hour; null where there is no reading. Never filled in, interpolated or averaged by the producer.",
+                      "items": { "type": ["number", "null"] }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "notes": [
+            "A reading goes in the slot of the hour its date_time falls in. A station sends one ozone reading an hour, on the hour.",
+            "The page shows nothing for a station with no file entry, and nothing at all until a file arrives: a missing reading is a gap, never a value."
+          ]
         }
       },
       "schema": {
@@ -117,6 +174,7 @@
                 "air_temp",
                 "wind_speed",
                 "wind_direction",
+                "wind_gust",
                 "dew_point_temperature",
                 "soil_temp",
                 "snow_depth",
@@ -129,8 +187,7 @@
                 "sea_level_pressure",
                 "altimeter",
                 "ceiling",
-                "relative_humidity",
-                "precip_accum"
+                "visibility"
               ]
             },
             "value": {
@@ -157,9 +214,9 @@
           "air_temp": "Celsius",
           "wind_speed": "m/s",
           "wind_direction": "Degrees",
+          "wind_gust": "m/s",
           "dew_point_temperature": "Celsius",
           "soil_temp": "Celsius",
-          "relative_humidity": "%",
           "snow_depth": "Millimeters",
           "ozone_concentration": "ppb",
           "PM_25_concentration": "ug/m3",
@@ -170,7 +227,7 @@
           "sea_level_pressure": "Pascals",
           "altimeter": "Pascals",
           "ceiling": "Meters",
-          "precip_accum": "Millimeters"
+          "visibility": "Statute miles"
         }
       }
     },
@@ -295,14 +352,14 @@
       ]
     },
     "images": {
-      "description": "Visualization images (maps, charts, satellite)",
+      "description": "PNG images. No producer is asked for any, and no page reads them. The Clyfar job sent its GEFS meteograms until 5 Dec 2026 (P20) and its 62 ozone heatmaps a run (heatmap_UB-dailymax_ozone_*, heatmap_UB-poss_ozone_*, about 19 MB a day) until John retired them on 14 Dec 2026 (P39): the pages draw both from the forecasts JSON. The schedule is ad-hoc, so freshness calls it unscheduled, never late. The route still takes a PNG; the old files stay until the keep-window (#168) removes them.",
       "format": "png",
       "endpoint": "/api/upload/images",
       "schedule": {
-        "frequency": "0 */6 * * *",
-        "description": "Every 6 hours: GEFS meteograms for the 00/06/12/18Z cycles, uploaded ~9.5 h after each cycle. Freshness flags stale at 2x this (12 h), i.e. one missed cycle. Sent by the Clyfar job, so dormant out of ozone season.",
+        "frequency": "ad-hoc",
+        "description": "Nothing is expected. Every 6 hours until 14 Dec 2026, from the Clyfar job.",
         "timezone": "UTC",
-        "seasonal": true
+        "automation": "none"
       },
       "filename": {
         "pattern": "{type}_YYYYMMDD_HHMMZ.png",
@@ -334,6 +391,25 @@
         "gefsLatency": "~3 hours for full GEFS ensemble availability"
       },
       "products": {
+        "clyfar_background_experiment": {
+          "description": "Single archived comparison for the dev ozone page. Each side has 31 member possibilities and percentile scenarios, threshold shares and clusters. Same GEFS initialization and members, changed background ppb projection only. Excluded from operational latest prefixes and Ffion.",
+          "schedule": { "frequency": "ad-hoc", "timezone": "UTC", "automation": "manual" },
+          "filename": {
+            "pattern": "experiment_clyfar_background_YYYYMMDD_HHMMZ.json",
+            "example": "experiment_clyfar_background_20261217_1800Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": ["schema", "stamp", "init", "candidate", "operational", "commit", "trainingCutoff", "lookupSha256", "inputSha256", "projectionSha256", "centers", "windows", "control", "experiment"],
+            "properties": {
+              "schema": { "const": "clyfar.background.v1" },
+              "control": { "type": "object", "required": ["possibilityDocs", "scenarioDocs", "exceedance", "clustering"] },
+              "experiment": { "type": "object", "required": ["possibilityDocs", "scenarioDocs", "exceedance", "clustering"] },
+              "centers": { "type": "array", "description": "Daily background centers in ppb" },
+              "windows": { "type": "array", "description": "Calendar days used per center, 0 for the 35 ppb fallback" }
+            }
+          }
+        },
         "possibility_heatmap": {
           "description": "Per-member possibility values for ozone categories (31 files)",
           "notes": [
@@ -1883,6 +1959,29 @@
               "minLength": 1,
               "maxLength": 200
             }
+          },
+          "day_notes": {
+            "type": "object",
+            "description": "Optional (manifest 2.14.0). Days a page's grid marks, each with a short note: a placement that takes them, then 1 to 3 notes. Only clyfar.summary takes them, written by ffion about the Clyfar run named in describes.clyfar. The site frames that day's cell of that level on the all-runs grid of /forecast_air_quality, numbers the notes in date order, and lists them under the grid with the LLM label, under the same guards as the placement's text. A site before 2.14.0 stores them and ignores them.",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "clyfar.summary": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "required": ["date", "level", "note"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "One of the run's days, as in its forecast_dates: from the day before the run's date (UTC) to 16 days after it." },
+                    "level": { "type": "string", "enum": ["background", "moderate", "elevated", "extreme"] },
+                    "note": { "type": "string", "minLength": 1, "maxLength": 200, "description": "One line of plain text, 25 words at most, about that day and level. Refused if it calls a possibility a probability, a chance or a percentage: no probab, likel, chance, percent or %." }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -1896,7 +1995,8 @@
         "The text is plain text. The site shows it as written, with blank lines as paragraph breaks; it does not render Markdown or HTML and never truncates.",
         "The JSON Schema above cannot express three rules the server also enforces: each tier is written by the persona named in \"placements\"; a text longer than budgetTolerance x its word budget is refused; the filename must match persona and issued.",
         "The site's readers see the label \"LLM forecast\", never a persona name.",
-        "Sample files: public/js/__tests__/fixtures/llm_forecasts/."
+        "Sample files: public/js/__tests__/fixtures/llm_forecasts/.",
+        "Day notes (2.14.0) are checked at upload too: each placement that takes them names its persona (clyfar.summary: ffion); 1 to 3 notes; each date one of the run's days; no day and level twice; each note one line of 25 words at most that never says probab, likel, chance, percent or %. A file whose notes break this is refused whole, text included. The page shows the notes only beside the run named in describes.clyfar, and while the text may be shown."
       ]
     },
     "aircraft": {
@@ -2100,7 +2200,7 @@
       "observations": "Every 5 minutes (automatic)",
       "metadata": "When the station list changes, at least every 6 hours (automatic)",
       "outlooks": "Ad-hoc/manual - once daily maximum, may be less frequent (max 10 days between)",
-      "images": "Every 6 hours (automatic; one batch of GEFS meteograms per cycle, ~9.5 h after 00/06/12/18Z)",
+      "images": "Nothing expected: the meteograms stopped on 5 Dec 2026 (P20) and the ozone heatmaps from 14 Dec 2026 (P39)",
       "forecasts": "Per product, see dataTypes.forecasts.products.*.schedule: HRRR town and runway points hourly, HRRR surface layers hourly from P11 (every six hours until then), Clyfar every six hours in ozone season",
       "road-forecast": "Hourly (automatic)",
       "llm_outlooks": "With each Clyfar run, in ozone season",

@@ -11,8 +11,8 @@ between deploys. Check it against `scripts/probe.py` and `gh pr list` before act
 
 | Where the session runs | What it can do | Read first |
 |---|---|---|
-| **Dev box**: `/srv/ubair-website` as `deploy` | worktrees, PRs, deploy `.dev`, previews, headless Chromium; no sudo, no route to prod | the newest handoff |
-| **Prod box**: `/var/www/ubair-website` as root, JRL only | prod deploys; no route to the dev box | "Deploying" below |
+| **Dev box** (as `deploy`) | worktrees, PRs, deploy `.dev`, previews, headless Chromium; no sudo, no route to prod | the newest handoff |
+| **Prod box** (as root, JRL only) | prod deploys; no route to the dev box | "Deploying" below |
 | **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`), hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0: every ask and its state |
 | **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build and send the `aircraft` files; no shell on either box | `aircraft` in `DATA_MANIFEST.json`; producer handoff §6 |
 
@@ -38,8 +38,8 @@ A laptop or VM copy is for reading and drafting, never the source of truth.
 
 ## Checking a box
 **`scripts/probe.py [host]`** first (python3 only; both boxes by default): DNS, cert, version
-against the newest tag, commit, start time, `npm install`, freshness per product and, with
-the key, the last uploads. Set the key without printing it:
+against the newest tag, commit, start time, `npm install`, freshness per product, the feed's
+variables against the manifest and, with the key, the last uploads. Set the key without printing it:
 `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .env | cut -d= -f2-)" scripts/probe.py`.
 
 | Endpoint | What it tells you |
@@ -50,10 +50,13 @@ the key, the last uploads. Set the key without printing it:
 | `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending). Pages and routes ask this, never `/api/filelist` or a directory listing |
 | `POST /api/upload/<a made-up dataType>` | with the key and `x-client-hostname: <name>`: 400 = that host is allowed, 403 = it is not, 401 = wrong key. Leaves one refused line in the log |
 
-**Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran (unattended
-upgrades restart pm2 through needrestart: `/var/log/apt/history.log`), check
+**Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran, check
 `ss -ltnp 'sport = :3000'` (3001 on dev) and `ingest.ready`: a stray systemd unit once held
 prod's port and every upload 500ed while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
+A restart nobody ran is usually needrestart after a libc6 or libstdc++6 upgrade (root's
+`/var/log/unattended-upgrades/unattended-upgrades-dpkg.log` says so; `apt/history.log` lists
+only the packages). A new kernel takes a reboot (JRL's, with sudo): restarting pm2 does not
+load it.
 
 ## Deploying
 **A deploy is John's OK of its own.** An OK to merge is not an OK to deploy, on either box, and
@@ -91,14 +94,14 @@ down once `.dev` carries the change. `PREVIEW_MODE=true` keeps a preview's backg
 CHPC `brc-tools` POSTs to `/api/upload/:dataType` with `x-api-key`, fanned out to every URL
 in `BASINWX_API_URLS` (first primary, the rest best-effort mirrors); files are served at
 `/api/static/*`. The hub posts `aircraft` after each analysis (four a day) to `.dev`, then
-`.com`; its host list is in its code (`adsb_buffer/ops/website.py`), not an env var. **Read a
+`.com`; its host list is in its code (`src/adsb_buffer/ops/website.py`), not an env var. **Read a
 producer's code before asking what it does:** `brc-tools` and `clyfar` are public, the cron
 wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 
 **Uploads**
 - **Who may upload is `UPLOAD_ALLOWED_HOSTS` in each box's `.env`:** the sender's
   `x-client-hostname`, or failing that its reverse DNS. Both boxes have
-  `.chpc.utah.edu,brc-adsb-hub` (8 Dec 2026). Setting it replaces the default
+  `.chpc.utah.edu,brc-adsb-hub`. Setting it replaces the default
   (`.chpc.utah.edu`), and the app reads it at start. A filter against mistakes; the key keeps
   strangers out.
 - dataTypes (`server/uploadPolicy.js`; any other is a 400): `observations | metadata |
@@ -122,10 +125,9 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   the AQ maps show. A reading older than 3 h is not shown (co-op snow depth: 30 h).
 - **The maps read only the newest `map_obs_*` file:** a second producer merges into CHPC's
   file or agrees its own prefix first (P24).
-- **No page uses the site's own Synoptic token.** Everything comes from CHPC's files, which
-  carry `K4V0`, `DNOC2` and `SURC2`; Wyoming is not requested. Keyless sources for the edges
-  are not wired, by JRL's choice.
-- **Check the payload, not the manifest.** No file has the declared `relative_humidity`
+- **No page uses the site's own Synoptic token:** everything comes from CHPC's files (they
+  carry `K4V0`, `DNOC2` and `SURC2`; keyless sources for the edges are not wired, by JRL's choice).
+- **Check the payload, not the manifest.** No file has `relative_humidity`
   (derive it with `met.js`). `visibility` is in statute miles. A `wind_gust` row can be hours
   older than the station's others: read its `date_time`.
 
@@ -160,30 +162,26 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 - **JRL asks what a feature costs the box:** measure, and put the numbers in its feature doc.
 
 ## How amounts are shown
-- **Inches first, metric after in brackets** ("4.6 in (11.7 cm)"); **one decimal at most for
-  snow**; liquid keeps hundredths ("0.05 in (1.3 mm)"). `snowLabel` and `liquidLabel` in
-  `public/js/met.js`. Files stay metric. A chart's axis is in the switch's unit alone; its readout gives both.
-- **A units switch says "U.S." and "Metric"**, never "Imperial" or "°C / °F"; U.S. is the
-  default. **One choice for the site** (`public/js/units.js`, in browser storage, never in the
-  address; #552). On Metric the order turns round.
-- **Both amounts by default; one, in the switch's unit, on a map that carries the switch and
-  in a sentence that would hold two or more bracketed amounts.**
-- **Wind on Metric depends on the page** (JRL, 9 Dec 2026; #552): **km/h only for road
-  things** (`/roads` and the road tiles), **m/s for weather** (the AQ maps, `/forecast_weather`,
-  the homepage map). U.S. is mph everywhere; few readers will pick Metric.
-- `/roads`, the homepage map, `/live_aq` and `/forecast_weather` have the switch; the
-  homepage tiles not yet (U.S. first). **`/forecast_weather`'s Forecasters view stays U.S.**,
-  with no switch (JRL, 7–8 Dec 2026; `weatherUnits.js`), and on Metric its map has bands of
-  its own (`METRIC_SCALES`), never the U.S. edges converted.
-- **One exception: `/aviation`'s switch says "U.S. Aviation" and "Metric"** (JRL, 8 Dec 2026),
-  on the same stored choice: knots, feet above ground and statute miles, or m/s, metres and
-  kilometres (`toKnots`, `heightLabel`, `visibilityLabel`, `knotsLabel` in `met.js`).
+- **Inches first, metric after in brackets** ("4.6 in (11.7 cm)"): snow to one decimal at
+  most, liquid to hundredths ("0.05 in (1.3 mm)"), by `snowLabel` and `liquidLabel` in
+  `public/js/met.js`. Files stay metric. Both amounts by default; one, in the switch's unit,
+  on a map that carries the switch, on a chart's axis (its readout gives both) and in a
+  sentence that would hold two or more bracketed amounts.
+- **A units switch says "U.S." and "Metric"**, never "Imperial" or "°C / °F": U.S. by default,
+  one choice for the site (`public/js/units.js`, in browser storage, never in the address;
+  #552), and on Metric the order turns round. `/aviation` alone says "U.S. Aviation" (knots,
+  feet above ground, statute miles), on the same choice.
+- **Wind on Metric:** km/h only for road things (`/roads` and the road tiles), m/s for weather
+  (the AQ maps, `/forecast_weather`, the homepage map). U.S. is mph everywhere.
+- **No switch yet on the homepage tiles** (U.S. first). **`/forecast_weather`'s Forecasters
+  view stays U.S.** (`weatherUnits.js`), and on Metric that page's map has bands of its own
+  (`METRIC_SCALES`), never the U.S. edges converted.
 
 ## Pages
 Each page with rules of JRL's has a doc in `docs/features/`: each part, its cost, the code
 map and **his calls, which are his to change**. Read it before changing the page:
 `HOMEPAGE-STATUS-LIGHTS.md`, `ROAD-WEATHER-PAGE.md` (`/roads`), `WEATHER-FORECAST-PAGE.md`,
-`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`.
+`CLYFAR-FORECAST-PAGE.md` (`/forecast_air_quality`), `AVIATION-PAGE.md`, `LIVE-AQ-PAGE.md`.
 
 - **The server decides, the browser draws.** Each light is a pure function with a named
   threshold in `server/statusLights.js`, changed only with JRL, in the constant and its test.
@@ -198,12 +196,14 @@ map and **his calls, which are his to change**. Read it before changing the page
   `public/js/weatherViews.js`; in the address, nothing stored) **and hand-built SVG charts**
   (`svgKit.js`, `chartStack.js`): a pointer reads one time in words; no zoom, no Plotly; any
   table behind a closed disclosure. A hidden section never loads its data (`whenNear.js`).
-- **Clyfar: a possibility is never called a probability, a chance or a percentage**, and a
-  level has no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing.
-- **Aviation: no part is in two views** (the airport picker and the glossary sit outside the
-  tabs). **NBM is a chance, REFS a count of members, HRRR a yes or no:** never blended, never
-  called by each other's names. Runway numbers come from the FAA table in `airports.js`, never
-  from a heading. A ceiling the station feed does not send is not known, never "none".
+- **Clyfar: a possibility is never a probability, a chance or a percentage**, and a level has
+  no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing. **One exception, on
+  `.dev` alone** (JRL, 18 Dec 2026; #618): a fourth tab, Experimental, shows one archived
+  comparison from CHPC's `experiment_clyfar_background_*` file, with no LLM text or day notes
+  beside it. Its route 404s on any other host.
+- **Aviation:** no part is in two views. NBM is a chance, REFS a count of members, HRRR a yes
+  or no: never blended or called by each other's names. Runways come from the FAA table in
+  `airports.js`; a ceiling the feed does not send is not known, never "none".
 - **Nothing unfinished on `dev`:** no "Coming Soon", badges, disabled links or placeholder
   text; an unready page lives on a branch, and a part that waits for data stays hidden until
   it arrives. Agriculture and water are parked at tag `parked/pre-cleanup-2026-11-11`.
@@ -220,7 +220,8 @@ Read `docs/STYLE-TOKEN-GUIDE.md` before touching CSS.
   lengths in `rem`, never CSS `zoom`. Dark mode is a draft, not switched on (#355).
 - **A colour that carries meaning has its own token** (status, AQI, confidence, fire
   restriction, map scale, precipitation), never a page's decorative palette. A script reads
-  it through `public/js/themeColours.js`; no script holds a hex.
+  it through `public/js/themeColours.js` (a single token: `themeTokens.js`, which imports
+  nothing); no script holds a hex.
 
 ## Protected branches
 **Never push directly to `dev`, `ops` or `main`.** Every change goes through a PR: merges,
@@ -232,9 +233,9 @@ ask a **second time**.
   never inferred from an earlier OK. Without one, stage the PRs and end the message with
   their numbers in merge order. The other box's session may act on the same PRs: read a PR's
   state, events and comments before merging it.
-- Each merge is its own command, with `--match-head-commit` and both of us as
-  `Co-Authored-By`; then a terse PR comment on what was verified (CI, `merge-tree`, tests). A
-  post made as JRL ends "*Drafted with Claude.*"
+- Each merge is its own command, with `--match-head-commit` (the full SHA read from `gh`,
+  never typed) and both of us as `Co-Authored-By`; then a terse PR comment on what was
+  verified (CI, `merge-tree`, tests). A post made as JRL ends "*Drafted with Claude.*"
 - A PR that describes what is not yet true (a producer still to send, a box still to deploy)
   stays a draft, and its body lists what must hold before the merge.
 - **Copilot's review:** look about five minutes after the last push and do not wait on it.
@@ -278,6 +279,8 @@ ask a **second time**.
 - `npm run dev`: nodemon server. `npm run test-api`: loopback POST against the upload route.
 
 ## Housekeeping
+- **Nothing prunes the uploads on its own** (#168): `node scripts/prune-static.js` is a dry run,
+  free on either box; `--apply` is JRL's OK, per box (`docs/DEPLOYMENT.md` §5).
 - **Secrets** are in `.env` (gitignored); required: `DATA_UPLOAD_API_KEY`, `UDOT_API_KEY`.
   The app does not read `SYNOPTIC_API_TOKEN`. Never commit them, never echo a value to logs
   or chat; share by password manager.

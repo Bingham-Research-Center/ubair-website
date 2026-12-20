@@ -168,29 +168,28 @@ describe('isGeneratedIndex', () => {
     });
 });
 
-describe('checkDataFreshness — images cadence from the real manifest', () => {
-    // 2026-09-28: the manifest said images arrive every 30 min, so the box reported
-    // "stale" 73 min after a perfectly normal upload. What actually lands is one batch of
-    // GEFS meteograms per 6-hourly cycle, ~9.5 h after 00/06/12/18Z. Both boxes agreed,
-    // and the real gap turned out to be Clyfar's plot job hanging on a Herbie download.
-    // With a 6 h interval the 2x rule flags at 12 h, i.e. exactly one missed cycle.
+describe('checkDataFreshness — images from the real manifest', () => {
+    // 2026-09-28: the manifest said images arrive every 30 min, so the box reported "stale" 73
+    // min after a normal upload; it became 6-hourly. From manifest 2.13.0 (14 Dec 2026) no
+    // producer is asked for any image: the meteograms stopped on 5 Dec (P20) and Clyfar's
+    // ozone heatmaps were retired (P39). So `images` is ad-hoc and is never late,
+    // however old its newest file is.
     const realManifestPath = path.resolve(
         path.dirname(new URL(import.meta.url).pathname), '../../DATA_MANIFEST.json'
     );
 
-    test('a normal inter-cycle gap is fresh and one missed cycle is stale', async () => {
+    test('is ad-hoc, so any age is unscheduled, never stale', async () => {
         const real = JSON.parse(fs.readFileSync(realManifestPath, 'utf8'));
+        expect(real.dataTypes.images.schedule.frequency).toBe('ad-hoc');
         monitor = await makeMonitor({ images: real.dataTypes.images });
 
-        expect(monitor.parseFrequency(real.dataTypes.images.schedule.frequency)).toBe(360);
-
-        writeFile(monitor, 'images', 'meteogram_UB-repr_wind_20260928-0000_GEFS.png', 7 * HOUR);
-        expect((await monitor.checkDataFreshness()).images.status).toBe('fresh');
+        writeFile(monitor, 'images', 'heatmap_UB-poss_ozone_20261214-0000_clyfar030.png', 7 * HOUR);
+        expect((await monitor.checkDataFreshness()).images.status).toBe('unscheduled');
 
         // The index was built from the directory on the first check; build it again.
         (await import('../uploadIndex.js'))._resetUploadIndexForTests();
-        writeFile(monitor, 'images', 'meteogram_UB-repr_wind_20260928-0000_GEFS.png', 13 * HOUR);
-        expect((await monitor.checkDataFreshness()).images.status).toBe('stale');
+        writeFile(monitor, 'images', 'heatmap_UB-poss_ozone_20261214-0000_clyfar030.png', 30 * 24 * HOUR);
+        expect((await monitor.checkDataFreshness()).images.status).toBe('unscheduled');
     });
 });
 
@@ -417,7 +416,7 @@ describe('the real manifest', () => {
             metadata: 'fresh',
             outlooks: 'unscheduled',   // was "stale": a person writes these
             llm_outlooks: 'fresh',     // was "stale" 4 hours in every 6
-            images: 'fresh',
+            images: 'unscheduled',     // ad-hoc from 2.13.0: nothing sends images (P20, P39)
             forecasts: 'fresh',
             'road-forecast': 'fresh',
             llm_forecasts: 'missing',

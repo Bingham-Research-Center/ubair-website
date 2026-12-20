@@ -1,4 +1,4 @@
-/* Map presentation is scoped to /roads; the kiosk keeps its existing layout. */
+/* Map presentation for /roads. */
 body[data-page-type="roads"] .map-container-fullscreen {
     width: 100%;
     height: 70vh;

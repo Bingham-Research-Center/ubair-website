@@ -313,6 +313,58 @@ With alerts and incidents that is 80 an hour, 1.33 a minute against UDOT's limit
 no longer moves with traffic. The status email states the same figure
 (`calculateApiCallRate`). The tests are `server/__tests__/roadFeedsHeldCopy.test.js`.
 
+## Who asks Open-Meteo
+
+Open-Meteo is the backup weather behind the cards under the map: the wind in the Basin summary
+when no floor station reports, and the temperature, wind, precipitation and visibility added
+to the cards when a stretch or a camera is chosen. The page asks this box
+(`/api/road-weather/openmeteo/:lat/:lon`) and the box asks Open-Meteo (fix 5 of #540).
+
+- **Readings are given for the page's own places and no others:** the middle of each stretch
+  (where its HRRR forecast is read), each camera, and the summary's point
+  (`BASIN_SUMMARY_POINT`). On 8 Dec 2026 that was 30 stretches, 149 cameras and the one point:
+  180 places. They are read from the road answer last built, so they follow UDOT's lists and
+  nothing is kept by hand.
+- **A stretch has one point, wherever it is pressed.** A click used to ask about the spot under
+  the pointer, so no two readers shared an answer (37 road clicks in 13 days were 37 places).
+- **The address is looked up, never passed on.** Anything but two plain numbers is a 400,
+  numbers that are not one of the places a 404, and what goes to Open-Meteo is the place as
+  this box holds it, to three decimals (about 100 m).
+- **An answer is held 40 minutes, and so is a failure** (`OPEN_METEO_HELD_SECONDS`; John's
+  call, 18 Dec 2026, from 15). Nothing runs on a clock: the hold starts when a reader asks
+  about a place, and Open-Meteo's own readings step every 15 minutes, so a card's reading is
+  at most about 55 minutes old. Requests for the same place that arrive together share one
+  call. A place Open-Meteo refused is not
+  asked again any sooner, so a refusal never raises the rate. Until then the cards keep what
+  the stretch or the camera itself reports and add nothing: no reading is made up.
+- **The request asks for seven current readings and no hourly series**
+  (`OPEN_METEO_CURRENT`). Open-Meteo counts a request for more than 10 variables as more than
+  one call (15 as 1.5). It asked for 13, four of them an hourly series no page read.
+- **The fire-weather coordinate route is gone** (`/api/fire-weather/forecast/:lat/:lon`). No
+  page called it, and it sent any numbers on to the NWS.
+
+What it costs the box, measured on 8 Dec 2026 with the dev box's road answer:
+
+| | Before | Now |
+|---|---|---|
+| Calls to Open-Meteo | one for each new pair of numbers, again after 5 minutes; no ceiling | at most 36 a day for each place: 6,480 a day |
+| A request for anywhere else | a call to Open-Meteo | refused in under 1 µs, no call |
+| A request for a place whose answer is held | not measured | 45 µs |
+| Answers held | one for every pair of numbers asked in 5 minutes | at most 180, about 130 bytes each as JSON (6 kB with the hourly series, until 18 Dec) |
+
+Open-Meteo's free allowance is under 10,000 calls a day, 5,000 an hour and 600 a minute,
+counted by IP address. The day's ceiling (6,480: 180 places, 36 times each), the hour's (360:
+no place more than twice) and the minute's (180, every place asked at once) are all inside it,
+with room for about 97 more places. At 15 minutes the day's ceiling was 17,280. At 30 it was
+8,640, or 11,232 if Open-Meteo counted the 13 variables the request then had as 1.3 calls:
+its pricing page says a request over 10 variables counts as more than one call, and does not
+say whether current readings are among them. `/fire` asks Open-Meteo about one point from the
+same address.
+
+The code is `readingPlaces`, `readingPlace` and `fetchOpenMeteoData` in
+`server/roadWeatherService.js` and `showRoadReadings` in `public/js/roads/RoadWeatherMap.js`;
+the tests are `server/__tests__/roadReadingsPlaces.test.js`.
+
 ## What changed in November 2026
 
 - **It stopped inventing roads (#336, v1.7.2).** When UDOT's feed failed, the page used to draw
@@ -340,6 +392,11 @@ no longer moves with traffic. The status email states the same figure
   (0 of 31 lines changed on the 4 Dec data). A pavement temperature of 0 °F counts as a
   temperature. UDOT's precipitation field ("Yes", "0" or nothing) still does not colour a
   station: what it should do is open in #483.
+- **Slush at or below 32 °F is red, "Freezing Slush" (#503; John's call, 14 Dec 2026, as
+  Michael advised).** Slush already holds ice, so it is no safer than freezing wet pavement.
+  Above 32 °F it stays yellow; damp pavement is yellow at any temperature. Both slushy
+  stations of 4 Dec were below freezing (28.2 °F and 29.1 °F), so both turn red. The card and
+  the server rule change together and the same test holds them.
 - **The camera snow check no longer guesses a temperature (#419).** With no current station
   within 50 miles and no HRRR forecast, it used to take one from the month and the hour of the
   server's clock (20 °F on any winter night, 85 °F on a summer afternoon) and let that decide

@@ -18,7 +18,7 @@ the send to both hosts are still to come.
 
 ---
 
-## 0. Every ask, as of 1 Dec 2026 (P20 and P32 on 12 Dec; P30 to P32 added 4 Dec; P11 to P13 and P30 to P32 restated 5 Dec; P13, P20, P31 and P32 again at 19:00Z that day, P13 at 20:15Z; P3 and P6 on 8 Dec; P33 to P38 added 8 Dec; P3's cadence on 9 Dec; P33 to P38 on 9 Dec: sent to `.dev`, checked there, and John's go for both hosts; P32 and P33 to P38 at 19:30Z that day: on both hosts since O27, scheduled in manifest 2.12.1)
+## 0. Every ask, as of 1 Dec 2026 (P39's clyfar #30 merged, and P40, P41 and Clyfar's late runs answered, 18 Dec; P39, P40 and the late runs restated earlier that day; P39 to P41 added 14 Dec; P20 and P32 on 12 Dec; P30 to P32 added 4 Dec; P11 to P13 and P30 to P32 restated 5 Dec; P13, P20, P31 and P32 again at 19:00Z that day, P13 at 20:15Z; P3 and P6 on 8 Dec; P33 to P38 added 8 Dec; P3's cadence on 9 Dec; P33 to P38 on 9 Dec: sent to `.dev`, checked there, and John's go for both hosts; P32 and P33 to P38 at 19:30Z that day: on both hosts since O27, scheduled in manifest 2.12.1)
 
 "Checked" says how the state is known: **5 Dec** = read that day from the files on `.dev`, or
 from CHPC's note of that day (brc-tools `19d5c72`, brc-data-ops `ab05925`); **today** = read on 1 Dec from the files on `.dev`,
@@ -56,9 +56,14 @@ of that hour and from the files on both boxes.
 | **P36** | **REFS member counts at the four airports, four runs a day** (§12) | **On both hosts since O27 (14:41Z on 9 Dec).** Slurm (O25), submitted at 04:10, 10:10, 16:10 and 22:10 UTC; the file lands about three minutes later. The first, the 06Z run, reached `.dev` at 10:13:24Z (four airports, 60 steps, 14 members) and the Forecasters view draws it; `.com`'s first is the 12Z run (about 16:13Z) | 8 Dec | the same, A8 and A9 |
 | **P37** | **The airports' METARs and KVEL's TAF, every 10 minutes** (§12) | **On both hosts every 10 minutes since O27 (14:41Z on 9 Dec)**; `.com`'s first is `airport_wx_20261209_1450Z.json`. On `.dev` alone from 05:40Z (O26). Both boxes' `.gitignore` covers the files from website 2.5.2 (#582) | 8 Dec | the same, A10 and A11 |
 | **P38** | The cron lines for P33 to P37, sent back to the website, so each product gets a `frequency` | **Done:** website #589, manifest 2.12.1 (merged 18:55Z on 9 Dec), gives each product CHPC's installed line as its `frequency`, in UTC. On `.dev` since 19:03Z, where each reads `fresh`; on `.com` with the next release | 8 Dec | brc-data-ops `docs/OPS-BACKLOG.md` |
+| **P39** | Retire Clyfar's ozone heatmap PNGs: 62 a run (`heatmap_UB-dailymax_ozone_*`, `heatmap_UB-poss_ozone_*`), about 19 MB a day to each box, read by no page since 2.2.0 (the page draws the heatmaps from the `possibility_heatmap` JSON) | **John's yes, 14 Dec.** The website moves first: manifest 2.13.0 (website #604) makes `images` ad-hoc, so neither box calls it stale once the PNGs stop. Then clyfar #30 stops them at upload, with a test, as #27 did the meteograms. Manifest 2.13.1 is on both boxes since website v2.5.4, and John merged clyfar #30 at 06:02Z on 18 Dec (`7da7ae7`), before its full suite ran in the `clyfar-nov2025` env. Left: CHPC's checkout pulls it and runs that suite; until then 62 PNGs a run land on both boxes | 14 Dec | clyfar #30; website #604 |
+| **P40** | **The 7-day ozone series:** one `ozone_week_*.json` a run, each station's hourly ozone for the last 175 hours (§13) | **On `.dev` since 18 Dec; `.com` waits for John's go.** CHPC built it (brc-tools #111; brc-data-ops #25, backlog O33): the first file reached `.dev` at 02:54Z by hand, the line `42 * * * *` was installed at 03:39Z and its first cron run sent at 03:42Z. Manifest 2.13.1 declares that line. CHPC ran §13's three checks on the 02:54Z file; the website ran them again on the 03:42Z file (175 consecutive hours, 11 stations, 265 station-hours equal to `map_obs` and none different) and `/live_aq` draws the chart from it. The wrapper is pinned to `.dev`: the pin ends on John's go, after basinwx.com has the release that reads the file. **Synoptic's QC flag stays unapplied (John, 18 Dec):** as in `map_obs`, so the chart and the map's dots agree | 18 Dec | §13; website #604, #608, #538; brc-tools #111; brc-data-ops #25 |
+| **P41** | **Say what CHPC keeps:** the boxes are about to keep 30 days of observations, metadata, road forecasts and HRRR files (website #168, `scripts/prune-static.js`) | **Answered 18 Dec (CHPC, backlog O35):** nothing is held only on the website boxes. `map_obs` is kept 90 days at CHPC; every other product is kept from its first run, in the home directory, with nothing deleting it. So pruning the boxes loses nothing CHPC lacks; `--apply` is still John's OK per box (website #168) | 18 Dec | §13; website #168; brc-data-ops #25 |
+| **P42** | **Ffion's day notes on the Clyfar grid:** up to three `day_notes` in the `clyfar.summary` file, each a day and level of the run with one line of 25 words at most (manifest 2.14.0; the contract in `WEBSITE-BRCTOOLS-CONTRACT.md` §5d, rule 4) | **Open; the website half is released.** Website #626 (merged 18 Dec, in v2.5.5) declares the field, checks it at upload and draws it: the cell framed, numbered, listed under the grid. v2.5.5 is on both boxes (basinwx.com since 08:46Z on 18 Dec). Then, on John's go, `brc-ffion`: mirror the field in `contract/llm_forecast_1.json` and `ffion/checks.py`, put each day's run counts and mean possibilities in the digest, prompt for the notes, fixed-CASE parity on CHPC. **Ffion chooses the days, with no rule (John, 18 Dec 2026).** Models: Opus at xhigh for the tabs run that carries the notes, Fable 5.2 at xhigh for the long outlook only. The rejected rule, with how often it would fire, is kept as a fallback in `docs/features/CLYFAR-DAY-NOTES-FALLBACK.md`. Nothing is sent until the release is on both boxes | 18 Dec | website #626 |
 | **R4** | Prune old files on both boxes | The pruner from website #428 exists and has never been run; it waits on John's keep-window | carried | website #168 (was A9) |
 | **A6** | Prove that a failed upload is loud: a non-zero exit, no index, and a person told (§10) | Open. The code now raises and prints an alert; nobody has shown that a person receives it | carried | O14 |
 | Missed Clyfar cycles | `llm_outlooks` skipped 7 of 40 cycles from 20 Nov 18Z to 30 Nov 12Z (24 Nov 00, 06, 12Z; 28 Nov 12Z; 29 Nov 06, 12Z; 30 Nov 00Z) | Not explained. The Slurm logs on CHPC say whether the model stage or the checks failed | today | — |
+| Late Clyfar runs | 8 of the 13 runs from the 12Z of 14 Dec to the 12Z of 17 Dec reached `.dev` late, by the file times of `forecast_gefs_weather_percentiles_*`: the usual landing is about :40 past 04, 10, 16 and 22 UTC, and these came at 04:16Z and 07:23Z on 15 Dec, 23:34Z on 15 Dec, 06:25Z on 16 Dec, 00:05Z, 12:29Z and 18:25Z on 17 Dec and 00:29Z on 18 Dec. Ffion waits on that file for 115 minutes: of its 13 slots from 22:55Z on 14 Dec, 5 were on time, 5 late and 3 missed (04:55Z and 22:55Z on 15 Dec, 22:55Z on 17 Dec) | **Explained 18 Dec (CHPC, backlog O34; nothing changed).** Five of the eight late runs are the stalled GEFS fetch of clyfar #26: one member task stops mid-fetch, the pool waits 90 minutes, and the job resubmits itself 30 minutes later. Four waited in the `notchpeak-shared-short` queue, up to 5 h 34 min; one run had both. The fix for the first is clyfar #26 (a draft since September: a deadline on each fetch), on John's word; the queue wait has no fix proposed | 18 Dec | clyfar #26; brc-data-ops #25 |
 
 ### Done
 
@@ -77,7 +82,7 @@ of that hour and from the files on both boxes.
 | **P16 / R1** | Station metadata on change, or every six hours | 38 metadata files since 22 Nov, about six hours apart | today |
 | **P17, P27** | Winds relative to true north, KVEL crosswind included | §4, §10 | carried |
 | **P25** (first half) | Retry a failed send (closes A3) | brc-tools #90; §10 | carried |
-| **P28** | Manifest entries for Clyfar's three undeclared families | Manifest 2.5.0. Left over, in neither manifest: `.com` holds an undated `clustering_summary.json` and `.dev` a hand-run `forecast_rrfs_surface_layers_20261121_0000Z.json` with its index; nothing reads either | today |
+| **P28** | Manifest entries for Clyfar's three undeclared families | Manifest 2.5.0. Left over, in neither manifest: `.com` holds an undated `clustering_summary.json` and `.dev` held a hand-run `forecast_rrfs_surface_layers_20261121_0000Z.json` with its index until both were deleted on 18 Dec (John's word); nothing read either | today |
 | Colorado stations | Rangely `K4V0`, Dinosaur `DNOC2` and `SURC2` | In the feed since 26 Nov with current readings, so the Synoptic account now covers Colorado | today |
 | A1, A2, A4, A11 | The August ledger's questions | §10 | carried |
 
@@ -93,7 +98,7 @@ of that hour and from the files on both boxes.
    |---|---|---|
    | The **first** `llm_forecasts` file | Both boxes accept it and check it against its contract (`.com` runs v1.8.1, manifest 2.5.0), and production already has the page code, so a file sent to both shows on basinwx.com at once. Send the first to `.dev`, look at it there, then send to both | John has seen the first file on `.dev` |
    | The **first** `aircraft` file | Both boxes accept the dataType, but nothing checks the file (no schema is pinned, contract §5e) and no page reads it, so a bad file is not refused and a good one shows nowhere. Send the first to `.dev` and read it back from `/api/static/aircraft/` | Its family has a manifest entry and a schema, and John has seen the file on `.dev` |
-   | `forecast_rrfs_surface_layers_*` (in `forecasts`) | A hand-run draft, not a product: one RRFS run (init 2026-11-21 00Z) sent on 21 Nov with `--server-url https://www.basinwx.dev`. Same schema as the HRRR surface layers with `"model": "rrfs"`. Nothing reads it, no cron sends it, the manifest does not list it | The manifest gains an RRFS product and a page draws it; until then nobody should schedule it |
+   | `forecast_rrfs_surface_layers_*` (in `forecasts`) | A hand-run draft, not a product: one RRFS run (init 2026-11-21 00Z) sent on 21 Nov with `--server-url https://www.basinwx.dev`. Same schema as the HRRR surface layers with `"model": "rrfs"`. Nothing read it, no cron sent it, the manifest did not list it; **deleted from `.dev` on 18 Dec 2026** | The manifest gains an RRFS product and a page draws it; until then nobody should schedule it |
 
    Pin with `BASINWX_API_URLS="https://www.basinwx.dev"` in that job's wrapper
    (`docs/DEPLOYMENT.md` §7a) and unpin in the PR after the promotion. Check first:
@@ -726,4 +731,63 @@ feeds were checked to contain in [`AVIATION-FEEDS-FINDINGS-dec08.md`](AVIATION-F
 - **Not asked:** a blended or "combined" chance (the page shows the three apart until each is
   scored at these airports), AWC's own `fltCat` (the page works the category out), and
   anything from GEFS (nothing calibrated reaches past about three days).
+
+## 13. The 7-day ozone series and what CHPC keeps (14 Dec; P39 to P41)
+
+**P40, what to send.** The contract is manifest 2.13.0, `dataTypes.observations.products.ozone_week`.
+In short:
+
+```json
+{ "product": "ozone_week", "generated_at": "2026-12-14T12:41:07Z", "source": "Synoptic time series",
+  "units": { "ozone": "ppb" },
+  "hours": ["2026-12-07T06:00:00Z", "…", "2026-12-14T12:00:00Z"],
+  "stations": [ { "stid": "QRS", "name": "Roosevelt", "ozone": [31, null, 29, "…"] } ] }
+```
+
+- **175 hours**, oldest first, none skipped: the 168 of the week ending at the newest hour any
+  station has a reading for, and the 7 before, so the page has an 8-hour average for every hour
+  of the week. Each station's `ozone` has one value per hour, as the monitor reported it, or
+  null. Never filled in, interpolated or averaged: the page works out the 8-hour average.
+- **Stations:** every station in the set `get_map_obs.py` asks for that has an ozone reading in
+  the window. On 14 Dec that is 11: A1386, A1388, A1622, A1633, A3822, QCV, QHV, QHW, QRS, QSM,
+  QV4. Take them from the list, not from this count.
+- **File name** `ozone_week_YYYYMMDD_HHMMZ.json`, the time it was made. Upload to
+  `/api/upload/observations` through `push_data` (the key, `x-client-hostname`,
+  `BASINWX_API_URLS`).
+
+**How John would like it run:** send the week once, then add to it.
+1. First run, or whenever its copy is missing: one Synoptic time-series request for the 175
+   hours (`ozone_concentration`, the stations above). Keep the series under
+   `~/basinwx-data/ozone-week/`.
+2. Each run after: ask Synoptic for the last 6 hours only. Put each reading in the slot of the
+   hour its `date_time` falls in, so a late reading fills its hour. Drop hours older than 175,
+   and send the whole file. The boxes merge nothing and keep no state.
+3. Hourly, after the hour's readings land (25 to 90 minutes after the hour on #538's count):
+   for example at :40, behind a brc-data-ops wrapper as O8's lines are.
+4. **`.dev` only first.** Before John's go for `.com`, check the following:
+   - The file passes the schema.
+   - `hours` holds 175 consecutive hours, and every `ozone` list has 175 entries.
+   - One station's last 24 hours match the `map_obs` readings on `.dev`.
+5. Report the installed line back. The manifest's `ad-hoc` becomes that line, as P38 did for
+   the airport files.
+
+**Done on 18 Dec, on `.dev` alone:** brc-tools #111 and brc-data-ops #25 (O33). The line is
+`42 * * * *` (the observation and airport jobs start at :40, the HRRR surface job at :45),
+installed at 03:39Z; manifest 2.13.1 declares it. The three checks passed at CHPC on the
+02:54Z file and on the website's own run on the 03:42Z file. The file is 14 kB, 2.7 kB
+gzipped (CHPC's figures). Left: John's go for `.com`, which ends the wrapper's pin to `.dev`.
+Synoptic's QC flag stays unapplied, as in `map_obs` (John, 18 Dec): the chart and the map's
+dots agree.
+
+Cost: one small Synoptic request an hour, and an upload of about 15 kB (2 to 3 kB gzipped) to
+each box.
+
+**P39:** manifest 2.13.1 is on both boxes since website v2.5.4, and clyfar #30 merged at 06:02Z
+on 18 Dec. Left: pull CHPC's clyfar checkout and run its full suite in the `clyfar-nov2025` env,
+on a compute node.
+
+**P41:** the boxes are not an archive. After #168 they keep 30 days of `map_obs`, metadata, road
+forecasts and HRRR files. Say whether anything CHPC or the team needs is held only on the boxes.
+**Answered 18 Dec (O35):** nothing is. CHPC keeps 90 days of `map_obs` and every other
+product from its first run.
 

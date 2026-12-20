@@ -44,3 +44,10 @@ test('getBuildInfo is computed once and frozen', () => {
     expect(a.startedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(a.vendorAssets).toHaveProperty('ok');
 });
+
+test('the start time is the process\'s: a later first call does not move it', async () => {
+    const first = getBuildInfo(repoRoot).startedAt;
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    _resetBuildInfoForTests();
+    expect(getBuildInfo(repoRoot).startedAt).toBe(first);
+});

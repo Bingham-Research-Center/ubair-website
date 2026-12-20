@@ -28,7 +28,6 @@ describe('CameraAnalysisScheduler', () => {
             // config so they cannot drift silently.
             expect(scheduler.config.batchSize).toBe(1);
             expect(scheduler.config.intervalSeconds).toBe(30);
-            expect(scheduler.config.maxRetries).toBe(3);
             expect(scheduler.config.baseCacheTTLSeconds).toBe(600);
             expect(scheduler.config.rotationBufferSeconds).toBe(600);
         });
@@ -41,7 +40,6 @@ describe('CameraAnalysisScheduler', () => {
                 'baseCacheTTLSeconds',
                 'batchSize',
                 'intervalSeconds',
-                'maxRetries',
                 'rotationBufferSeconds',
             ]);
         });
@@ -66,8 +64,7 @@ describe('CameraAnalysisScheduler', () => {
     describe('Environment Variable Overrides', () => {
         const envBackup = {};
         const envKeys = [
-            'CAMERA_INTERVAL_SECONDS', 'CAMERA_BATCH_SIZE',
-            'CAMERA_JITTER_SECONDS', 'CAMERA_CACHE_PADDING', 'CAMERA_MAX_RETRIES'
+            'CAMERA_INTERVAL_SECONDS', 'CAMERA_BATCH_SIZE'
         ];
 
         beforeEach(() => {
@@ -86,13 +83,11 @@ describe('CameraAnalysisScheduler', () => {
             // would pass even if the override were ignored entirely.
             process.env.CAMERA_INTERVAL_SECONDS = '45';
             process.env.CAMERA_BATCH_SIZE = '2';
-            process.env.CAMERA_MAX_RETRIES = '5';
 
             const s = new CameraAnalysisScheduler();
 
             expect(s.config.intervalSeconds).toBe(45);
             expect(s.config.batchSize).toBe(2);
-            expect(s.config.maxRetries).toBe(5);
         });
     });
 

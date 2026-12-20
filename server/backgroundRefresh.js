@@ -293,29 +293,6 @@ class BackgroundRefreshService {
         return (3/5) + (3/5) + (2/15);
     }
 
-    /**
-     * Print statistics
-     */
-    printStats() {
-        const stats = this.getStats();
-
-        console.log('\n' + '='.repeat(60));
-        console.log('Background Refresh Service Statistics');
-        console.log('='.repeat(60));
-        console.log(`Status: ${stats.isRunning ? '🟢 Running' : '🔴 Stopped'}`);
-        console.log(`Estimated API rate: ${stats.estimatedApiCallsPerMinute.toFixed(1)} calls/minute`);
-        console.log('');
-        console.log('Refresh Counts:');
-        console.log(`  Essential (5min):   ${stats.refreshCount.essential} (${stats.errors.essential} errors)`);
-        console.log(`  Frequent (5min):    ${stats.refreshCount.frequent} (${stats.errors.frequent} errors)`);
-        console.log(`  Infrequent (15min): ${stats.refreshCount.infrequent} (${stats.errors.infrequent} errors)`);
-        console.log('');
-        console.log('Last Refresh:');
-        console.log(`  Essential:   ${stats.lastRefresh.essential ? stats.lastRefresh.essential.toISOString() : 'Never'}`);
-        console.log(`  Frequent:    ${stats.lastRefresh.frequent ? stats.lastRefresh.frequent.toISOString() : 'Never'}`);
-        console.log(`  Infrequent:  ${stats.lastRefresh.infrequent ? stats.lastRefresh.infrequent.toISOString() : 'Never'}`);
-        console.log('='.repeat(60) + '\n');
-    }
 }
 
 export default BackgroundRefreshService;

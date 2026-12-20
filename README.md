@@ -9,6 +9,9 @@ policymakers. Node/Express server, plain JavaScript in the browser.
 > All products are experimental: do not use them for critical decisions. Feedback to
 > [john.lawson@usu.edu](mailto:john.lawson@usu.edu).
 
+The dev ozone page also has a [Clyfar Experimental tab](docs/features/CLYFAR-FORECAST-PAGE.md#experimental-on-dev)
+for a single archived comparison with the same 31 operational members.
+
 ## Run it on your computer
 You need Node 22 or newer and git.
 
@@ -71,8 +74,8 @@ Words you do not know are in the [glossary](docs/features/PLAIN-WORDS-GLOSSARY.m
 
 | Feature | In one line | Read more |
 |---|---|---|
-| **Homepage** | Five status tiles (alerts, the forecast, ozone, roads, rain or snow), a hazard map and the temperature in eight towns | [HOMEPAGE-STATUS-LIGHTS](docs/features/HOMEPAGE-STATUS-LIGHTS.md) |
-| **Air-quality maps** | Live readings: each station shows its own, and is grey when it has nothing recent | `public/js/config.js` (the station list) |
+| **Homepage** | Five status tiles (weather now, the forecast, ozone, roads, rain or snow), a hazard map and the temperature in eight towns | [HOMEPAGE-STATUS-LIGHTS](docs/features/HOMEPAGE-STATUS-LIGHTS.md) |
+| **Air-quality maps** | Live readings: each station shows its own, and is grey when it has nothing recent | [LIVE-AQ-PAGE](docs/features/LIVE-AQ-PAGE.md); the station list is `public/js/config.js` |
 | **Weather forecast** | Your town hour by hour, the Basin in profile, where rain turns to snow, a map with a time slider | [WEATHER-FORECAST-PAGE](docs/features/WEATHER-FORECAST-PAGE.md) |
 | **Road weather** | UDOT conditions, cameras and stations with a 12-hour forecast. Advisory only | [ROAD-WEATHER-PAGE](docs/features/ROAD-WEATHER-PAGE.md) |
 | **Clyfar** | Our ozone model: how possible each level of ozone is, day by day, for two weeks | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
@@ -110,14 +113,13 @@ John, or see [preview-a-branch](docs/howto/preview-a-branch.md).
 Keep docs short and current: update the page you change, and delete what is no longer true.
 
 ## Server resources
-**Recommended as of December 2026.** John R. Lawson and Claude (Opus 5.5), coauthors.
-
-Keep prod's server (Linode, 1 vCPU, 2 GB): it runs under 1% CPU. Tune nginx first (HTTP/2,
-more connections, per-address limits), then finish the code fixes in
+**Recommended, December 2026** (John R. Lawson and Claude (Opus 5.5), coauthors). Keep prod's Linode
+(1 vCPU, 2 GB): it runs under 1% CPU. Tune nginx first (HTTP/2, more connections,
+per-address limits), then finish the code fixes in
 [#540](https://github.com/Bingham-Research-Center/ubair-website/issues/540). Resize to 2 vCPU
-only for statewide-news traffic (50,000+ views a day), and only after those. Uploads add
-about 90 MB a day to 20 GB free, so old files need pruning by mid-2027 (#168). The
-measurements and the steps: [DEPLOYMENT §12](docs/DEPLOYMENT.md).
+only for statewide-news traffic (50,000+ views a day), and only after those. Prod takes about
+115 MB of uploads a day, so old files need pruning by June 2027 (#168). Measurements and steps:
+[DEPLOYMENT §5 and §12](docs/DEPLOYMENT.md).
 
 ## Data sources
 - **Synoptic**: live weather observations (EPA, Utah DAQ, Union Pacific and others)

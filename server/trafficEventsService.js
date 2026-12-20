@@ -384,50 +384,6 @@ class TrafficEventsService {
         }
     }
 
-    async getEventsByType(eventType) {
-        try {
-            const allEvents = await this.fetchUDOTTrafficEvents();
-            
-            const filteredEvents = allEvents.filter(event => 
-                event.eventType.toLowerCase() === eventType.toLowerCase()
-            );
-
-            return filteredEvents;
-        } catch (error) {
-            console.error('Error getting events by type:', error);
-            throw error;
-        }
-    }
-
-    async getAllTrafficData() {
-        try {
-            const [allEvents, alerts] = await Promise.all([
-                this.fetchUDOTTrafficEvents(),
-                this.fetchUDOTAlerts()
-            ]);
-
-            const activeEvents = await this.getActiveEvents();
-            const upcomingEvents = await this.getUpcomingEvents();
-
-            return {
-                allEvents,
-                activeEvents,
-                upcomingEvents,
-                alerts,
-                sources: this.feedStatus,
-                totalEvents: allEvents.length,
-                activeCount: activeEvents.length,
-                upcomingCount: upcomingEvents.length,
-                alertsCount: alerts.length,
-                eventTypes: this.getEventTypeSummary(allEvents),
-                lastUpdated: [...allEvents, ...alerts].map(record => record.lastUpdated || record.retrievedAt).filter(Boolean).sort().at(-1) || null
-            };
-        } catch (error) {
-            console.error('Error getting complete traffic data:', error);
-            throw error;
-        }
-    }
-
     getEventTypeSummary(events) {
         const summary = {
             accidentsAndIncidents: 0,

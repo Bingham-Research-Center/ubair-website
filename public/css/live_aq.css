@@ -14,14 +14,15 @@ body[data-page-type="live_aq"] #map {
     right: 0 !important;
     bottom: 0 !important;
     width: calc(100vw - 250px) !important;
-    height: 100vh !important;
+    /* Less the ozone panel and the footer while the panel shows (--aq-map-cut, below). */
+    height: calc(100vh - var(--aq-map-cut, 0px)) !important;
     z-index: 1 !important;
     margin: 0 !important;
     padding: 0 !important;
     border-radius: 0 !important;
     pointer-events: auto !important;
-    min-height: 100vh !important;
-    max-height: 100vh !important;
+    min-height: calc(100vh - var(--aq-map-cut, 0px)) !important;
+    max-height: calc(100vh - var(--aq-map-cut, 0px)) !important;
 }
 
 /* Top-left controls stack (positioned below Leaflet zoom) */
@@ -419,4 +420,278 @@ body[data-page-type="live_aq"] .overlay-container {
 
 .unit-toggle-switch.active .unit-switch-slider {
     transform: translateX(22px);
+}
+
+/* ── Ozone, the last 7 days (liveAqWeek.js) ─────────────────────────────────────────────
+   A panel docked under the map, above the footer. While it shows, the map ends on its top
+   edge (liveAqWeek.js keeps --aq-week-h and --aq-footer-h), and the controls near the map's
+   foot move up with it, so nothing covers anything. */
+body[data-page-type="live_aq"] {
+    --aq-week-h: 0px;
+    --aq-footer-h: 0px;
+}
+
+body[data-page-type="live_aq"].aq-week-shown {
+    --aq-map-cut: calc(var(--aq-footer-h) + var(--aq-week-h));
+}
+
+body.aq-week-shown .live-aq-legend,
+body.aq-week-shown .usu-logo,
+body.aq-week-shown .leaflet-control-container .leaflet-bottom {
+    transform: translateY(calc(-1 * var(--aq-week-h)));
+}
+
+.aq-week {
+    position: fixed;
+    left: var(--sidebar-width);
+    right: 0;
+    bottom: var(--aq-footer-h);
+    z-index: 1001;
+    /* The map keeps at least this much of the screen. */
+    max-height: calc(100vh - var(--aq-footer-h) - 9rem);
+    overflow-y: auto;
+    background: var(--color-surface);
+    border-top: 2px solid var(--color-accent);
+    box-shadow: var(--shadow-overlay);
+}
+
+.aq-week[hidden] {
+    display: none;
+}
+
+.aq-week-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.55rem 1.25rem;
+    color: var(--color-text);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.aq-week-summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron that points up while the panel is shut and down while it is open. */
+.aq-week-summary::after {
+    content: '';
+    align-self: center;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-left: auto;
+    border-top: 2px solid currentColor;
+    border-left: 2px solid currentColor;
+    transform: rotate(45deg) translateY(0.15rem);
+}
+
+.aq-week[open] .aq-week-summary::after {
+    transform: rotate(225deg) translateY(0.15rem);
+}
+
+.aq-week-summary:hover,
+.aq-week-summary:focus-visible {
+    color: var(--color-accent);
+}
+
+.aq-week-hint {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+.aq-week-body {
+    padding: 0 1.25rem 1rem;
+}
+
+.aq-week-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.aq-week-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+.aq-week-step:hover,
+.aq-week-step:focus-visible {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+.aq-week-name {
+    min-width: 11rem;
+    margin: 0;
+    text-align: center;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.aq-week-position {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.aq-week-key {
+    display: flex;
+    gap: 1rem;
+    margin: 0 0 0 auto;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.aq-week-key li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.aq-week-key-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-text-muted);
+}
+
+.aq-week-key-line {
+    width: 1.1rem;
+    height: 0;
+    border-top: 2px solid var(--color-accent);
+}
+
+.aq-week-chart {
+    min-height: 12rem;
+    margin-top: 0.25rem;
+}
+
+.ozone-week-chart {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+}
+
+/* The EPA's 8-hour categories: the map's own colours, washed out behind the readings. */
+.ozone-band {
+    fill: var(--marker-status-color);
+    fill-opacity: 0.1;
+}
+
+.ozone-band-label {
+    fill: var(--color-text-muted);
+    font-size: 0.66rem;
+    letter-spacing: 0.03rem;
+    text-transform: uppercase;
+}
+
+.ozone-day {
+    stroke: var(--color-border);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+}
+
+.ozone-average-area {
+    fill: var(--color-accent);
+    fill-opacity: 0.1;
+    stroke: none;
+}
+
+.ozone-hourly {
+    fill: var(--color-text);
+    fill-opacity: 0.5;
+}
+
+.ozone-average {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.aq-week-source {
+    max-width: 60rem;
+    margin: 0.35rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
+.aq-week-source.is-stale {
+    color: var(--status-danger);
+}
+
+.aq-week-table {
+    border-collapse: collapse;
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.aq-week-table th,
+.aq-week-table td {
+    padding: 0.25rem 1rem 0.25rem 0;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    font-weight: 400;
+}
+
+.aq-week-table thead th {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+@media (max-width: 768px) {
+    .aq-week {
+        left: 0;
+        max-height: calc(100vh - var(--aq-footer-h) - 7rem);
+    }
+
+    .aq-week-summary {
+        padding: 0.5rem 0.9rem;
+    }
+
+    .aq-week-hint {
+        display: none;
+    }
+
+    .aq-week-body {
+        padding: 0 0.9rem 0.75rem;
+    }
+
+    .aq-week-name {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .aq-week-key {
+        width: 100%;
+        margin: 0;
+    }
+
+    /* The menu's arrow sits half way down the screen's edge, where the open panel's title and
+       its first button are. While the panel is open it waits at the foot of the map that is
+       left, where the logo was: on a phone the logo goes while the panel is open, as there is
+       no room for it clear of the markers. */
+    body.aq-week-open .mobile-menu-toggle {
+        top: calc(100vh - var(--aq-map-cut, 0px) - 2.25rem);
+    }
+
+    body.aq-week-open .usu-logo {
+        display: none;
+    }
 }

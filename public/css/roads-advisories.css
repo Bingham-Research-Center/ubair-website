@@ -1,12 +1,4 @@
 /* Only the /roads advisory list uses these styles. */
-body[data-page-type="roads"] #travel-advisories .traffic-events-container {
-    overflow: visible;
-    margin-bottom: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-}
 
 body[data-page-type="roads"] #travel-advisories .events-content { min-height: 0; }
 body[data-page-type="roads"] #travel-advisories .tab-content { padding: 1rem 0 0; }

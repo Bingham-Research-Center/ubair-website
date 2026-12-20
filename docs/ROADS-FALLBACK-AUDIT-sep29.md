@@ -1,5 +1,9 @@
 # Roads fallback audit (Sept 29, 2026)
 
+> **History, not the current state.** This is a record of a September 2026 branch. Most of its
+> rows changed in #452, #455 and #456 (1 Dec 2026). For how the roads page handles missing data
+> now, read `docs/features/ROAD-WEATHER-PAGE.md`.
+
 > **Status 2026-11-03.** Written by Michael on a local `fix/road-fallback` branch cut from
 > `ops` v1.5.4, and first published inside PR #330. Rebased onto `dev` as batch A of the roads
 > work. Moved here from `FALLBACK_FIX.md` at the repo root; the direct-to-production deploy

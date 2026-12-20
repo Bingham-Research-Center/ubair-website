@@ -13,6 +13,7 @@
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="/public/css/main.css">
+    <link rel="stylesheet" href="/public/css/weather-charts.css">
     <link rel="stylesheet" href="/public/css/live_aq.css">
 </head>
 <body data-page-type="live_aq">
@@ -69,6 +70,48 @@
         hidden
     ></div>
 </div>
+
+<!-- Ozone, the last 7 days (liveAqWeek.js): docked under the map, above the footer. Hidden until
+     CHPC's ozone_week file arrives (P40). Each ozone station's popup has a small trend that
+     opens it on that station; ‹ and › step through the stations. -->
+<details class="aq-week" id="aq-week" hidden>
+    <summary class="aq-week-summary">
+        <span class="aq-week-title">Ozone, the last 7 days</span>
+        <span class="aq-week-hint">Hourly readings and the 8-hour average</span>
+    </summary>
+    <div class="aq-week-body">
+        <div class="aq-week-head">
+            <button type="button" class="aq-week-step" id="aq-week-prev" aria-label="Previous station">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <p class="aq-week-name">
+                <span id="aq-week-station" aria-live="polite"></span>
+                <span class="aq-week-position" id="aq-week-position"></span>
+            </p>
+            <button type="button" class="aq-week-step" id="aq-week-next" aria-label="Next station">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+            <ul class="aq-week-key" aria-hidden="true">
+                <li><span class="aq-week-key-dot"></span>Hourly reading</li>
+                <li><span class="aq-week-key-line"></span>8-hour average</li>
+            </ul>
+        </div>
+        <div class="aq-week-chart" id="aq-week-chart"></div>
+        <p class="chart-readout" id="aq-week-readout"></p>
+        <p class="aq-week-source" id="aq-week-source"></p>
+        <details class="chart-table aq-week-numbers">
+            <summary>Show the numbers</summary>
+            <div class="aq-week-table-wrap">
+                <table class="aq-week-table" id="aq-week-table">
+                    <thead>
+                        <tr><th scope="col">Day (MT)</th><th scope="col">Highest hourly reading</th><th scope="col">Highest 8-hour average</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </details>
+    </div>
+</details>
 
 <!-- Sidebar Container -->
 <div class="sidebar_container">

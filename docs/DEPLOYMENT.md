@@ -266,16 +266,22 @@ node scripts/prune-static.js --apply         # remove what the dry run lists
 
 - **The windows are `RULES` in the script**, so the policy changes by pull request: 30 days for
   observations, station metadata, road forecasts and the HRRR forecasts (cut R4, JRL
-  2026-11-20). Everything Clyfar sends, outlooks and `llm_outlooks` are kept for ever until a
-  window is chosen: the air-quality forecast page offers every Clyfar run on disk.
+  2026-11-20), and for `images` (JRL 2026-12-14: no page reads a PNG); 2 days for the 7-day
+  ozone files, which each hold the whole week. Clyfar's JSON, outlooks and `llm_outlooks` are
+  kept for ever until a window is chosen: the air-quality forecast page offers every Clyfar run
+  on disk. The airport files, GEFS precipitation, Ffion's text and the aircraft files are kept
+  too, until John sets close, warm and active storage (2026-12-18).
 - **Never removed:** the newest file of each product, a file with no time stamp in its name,
   indexes and `latest*.json`, and any file git tracks. Age is the stamp in the name, not mtime.
 - **No cron is installed, and `--apply` has not been run on either box.** Measured dry on
   2026-11-21: `.dev` would lose 107,518 of 128,249 files and get back 3.9 GB of 5.6 GB; `.com`
-  would lose about 186,500 files by name (its sizes cannot be seen from outside). Run as the
+  would lose about 186,500 files by name (its sizes cannot be seen from outside). **Measured
+  dry on `.com` itself on 2026-12-18** (305,990 files and 19 GB under `public/api/static`, the
+  disk at 29 of 49 GB): these rules would remove 234,471 files and free 15.9 GB, 8.7 GB of it
+  the images; v2.5.3's rules, which keep the images, 203,310 files and 7.1 GB. Run as the
   user that owns the files: `deploy` on dev, `root` on prod.
 - Run it from the box's own checkout; it finds `public/api/static` beside itself. A day's
-  uploads are about 40 MB, so monthly is often enough.
+  uploads on prod were 110 to 124 MB (15 to 17 Dec 2026), so monthly is often enough.
 
 ### Certificate renewal
 
@@ -767,13 +773,23 @@ average, and a tab stays open 15 minutes.
    a statewide day it costs about 40 ms a request and can do about 26 a second against 70
    arriving: the core goes to it, its queue grows by about 45 entries (some 0.5 to 1 kB each) a
    second, and pm2's 512 MB restart clears the queue within a few hours but not the file.
-4. **Open-Meteo.** The server holds an answer 5 min under its exact coordinates. A camera's
-   point and the fixed point are shared between visitors; a road click is a new point every
-   time. The free API allows under 10,000 calls a day, 5,000 an hour and 600 a minute, for
-   non-commercial use. By a simulation over the cameras' observed popularity, the day takes
-   about 1,500 calls at 2,000 views, 5,000 at 10,000 and 15,000 at 50,000, mostly cameras: it
-   runs out at about **25,000 views**. Past it the readings card says unavailable and nothing
-   else fails. The route takes any coordinates, so anyone can spend the allowance.
+4. **Open-Meteo.** The free API allows under 10,000 calls a day, 5,000 an hour and 600 a
+   minute, for non-commercial use, counted by IP address. A request for more than 10 variables
+   counts as more than one call (15 as 1.5), so the roads request asks for 7. The readings
+   route answers for the roads page's own places and no others (each stretch's middle, each
+   camera and the summary cards' point: 180 on 8 Dec), holds each answer 40 minutes, a failure
+   included, and joins a request already on its way. So the box makes at most 36 calls a day
+   for each place, **6,480 a day**, whatever the traffic and whoever sends it, and there is
+   room for about 97 more places. No hour can hold more than two calls for a place (360).
+   Nothing runs on a clock: a hold starts when a reader asks. Forty minutes is John's call
+   (18 Dec): at 15 minutes every place asked in every quarter hour was 17,280 calls, and at
+   30 it was 8,640, or 11,232 as Open-Meteo may count the 13 variables the request then had.
+   `/fire` asks Open-Meteo about one point from the same address, and a preview on the dev box
+   shares `.dev`'s. Past the allowance the readings card says unavailable and nothing else
+   fails. Before fix 5 an
+   answer was held 5 minutes under the exact numbers in the address and a road click was a
+   new point every time: by a simulation over the cameras' observed popularity the allowance
+   ran out at about 25,000 views a day. That simulation has not been run again.
 5. **Map tiles.** A map view loads 20 to 40 tiles from `tile.openstreetmap.org`. Its policy sets
    no number and blocks heavy use without notice; a blocked site draws its lines on a blank map.
 6. **Not limits:** memory, but for the analytics queue (queued requests are small), and
@@ -824,14 +840,23 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    held answer goes on turning the 475 kB answer into JSON and gzipping it again for each
    request. That is more than the 2 ms proposed above: a first view costs about 130 ms, not
    115, and an open tab 0.07 ms a second. **Holding the gzipped bytes too** would bring a held
-   answer to about 2 ms; #555 left that call until this timing. Prod's own numbers are still
-   to be taken on the box.
+   answer to about 2 ms; #555 left that call until this timing.
+   **Measured on prod** (18 Dec 2026, v2.5.3 at `8e9bc83`, the same way, with CPU summed over
+   the app's threads from `/proc/<pid>/task/*/schedstat`, which agreed with `/proc/<pid>/stat`):
+   a build costs **131 ms** (100 to 187) and a held answer **13.9 ms** (11.6 to 17.3), 50.9 kB
+   gzipped from 327 kB; as wall time 155 ms and 42 ms. The same held answer asked for without
+   gzip costs **7.2 ms** and `/api/health` 2.5 ms, so about 6.7 ms of a held answer is gzip and
+   about 4.7 ms is writing the 327 kB as JSON. Holding the gzipped bytes would save about 11 of
+   the 14 ms; holding the JSON text alone, about 5. All 648 answers were 200, no other request
+   for the route arrived during the run, and the app otherwise used 2.4 ms of CPU a second. The
+   choice is still John's.
 4. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
    `max-age`: a first view to about 30 ms.
-5. **Open-Meteo:** numbers only, inside the Basin box; a road click snapped to the stretch's
-   own point; every answer held 15 minutes and joined. Camera clicks are most of the calls, so
-   the longer hold matters more than the snap. A bounded number of calls an hour, whatever the
-   traffic.
+5. **Open-Meteo, done:** plain numbers only, and only the roads page's own places (stricter
+   than the Basin box, which the middles of six stretches fall outside); a road click asks
+   about the stretch's middle; every answer held 40 minutes and joined. At most 6,480 calls a
+   day (item 4 above; `docs/features/ROAD-WEATHER-PAGE.md`). The fire-weather coordinate
+   route, which no page called, is removed.
 6. **#533, merged into `dev` for v2.4.0:** a hidden tab asks for nothing.
 7. **A second tile source** (the Basin's own tiles, or a keyed provider) ready to switch to
    before an event, not during one.
@@ -843,15 +868,14 @@ half of what the app records (3,929 of 7,949 requests on 7 Dec, to 20:00 UTC) an
 fail2ban watches SSH; Linode's network DDoS protection, free and always on, absorbs floods at
 layers 3 and 4 but cannot be tuned and does not judge requests; the upload route checks the key
 and the sending host before it reads a body; the engagement beacon takes 2 kB at most and is
-limited per address. Missing:
+limited per address; no route sends numbers from an address on to an outside service (the
+readings route looks them up among the roads page's own places, fix 5). Missing:
 - nginx has no `limit_conn` or `limit_req` and keeps the 60 s header and body timeouts: one
   address may hold every connection or send at any rate, and slow clients hold connections
   for little effort.
 - Every location takes a 23 MB body; only `/api/upload/` needs one.
 - The analytics summary makes each request dearer as the day fills, and a scanner's paths
   raise that cost for everyone (fix 2).
-- The Open-Meteo and fire-weather coordinate routes forward any numbers: a client can spend
-  the site's allowance or get the box blocked (fix 5; the fire route is called by no page).
 - The app listens on port 3000 on every interface, kept off the internet by ufw alone: bind it
   to 127.0.0.1.
 

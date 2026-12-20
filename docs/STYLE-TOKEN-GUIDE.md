@@ -79,7 +79,8 @@ token.
 
 Data drawn on maps and charts has its own families too: `--scale-*` (one hue in five steps;
 temperature diverges about freezing) and `--precip-*`. A script that must draw in a token's
-colour reads it through `public/js/themeColours.js`; no script holds a hex. The basemap is
+colour reads it through `public/js/themeColours.js` (a single token, with no ramp: `themeTokens.js`,
+which imports nothing, so a page need not load the map's code); no script holds a hex. The basemap is
 greyed by `--basemap-filter`.
 
 ## Changing the theme
@@ -120,9 +121,10 @@ predates the rule, so it is a ratchet, not a ban:
 - After removing raw values, run `node scripts/style-scan.mjs --tighten` to lower the
   ceilings. It never raises one. Raising a ceiling means editing the JSON by hand, so a
   reviewer sees it.
-- The baseline carries headroom for branches that were open when it was written (the roads
-  stack #336–#339 and #322). `--tighten` removes headroom for files that already exist, so
-  wait until those have merged before tightening `roads.css` or `live_aq.css`.
+- The baseline carried headroom for branches that were open when it was written: the roads
+  stack #336–#339, merged on 20–21 Nov 2026, and #322, closed without a merge. Nothing is
+  waiting on it now, so tighten the `roads.css` and `live_aq.css` ceilings as those files are
+  cleaned; #489 removes dead roads CSS.
 
 `iconNames.test.js` does the same job for icons: one Font Awesome, served from
 `/vendor/fontawesome`, and every `fa-*` name must exist in it.

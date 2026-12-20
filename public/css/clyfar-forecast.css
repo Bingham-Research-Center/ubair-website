@@ -86,7 +86,9 @@
 }
 
 /* With no run to show there is nothing to choose between: the tabs and the panes go. */
-.clyfar-none #weather-view-tabs,
+.clyfar-trial #ffion-outlook-btn,
+.clyfar-trial #clyfar-llm,
+.clyfar-none #weather-view-tabs:not(:has(#weather-view-experimental)),
 .clyfar-none .clyfar-pane,
 .clyfar-pane.clyfar-empty {
     display: none;
@@ -135,6 +137,31 @@
     pointer-events: none;
 }
 
+/* Numbers on the grids (Forecasters, on request). Every grid prints them where a column is wide
+   enough, and they show only while the switch is on in the Forecasters view. The script picks
+   the ink, dark or light, that reads better on each cell. */
+.clyfar-cell-number {
+    display: none;
+    fill: var(--color-text);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.clyfar-cell-number.is-on-dark {
+    fill: var(--color-on-clyfar);
+}
+
+.weather-view-panel[data-view="forecasters"].clyfar-numbers-on .clyfar-cell-number {
+    display: inline;
+}
+
+/* Where a day's column is too narrow for its number (a phone), the switch is not offered. */
+.clyfar-numbers-switch[hidden],
+.clyfar-numbers-switch.is-cramped {
+    display: none;
+}
+
 /* ── The key over the first grid ─────────────────────────────────────────────────────── */
 
 .clyfar-key {
@@ -175,6 +202,55 @@
     fill: var(--color-text);
     font-size: 0.8rem;
     font-weight: 500;
+}
+
+/* ── The LLM forecast's day notes on the first grid ─────────────────────────────────────── */
+
+/* A noted cell: framed in ink, with the note's number in a tab at its corner. */
+.clyfar-note-frame {
+    fill: none;
+    stroke: var(--color-text);
+    stroke-width: 3;
+    pointer-events: none;
+}
+
+.clyfar-note-tab {
+    fill: var(--color-text);
+    pointer-events: none;
+}
+
+.clyfar-note-number {
+    fill: var(--color-surface);
+    font-size: 0.65rem;
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.clyfar-notes {
+    margin: 0.25rem 0 0.75rem;
+}
+
+.clyfar-notes[hidden] {
+    display: none;
+}
+
+.clyfar-notes-title {
+    margin: 0 0 0.25rem;
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.clyfar-notes-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text);
+}
+
+.clyfar-notes-list li + li {
+    margin-top: 0.2rem;
 }
 
 /* ── Scenarios ───────────────────────────────────────────────────────────────────────── */
@@ -258,4 +334,57 @@
     .clyfar-facts {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+/* The archived comparison is available only on the development host. */
+#weather-view-tabs:has(#weather-view-experimental) {
+    flex-wrap: wrap;
+}
+
+.clyfar-original {
+    stroke: var(--color-text-muted);
+    stroke-width: 2;
+    stroke-dasharray: 5 3;
+    fill: none;
+}
+
+#experiment-differences {
+    margin: 1rem 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.experiment-row {
+    display: grid;
+    grid-template-columns: 7rem 1fr 3rem;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    line-height: 1.65;
+}
+
+.experiment-row strong {
+    text-align: right;
+}
+
+.experiment-scale {
+    position: relative;
+    height: 0.65rem;
+    background: var(--color-surface);
+}
+
+.experiment-scale::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -0.4rem;
+    bottom: -0.4rem;
+    border-left: 1px solid var(--color-text-muted);
+}
+
+.experiment-bar {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--color-text);
 }
