@@ -28,7 +28,7 @@ export const VALID_CONFIDENCE = Object.freeze(CONFIDENCE_WORDS.map((word) => `${
 
 /**
  * The two kinds of outlook, as the title line names them. An Official Outlook is the full
- * issue, and is emailed when a box's outlook mailer is on. An Interim Update is the same
+ * issue, and is emailed by the forecaster from CHPC. An Interim Update is the same
  * template, issued between full outlooks for the website only: it replaces the current outlook
  * on the pages and the homepage tile, and is never emailed. outlookKind() reads which one a
  * file is.

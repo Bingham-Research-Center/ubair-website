@@ -66,6 +66,11 @@ export function dayLabel(date) {
 
 export const CLYFAR_UNAVAILABLE = 'The Clyfar ozone forecast is not available right now.';
 
+/** The two charts must describe the same edition of a run. Archived pairs have no revision header. */
+export function forecastKey(body) {
+    return body?.status === 'ok' && body.run ? JSON.stringify([body.run, body.source, body.revision]) : null;
+}
+
 /** What to say in place of the forecast, or null when the answer can be drawn. */
 export function clyfarNotice(body) {
     if (body?.status === 'ok' && Array.isArray(body.dates)) return null;

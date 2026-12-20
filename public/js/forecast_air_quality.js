@@ -18,7 +18,7 @@ import { NARROW_PX, drawStack } from './chartStack.js';
 import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } from './clyfarGrid.js';
 import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
-    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns,
+    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns, forecastKey,
     labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
@@ -40,7 +40,7 @@ let days = [];           // the days drawn, as indexes into summary.dates
 let chosen = null;       // the run shown in "Run by run", "clyfar003"
 let llmFiles = null;     // the newest LLM forecast file of each persona, from llmText.js
 let dayNotes = [];       // its notes on the first grid, numbered for the days drawn
-let drawnKey = null;     // the run and days the page last drew
+let drawnKey = null;     // the run, revision and days the page last drew
 let membersWanted = false;
 let comparison = null;
 let generation = 0;
@@ -253,8 +253,8 @@ function fillShares() {
 
 // ── Forecasters: run by run ───────────────────────────────────────────────────────────────
 
-// A run by run answer from another run than the one drawn is not used: the days would not match.
-const membersOk = () => members?.status === 'ok' && members.run === summary?.run;
+// A reissue can land between the two requests even with an unchanged GEFS cycle.
+const membersOk = () => members?.status === 'ok' && !!members.run && forecastKey(members) === forecastKey(summary);
 const memberIndex = () => (membersOk() ? members.members.indexOf(chosen) : -1);
 const memberPossibility = (at) => Object.fromEntries(CATEGORIES.map((category) => [category, members.possibility[category][at]]));
 const memberPpb = (at) => Object.fromEntries(['p10', 'p50', 'p90'].map((p) => [p, members.scenarios[p][at]]));
@@ -463,7 +463,9 @@ function showComparison() {
 async function ask(url) {
     try {
         const response = await fetch(url, { cache: 'no-store' });
-        return await response.json();
+        const body = await response.json();
+        const revision = response.headers.get('X-Clyfar-Revision');
+        return revision ? { ...body, revision } : body;
     } catch (error) {
         console.warn(`clyfar page: ${url} unavailable`, error);
         return { status: 'unavailable', reason: 'unreadable' };
@@ -485,12 +487,13 @@ function showSummary() {
     if (drawable && !comparison) document.documentElement.dataset.chartClyfar = summary.run;
     else document.documentElement.removeAttribute('data-chart-clyfar');
     if (!drawable) {
+        drawnKey = null;
         if (experimental()) status.textContent = 'No complete experimental pair is available.';
         return;
     }
     if (comparison) status.textContent = 'Archived research comparison · ' + summary.run.slice(0, 10) + ' · ' + summary.run.slice(11, 13) + ' UTC';
 
-    const key = `${summary.run}|${days.join(',')}`;
+    const key = `${forecastKey(summary)}|${days.join(',')}`;
     if (key === drawnKey) return;
     drawnKey = key;
     byId('clyfar-ensemble-readout').textContent = IDLE;
@@ -514,6 +517,10 @@ async function loadSummary() {
         byId('experiment-results').hidden = !comparison;
         if (!comparison) byId('experiment-method').textContent = 'Waiting for a matched pair of forecasts.';
     }
+    if (members && !membersOk()) {
+        members = null;
+        fillMembers();
+    }
     showSummary();
     if (comparison) {
         showComparison();
@@ -522,11 +529,13 @@ async function loadSummary() {
 }
 
 async function loadMembers() {
-    if (experimental() || summary?.status !== 'ok' || members?.run === summary.run) return;
+    if (experimental() || summary?.status !== 'ok' || membersOk()) return;
     const request = generation;
     const result = await ask('/api/clyfar-forecast/members');
     if (request !== generation || experimental()) return;
-    members = result;
+    // Never retain a mismatched answer. It would look reusable on the next poll
+    // even though its charts and tables were never drawn.
+    members = forecastKey(result) === forecastKey(summary) ? result : { status: 'unavailable' };
     fillMembers();
 }
 
