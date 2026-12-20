@@ -23,6 +23,10 @@ JSON, after v2.1.1.
 
 ## Optional forecast tree in Forecasters
 
+**On both boxes (JRL, 20 Dec 2026):** a second exception to "Clyfar is frozen" (`CLAUDE.md`).
+Support cells take the page's five shades; peak-ppb cells carry their number alone, with no
+shade, until JRL sets one.
+
 Clyfar 1.2.0 can supply a `scenario_tree` inside the clustering file.
 The existing member endpoint checks the cycle, dates, counts, member set,
 child references and example membership. Older runs and incomplete trees

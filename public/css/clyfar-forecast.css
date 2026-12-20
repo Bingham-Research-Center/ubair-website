@@ -393,7 +393,7 @@
 /* Shared tree and grid coordinates stay aligned on narrow screens. */
 .ozone-tree { min-width: 0; margin-block: 1rem; }
 .ozone-scroll { max-width: 100%; overflow-x: auto; }
-.ozone-scroll svg { display: block; max-width: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ozone-scroll svg { display: block; max-width: none; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .ozone-scroll text { fill: var(--color-text); }
 .ozone-scroll .unused { text-decoration: underline dotted; }
 .ozone-scroll .fork { stroke: var(--color-text-muted); fill: var(--color-surface); }

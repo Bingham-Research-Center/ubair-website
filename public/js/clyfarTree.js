@@ -1,6 +1,6 @@
 // A tree and its heatmap share a row coordinate. Branches only filter the counts.
 import { svg, svgText } from './svgKit.js';
-import { dayLabel } from './clyfarModel.js';
+import { SHOWN_THRESHOLDS, cellOpacity, dayLabel } from './clyfarModel.js';
 
 export function treeLayout(tree, mode, folded, cut) {
     const { merges } = tree[mode];
@@ -107,7 +107,7 @@ export function drawTree(box, data, choose) {
     const method = picker('Group runs by', [['support', 'Group by category support'], ['p50', 'Group by peak ppb']]);
     const layer = picker('Show cells for', [['p50', 'Peak ppb'], ['moderate', 'Moderate support'],
         ['elevated', 'Elevated support'], ['extreme', 'Extreme support'], ['background', 'Background support']]);
-    const threshold = picker('Count daily peaks over', [50, 60, 75].map((v) => [v, 'Over ' + v + ' ppb']));
+    const threshold = picker('Count daily peaks over', SHOWN_THRESHOLDS.map((v) => [v, 'Over ' + v + ' ppb']));
     const expand = element('button', 'Show every run', 'strip-chip');
     const reset = element('button', 'Examples', 'strip-chip');
     expand.type = reset.type = 'button';
@@ -205,7 +205,9 @@ export function drawTree(box, data, choose) {
                 chart.append(toggle);
             }
             row.forEach((value, d) => {
-                const alpha = value === null ? 0 : Math.max(.03, Math.min(.56, ppb ? (value - 29) / 67 : value * .56));
+                // Support takes the page's five shades (cellOpacity, JRL 18 Dec). Peak ppb has no shade
+                // of its own until JRL sets one: those cells carry their number alone.
+                const alpha = ppb || value === null ? 0 : cellOpacity(value);
                 const text = value === null ? '—' : ppb ? String(value) : value.toFixed(2);
                 g.append(svg('rect', { x: left + d * dx, y: top + r * dy, width: dx - 1, height: dy - 1,
                     class: ppb ? 'peak' : 'clyfar-cell-' + layer.value, 'fill-opacity': alpha }),
