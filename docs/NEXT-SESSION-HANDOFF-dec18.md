@@ -219,8 +219,10 @@ dev box still has worktrees under `~/worktrees` and local branches for branches 
   7.0.0 to 7.1.0, command injection when spawning batch files on Windows; not a direct
   dependency, and neither box is Windows. `npm audit` says a fix is available. The lockfile is
   per box, so it is `npm update` on each, then the suite: not done, on John's word.
-- **Nothing checked the feed's variables against the manifest** (#241 was found by hand, twice).
-  A check in `probe.py` comes as its own PR after this reopen.
+- **`probe.py` now checks the feed's variables against the manifest** (its `feed` line; #241
+  was found by hand, twice). It reads the newest `map_obs` file on each box and warns for a
+  variable the checkout's manifest does not list, or a unit it does not give. A declared
+  variable missing from that one file is only listed: one file cannot say "never sent".
 - **clyfar #30 is merged (06:02Z); CHPC's clyfar checkout is to pull it and run the suite in
   `clyfar-nov2025`,** best after the 10:15Z run has landed, so that run judges Clyfar 1.0.9 and
   `lawson-np` (brc-data-ops #31) on their own. The ozone file goes to both hosts since
