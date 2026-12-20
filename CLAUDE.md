@@ -38,8 +38,8 @@ A laptop or VM copy is for reading and drafting, never the source of truth.
 
 ## Checking a box
 **`scripts/probe.py [host]`** first (python3 only; both boxes by default): DNS, cert, version
-against the newest tag, commit, start time, `npm install`, freshness per product and, with
-the key, the last uploads. Set the key without printing it:
+against the newest tag, commit, start time, `npm install`, freshness per product, the feed's
+variables against the manifest and, with the key, the last uploads. Set the key without printing it:
 `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .env | cut -d= -f2-)" scripts/probe.py`.
 
 | Endpoint | What it tells you |

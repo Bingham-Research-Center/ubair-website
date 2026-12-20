@@ -1,31 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import { repoRoot } from '../../scripts/style-scan.mjs';
+import { loadThemeTokens, resolveToken } from '../themeTokens.js';
 
 // Text tokens must stay readable on the surfaces they are used on, in light and in dark.
-// WCAG AA for body text is a contrast ratio of 4.5:1. This reads tokens.css directly, so a
-// retheme that breaks contrast fails here rather than in someone's eyes.
+// WCAG AA for body text is a contrast ratio of 4.5:1. This reads tokens.css directly (through
+// server/themeTokens.js, which the outlook email also builds its colours from), so a retheme
+// that breaks contrast fails here rather than in someone's eyes.
 
-const css = fs.readFileSync(path.join(repoRoot, 'public/css/theme/tokens.css'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
-
-function block(selector) {
-    const start = css.indexOf(selector + ' {');
-    if (start < 0) throw new Error(`no ${selector} block in tokens.css`);
-    const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
-    return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-}
-
-const light = block(':root');
-const dark = { ...light, ...block('html[data-mode="dark"]') };
-
-function resolve(tokens, name, depth = 0) {
-    const value = tokens[name];
-    if (value === undefined) throw new Error(`token ${name} is not defined`);
-    if (depth > 10) throw new Error(`token ${name} refers to itself`);
-    const ref = value.match(/^var\((--[\w-]+)\)$/);
-    return ref ? resolve(tokens, ref[1], depth + 1) : value;
-}
+const { css, light, dark } = loadThemeTokens();
+const resolve = resolveToken;
 
 function luminance(hex) {
     const h = hex.replace('#', '');
