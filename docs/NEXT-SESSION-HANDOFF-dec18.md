@@ -9,6 +9,14 @@ with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec18.md`. CHPC sessions sta
 things stand, and the next `*-HANDOFF-*.md` replaces it (12 to 14 Dec are in git history, in
 `NEXT-SESSION-HANDOFF-dec12.md` at `c11dedf`).
 
+**Update from the ops box, 08:10Z on 20 Dec 2026: v2.5.6 is released and basinwx.com runs it
+since 08:04:27Z** (§1: the table and its first bullet; nothing else in this file was rechecked).
+It carries three pull requests merged after v2.5.5: the ozone outlook email's renderer and its
+mailer, which is off on both boxes (#451, `docs/features/OZONE-OUTLOOK-EMAIL.md`); `probe.py`
+checking the feed's variables and units against the manifest (#632); and both Clyfar chart
+answers refreshed when a run is reissued under the same name (#633). Left of the train: #637
+(`ops` into `main`), then this reopen, then `.dev`'s deploy of it, each on John's OK.
+
 **Fifteen pull requests merged into `dev` on 18 Dec, each on John's OK by number, and `.dev`
 runs all of them since 04:35:12Z.** **v2.5.4 released them: basinwx.com runs it since
 05:28:47Z on 18 Dec (§1).** What the release brought to prod: manifest 2.13.1 (§4), the
@@ -27,12 +35,25 @@ box** (`probe.py`: `release matches newest tag v2.5.5`).
 
 | | Version | Commit |
 |---|---|---|
-| `ops` | 2.5.5, tag `v2.5.5`, GitHub release | `0114ff6` (#628, then #629, the promotion) |
-| www.basinwx.com | 2.5.5, manifest 2.16.0 (`probe.py`: `release matches newest tag v2.5.5`) | `0114ff6`, started 08:46:34Z on 18 Dec (below) |
-| `main` | v2.5.5, the same tree as `ops` | `8dc56fe` (#630) |
-| `dev` | 2.5.6-dev, manifest 2.16.0 | #631, this reopen, on `7ff36a1` (#628) |
-| www.basinwx.dev | 2.5.5-dev, manifest 2.16.0 (`/api/health`) | `2f9e465` (#618), started 08:27:11Z on 18 Dec (below); the reopen's deploy follows its merge, on John's OK |
+| `ops` | 2.5.6, tag `v2.5.6`, GitHub release | `aa061bd` (#635, then #636, the promotion) |
+| www.basinwx.com | 2.5.6, manifest 2.16.0 (`probe.py`: `release matches newest tag v2.5.6`) | `aa061bd`, started 08:04:27Z on 20 Dec (below) |
+| `main` | v2.5.5 until #637 merges, then the same tree as `ops` | `8dc56fe` (#630) |
+| `dev` | 2.5.7-dev, manifest 2.16.0 | this reopen, on `958da61` (#635) |
+| www.basinwx.dev | 2.5.6-dev, manifest 2.16.0 (`/api/health`, read from the ops box at 08:06Z on 20 Dec) | `d1549a3` (#451), started 07:35:15Z on 20 Dec; the reopen's deploy follows its merge, on John's OK |
 
+- **Prod's deploy of v2.5.6, 08:04Z on 20 Dec (John's pull and `npm install` at 08:00Z, the
+  clean restart on his OK, from the ops box):**
+  - `probe.py`: ok, `0114ff6` to `aa061bd`, manifest 2.16.0, `release matches newest tag
+    v2.5.6`. `map_obs` was accepted at 08:05:32Z, after the restart; nothing refused.
+  - pm2 alone on 3000, no Claude variable in its environment, no `pm2 save`.
+  - `/api/monitoring/outlook-email` answers 401 without the key and `enabled: false`,
+    `reason: disabled` with it: no `OUTLOOK_EMAIL_*` setting is in prod's `.env`.
+  - `/api/clyfar-forecast` carries `X-Clyfar-Revision`.
+  - `/`, `/roads`, `/forecast_weather`, `/forecast_outlooks`, `/forecast_air_quality` and
+    `/aviation` answer 200. **Not loaded in a browser** (prod has none): that check is the dev
+    box's to make.
+  - Two WARN lines on prod's probe: `llm_outlooks` stale (896 min old against a 360-minute
+    schedule), and `clyfar_background_experiment no_data`, as before.
 - **Prod's deploy of v2.5.5, 08:46Z on 18 Dec (John's pull, `npm install` and restart on the
   ops box), seen from the dev box:**
   - `probe.py`: ok, `a2cf8b3` to `0114ff6`, manifest 2.16.0, every scheduled product fresh.
