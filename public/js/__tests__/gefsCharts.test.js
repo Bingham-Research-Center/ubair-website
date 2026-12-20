@@ -266,3 +266,17 @@ describe('in metric units, for the Industry view (issue 552)', () => {
             + 'temperature -5 to 5°C in most runs, middle 0°C; snow on the ground 0.0 to 5.1 cm, middle 2.5 cm (0 to 2 in, middle 1 in).');
     });
 });
+
+
+test('use three-hour solar estimates on their own axis and never mix in native lines', () => {
+    const sun = { method: 'paired_3h_v1', units: 'W/m²', forecast_times: TIMES, ...DOC.weather_percentiles.solar };
+    const native = [TIMES[0], TIMES[2], TIMES[4]];
+    const view = gefsView({ ...OK, forecast: { ...DOC, forecast_times: native, solar_3h: sun } });
+    expect(view.solarTimes).toHaveLength(5);
+    expect(stepSentence(view, ['solar', 'temp'], 3)).toContain('sunshine');
+    expect(stepSentence(view, ['solar', 'temp'], 3)).not.toContain('temperature');
+    expect(memberLines({ ...MEMBERS, times: native }, view, 'solar')).toEqual([]);
+    expect(memberLines({ ...MEMBERS, times: native, solar3h: { times: TIMES, values: [sun.p50] } }, view, 'solar')).toEqual([sun.p50]);
+    const damaged = { ...sun, forecast_times: [...TIMES].reverse() };
+    expect(gefsView({ ...OK, forecast: { ...DOC, solar_3h: damaged } }).solarTimes).toBeUndefined();
+});

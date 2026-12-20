@@ -229,3 +229,14 @@ describe('GEFS routes', () => {
         expect(gefs).not.toMatch(/readdir/);
     });
 });
+
+
+test('use estimated solar lines only for a complete match of times and method', () => {
+    const init = Date.parse('2026-12-01T00:00:00Z');
+    const sun = { method: 'paired_3h_v1', forecast_times: timesFrom(init), units: 'W/m²', values: [null, 0, 4, 10] };
+    const first = member(init, 0, { solar_3h: sun });
+    expect(bundleMembers([first], iso(init)).solar3h.values).toEqual([sun.values]);
+    expect(bundleMembers([first, member(init, 1)], iso(init)).solar3h).toBeUndefined();
+    const bad = member(init, 1, { solar_3h: { ...sun, forecast_times: [...sun.forecast_times].reverse() } });
+    expect(bundleMembers([first, bad], iso(init)).solar3h).toBeUndefined();
+});
