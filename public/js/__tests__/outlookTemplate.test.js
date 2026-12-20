@@ -410,7 +410,7 @@ describe('scripts/new-outlook.cjs', () => {
         expect(checked.status).toBe(0);
         expect(checked.stdout).toContain('Interim Update: website only, never emailed');
         fs.writeFileSync(draftPath, filled());
-        expect(run('--validate', draftPath).stdout).toContain('Official Outlook: emailed when the outlook mailer is on');
+        expect(run('--validate', draftPath).stdout).toContain('Official Outlook: website, then email (sent from CHPC)');
     });
 
         test('a path with a space or a quote is printed so that a shell reads it as one file', () => {

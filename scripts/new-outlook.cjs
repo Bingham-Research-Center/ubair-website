@@ -125,7 +125,7 @@ async function check(file) {
     const markdown = fs.readFileSync(file, 'utf8');
     const result = validateOutlook(markdown, { filename: issuedName(file), now: Date.now() });
     const kind = outlookKind(markdown);
-    console.log(`  ${OUTLOOK_KINDS[kind]}: ${kind === 'interim' ? 'website only, never emailed' : 'emailed when the outlook mailer is on'}`);
+    console.log(`  ${OUTLOOK_KINDS[kind]}: ${kind === 'interim' ? 'website only, never emailed' : 'website, then email (sent from CHPC)'}`);
     for (const warning of result.warnings) console.log(`  ⚠ ${warning}`);
     for (const error of result.errors) console.log(`  ✗ ${error}`);
     console.log(result.ok
