@@ -15,7 +15,7 @@ It carries three pull requests merged after v2.5.5: the ozone outlook email's re
 mailer, which is off on both boxes (#451, `docs/features/OZONE-OUTLOOK-EMAIL.md`); `probe.py`
 checking the feed's variables and units against the manifest (#632); and both Clyfar chart
 answers refreshed when a run is reissued under the same name (#633). Left of the train: #637
-(`ops` into `main`), then this reopen, then `.dev`'s deploy of it, each on John's OK.
+(`ops` into `main`, merged at 08:13Z on John's OK), then this reopen, then `.dev`'s deploy of it, each on John's OK.
 
 **From the dev box, 08:15Z on 20 Dec 2026** (what the ops box could not see, and what moved
 here since 18 Dec; §5's CHPC note is new):
@@ -55,8 +55,8 @@ here since 18 Dec; §5's CHPC note is new):
   discussion PDF last came for 17 Dec. Asked of CHPC (§5). `map_obs` missed 41 and 57 minutes
   between 18:30Z and 20:13Z on 18 Dec and 22 minutes at 01:00Z on 19 Dec; one hourly HRRR run
   was missed, about 21Z on 19 Dec.
-- **Left:** #637, this reopen and `.dev`'s deploy of it; then deleting `chore/strip-dev-2.5.6`
-  and `chore/reopen-dev-2.5.7` (John's word); prod's prune (`--apply` as root, on his OK); #574,
+- **Left:** this reopen and `.dev`'s deploy of it (#637 merged at 08:13Z); then deleting
+  `chore/strip-dev-2.5.6` and `chore/reopen-dev-2.5.7` (John's word, given); prod's prune (`--apply` as root, on his OK); #574,
   #480 and #489 (§3).
 
 **Fifteen pull requests merged into `dev` on 18 Dec, each on John's OK by number, and `.dev`
@@ -79,7 +79,7 @@ box** (`probe.py`: `release matches newest tag v2.5.5`).
 |---|---|---|
 | `ops` | 2.5.6, tag `v2.5.6`, GitHub release | `aa061bd` (#635, then #636, the promotion) |
 | www.basinwx.com | 2.5.6, manifest 2.16.0 (`probe.py`: `release matches newest tag v2.5.6`) | `aa061bd`, started 08:04:27Z on 20 Dec (below) |
-| `main` | v2.5.5 until #637 merges, then the same tree as `ops` | `8dc56fe` (#630) |
+| `main` | v2.5.6, the same tree as `ops` | `1496849` (#637, merged 08:13Z on 20 Dec) |
 | `dev` | 2.5.7-dev, manifest 2.16.0 | this reopen, on `958da61` (#635) |
 | www.basinwx.dev | 2.5.6-dev, manifest 2.16.0 (`/api/health`, read from the ops box at 08:06Z on 20 Dec) | `d1549a3` (#451), started 07:35:15Z on 20 Dec; the reopen's deploy follows its merge, on John's OK |
 
