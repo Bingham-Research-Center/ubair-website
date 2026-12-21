@@ -1,7 +1,7 @@
 # Next Session Handoff — Dec 21
 
-Where things stood at 22:45Z on 21 Dec 2026: v2.5.7 is released and runs on basinwx.com, and
-`.dev` waits for its deploy of the reopen. This is for John and for the next agent on either
+Where things stood at 22:50Z on 21 Dec 2026: the v2.5.7 train is closed. basinwx.com runs
+v2.5.7, and `.dev` runs the reopen, 2.5.8-dev. This is for John and for the next agent on either
 website box. The dev box reads it from `origin/dev`; the ops box, which has no route to the dev
 box, reads it with `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec21.md`. CHPC sessions
 start from `NWP-PRODUCER-HANDOFF-nov20.md` §0 instead.
@@ -14,7 +14,8 @@ Three sessions worked on 21 Dec:
 - **A CHPC session** ran the release: #640 to #642, the tag and the release, and brc-data-ops
   #32 and #33.
 - **The ops box** deployed prod and merged #643 and #644, each on John's OK.
-- **The dev box** checked both boxes in a browser and wrote this file.
+- **The dev box** checked both boxes in a browser, deployed `.dev` on John's OK, and wrote this
+  file.
 
 ## 1. Where things stand
 
@@ -24,7 +25,7 @@ Three sessions worked on 21 Dec:
 | www.basinwx.com | 2.5.7, manifest 2.17.0 (`probe.py`: `release matches newest tag v2.5.7`) | `30c51b4`, started 22:28:51Z on 21 Dec |
 | `main` | v2.5.7, the same tree as `ops` (`847fe15`) | `3ada594` (#643, 22:31Z) |
 | `dev` | 2.5.8-dev, manifest 2.17.0 | `ab5f932` (#644, the reopen, 22:32Z) |
-| www.basinwx.dev | 2.5.7-dev, manifest 2.17.0 | `2540cf9` (#634), started 09:35:12Z on 20 Dec. **Its deploy of `ab5f932` waits on John's OK**; it brings #640 |
+| www.basinwx.dev | 2.5.8-dev, manifest 2.17.0 | `ab5f932`, started 22:41:33Z on 21 Dec (John's OK) |
 
 **v2.5.7 carries three PRs merged after v2.5.6:**
 - **#634, the Clyfar tree and the sunshine panel.** In Forecasters, the tree of runs from
@@ -56,6 +57,20 @@ Three sessions worked on 21 Dec:
 **The same on `.dev`, from real files** (the 06Z run of 21 Dec, at 22:28Z, before prod's
 deploy). This was #634's first check with real data: its review used made-up files.
 
+**`.dev`'s deploy, 22:41Z** (John's OK, from the dev box):
+- `merge --ff-only` from `2540cf9` to `ab5f932`, then `npm install` (up to date), then the clean
+  restart. Each exited 0.
+- pm2 alone on 3001, and no Claude variable by name on either app.
+- `probe.py`: ok, `ab5f932`. Uploads were accepted after the restart: `ozone_week` at 22:42:10Z,
+  the 12Z LLM outlook at 22:44:39Z, and `map_obs` at 22:45:47Z.
+- The navy logo answers 200.
+- Headless Chromium at 390 and 1366 px, with no failed request, console error or sideways
+  scroll:
+  - `/` and `/live_aq`.
+  - `/forecast_air_quality`: Public, Forecasters (the tree, 31 runs) and Experimental.
+  - `/forecast_weather` (Forecasters, with the sunshine panel).
+  - `/roads` and `/aviation`.
+
 **Clyfar 1.2.0 has sent its optional fields to both boxes since the 00Z run of 20 Dec:**
 - `scenario_tree` in the clustering summary.
 - `solar_3h` in the GEFS percentiles and members.
@@ -74,27 +89,21 @@ field, and its pages were clean in a browser on 20 Dec. So nothing misread them.
 - Two producer gaps, both on CHPC's side (§4): HRRR's 23Z run never arrives, and three LLM
   outlooks are missing.
 
-## 2. What is left of the train
+## 2. The train is closed
 
-1. **`.dev`'s deploy of `ab5f932`, on John's OK:**
-   - `git fetch`, then `git merge --ff-only origin/dev`, then `npm install`.
-   - The clean restart (`CLAUDE.md`).
-   - Then `probe.py`, an upload accepted after the restart, the pages at 390 and 1366 px,
-     and the logo answering 200.
-2. **Three branches to delete, on John's word:** `chore/strip-dev-2.5.7`,
-   `chore/reopen-dev-2.5.8` and `feat/outlook-brc-logo`, all merged. The remote then holds
-   `dev`, `ops`, `main`, `feat/road-surface-study`, `parked/unfinished-pages` and
-   `quinten-changes`.
-3. **Issue no outlook until `.dev` serves the navy logo:**
-   - The template on `dev` and `ops` links `/api/static/outlooks/BRS_01_UStateLeft_Navy.png`.
-     basinwx.com serves it since 22:28Z; `.dev` answers 404 until step 1.
-   - The outlook of 21 Dec (`outlook_20261221_0818.md`) links the grey file and is fine.
-   - The grey file stays, because published outlooks link it.
-4. **Open PRs:** only the one that carries this file. `dev` holds nothing for v2.5.8 yet.
+- **Each step was on John's OK:** #640 to #644, the tag and the release, prod's deploy, then
+  `.dev`'s deploy.
+- **Branches:** John's word of 21 Dec deletes `chore/strip-dev-2.5.7`, `chore/reopen-dev-2.5.8`,
+  `feat/outlook-brc-logo`, and this file's branch once it merges. The remote then holds `dev`,
+  `ops`, `main`, `feat/road-surface-study`, `parked/unfinished-pages` and `quinten-changes`.
+- **Both boxes serve the navy logo** (basinwx.com since 22:28Z, `.dev` since 22:41Z), so an
+  outlook drafted from the new template shows it on both. The outlook of 21 Dec
+  (`outlook_20261221_0818.md`) links the grey file, which stays because published outlooks
+  link it.
+- **Open PRs:** none once this one merges. `dev` holds nothing for v2.5.8 yet.
 
 ## 3. What needs John
 
-- **`.dev`'s deploy and the three branch deletes** (§2).
 - **#168, pruning prod:** `--apply` as root on the ops box. On `.dev` on 20 Dec it removed
   127,462 of 160,466 files (5.3 GB), and no restart was needed. Then: should a daily cron run it
   on each box?
@@ -147,8 +156,9 @@ outlooks, and a new row for HRRR's 23Z run.
 - Every outlook missing this season is the outlook's model call cut off at 600 s, three tries.
 - Missing on both boxes: 19 Dec 12Z and 18Z, and 20 Dec 00Z (not in O36's list). Every run
   from 20 Dec 06Z on has its outlook.
-- brc-data-ops #32 (merged 16:40Z on 21 Dec) gives two tries of 25 min. The 21 Dec 12Z run, due
-  about 22:45Z, is the first under it.
+- brc-data-ops #32 (merged 16:40Z on 21 Dec) gives two tries of 25 min each. The 21 Dec 12Z
+  run's outlook reached both boxes at 22:44Z. Whether that run used #32's limit, and on which
+  try, is in CHPC's logs.
 - **Left, on John's word:**
   - The three missing outlooks. CHPC can make them on a compute node with
     `LLM_TIMEOUT=1500 scripts/run_llm_stage.sh <init>`, with no new Clyfar model run.
@@ -183,14 +193,13 @@ gap over 7 minutes since.
 >    `forecast_hrrr_kvel_crosswind_*_2300Z.json` since 9 Dec. Every other hour comes. Each day
 >    from 15 to 20 Dec, the 22Z run landed at about 00:46Z, an hour late. From the logs, say
 >    what the 23:45Z, 23:50Z and 23:55Z slots do, and propose the fix, for my word.
-> 2. **The LLM outlook:** the 20 Dec 00Z run sent none either, so three are missing. Did the
->    21 Dec 12Z run, the first under #32, log `STATUS_LLM_STAGE=SUCCESS`, and on which try?
->    Make the three missing outlooks only on my word.
+> 2. **The LLM outlook:** the 20 Dec 00Z run sent none either, so three are missing. The
+>    21 Dec 12Z outlook landed at 22:44Z. Was that run under #32's limit, and on which try did
+>    it succeed? Make the three missing outlooks only on my word.
 > 3. **P42:** tell me when you can send a file with notes to `.dev` by hand, so I can look
 >    before the next Clyfar run lands. The pin PR follows, on my word.
-> 4. **Outlooks:** send none until `.dev` serves
->    `/api/static/outlooks/BRS_01_UStateLeft_Navy.png`. basinwx.com has served it since
->    22:28Z; `.dev` gets it with its next deploy.
+> 4. **Outlooks:** both boxes serve `BRS_01_UStateLeft_Navy.png` since 22:41Z, so the new
+>    template's logo shows on both.
 > 5. **clyfar #29** (draft): is it superseded? Propose; close nothing without my word.
 
 **The ops box. Start the session in `/var/www/ubair-website` as root.**
@@ -201,9 +210,8 @@ gap over 7 minutes since.
 
 ## 6. Next steps
 
-1. `.dev`'s deploy of `ab5f932` and the three branch deletes, on John's OK (§2).
-2. CHPC: HRRR's 23Z run, the outlook's first runs under #32, and P42's look on `.dev` (§5).
-3. #168: prod's `--apply`, then a daily cron, on John's word.
-4. #480, #489 and #574, on John's answers (§3).
-5. v2.5.8: nothing on `dev` yet. The "Next release" milestone has 26 open issues, and
+1. CHPC: HRRR's 23Z run, the outlook's first runs under #32, and P42's look on `.dev` (§5).
+2. #168: prod's `--apply`, then a daily cron, on John's word.
+3. #480, #489 and #574, on John's answers (§3).
+4. v2.5.8: nothing on `dev` yet. The "Next release" milestone has 26 open issues, and
    Discussions #342 holds the ideas.
