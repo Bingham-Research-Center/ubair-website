@@ -124,7 +124,7 @@ ${sections}
 #### Resources from **Bingham Research Center**
 > If you would like additional information about Uinta Basin air quality, please [contact us](https://www.usu.edu/binghamresearch/contact-us). We have produced a [short fact sheet about ozone in the Uinta Basin](https://www.usu.edu/binghamresearch/files/2-pagehandoutUBairquality.pdf), and you can view [real-time air quality data for the entire Basin here](http://ubair.usu.edu/index.html) and our new [BasinWx forecast website here](https://www.basinwx.com). Finally, [our research group's website](https://www.usu.edu/binghamresearch) has a large number of reports, papers, and other resources to help you understand the issue.
 
-![Bingham Research Center](/api/static/outlooks/UB_01_UStateLeft_Gray.png)
+![Bingham Research Center, Utah State University](/api/static/outlooks/BRS_01_UStateLeft_Navy.png)
 `;
 }
 
