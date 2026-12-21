@@ -21,6 +21,7 @@ import {
     clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns, forecastKey,
     labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
+import { drawTree } from './clyfarTree.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { placementDayNotes } from './llmForecast.js';
@@ -357,6 +358,10 @@ function fillMemberTable() {
 function choose(member) {
     if (!membersOk() || !members.members.includes(member)) return;
     chosen = member;
+    byId('clyfar-tree').dataset.selected = member;
+    for (const row of byId('clyfar-tree').querySelectorAll('[data-run]')) {
+        row.setAttribute('aria-pressed', String(row.dataset.run === member));
+    }
     byId('clyfar-member').value = member;
     byId('clyfar-member-readout').textContent = IDLE;
     fillMemberTable();
@@ -372,6 +377,7 @@ function step(by) {
 
 function fillMembers() {
     const ok = membersOk();
+    drawTree(byId('clyfar-tree'), ok && !comparison ? members : null, choose);
     const notice = byId('clyfar-members-notice');
     notice.hidden = ok;
     if (!ok) notice.textContent = members === null ? 'Loading the runs…' : 'The runs are not available right now.';

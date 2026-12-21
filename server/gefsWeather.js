@@ -76,5 +76,12 @@ export function bundleMembers(docs, init) {
             return times.map((_, i) => (Number.isFinite(values[i]) ? values[i] : null));
         });
     }
-    return { times, variables, members: kept.map((doc) => doc.metadata.member), series };
+    const answer = { times, variables, members: kept.map((doc) => doc.metadata.member), series };
+    const grid = kept[0].solar_3h?.forecast_times;
+    if (Array.isArray(grid) && kept.every(({ solar_3h: sun }) => sun?.method === 'paired_3h_v1'
+        && sun.units === 'W/m²' && sameTimes(grid, sun.forecast_times)
+        && Array.isArray(sun.values) && sun.values.length === grid.length)) {
+        answer.solar3h = { times: grid, values: kept.map((doc) => doc.solar_3h.values) };
+    }
+    return answer;
 }

@@ -200,7 +200,10 @@ map and **his calls, which are his to change**. Read it before changing the page
   no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing. **One exception, on
   `.dev` alone** (JRL, 18 Dec 2026; #618): a fourth tab, Experimental, shows one archived
   comparison from CHPC's `experiment_clyfar_background_*` file, with no LLM text or day notes
-  beside it. Its route 404s on any other host.
+  beside it. Its route 404s on any other host. **A second, on both boxes** (JRL, 20 Dec 2026;
+  #634): in Forecasters, the tree of runs from `scenario_tree`, and on the weather page the
+  three-hour sunshine from `solar_3h`, both Clyfar 1.2.0's optional fields; hidden until a file
+  carries them. A third is a new decision.
 - **Aviation:** no part is in two views. NBM is a chance, REFS a count of members, HRRR a yes
   or no: never blended or called by each other's names. Runways come from the FAA table in
   `airports.js`; a ceiling the feed does not send is not known, never "none".

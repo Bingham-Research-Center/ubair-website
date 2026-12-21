@@ -21,6 +21,37 @@ The table covers those views. On basinwx.dev only, the rightmost
 **Since:** the page showed one of Clyfar's PNG figures at a time until it was redrawn from
 JSON, after v2.1.1.
 
+## Optional forecast tree in Forecasters
+
+**On both boxes (JRL, 20 Dec 2026):** a second exception to "Clyfar is frozen" (`CLAUDE.md`).
+Support cells take the page's five shades; peak-ppb cells carry their number alone, with no
+shade, until JRL sets one.
+
+Clyfar 1.2.0 can supply a `scenario_tree` inside the clustering file.
+The existing member endpoint checks the cycle, dates, counts, member set,
+child references and example membership. Older runs and incomplete trees
+retain the ordinary picker. The tree does not change the Public or Industry
+views, the established scenario list or the seasonal comparison.
+
+The grid places group 0 first. Each folded row shows one real member.
+Choose **Show every run** to see isolated runs and all dates, **+** to
+open a single branch or a fork to fold its leaves. Choosing an example
+also updates the individual charts below. Counts use every reporting
+member and the selected branch separately. Changing the threshold or
+heatmap layer leaves the membership fixed. The grouping selector switches
+between the producer's category and peak-ppb trees. Both have the same
+dates. Automatic cuts test two through five branches beyond group 0.
+Use the split selector to inspect other distinct cuts. The dashed line
+marks the comparison height. Singletons count as branches. The captions
+identify the example's strongest higher category, give its dates and peak support
+and count how many members show that category in the same time windows
+on dates shared by the tree. See Clyfar's `docs/SCENARIOS.md`.
+
+On the weather page, a `solar_3h` object in the GEFS percentiles file
+carries its own time axis. Only solar uses it. Overlay lines require
+matching member estimates on exactly the same grid. If this object is
+absent, show the original mixed-window forecast.
+
 ## Experimental on dev
 
 [Open the comparison](https://www.basinwx.dev/forecast_air_quality?view=experimental)
