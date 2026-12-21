@@ -1,5 +1,26 @@
 # Data Manifest Change Log
 
+## Version 2.17.0 (2026-12-20)
+
+### Type: Minor - optional fields from Clyfar 1.2.0 for the run tree and three-hour sunshine (#634)
+
+Four optional fields, all from Clyfar 1.2.0. A file without them reads as before, and the page
+draws what it drew before. JRL opened the Forecasters view to them on both boxes on 20 Dec 2026
+(`CLAUDE.md`, Pages).
+
+| Product | Field | What it carries |
+|---|---|---|
+| `exceedance_probabilities` | `reporting_members` | How many members have a finite peak median on each forecast date |
+| `clustering_summary` | `scenario_tree` | Two date-aligned trees of the runs (by category support and by peak ppb), with optional cuts into two to five branches beyond group 0. The existing cluster assignments are unchanged |
+| `gefs_weather_percentiles` | `solar_3h` | Three-hour sunshine means on their own time grid (`p10`, `p50`, `p90`), estimated beyond hour 240 from each member's earlier daily pattern |
+| `gefs_weather_members` (each member file) | `solar_3h` | The same three-hour grid for one member (`values`) |
+
+The site checks each before use (`readTree` in `server/clyfarForecast.js`; `bundleMembers` in
+`server/gefsWeather.js`; `gefsView` in `public/js/gefsCharts.js`) and ignores a field that
+fails: wrong method or units, dates or times that do not match the run, or members that do not
+add up. The website moves first: Clyfar sends these only once the release that reads them is on
+both boxes.
+
 ## Version 2.16.0 (2026-12-18)
 
 ### Type: Minor - one ad hoc file for the Clyfar comparison on basinwx.dev (#618)

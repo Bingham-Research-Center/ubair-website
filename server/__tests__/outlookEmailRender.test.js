@@ -55,7 +55,7 @@ A 1-in-5 chance of heavy snow.
 # Further Resources
 > Please [contact us](https://www.usu.edu/binghamresearch/contact-us).
 
-![Bingham Research Center](/api/static/outlooks/UB_01_UStateLeft_Gray.png)
+![Bingham Research Center, Utah State University](/api/static/outlooks/BRS_01_UStateLeft_Navy.png)
 `;
 
 const render = (overrides = {}) => renderOutlookEmail({ filename: FILE, markdown: OUTLOOK, siteUrl: SITE, year: 2026, ...overrides });
@@ -129,7 +129,7 @@ describe('renderOutlookEmail', () => {
     });
 
     test('the picture at the foot travels inside the message; any other stays an address', async () => {
-        const logo = 'UB_01_UStateLeft_Gray.png';
+        const logo = 'BRS_01_UStateLeft_Navy.png';
         const { html, images } = await render({
             markdown: `${OUTLOOK}\n![twice](/api/static/outlooks/${logo})\n![a chart](https://www.weather.gov/chart.png)\n![gone](/api/static/outlooks/not_here.png)\n`,
         });
@@ -178,7 +178,7 @@ describe('renderOutlookEmail', () => {
         expect(text).toContain(`See the outlooks page (${SITE}/forecast_outlooks) and https://www.weather.gov/slc/ for more.`);
         expect(text).toContain('Day 1–5 (Fri 6 Mar -- Tue 10 Mar):\nNO RISK OF ELEVATED OZONE\n\nHIGH CONFIDENCE\n');
         expect(text).toContain('Two-Week Overview: a late chance of ozone');
-        expect(text).not.toContain('UB_01_UStateLeft_Gray.png');
+        expect(text).not.toContain('BRS_01_UStateLeft_Navy.png');
     });
 
     test('it needs a real outlook name, some text and the site\'s address', async () => {
@@ -276,7 +276,7 @@ describe('scripts/outlook-email.mjs --render', () => {
             'package.json', 'scripts/outlook-email.mjs', 'server/outlookEmailRender.js', 'server/themeTokens.js',
             'public/js/disclaimers.js', 'public/js/outlook-highlight.js', 'public/js/outlookSeasons.js',
             'public/js/outlookTemplate.js', 'public/css/theme/tokens.css',
-            'public/api/static/outlooks/UB_01_UStateLeft_Gray.png',
+            'public/api/static/outlooks/BRS_01_UStateLeft_Navy.png',
         ]) {
             fs.mkdirSync(path.dirname(path.join(alone, file)), { recursive: true });
             fs.copyFileSync(path.join(repoRoot, file), path.join(alone, file));
