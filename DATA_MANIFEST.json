@@ -316,7 +316,7 @@
       },
       "template": "scripts/new-outlook.cjs writes a dated draft from public/js/outlookTemplate.js buildOutlookDraft(); see docs/SOP-outlook-upload.md",
       "notes": [
-        "Only .md files are outlooks and only they are checked. The route still takes its older default list here (.json .txt .png .pdf), which is how the logo the template links (UB_01_UStateLeft_Gray.png) sits in the same directory; none of those is ever listed as an outlook.",
+        "Only .md files are outlooks and only they are checked. The route still takes its older default list here (.json .txt .png .pdf), which is how the logo the template links (BRS_01_UStateLeft_Navy.png; older outlooks link UB_01_UStateLeft_Gray.png, which stays) sits in the same directory; none of those is ever listed as an outlook.",
         "Re-sending the same name replaces the outlook whole; a refused re-send leaves the copy already there untouched."
       ]
     },
