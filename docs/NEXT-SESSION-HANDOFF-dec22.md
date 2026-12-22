@@ -48,12 +48,14 @@ as before: `clyfar_background_experiment no_data`. LLM outlooks land again under
 **Ffion's day notes (P42):** CHPC's test file `llm_forecast_ffion_20261221_2300Z.json` was drawn
 over the live `.dev` Clyfar page in headless Chromium (that run's answer built from the files on
 disk, the clock at 00:30Z on 22 Dec): three cells framed and numbered, the notes listed, no
-errors. Screenshots went to John. brc-data-ops #34 (open) is the merge that sends notes to both
-hosts.
+errors. Screenshots went to John. brc-data-ops #34 is the merge that sends notes to both
+hosts. **Since 22:56Z on 22 Dec they are on both:** John merged #34 at 17:46Z, and the 22:55Z slot
+sent `llm_forecast_ffion_20261222_2255Z.json` (the 12Z run, three notes), accepted by both boxes.
+P42 is in Done (producer handoff §0), with what the ops box read without a browser.
 
 ## 3. What needs John
 
-- **brc-data-ops #34:** merge (notes on both hosts), or say what the notes need first.
+- **brc-data-ops #34:** done (merged 17:46Z on 22 Dec; notes on both hosts since 22:56Z).
 - **The one-box flag:** `.dev` now warns `rrfs_surface_layers no_data` until CHPC sends, and
   prod warns for both `clyfar_background_experiment` and, once its release carries manifest 2.18.0,
   `rrfs_surface_layers`. A manifest field naming a product's boxes would stop the second kind.
@@ -76,7 +78,11 @@ hosts.
 1. After CHPC's first RRFS files: a short and a long run on `.dev` in a browser at 390 and
    1366 px; then a PR setting the manifest's `frequency` from CHPC's installed lines.
 2. If John says yes to the one-box flag: a manifest field, `probe.py` reads it, a changelog entry.
-3. After #34 is live: the first scheduled file with notes, on both boxes, in a browser.
+3. **Due now** (#34 is live): Ffion's newest scheduled file with notes, on `/forecast_air_quality`
+   on both boxes, in a browser at 390 and 1366 px. CHPC drew the 22:55Z file at 1366 px only, and
+   the ops box has no browser. At 390 px a day's column is about 15 px wide: look at the numbered
+   tabs, and at two notes on neighbouring days (that file's 5 and 6 Jan). Then add what was seen
+   to P42's row.
 4. On John's word: delete the merged branches `feat/rrfs-map-dev` and `docs/handoff-dec22-pm`.
 
 **Ops box** (`/var/www/ubair-website` as root, John)
@@ -84,9 +90,8 @@ hosts.
    5.3 GB, no restart).
 
 **CHPC** (notchpeak1)
-1. **brc-data-ops** (`~/gits/brc-data-ops`): after John merges #34,
-   `git -C ~/gits/brc-data-ops pull --ff-only` (never at :45 to :59); at the next slot,
-   `ffion=4d2d7ad…`, `day_notes=N` and both `Verified` lines in the log.
+1. **brc-data-ops #34:** done. Pulled (`67c726a`), and the 22:55Z slot on 22 Dec sent three notes
+   to both hosts.
 2. **P43, now that #647 is on `.dev`** (its row in producer handoff §0):
    (a) **brc-tools** (a worktree of `~/gits/brc-tools`, a PR): compact JSON in `_write_json`
    (`brc_tools/nwp/basinwx.py`): an 85-hour run 12.2 → 4.8 MB, HRRR's 2.76 → 1.10 MB;
