@@ -51,7 +51,10 @@ disk, the clock at 00:30Z on 22 Dec): three cells framed and numbered, the notes
 errors. Screenshots went to John. brc-data-ops #34 is the merge that sends notes to both
 hosts. **Since 22:56Z on 22 Dec they are on both:** John merged #34 at 17:46Z, and the 22:55Z slot
 sent `llm_forecast_ffion_20261222_2255Z.json` (the 12Z run, three notes), accepted by both boxes.
-P42 is in Done (producer handoff §0), with what the ops box read without a browser.
+P42 is in Done (producer handoff §0), with what the ops box read without a browser. **Seen in a
+browser at 22:57Z** (dev box, `/forecast_air_quality` on `.dev` and `.com`, 390 and 1366 px): three
+cells framed with numbered tabs, the notes listed, no failed request, console error or sideways
+scroll; at 390 px the tabs on 5 and 6 Jan are 2.9 px apart on different rows and cover nothing.
 
 ## 3. What needs John
 
@@ -78,11 +81,8 @@ P42 is in Done (producer handoff §0), with what the ops box read without a brow
 1. After CHPC's first RRFS files: a short and a long run on `.dev` in a browser at 390 and
    1366 px; then a PR setting the manifest's `frequency` from CHPC's installed lines.
 2. If John says yes to the one-box flag: a manifest field, `probe.py` reads it, a changelog entry.
-3. **Due now** (#34 is live): Ffion's newest scheduled file with notes, on `/forecast_air_quality`
-   on both boxes, in a browser at 390 and 1366 px. CHPC drew the 22:55Z file at 1366 px only, and
-   the ops box has no browser. At 390 px a day's column is about 15 px wide: look at the numbered
-   tabs, and at two notes on neighbouring days (that file's 5 and 6 Jan). Then add what was seen
-   to P42's row.
+3. Done at 22:57Z on 22 Dec: the 22:55Z file's notes on `/forecast_air_quality`, on both boxes, in
+   a browser at 390 and 1366 px (§2; P42's row has the measurements).
 4. On John's word: delete the merged branches `feat/rrfs-map-dev` and `docs/handoff-dec22-pm`.
 
 **Ops box** (`/var/www/ubair-website` as root, John)
