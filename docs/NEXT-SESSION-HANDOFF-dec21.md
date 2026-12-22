@@ -113,6 +113,10 @@ field, and its pages were clean in a browser on 20 Dec. So nothing misread them.
   clyfar, which is frozen.
 - **clyfar #29** (a draft of 8 Dec) is the only clyfar PR still open. #17, #18 and #25 were
   closed unmerged at 22:26Z on 21 Dec.
+- **RRFS, draft #647 (22 Dec):** the Forecasters map's run picker would offer RRFS's runs beside
+  HRRR's on `.dev`, with manifest 2.18.0 and producer ask P43. It was checked with a made-up
+  run. Three calls are John's, listed in its body: where RRFS shows, which runs are sent, and
+  the probe's `no_data` warning for a one-box product.
 - **#574:** should the server hold the gzipped road-weather answer too? (`docs/DEPLOYMENT.md`
   §12, fix 3: a held answer is 13.9 ms of CPU, about 11 ms of it saved by holding the gzip.)
 - **#480, four thresholds:**
@@ -225,5 +229,6 @@ gap over 7 minutes since.
 1. CHPC: the outlook's first runs under #32, and P42's look on `.dev` (§5).
 2. #168: prod's `--apply`, then a daily cron, on John's word.
 3. #480, #489 and #574, on John's answers (§3).
-4. v2.5.8: nothing on `dev` yet. The "Next release" milestone has 26 open issues, and
+4. **RRFS (#647):** John's calls; then the merge, `.dev`, and CHPC's job (P43).
+5. v2.5.8: nothing on `dev` yet. The "Next release" milestone has 26 open issues, and
    Discussions #342 holds the ideas.
