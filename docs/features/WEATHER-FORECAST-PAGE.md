@@ -154,8 +154,22 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
   gusts (the gust at that time, not the strongest of the hour before); rain in the hour and a
   total; snow since the run began and snow on the ground; cloud cover and humidity. The note under the buttons says how each is worked out. All of it is worked out in
   your browser from the one file already downloaded.
-- **The Forecasters view adds a "Model run" picker** for the two runs before the newest. On
-  Industry the map always shows the newest.
+- **The Forecasters view adds a "Model run" picker.** It offers the runs HRRR's index lists:
+  since 5 Dec 2026 (P11) that is the newest alone, where it was three. On Industry the map
+  always shows the newest.
+- **RRFS beside HRRR, in that picker, on `.dev` (proposed for John, 22 Dec 2026; manifest
+  2.18.0, ask P43).**
+  - **What it is.** RRFS v1 is NOAA's successor to HRRR, operational since 3 Nov 2026.
+  - **Where it shows.** Once an RRFS file is on the box, the Forecasters picker lists RRFS's
+    runs in a group of their own ("RRFS Thu 8 PM (03Z)"), after HRRR's. Choosing one draws it
+    with the same layers, bands and readout. The title on the map says "(RRFS)", and the line
+    under it names the model and its cadence: a run every 3 hours, each about 2½ hours after
+    it starts.
+  - **Never blended.** The map shows one model at a time, and leaving Forecasters goes back to
+    HRRR's newest.
+  - **When it is asked for.** Nothing asks for RRFS in Public or Industry, and in Forecasters
+    the page asks only for the newest file's name (one small request) until a reader chooses
+    an RRFS run. With no RRFS file on the box, the picker is as before.
 - **Drag the slider or press Play** to step through the hours. The arrows are wind. A layer
   that covers the whole run (coldest, warmest, rain total) does not move with the slider, so
   the slider is switched off while one is showing.
@@ -240,6 +254,7 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 | Snow level | `public/js/snowLine.js` | `snowLevelView`, `chooseHeightLabels`, `hillsideView`, `snowLineSentence` (pure, tested), the chart (through `chartStack.js`) and the table behind it. The range itself is the server's: `snowLineAt` in `server/statusLights.js` |
 | The map's layers | `public/js/mapLayers.js` | The scales, the layer list, `fitGrid` (where the model grid sits on the map) and `rasterise` (the banded picture). Pure, tested |
 | The map | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the layer buttons, the slider and Play |
+| The map's models | `public/js/mapRuns.js` | `MAP_MODELS` (HRRR, RRFS: each one's index and file prefix), `indexRuns`, `latestRun`, `pickerRuns`, `runModel`, `modelName` (pure, tested) |
 | GEFS charts | `public/js/gefsCharts.js` | `gefsView`, `gefsNotice`, `memberLines`, `finiteRuns`, `dayTicks`, `stepSentence` (pure, tested) and the charts, through `chartStack.js` |
 | Loading when reached | `public/js/whenNear.js` | Runs something once, when an element comes near the viewport. A hidden element is never near |
 | Colours from tokens | `public/js/themeColours.js` (one token alone: `themeTokens.js`) | Reads `--scale-*` from the theme for drawings a stylesheet cannot colour |
@@ -265,6 +280,12 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 - **Disk:** a run now arrives every hour, so the map files add about 66 MB a day to each box
   (24 runs of 2.8 MB), where they added about 18 MB (12 runs of 1.5 MB). Nothing prunes them:
   the keep-window is issue #168.
+- **RRFS on `.dev`** (P43): CHPC's rehearsal of 6 Dec made a 2.7 MB run.
+  - Disk: 8 runs a day add about 22 MB a day to `.dev` alone. `prune-static.js` already keeps
+    `forecast_rrfs_*` for 30 days, as HRRR.
+  - Browser: a reader who chooses an RRFS run downloads about as much as for an HRRR run.
+  - Server: no new work. The Forecasters view's one extra request is `/api/latest`, a name
+    looked up in memory.
 - **In the browser** (measured on the dev box, 20 Nov 2026): parsing the run 16 ms; every
   derived layer for all 19 hours 26 ms; one picture of the field about 30 ms. That is lighter
   than the 1,368 markers the map drew before 1.7.7.
