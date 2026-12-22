@@ -490,6 +490,10 @@ quotas — see §9.
 - **`.dev` TLDs are HSTS-preloaded.** Browsers refuse plain HTTP. The nginx template above returns 301 → HTTPS which is required, not a nice-to-have.
 - **`deploy` vs. `sudo` user.** pm2's state (`~/.pm2/`) lives in `deploy`'s home. Never run pm2 as root or any other user, or you end up with two separate daemons and mystifying "process not found" behaviour.
 - **pm2 startup unit.** Without it, a reboot silently loses the site. Step 3.7 is not optional.
+- **A restart nobody ran is usually needrestart** after a libc6 or libstdc++6 upgrade: root's
+  `/var/log/unattended-upgrades/unattended-upgrades-dpkg.log` says so (`apt/history.log` lists
+  only the packages), and pm2's systemd unit brings the apps back from its saved dump. A new
+  kernel takes a reboot (JRL's, with sudo): restarting pm2 does not load it.
 - **A second launcher wins the boot race (prod, 2026-10-26 → 27).** Linode rebooted prod from
   outside (an ACPI power-key event, 343 days after the previous boot). A pre-pm2 unit,
   `ubair-website.service`, was still enabled and started `server/server.js` as `www-data` two
