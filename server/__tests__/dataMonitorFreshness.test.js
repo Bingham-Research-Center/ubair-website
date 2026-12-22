@@ -338,11 +338,12 @@ describe('the real manifest', () => {
         // not claim it. Scheduled in 2.12.1: CHPC's job fires 7 h 05 min after each run.
         expect(claims('forecast_gefs_precip_20261204_1800Z.json')).toEqual(['gefs_precip']);
         expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('5 1,7,13,19 * * *');
-        // The hand-run RRFS draft on .dev (2026-11-21) is not a product.
-        expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual([]);
+        // RRFS's surface layers, declared in 2.18.0 (P43): its own product, never HRRR's.
+        expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual(['rrfs_surface_layers']);
+        expect(real.dataTypes.forecasts.products.rrfs_surface_layers.schedule.frequency).toBe('ad-hoc');
     });
 
-    test('a whole Clyfar run is claimed: nothing but the RRFS draft is undeclared', async () => {
+    test('a whole Clyfar run is claimed, and an RRFS file beside it: nothing is undeclared', async () => {
         monitor = await makeMonitor(real.dataTypes);
         const MIN = 60 * 1000;
         const members = Array.from({ length: 31 }, (_, i) => `clyfar${String(i).padStart(3, '0')}`);
@@ -362,7 +363,7 @@ describe('the real manifest', () => {
 
         const { forecasts } = await monitor.checkDataFreshness();
 
-        expect(forecasts.undeclared).toEqual(['forecast_rrfs_surface_layers_*.json']);
+        expect(forecasts.undeclared).toBeUndefined();
         for (const product of ['clustering_summary', 'gefs_weather_percentiles', 'gefs_weather_members']) {
             expect([product, forecasts.products[product].status]).toEqual([product, 'fresh']);
         }

@@ -1,7 +1,7 @@
 {
-  "version": "2.17.0",
+  "version": "2.18.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-20",
+  "lastUpdated": "2026-12-22",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -846,6 +846,328 @@
             "`rainfall_1h_mm` is a true hourly amount.",
             "Until 2026-12-05, runs reached the site three at a time every six hours, each 2.8 to 4.8 h after it started (measured 2026-11-20 and 21). Since the send of 02:45Z that day (P11, declared in 2.5.0): one run an hour, the newest with its last forecast hour on S3, normally the run of the hour before. The index lists that one run, and the page's run selector offers that one.",
             "`wind_u_10m_ms` and `wind_v_10m_ms` are the east and north components, relative to true north, since brc-tools #78 (live 2026-11-21 04:46Z). Checked from the files: waypoint directions stepped -7.8 degrees at that run, and the two products agree within 0.5 degrees. Earlier runs are relative to the model grid, about 8 degrees off. From 2.5.0 the file may say so itself: `variables.wind_u_10m_ms.frame` and `wind_v_10m_ms.frame` are `earth` (P26)."
+          ]
+        },
+        "rrfs_surface_layers": {
+          "description": "Reduced RRFS surface-layer Basin subset for the weather map's Forecasters view, on basinwx.dev only. RRFS v1 is NOAA's Rapid Refresh Forecast System, operational since 2026-11-03. The fields, names, units and grid are the HRRR file's.",
+          "schedule": {
+            "frequency": "ad-hoc",
+            "timezone": "UTC",
+            "automation": "manual",
+            "description": "Not scheduled yet (producer ask P43). Once the website release that reads it is on basinwx.dev, and on JRL's word, CHPC's brc-data-ops cron/run_rrfs_surface_push.sh sends each 00/03/.../21Z run to hour 18 to basinwx.dev alone, with its index forecast_rrfs_surface_layers_index.json, about 2 h 30 min after the run starts. A second line sends each 00/06/12/18Z run again to hour 84, under the same name, about 3 h 45 min after it starts (JRL, 2026-12-22). The frequency becomes CHPC's installed lines then, as P38 did. basinwx.com is JRL's decision."
+          },
+          "filename": {
+            "pattern": "forecast_rrfs_surface_layers_YYYYMMDD_HHMMZ.json",
+            "example": "forecast_rrfs_surface_layers_20261221_2100Z.json"
+          },
+          "schema": {
+            "type": "object",
+            "required": [
+              "model",
+              "product",
+              "region",
+              "init_time",
+              "forecast_hours",
+              "valid_times",
+              "grid",
+              "field_shape",
+              "variables",
+              "fields"
+            ],
+            "properties": {
+              "model": {
+                "type": "string",
+                "enum": [
+                  "rrfs"
+                ]
+              },
+              "product": {
+                "type": "string",
+                "enum": [
+                  "surface_layers"
+                ]
+              },
+              "region": {
+                "type": "string",
+                "enum": [
+                  "uinta_basin"
+                ]
+              },
+              "init_time": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "generated_at": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "forecast_hours": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 84
+                }
+              },
+              "valid_times": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                }
+              },
+              "stride": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "bbox": {
+                "type": "object"
+              },
+              "grid": {
+                "type": "object",
+                "required": [
+                  "shape",
+                  "lats",
+                  "lons"
+                ],
+                "properties": {
+                  "shape": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "lats": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "lons": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "field_shape": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "variables": {
+                "type": "object",
+                "description": "One entry per field. The map reads `units` and nothing else; `label` is for people (the page names its own layers). From 2.5.0 the two wind entries may also say which frame they are in (P26).",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "units"
+                  ],
+                  "properties": {
+                    "units": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "properties": {
+                  "wind_u_10m_ms": {
+                    "type": "object",
+                    "required": [
+                      "units"
+                    ],
+                    "properties": {
+                      "units": {
+                        "type": "string",
+                        "enum": [
+                          "m/s"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "example": "Eastward wind (10 m, earth-relative)"
+                      },
+                      "frame": {
+                        "type": "string",
+                        "enum": [
+                          "earth"
+                        ],
+                        "description": "earth: the component toward true east. A file without `frame` was made before 2.5.0 and says nothing either way (runs before brc-tools #78, live 2026-11-21 04:46Z, are relative to the model grid)"
+                      }
+                    }
+                  },
+                  "wind_v_10m_ms": {
+                    "type": "object",
+                    "required": [
+                      "units"
+                    ],
+                    "properties": {
+                      "units": {
+                        "type": "string",
+                        "enum": [
+                          "m/s"
+                        ]
+                      },
+                      "label": {
+                        "type": "string",
+                        "example": "Northward wind (10 m, earth-relative)"
+                      },
+                      "frame": {
+                        "type": "string",
+                        "enum": [
+                          "earth"
+                        ],
+                        "description": "earth: the component toward true north"
+                      }
+                    }
+                  }
+                }
+              },
+              "fields": {
+                "type": "object",
+                "required": [
+                  "temperature_2m_c",
+                  "wind_u_10m_ms",
+                  "wind_v_10m_ms",
+                  "rainfall_1h_mm",
+                  "snowfall_1h_mm"
+                ],
+                "properties": {
+                  "temperature_2m_c": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "wind_u_10m_ms": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "wind_v_10m_ms": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "rainfall_1h_mm": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "snowfall_1h_mm": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "wind_gust_10m_ms": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "snow_depth_mm": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "cloud_cover_pct": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "rh_2m_pct": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "optionalFields": {
+            "description": "As in hrrr_surface_layers: the same names and units, and the map offers a layer only when its field arrives. The exporter asks RRFS for the same fields as HRRR (brc-tools SURFACE_EXPORT_VARIABLES); its rehearsal of 2026-12-06 had none missing.",
+            "fields": {
+              "wind_gust_10m_ms": {
+                "units": "m/s",
+                "label": "Wind gusts",
+                "meaning": "The 10 m gust at the valid time (RRFS GUST:surface), not the strongest of the hour before"
+              },
+              "snow_depth_mm": {
+                "units": "Millimeters",
+                "label": "Snow on the ground",
+                "meaning": "Depth of snow lying on the ground, not its water equivalent"
+              },
+              "cloud_cover_pct": {
+                "units": "percent",
+                "label": "Cloud cover",
+                "meaning": "Total cloud cover, 0 to 100"
+              },
+              "rh_2m_pct": {
+                "units": "percent",
+                "label": "Relative humidity",
+                "meaning": "2 m relative humidity, 0 to 100"
+              }
+            },
+            "namesReserved": {
+              "description": "Agreed names for fields the map does not draw yet. Each needs a layer added on the website first; sending one early does no harm.",
+              "precip_type": "Categorical: none | rain | snow | mixed | freezing_rain | ice_pellets, the same words as road-forecast",
+              "visibility_km": "Kilometers",
+              "pbl_height_m": "Meters",
+              "temperature_700hpa_c": "Celsius",
+              "terrain_m": "Meters. Model terrain height at each grid point. It does not change from run to run, so it may go in its own file (forecast_hrrr_surface_static.json) sent once"
+            }
+          },
+          "notes": [
+            "The same shape as hrrr_surface_layers, so the map reads it with the same code. RRFS's CONUS 3 km grid is HRRR's grid exactly (brc-tools lookups.toml).",
+            "`snowfall_1h_mm` is a running total since the run began (RRFS ASNOW, '0-N hour acc'), as in HRRR, and the website shows it as a total, never as a rate. RRFS sends no ASNOW at hour 0, so the exporter writes 0 there. `rainfall_1h_mm` is the hourly amount (APCP 'N-1 to N hour acc'). Checked against the GRIB index of the 21Z run of 2026-12-20.",
+            "RRFS publishes hourly files only for its 00/03/.../21Z runs, so a run comes every 3 hours. Hour 18 reaches S3 106 to 110 min after the 03/06/09/15/18/21Z runs start, and about 140 min after 00Z and 12Z (measured 2026-12-19 and 20). The 00/06/12/18Z runs go on to hour 84, which reaches S3 171 to 212 min after they start.",
+            "A run to hour 84 is 85 hours of the same grid: 4.8 MB written as compact JSON, 12.2 MB with the indented JSON the exporter writes today, which the upload's 10 MB limit refuses. So the long runs are sent compact (P43). Gzipped on the way to a reader it is about 0.86 MB, fetched only when that run is chosen. Measured 2026-12-22 on a made-up 85-hour file from a real HRRR run.",
+            "`wind_u_10m_ms` and `wind_v_10m_ms` are rotated by the grid the GRIB declares, toward true east and north (`frame: earth`).",
+            "The page offers it only in the Forecasters view, in the map's run picker, named RRFS: one model at a time, never blended with HRRR. Nothing asks for an RRFS file until a reader opens that view, and nothing shows until a file of it is on the box."
           ]
         },
         "hrrr_waypoints": {

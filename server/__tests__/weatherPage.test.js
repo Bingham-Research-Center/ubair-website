@@ -187,7 +187,21 @@ describe('weather forecast page', () => {
         expect(html).toContain('/public/css/weather-map.css');
         // Without the run index it asks for the newest run by name, never for the directory's whole listing.
         expect(script).not.toMatch(/\/api\/filelist\/forecasts/);
-        expect(script).toMatch(/fetch\(`\/api\/latest\/forecasts\?prefix=\$\{HRRR_RUN_PREFIX\}`\)/);
+        expect(script).toMatch(/fetch\(`\/api\/latest\/forecasts\?prefix=\$\{prefix\}`\)/);
+    });
+
+    test('RRFS is offered beside HRRR in the Forecasters picker only, by name, and never asked for elsewhere', () => {
+        // Asked for once, from the Forecasters view, and by the newest name first: no 404 on a box without RRFS.
+        expect(script).toMatch(/if \(event\.detail\?\.view === 'forecasters'\) addRrfsRuns\(\);/);
+        expect(script).toMatch(/if \(viewNow\(\) === 'forecasters'\) addRrfsRuns\(\);/);
+        expect(script.match(/addRrfsRuns\(\)/g)).toHaveLength(3);
+        const rrfs = script.slice(script.indexOf('async function addRrfsRuns'));
+        expect(rrfs.indexOf('/api/latest/forecasts')).toBeLessThan(rrfs.indexOf('${API_FORECASTS}/${index}'));
+        // Leaving Forecasters goes back to HRRR's newest, the first run in the picker.
+        expect(script).toMatch(/event\.detail\?\.view !== 'forecasters' && surfaceState\.selectedRunIndex !== 0/);
+        // Each model is named where it is drawn.
+        expect(script).toMatch(/\$\{name\} model run from/);
+        expect(script).not.toMatch(/'HRRR model forecast\.'|`HRRR model run from/);
     });
 
     test('the map\'s colours come from the theme tokens, not from the script', () => {
