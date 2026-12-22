@@ -86,8 +86,8 @@ field, and its pages were clean in a browser on 20 Dec. So nothing misread them.
 - Prod's one WARN is as before: `clyfar_background_experiment no_data` (§3).
 - `.dev`'s disk is at 40% of 49 GB, with 2.9 GB of uploads (pruned on 20 Dec). Prod is not
   pruned.
-- Two producer gaps, both on CHPC's side (§4): HRRR's 23Z run never arrives, and three LLM
-  outlooks are missing.
+- **Producer gaps (§4):** three LLM outlooks are missing (CHPC's side). HRRR's 23Z run never
+  arrives, because NOAA posts it late: our jobs work as written.
 
 ## 2. The train is closed
 
@@ -138,19 +138,32 @@ field, and its pages were clean in a browser on 20 Dec. So nothing misread them.
 Every ask is in `NWP-PRODUCER-HANDOFF-nov20.md` §0. This PR updates its P42 row, the missed
 outlooks, and a new row for HRRR's 23Z run.
 
-**HRRR's 23Z run has reached neither box since early December** (found 21 Dec):
-- By the run stamps on `.dev`, each family gets 23 runs a day, and the 23Z run is the one
-  missing:
-  - the surface layers since 6 Dec;
-  - the waypoints since 7 Dec (and also 22 to 26 Nov);
-  - the KVEL crosswind since 9 Dec, the day O27 went live.
-- Both boxes answer 404 for the 23Z files.
-- Each day from 15 to 20 Dec, the 22Z run landed at :46, :51 and :57 past 00Z. That is an hour
-  after its usual slot: the 23Z slot sends nothing, and the next one sends 22Z.
-- The wrappers run hourly (`45`, `50` and `55 * * * *`). The exporter picks the run: "the
-  newest run whose f18 is on AWS, HH-1 at :45 as a rule", per the wrapper's comment. So CHPC's
-  logs will say what the 23:45Z slot did.
-- O38 (20 Dec) checked only 18Z to 22Z.
+**HRRR's 23Z run reaches neither box, because NOAA posts it late** (found 21 Dec, explained
+22 Dec from AWS's file times; nothing on CHPC is broken):
+- **What is missing.** By the run stamps on `.dev`, each family gets 23 runs a day, and the 23Z
+  run is the one missing. Both boxes answer 404 for the 23Z files.
+  - The surface layers: missing since 6 Dec (before 5 Dec they sent three runs every 6 h).
+  - The waypoints: missing since 7 Dec, and also 22 to 26 Nov.
+  - The KVEL crosswind: missing since 9 Dec.
+- **Why.** On `noaa-hrrr-bdp-pds`, `hrrr.tHHz.wrfsfcf18.grib2` lands about 84 min after the
+  run starts for every hour but 23Z. The long 00/06/12/18Z runs land at 72 to 75 min. The 23Z
+  run's last hour landed 104 min after the run started on 5 Dec, 113 on 8 Dec, 131 on 15 Dec
+  and 141 on 20 Dec (89 to 139 in late November). RRFS's 00Z and 12Z runs are late in the same
+  way, at about 140 min.
+- **How the jobs miss it.** Each job sends the newest run whose hour 18 is on AWS (brc-tools
+  `NWPSource.latest_init`), at :45, :50 and :55:
+  - At 23:45Z the job sends 22Z.
+  - At 00:45Z the 23Z run is not up, so the job falls back to its fixed rule and sends 22Z
+    again. That second upload is the file time a box shows.
+  - At 01:45Z the 00Z run (up at about 01:13Z) is newer than 23Z, so 23Z is never the newest.
+- **Each slot's cutoff matches the date its family lost 23Z:** 105 min (:45), 110 min (:50) and
+  115 min (:55).
+- **The cost.** From about 00:45Z to 01:45Z the map, the town forecasts and the crosswind show
+  the 22Z run, an hour older than usual. 22Z is also uploaded twice. Nothing a page needs is
+  lost.
+- **The website asks nothing** unless John chooses one of two changes: skip uploading a run
+  already sent, or add a :15 slot after each long run, which would bring those runs about
+  30 min sooner.
 
 **The LLM outlooks (O36, explained 20 Dec):**
 - Every outlook missing this season is the outlook's model call cut off at 600 s, three tries.
@@ -187,12 +200,11 @@ gap over 7 minutes since.
 
 **CHPC. Start the session in `~/gits/brc-data-ops` on notchpeak1.**
 
-> From the website, 21 Dec, 22:45Z. Context: `git -C ~/gits/ubair-website fetch -q && git -C ~/gits/ubair-website show origin/dev:docs/NWP-PRODUCER-HANDOFF-nov20.md` (§0: "HRRR's 23Z run", "Missed Clyfar cycles", P42).
-> 1. **HRRR's 23Z run reaches neither box.** No `forecast_hrrr_surface_layers_*_2300Z.json`
->    since 6 Dec, no waypoints `_2300Z` since 7 Dec, and no
->    `forecast_hrrr_kvel_crosswind_*_2300Z.json` since 9 Dec. Every other hour comes. Each day
->    from 15 to 20 Dec, the 22Z run landed at about 00:46Z, an hour late. From the logs, say
->    what the 23:45Z, 23:50Z and 23:55Z slots do, and propose the fix, for my word.
+> From the website, 21 Dec, 22:45Z. Context: `git -C ~/gits/ubair-website fetch -q && git -C ~/gits/ubair-website show origin/dev:docs/NWP-PRODUCER-HANDOFF-nov20.md` (§0: "Missed Clyfar cycles", P42, "HRRR's 23Z run").
+> 1. **HRRR's 23Z run: nothing to do.** It reaches neither box because NOAA posts its hour 18
+>    late (104 min after the run starts on 5 Dec, 141 min on 20 Dec, against about 84 for every
+>    other hour). By then the 00Z run is up and is newer. The jobs work as written. Details:
+>    the "HRRR's 23Z run" row in §0.
 > 2. **The LLM outlook:** the 20 Dec 00Z run sent none either, so three are missing. The
 >    21 Dec 12Z outlook landed at 22:44Z. Was that run under #32's limit, and on which try did
 >    it succeed? Make the three missing outlooks only on my word.
@@ -210,7 +222,7 @@ gap over 7 minutes since.
 
 ## 6. Next steps
 
-1. CHPC: HRRR's 23Z run, the outlook's first runs under #32, and P42's look on `.dev` (§5).
+1. CHPC: the outlook's first runs under #32, and P42's look on `.dev` (§5).
 2. #168: prod's `--apply`, then a daily cron, on John's word.
 3. #480, #489 and #574, on John's answers (§3).
 4. v2.5.8: nothing on `dev` yet. The "Next release" milestone has 26 open issues, and
