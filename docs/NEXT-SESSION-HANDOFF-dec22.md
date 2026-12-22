@@ -15,7 +15,7 @@ file; 21 Dec (the v2.5.7 release, both deploys, the 23Z diagnosis) is in
 |---|---|---|
 | `ops`, `main` | 2.5.7, tag `v2.5.7` | `30c51b4`, `3ada594` |
 | www.basinwx.com | 2.5.7, manifest 2.17.0, `release matches newest tag v2.5.7` | `30c51b4`, started 22:28:51Z on 21 Dec |
-| `dev` | 2.5.8-dev: #645 (handoff), #646 (23Z docs), this PR | `26954a7` before this PR |
+| `dev` | 2.5.8-dev: #645 (handoff), #646 (23Z docs), #648 (this handoff, `CLAUDE.md`) | `26954a7` before #648 |
 | www.basinwx.dev | 2.5.8-dev, manifest 2.17.0 | `ab5f932`, started 22:41:33Z on 21 Dec |
 
 `.dev` lags `dev` by docs only: no deploy is needed for them.
@@ -35,7 +35,7 @@ Chromium (§2) and the screenshots sent to him.
 | PR | State | Waits on |
 |---|---|---|
 | ubair-website #647 | draft, CI green | the 84 h work (§4, dev box 1), then John's merge OK, then a `.dev` deploy |
-| ubair-website, this PR | ready | John's merge OK (docs only) |
+| ubair-website #648 | ready | John's merge OK (docs only) |
 | brc-data-ops #34 (O37) | open, CHPC's | John's merge: moves the Ffion job to brc-ffion `4d2d7ad` at xhigh, so day notes go to **both** hosts. Its merge is also the `.com` decision for P42 |
 
 **The day notes, as drawn (22 Dec):** CHPC's test file `llm_forecast_ffion_20261221_2300Z.json`
@@ -73,7 +73,7 @@ Clyfar answer built from the files on disk and the clock at 00:30Z on 22 Dec, ov
    since 5 Dec) in `forecast_weather.js`. Mark ready; Copilot after five minutes.
 3. After #647 merges: deploy `.dev` (John's OK), then check the first real RRFS file in a browser.
 4. If John says yes to the one-box flag: manifest field, `probe.py`, the freshness monitor, a test.
-5. After this PR merges: remove `~/worktrees/close-out`; ask John before deleting the branches
+5. After #648 merges: remove `~/worktrees/close-out`; ask John before deleting the branches
    `docs/close-out-dec22` and `docs/hrrr-23z-explained` (merged).
 6. After #34 is live: the first scheduled file with notes, on both boxes, in a browser.
 
