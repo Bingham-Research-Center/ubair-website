@@ -1,5 +1,33 @@
 # Data Manifest Change Log
 
+## Version 2.18.0 (2026-12-22)
+
+### Type: Minor - RRFS's surface layers, for the weather map's Forecasters view on basinwx.dev (P43)
+
+One new product, `rrfs_surface_layers` (`forecast_rrfs_surface_layers_YYYYMMDD_HHMMZ.json`, with
+its index `forecast_rrfs_surface_layers_index.json`).
+- **The file is the HRRR surface layers' file from RRFS v1:** the same fields, names, units and
+  grid. RRFS's CONUS 3 km grid is HRRR's. brc-tools' exporter writes it with `--model rrfs`.
+- **The accumulations mean what HRRR's do.** `snowfall_1h_mm` is a running total since the run
+  began, written as 0 at hour 0, where RRFS sends no ASNOW. `rainfall_1h_mm` is hourly. This was
+  checked against the GRIB index of the 2026-12-20 21Z run.
+- **One run every 3 hours:** RRFS publishes hourly files only for its 00/03/.../21Z runs. The
+  00/06/12/18Z runs come again to hour 84, under the same name (JRL, 2026-12-22), so
+  `forecast_hours` goes to 84 here, against HRRR's 18. A long run is 4.8 MB as compact JSON;
+  indented, as the exporter writes today, it is 12.2 MB, over the upload's 10 MB limit (P43).
+- **Only the Forecasters view uses it,** through the map's run picker, labelled RRFS. It shows
+  one model at a time and is never blended with HRRR. The picker asks for RRFS only in that
+  view, and shows none until a file is on the box.
+- **The schedule is `ad-hoc` until CHPC installs its job,** `run_rrfs_surface_push.sh`, which is
+  pinned to basinwx.dev. The frequency then becomes the installed line. basinwx.com is JRL's
+  decision.
+- **Both boxes report `no_data` for the product until a file arrives.** basinwx.com keeps
+  reporting it while nothing is sent there, as `clyfar_background_experiment` does. That is
+  not "late".
+
+The hand-run draft of 2026-11-21, which nothing read and which was deleted on 2026-12-18, had
+the same name and shape.
+
 ## Version 2.17.0 (2026-12-20)
 
 ### Type: Minor - optional fields from Clyfar 1.2.0 for the run tree and three-hour sunshine (#634)
