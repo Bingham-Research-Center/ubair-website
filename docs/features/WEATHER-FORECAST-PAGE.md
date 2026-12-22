@@ -157,14 +157,15 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
 - **The Forecasters view adds a "Model run" picker.** It offers the runs HRRR's index lists:
   since 5 Dec 2026 (P11) that is the newest alone, where it was three. On Industry the map
   always shows the newest.
-- **RRFS beside HRRR, in that picker, on `.dev` (proposed for John, 22 Dec 2026; manifest
-  2.18.0, ask P43).**
+- **RRFS beside HRRR, in that picker, on `.dev` (John's calls, 22 Dec 2026: the picker, and the
+  00/06/12/18Z runs to hour 84 as well; manifest 2.18.0, ask P43).**
   - **What it is.** RRFS v1 is NOAA's successor to HRRR, operational since 3 Nov 2026.
   - **Where it shows.** Once an RRFS file is on the box, the Forecasters picker lists RRFS's
-    runs in a group of their own ("RRFS Thu 8 PM (03Z)"), after HRRR's. Choosing one draws it
-    with the same layers, bands and readout. The title on the map says "(RRFS)", and the line
-    under it names the model and its cadence: a run every 3 hours, each about 2½ hours after
-    it starts.
+    runs in a group of their own ("RRFS Thu 8 PM (03Z)"), after HRRR's; a long run says so
+    ("RRFS Tue 5 AM (12Z), to 84 h"). Choosing one draws it with the same layers, bands and
+    readout, and the slider runs to its last hour. The title on the map says "(RRFS)", and the
+    line under it names the model and its cadence: a run every 3 hours, each about 2½ hours
+    after it starts, and the 00, 06, 12 and 18Z runs again to 84 hours about 4 hours after.
   - **Never blended.** The map shows one model at a time, and leaving Forecasters goes back to
     HRRR's newest.
   - **When it is asked for.** Nothing asks for RRFS in Public or Industry, and in Forecasters
@@ -178,8 +179,9 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
 - "Across the map at this hour" notes what stands out, as a count or a peak over the map. The
   page no longer shows a "Basin average": an average over a grid that runs from the valley
   floor to the crest of the Uintas describes nowhere.
-- The line under the map says which run it is and how old. There is no "next update" time:
-  runs arrive in blocks through the day, so a promised time would usually be wrong.
+- The line under the map says which run it is and how old. There is no "next update" time: a
+  run can come late or not at all (HRRR's 23Z run never does: NOAA posts it late), so a
+  promised time would mislead. HRRR sends a run every hour, about 1¾ hours after it starts.
 
 ### The next two weeks, and the GEFS ensemble
 
@@ -280,10 +282,17 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 - **Disk:** a run now arrives every hour, so the map files add about 66 MB a day to each box
   (24 runs of 2.8 MB), where they added about 18 MB (12 runs of 1.5 MB). Nothing prunes them:
   the keep-window is issue #168.
-- **RRFS on `.dev`** (P43): CHPC's rehearsal of 6 Dec made a 2.7 MB run.
-  - Disk: 8 runs a day add about 22 MB a day to `.dev` alone. `prune-static.js` already keeps
+- **RRFS on `.dev`** (P43): CHPC's rehearsal of 6 Dec made a 2.7 MB run to hour 18. A run to
+  hour 84, measured on a made-up 85-hour file from a real HRRR run (22 Dec): 4.8 MB as compact
+  JSON, 12.2 MB indented as the exporter writes today, which the 10 MB upload limit refuses.
+  So P43 asks for compact JSON (HRRR's run would drop from 2.76 to 1.10 MB with it).
+  - Disk: compact, the 4 short runs and 4 long runs add about 24 MB a day to `.dev` alone (a
+    long run replaces its own 18-hour file). `prune-static.js` already keeps
     `forecast_rrfs_*` for 30 days, as HRRR.
-  - Browser: a reader who chooses an RRFS run downloads about as much as for an HRRR run.
+  - Browser: a short run downloads as an HRRR run does; a long run is about 0.86 MB gzipped,
+    fetched only when chosen, and parses in about 40 ms (Node, on the dev box).
+  - Server: gzipping a long run on its way out costs about 0.3 s of CPU (zlib, off the main
+    thread) per reader who chooses it; the upload's JSON check about 40 ms.
   - Server: no new work. The Forecasters view's one extra request is `/api/latest`, a name
     looked up in memory.
 - **In the browser** (measured on the dev box, 20 Nov 2026): parsing the run 16 ms; every

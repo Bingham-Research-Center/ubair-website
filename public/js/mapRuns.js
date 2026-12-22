@@ -47,6 +47,24 @@ export function latestRun(filename, model) {
  */
 export const pickerRuns = (hrrr, other = []) => [...hrrr, ...other];
 
+/** The map's usual run length: every HRRR run, and RRFS's 3-hourly runs, end at hour 18. */
+export const USUAL_LAST_HOUR = 18;
+
+/** The last forecast hour an index entry lists, or null when it lists none. */
+export function lastHour(run) {
+    const hours = Array.isArray(run?.forecast_hours) ? run.forecast_hours.filter(Number.isInteger) : [];
+    return hours.length > 0 ? Math.max(...hours) : null;
+}
+
+/**
+ * ", to 84 h" for a run that goes past the usual 18 hours (RRFS's 00/06/12/18Z runs), so a
+ * forecaster can tell the long runs in the picker; "" for every other run.
+ */
+export function lengthNote(run) {
+    const last = lastHour(run);
+    return last !== null && last > USUAL_LAST_HOUR ? `, to ${last} h` : '';
+}
+
 /** The model a run file says it is, else the model it was listed under, else HRRR. */
 export function runModel(payload, run) {
     const said = typeof payload?.model === 'string' ? payload.model.toLowerCase() : null;

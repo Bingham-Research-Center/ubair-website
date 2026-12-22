@@ -141,6 +141,8 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   No code assumes how many stations a file has.
 - **HRRR's 23Z run is never sent:** NOAA posts it about two hours late, after the 00Z run
   (producer handoff §0). Not a bug.
+- **RRFS** (`.dev` only, JRL 22 Dec 2026): a run in the Forecasters map's picker, named on the
+  map, one model at a time, never blended with HRRR; its 00/06/12/18Z runs go to hour 84.
 - A precipitation amount on the homepage tile or the elevation table is new work with JRL's
   thresholds.
 

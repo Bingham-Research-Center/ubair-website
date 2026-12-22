@@ -31,7 +31,7 @@ import {
 import { liquidLabel, snowLabel, temperatureLabel, toMph, windSpeedLabel } from './met.js';
 import { bandRgb, cssRgb, tokenRgb } from './themeColours.js';
 import { firstHourFromNow, modelRunLabel, mountainTime } from './mountainTime.js';
-import { MAP_MODELS, indexRuns, latestRun, modelName, pickerRuns, runModel } from './mapRuns.js';
+import { MAP_MODELS, indexRuns, latestRun, lengthNote, modelName, pickerRuns, runModel } from './mapRuns.js';
 import { onUnitsChange, pageUnits } from './weatherUnits.js';
 import { whenNear } from './whenNear.js';
 
@@ -331,7 +331,7 @@ function populateRunSelector(runs, selected = 0) {
     const option = (run, index) => {
         const el = document.createElement('option');
         el.value = String(index);
-        el.textContent = `${modelName(run.model)} ${run.init_time ? formatRun(run.init_time) : nameToRunLabel(run.filename)}`;
+        el.textContent = `${modelName(run.model)} ${run.init_time ? formatRun(run.init_time) : nameToRunLabel(run.filename)}${lengthNote(run)}`;
         return el;
     };
     const models = [...new Set(runs.map((run) => run.model))];
@@ -739,8 +739,8 @@ function updateSpecialConditions(payload, units) {
     conditions.replaceChildren(...items);
 }
 
-// Where the map's data came from and how old it is. No "next update": runs reach this page in
-// blocks through the day, and a guessed time would be wrong most of the time.
+// Where the map's data came from and how old it is. No "next update": a run can come late or
+// not at all (HRRR's 23Z run never does), and a promised time would mislead.
 function updateMapSource(payload) {
     const source = document.getElementById('map-source');
     if (!source) return;
@@ -760,8 +760,8 @@ function updateMapSource(payload) {
         ? `Shown on a ${stride * 3} km grid (every ${stride === 2 ? '2nd' : `${stride}th`} point of the 3 km model).`
         : 'Shown on the model\'s 3 km grid.';
     const cadence = model === 'rrfs'
-        ? 'RRFS sends a run every 3 hours, each about 2½ hours after it starts.'
-        : 'Runs reach this page in blocks through the day, so the newest is usually 3 to 6 hours old.';
+        ? 'RRFS sends a run every 3 hours, each about 2½ hours after it starts; the 00, 06, 12 and 18Z runs come again to 84 hours about 4 hours after they start.'
+        : 'HRRR sends a run every hour, each about 1¾ hours after it starts.';
     source.textContent = `${name} model run from ${modelRunLabel(init)}, ${age} hour${age === 1 ? '' : 's'} old${received}. `
         + `${grid} ${cadence}`;
 }

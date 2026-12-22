@@ -11,7 +11,10 @@ its index `forecast_rrfs_surface_layers_index.json`).
 - **The accumulations mean what HRRR's do.** `snowfall_1h_mm` is a running total since the run
   began, written as 0 at hour 0, where RRFS sends no ASNOW. `rainfall_1h_mm` is hourly. This was
   checked against the GRIB index of the 2026-12-20 21Z run.
-- **One run every 3 hours:** RRFS publishes hourly files only for its 00/03/.../21Z runs.
+- **One run every 3 hours:** RRFS publishes hourly files only for its 00/03/.../21Z runs. The
+  00/06/12/18Z runs come again to hour 84, under the same name (JRL, 2026-12-22), so
+  `forecast_hours` goes to 84 here, against HRRR's 18. A long run is 4.8 MB as compact JSON;
+  indented, as the exporter writes today, it is 12.2 MB, over the upload's 10 MB limit (P43).
 - **Only the Forecasters view uses it,** through the map's run picker, labelled RRFS. It shows
   one model at a time and is never blended with HRRR. The picker asks for RRFS only in that
   view, and shows none until a file is on the box.

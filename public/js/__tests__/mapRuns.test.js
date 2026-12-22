@@ -1,4 +1,4 @@
-import { MAP_MODELS, indexRuns, latestRun, modelName, pickerRuns, runModel } from '../mapRuns.js';
+import { MAP_MODELS, USUAL_LAST_HOUR, indexRuns, lastHour, latestRun, lengthNote, modelName, pickerRuns, runModel } from '../mapRuns.js';
 
 const HRRR = 'forecast_hrrr_surface_layers_20261221_2000Z.json';
 const RRFS = 'forecast_rrfs_surface_layers_20261221_1800Z.json';
@@ -51,5 +51,18 @@ describe('mapRuns', () => {
         expect(modelName('rrfs')).toBe('RRFS');
         expect(modelName('hrrr')).toBe('HRRR');
         expect(modelName(undefined)).toBe('HRRR');
+    });
+
+    test('a long run says how far it goes; an 18-hour run says nothing', () => {
+        const hours = (last) => Array.from({ length: last + 1 }, (_, h) => h);
+        expect(USUAL_LAST_HOUR).toBe(18);
+        expect(lastHour({ forecast_hours: hours(84) })).toBe(84);
+        expect(lengthNote({ forecast_hours: hours(84) })).toBe(', to 84 h');
+        expect(lengthNote({ forecast_hours: hours(18) })).toBe('');
+        // The newest run named by /api/latest carries no hours: no note, not a guess.
+        expect(lastHour({ filename: RRFS })).toBeNull();
+        expect(lengthNote({ filename: RRFS })).toBe('');
+        expect(lengthNote({ forecast_hours: ['84', null, 12] })).toBe('');
+        expect(lengthNote(null)).toBe('');
     });
 });

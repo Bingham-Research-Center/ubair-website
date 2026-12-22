@@ -854,7 +854,7 @@
             "frequency": "ad-hoc",
             "timezone": "UTC",
             "automation": "manual",
-            "description": "Not scheduled yet (producer ask P43). Once the website release that reads it is on basinwx.dev, and on JRL's word, CHPC's brc-data-ops cron/run_rrfs_surface_push.sh sends each 00/03/.../21Z run to hour 18 to basinwx.dev alone, with its index forecast_rrfs_surface_layers_index.json. Its planned line fires 2 h 30 min after each run starts. The frequency becomes CHPC's installed line then, as P38 did. basinwx.com is JRL's decision."
+            "description": "Not scheduled yet (producer ask P43). Once the website release that reads it is on basinwx.dev, and on JRL's word, CHPC's brc-data-ops cron/run_rrfs_surface_push.sh sends each 00/03/.../21Z run to hour 18 to basinwx.dev alone, with its index forecast_rrfs_surface_layers_index.json, about 2 h 30 min after the run starts. A second line sends each 00/06/12/18Z run again to hour 84, under the same name, about 3 h 45 min after it starts (JRL, 2026-12-22). The frequency becomes CHPC's installed lines then, as P38 did. basinwx.com is JRL's decision."
           },
           "filename": {
             "pattern": "forecast_rrfs_surface_layers_YYYYMMDD_HHMMZ.json",
@@ -906,7 +906,7 @@
                 "items": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 18
+                  "maximum": 84
                 }
               },
               "valid_times": {
@@ -1164,7 +1164,8 @@
           "notes": [
             "The same shape as hrrr_surface_layers, so the map reads it with the same code. RRFS's CONUS 3 km grid is HRRR's grid exactly (brc-tools lookups.toml).",
             "`snowfall_1h_mm` is a running total since the run began (RRFS ASNOW, '0-N hour acc'), as in HRRR, and the website shows it as a total, never as a rate. RRFS sends no ASNOW at hour 0, so the exporter writes 0 there. `rainfall_1h_mm` is the hourly amount (APCP 'N-1 to N hour acc'). Checked against the GRIB index of the 21Z run of 2026-12-20.",
-            "RRFS publishes hourly files only for its 00/03/.../21Z runs, so a run comes every 3 hours. Hour 18 reaches S3 106 to 110 min after the 03/06/09/15/18/21Z runs start, and about 140 min after 00Z and 12Z (measured 2026-12-19 and 20).",
+            "RRFS publishes hourly files only for its 00/03/.../21Z runs, so a run comes every 3 hours. Hour 18 reaches S3 106 to 110 min after the 03/06/09/15/18/21Z runs start, and about 140 min after 00Z and 12Z (measured 2026-12-19 and 20). The 00/06/12/18Z runs go on to hour 84, which reaches S3 171 to 212 min after they start.",
+            "A run to hour 84 is 85 hours of the same grid: 4.8 MB written as compact JSON, 12.2 MB with the indented JSON the exporter writes today, which the upload's 10 MB limit refuses. So the long runs are sent compact (P43). Gzipped on the way to a reader it is about 0.86 MB, fetched only when that run is chosen. Measured 2026-12-22 on a made-up 85-hour file from a real HRRR run.",
             "`wind_u_10m_ms` and `wind_v_10m_ms` are rotated by the grid the GRIB declares, toward true east and north (`frame: earth`).",
             "The page offers it only in the Forecasters view, in the map's run picker, named RRFS: one model at a time, never blended with HRRR. Nothing asks for an RRFS file until a reader opens that view, and nothing shows until a file of it is on the box."
           ]
