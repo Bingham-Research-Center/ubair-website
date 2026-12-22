@@ -1,5 +1,5 @@
 {
-  "version": "2.18.0",
+  "version": "2.18.1",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-22",
   "dataTypes": {
@@ -845,16 +845,16 @@
             "`snowfall_1h_mm` is a running total of snow depth since the run began (HRRR ASNOW), not an hourly amount. Since brc-tools #77 (live 2026-11-21 04:46Z) it no longer drops to zero in hours without snow; runs made before that do. The website shows it as a total and never as a rate.",
             "`rainfall_1h_mm` is a true hourly amount.",
             "Until 2026-12-05, runs reached the site three at a time every six hours, each 2.8 to 4.8 h after it started (measured 2026-11-20 and 21). Since the send of 02:45Z that day (P11, declared in 2.5.0): one run an hour, the newest with its last forecast hour on S3, normally the run of the hour before. The index lists that one run, and the page's run selector offers that one.",
+            "From the 20Z run of 2026-12-22 (sent at 21:46Z) the file is compact JSON, with no indent and no spaces (brc-tools #112, website ask P43): 1.1 MB where it was 2.8 MB, with the same content. The index is compact too.",
             "`wind_u_10m_ms` and `wind_v_10m_ms` are the east and north components, relative to true north, since brc-tools #78 (live 2026-11-21 04:46Z). Checked from the files: waypoint directions stepped -7.8 degrees at that run, and the two products agree within 0.5 degrees. Earlier runs are relative to the model grid, about 8 degrees off. From 2.5.0 the file may say so itself: `variables.wind_u_10m_ms.frame` and `wind_v_10m_ms.frame` are `earth` (P26)."
           ]
         },
         "rrfs_surface_layers": {
           "description": "Reduced RRFS surface-layer Basin subset for the weather map's Forecasters view, on basinwx.dev only. RRFS v1 is NOAA's Rapid Refresh Forecast System, operational since 2026-11-03. The fields, names, units and grid are the HRRR file's.",
           "schedule": {
-            "frequency": "ad-hoc",
+            "frequency": "30 2,5,8,11,14,17,20,23 * * *",
             "timezone": "UTC",
-            "automation": "manual",
-            "description": "Not scheduled yet (producer ask P43). Once the website release that reads it is on basinwx.dev, and on JRL's word, CHPC's brc-data-ops cron/run_rrfs_surface_push.sh sends each 00/03/.../21Z run to hour 18 to basinwx.dev alone, with its index forecast_rrfs_surface_layers_index.json, about 2 h 30 min after the run starts. A second line sends each 00/06/12/18Z run again to hour 84, under the same name, about 3 h 45 min after it starts (JRL, 2026-12-22). The frequency becomes CHPC's installed lines then, as P38 did. basinwx.com is JRL's decision."
+            "description": "CHPC's two installed lines (brc-data-ops #35, installed at 21:11Z on 2026-12-22), Slurm jobs that send to basinwx.dev alone. The frequency is the first: each 00/03/.../21Z run to hour 18, submitted at 02:30, 05:30, ... 23:30 UTC, 2 h 30 min after the run starts. The second, `45 3,9,15,21 * * *`, sends the 00/06/12/18Z runs again to hour 84 under the same name, 3 h 45 min after they start; it falls between the first line's slots, so the interval judged is 3 hours. In the crontab, which runs in Mountain time, each line fires at both Mountain hours and its wrapper submits only at these UTC hours, so the times hold all year. A run whose last hour is not on AWS at its slot is not sent: the run before goes again, and a long run already sent keeps its 85 hours (brc-tools #112). Each send is the run's file and then the index, forecast_rrfs_surface_layers_index.json. The first files reached basinwx.dev on 2026-12-22: the 18Z run to hour 84 at 21:49Z (4,779,301 bytes) and the 21Z run to hour 18 at 23:31Z (1,093,987 bytes), each with nine fields and no nulls. basinwx.com is JRL's decision."
           },
           "filename": {
             "pattern": "forecast_rrfs_surface_layers_YYYYMMDD_HHMMZ.json",
@@ -1129,7 +1129,7 @@
             }
           },
           "optionalFields": {
-            "description": "As in hrrr_surface_layers: the same names and units, and the map offers a layer only when its field arrives. The exporter asks RRFS for the same fields as HRRR (brc-tools SURFACE_EXPORT_VARIABLES); its rehearsal of 2026-12-06 had none missing.",
+            "description": "As in hrrr_surface_layers: the same names and units, and the map offers a layer only when its field arrives. The exporter asks RRFS for the same fields as HRRR (brc-tools SURFACE_EXPORT_VARIABLES); its rehearsal of 2026-12-06 had none missing, and nor had the first scheduled file, the 18Z run of 2026-12-22.",
             "fields": {
               "wind_gust_10m_ms": {
                 "units": "m/s",
@@ -1165,7 +1165,8 @@
             "The same shape as hrrr_surface_layers, so the map reads it with the same code. RRFS's CONUS 3 km grid is HRRR's grid exactly (brc-tools lookups.toml).",
             "`snowfall_1h_mm` is a running total since the run began (RRFS ASNOW, '0-N hour acc'), as in HRRR, and the website shows it as a total, never as a rate. RRFS sends no ASNOW at hour 0, so the exporter writes 0 there. `rainfall_1h_mm` is the hourly amount (APCP 'N-1 to N hour acc'). Checked against the GRIB index of the 21Z run of 2026-12-20.",
             "RRFS publishes hourly files only for its 00/03/.../21Z runs, so a run comes every 3 hours. Hour 18 reaches S3 106 to 110 min after the 03/06/09/15/18/21Z runs start, and about 140 min after 00Z and 12Z (measured 2026-12-19 and 20). The 00/06/12/18Z runs go on to hour 84, which reaches S3 171 to 212 min after they start.",
-            "A run to hour 84 is 85 hours of the same grid: 4.8 MB written as compact JSON, 12.2 MB with the indented JSON the exporter writes today, which the upload's 10 MB limit refuses. So the long runs are sent compact (P43). Gzipped on the way to a reader it is about 0.86 MB, fetched only when that run is chosen. Measured 2026-12-22 on a made-up 85-hour file from a real HRRR run.",
+            "A run to hour 84 is 85 hours of the same grid: 4.8 MB as compact JSON (4,779,301 bytes for the 18Z run of 2026-12-22, the first sent) and about 0.78 MB gzipped on the way to a reader, fetched only when that run is chosen. Indented it would be 12.1 MB, which the upload's 10 MB limit refuses, so since brc-tools #112 (at CHPC from 21:11Z on 2026-12-22) the exporter writes every surface-layers file compact, HRRR's too. A run to hour 18 is 1.1 MB (1,093,987 bytes for the 21Z run of that day).",
+            "The index lists three runs (the exporter's `--index-runs 3`): the one just sent, then the newest sent before it, so one of the three is always a long run and the picker offers all three. At 23:31Z on 2026-12-22, after the first two sends, it listed two: the 21Z run to hour 18 and the 18Z run to hour 84.",
             "`wind_u_10m_ms` and `wind_v_10m_ms` are rotated by the grid the GRIB declares, toward true east and north (`frame: earth`).",
             "The page offers it only in the Forecasters view, in the map's run picker, named RRFS: one model at a time, never blended with HRRR. Nothing asks for an RRFS file until a reader opens that view, and nothing shows until a file of it is on the box."
           ]

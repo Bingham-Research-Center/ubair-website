@@ -276,21 +276,24 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 
 - **The server does no more than before for the map.** Every layer, the banded picture and the
   value under the pointer are worked out in the browser from the run it already fetched. That
-  run is 2.8 MB on disk and about 245 kB on the wire since it gained four fields on 5 Dec 2026
-  (it was 1.5 MB and 145 kB); gzipping it takes about 115 ms of CPU on a first load, and a
-  repeat visit revalidates and is sent nothing.
-- **Disk:** a run now arrives every hour, so the map files add about 66 MB a day to each box
-  (24 runs of 2.8 MB), where they added about 18 MB (12 runs of 1.5 MB). Nothing prunes them:
-  the keep-window is issue #168.
-- **RRFS on `.dev`** (P43): CHPC's rehearsal of 6 Dec made a 2.7 MB run to hour 18. A run to
-  hour 84, measured on a made-up 85-hour file from a real HRRR run (22 Dec): 4.8 MB as compact
-  JSON, 12.2 MB indented as the exporter writes today, which the 10 MB upload limit refuses.
-  So P43 asks for compact JSON (HRRR's run would drop from 2.76 to 1.10 MB with it).
-  - Disk: compact, the 4 short runs and 4 long runs add about 24 MB a day to `.dev` alone (a
+  run is 1.1 MB on disk and about 190 kB on the wire since it became compact JSON on 22 Dec
+  2026 (it was 2.8 MB and 245 kB from 5 Dec, when it gained four fields, and 1.5 MB and 145 kB
+  before); gzipping the 2.8 MB file took about 115 ms of CPU on a first load, and a repeat
+  visit revalidates and is sent nothing.
+- **Disk:** a run arrives every hour, so the map files add about 26 MB a day to each box
+  (24 runs of 1.1 MB) since 22 Dec 2026; from 5 Dec until then, about 66 MB (24 runs of
+  2.8 MB). Nothing prunes them: the keep-window is issue #168.
+- **RRFS on `.dev`** (P43), scheduled since 21:11Z on 22 Dec 2026 (manifest 2.18.1). The first
+  file, the 18Z run to hour 84, is 4,779,301 bytes as compact JSON; indented it would be
+  12.1 MB, which the 10 MB upload limit refuses. So since that day brc-tools writes every
+  surface-layers file compact (its #112), and HRRR's run fell from 2.76 to 1.1 MB on both boxes
+  (190 kB on the wire, where it was 235 kB): about 26 MB a day for each box, where it was 66 MB.
+  - Disk: the 4 short runs and 4 long runs add about 24 MB a day to `.dev` alone (a
     long run replaces its own 18-hour file). `prune-static.js` already keeps
     `forecast_rrfs_*` for 30 days, as HRRR.
-  - Browser: a short run downloads as an HRRR run does; a long run is about 0.86 MB gzipped,
-    fetched only when chosen, and parses in about 40 ms (Node, on the dev box).
+  - Browser: a short run downloads as an HRRR run does; a long run is 0.78 MB gzipped
+    (measured on the first file), fetched only when chosen, and parses in about 40 ms (Node,
+    on the dev box).
   - Server: gzipping a long run on its way out costs about 0.3 s of CPU (zlib, off the main
     thread) per reader who chooses it; the upload's JSON check about 40 ms.
   - Server: no new work. The Forecasters view's one extra request is `/api/latest`, a name
@@ -353,7 +356,7 @@ under the picker. Wind chill is the National Weather Service's and returns nothi
 range; a total is a plain sum of amounts that are truly hourly. Nothing is derived from the
 snow field, which is a running total with gaps.
 
-**Nothing loads before it is wanted.** The map's model run is 2.8 MB (about 245 kB gzipped): it is fetched when the reader scrolls near the map (`whenNear`, an
+**Nothing loads before it is wanted.** The map's model run is 1.1 MB (about 190 kB gzipped): it is fetched when the reader scrolls near the map (`whenNear`, an
 `IntersectionObserver`), which can only happen on the Industry and Forecasters views. The
 GEFS charts ask for their data the same way.
 
