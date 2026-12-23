@@ -299,10 +299,120 @@ describe('checkDataFreshness: one product at a time', () => {
     });
 });
 
+describe('checkDataFreshness: a product sent to one box only', () => {
+    // Until manifest 2.19.0 basinwx.com said "no_data" for every product that only basinwx.dev
+    // is sent (the Clyfar experiment, then RRFS), and probe.py warned on each run: a warning
+    // that is always on is not read. `hosts` on a product names the boxes it is sent to.
+    const dataTypes = {
+        forecasts: {
+            endpoint: '/api/upload/forecasts',
+            schedule: { frequency: '15 3,9,15,21 * * *' },
+            products: {
+                hrrr_waypoints: {
+                    filename: { pattern: 'forecast_hrrr_waypoints_us40_dense_YYYYMMDD_HHMMZ.json' },
+                    schedule: { frequency: '50 * * * *' },
+                },
+                rrfs_surface_layers: {
+                    hosts: ['basinwx.dev'],
+                    filename: { pattern: 'forecast_rrfs_surface_layers_YYYYMMDD_HHMMZ.json' },
+                    schedule: { frequency: '30 2,5,8,11,14,17,20,23 * * *' },
+                },
+            },
+        },
+    };
+    const MIN = 60 * 1000;
+    const RRFS = 'forecast_rrfs_surface_layers_20261222_1800Z.json';
+    const make = async () => {
+        monitor = await makeMonitor(dataTypes);
+        monitor.manifest.monitoring = { hosts: ['basinwx.com', 'basinwx.dev'] };
+        writeFile(monitor, 'forecasts', 'forecast_hrrr_waypoints_us40_dense_20261222_2000Z.json', 10 * MIN);
+        return monitor;
+    };
+
+    test('on the box it is not sent to, no file reads "elsewhere", and the dataType stays fresh', async () => {
+        await make();
+        const { forecasts } = await monitor.checkDataFreshness({ host: 'www.basinwx.com' });
+        expect(forecasts.products.rrfs_surface_layers).toEqual({ status: 'elsewhere', message: 'Sent to basinwx.dev only' });
+        expect(forecasts.products.hrrr_waypoints.status).toBe('fresh');
+        expect(forecasts.status).toBe('fresh');
+        expect(forecasts.undeclared).toBeUndefined();
+    });
+
+    test('on the box it is sent to, it is judged as any product: missing, fresh, then stale', async () => {
+        await make();
+        const ask = async () => (await monitor.checkDataFreshness({ host: 'www.basinwx.dev' })).forecasts;
+        expect((await ask()).products.rrfs_surface_layers).toEqual({ status: 'no_data', message: 'No file of this product on this box' });
+
+        const file = writeFile(monitor, 'forecasts', RRFS, 2 * HOUR);
+        const { _resetUploadIndexForTests } = await import('../uploadIndex.js');
+        _resetUploadIndexForTests();
+        expect((await ask()).products.rrfs_surface_layers).toMatchObject({ status: 'fresh', expectedFreqMinutes: 180 });
+
+        const old = new Date(Date.now() - 7 * HOUR);
+        fs.utimesSync(file, old, old);
+        _resetUploadIndexForTests();
+        const late = await ask();
+        expect(late.products.rrfs_surface_layers.status).toBe('stale');
+        expect(late.staleProducts).toEqual(['rrfs_surface_layers']);
+    });
+
+    test('a stray file on the other box has its age reported and is never judged', async () => {
+        await make();
+        writeFile(monitor, 'forecasts', RRFS, 30 * 24 * HOUR);
+        const { forecasts } = await monitor.checkDataFreshness({ host: 'basinwx.com' });
+        expect(forecasts.products.rrfs_surface_layers).toMatchObject({
+            status: 'elsewhere', message: 'Sent to basinwx.dev only', latestFile: RRFS, totalFiles: 1,
+        });
+        expect(forecasts.products.rrfs_surface_layers.ageMinutes).toBeGreaterThanOrEqual(30 * 24 * 60);
+        expect(forecasts.products.rrfs_surface_layers.expectedFreqMinutes).toBeUndefined();
+        expect(forecasts.status).toBe('fresh');
+        // Its own product claims it, so it is not "undeclared" either.
+        expect(forecasts.undeclared).toBeUndefined();
+    });
+
+    test('a name the manifest does not list, or no request at all, is judged as before', async () => {
+        await make();
+        for (const host of [undefined, 'localhost', '127.0.0.1:3001', 'theme.basinwx.dev', 'www.example.org']) {
+            const { forecasts } = await monitor.checkDataFreshness({ host });
+            expect(forecasts.products.rrfs_surface_layers.status).toBe('no_data');
+        }
+        expect((await monitor.checkDataFreshness()).forecasts.products.rrfs_surface_layers.status).toBe('no_data');
+    });
+
+    test('boxOf reads the box from the name a request came by', async () => {
+        const { boxOf } = await import('../monitoring/dataMonitor.js');
+        const boxes = ['basinwx.com', 'basinwx.dev'];
+        expect(boxOf('www.basinwx.com', boxes)).toBe('basinwx.com');
+        expect(boxOf('WWW.BasinWx.dev:443', boxes)).toBe('basinwx.dev');
+        expect(boxOf('basinwx.dev', boxes)).toBe('basinwx.dev');
+        expect(boxOf('theme.basinwx.dev', boxes)).toBeNull();
+        expect(boxOf('notbasinwx.com', boxes)).toBeNull();
+        expect(boxOf(undefined, boxes)).toBeNull();
+        expect(boxOf('www.basinwx.com', undefined)).toBeNull();
+    });
+});
+
 describe('the real manifest', () => {
     const real = JSON.parse(fs.readFileSync(
         path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../DATA_MANIFEST.json'), 'utf8'
     ));
+
+    test('2.19.0: the two products only basinwx.dev is sent say so, and every `hosts` names a known box', () => {
+        expect(real.monitoring.hosts).toEqual(['basinwx.com', 'basinwx.dev']);
+        const oneBox = {};
+        for (const [dataType, spec] of Object.entries(real.dataTypes)) {
+            for (const [name, product] of Object.entries(spec.products || {})) {
+                if (product.hosts === undefined) continue;
+                expect(Array.isArray(product.hosts) && product.hosts.length > 0).toBe(true);
+                for (const host of product.hosts) expect(real.monitoring.hosts).toContain(host);
+                oneBox[`${dataType}.${name}`] = product.hosts;
+            }
+        }
+        expect(oneBox).toEqual({
+            'forecasts.clyfar_background_experiment': ['basinwx.dev'],
+            'forecasts.rrfs_surface_layers': ['basinwx.dev'],
+        });
+    });
 
     test('every product pattern matches its own example file', async () => {
         const { productPatternToRegExp } = await import('../monitoring/dataMonitor.js');
@@ -316,7 +426,7 @@ describe('the real manifest', () => {
     });
 
     test('files as they arrive are claimed by the product that declares them, and by no other', async () => {
-        const { productPatternToRegExp } = await import('../monitoring/dataMonitor.js');
+        const { productPatternToRegExp, scheduleIntervalMinutes, judgeAge } = await import('../monitoring/dataMonitor.js');
         const { productOf } = await import('../uploadIndex.js');
         const claims = (filename) => Object.entries(real.dataTypes.forecasts.products)
             .filter(([, product]) => productPatternToRegExp(product.filename.pattern).test(productOf(filename).product))
@@ -338,11 +448,18 @@ describe('the real manifest', () => {
         // not claim it. Scheduled in 2.12.1: CHPC's job fires 7 h 05 min after each run.
         expect(claims('forecast_gefs_precip_20261204_1800Z.json')).toEqual(['gefs_precip']);
         expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('5 1,7,13,19 * * *');
-        // The hand-run RRFS draft on .dev (2026-11-21) is not a product.
-        expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual([]);
+        // RRFS's surface layers, declared in 2.18.0 (P43): its own product, never HRRR's.
+        // Scheduled in 2.18.1: the first of CHPC's two lines, a run every 3 hours. The long
+        // runs' line sends between its slots, so one cron expression carries the interval.
+        expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual(['rrfs_surface_layers']);
+        const rrfs = real.dataTypes.forecasts.products.rrfs_surface_layers.schedule;
+        expect(rrfs.frequency).toBe('30 2,5,8,11,14,17,20,23 * * *');
+        expect(scheduleIntervalMinutes(rrfs.frequency)).toBe(180);
+        expect(judgeAge(6 * 60, rrfs).status).toBe('fresh');
+        expect(judgeAge(6 * 60 + 1, rrfs).status).toBe('stale');
     });
 
-    test('a whole Clyfar run is claimed: nothing but the RRFS draft is undeclared', async () => {
+    test('a whole Clyfar run is claimed, and an RRFS file beside it: nothing is undeclared', async () => {
         monitor = await makeMonitor(real.dataTypes);
         const MIN = 60 * 1000;
         const members = Array.from({ length: 31 }, (_, i) => `clyfar${String(i).padStart(3, '0')}`);
@@ -362,7 +479,7 @@ describe('the real manifest', () => {
 
         const { forecasts } = await monitor.checkDataFreshness();
 
-        expect(forecasts.undeclared).toEqual(['forecast_rrfs_surface_layers_*.json']);
+        expect(forecasts.undeclared).toBeUndefined();
         for (const product of ['clustering_summary', 'gefs_weather_percentiles', 'gefs_weather_members']) {
             expect([product, forecasts.products[product].status]).toEqual([product, 'fresh']);
         }

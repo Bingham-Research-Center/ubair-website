@@ -40,22 +40,25 @@ export const DATA_TYPES = Object.freeze([
 
 const CLYFAR_WHY = 'the air-quality forecast page offers every Clyfar run on disk; shortening this shortens that list';
 // Products that began after the first rules were written. Pages read only the newest file of
-// each; they have no window yet, and are listed so a dry run counts them.
+// each. The airport files, NBM, REFS and GEFS precipitation took 30 days on 23 Dec 2026; the
+// rest have no window yet, and are listed so a dry run counts them.
+const NEWEST_WHY = 'pages read the newest file; 30 days by John, 23 Dec 2026 (#168)';
 const KEPT_WHY = 'pages read the newest file; kept until John sets close, warm and active storage (18 Dec 2026, #168)';
 
 /**
  * Keep windows, in days. The first rule that matches a file decides; `days: null` keeps for
  * ever. 30 days for observations, road forecasts and HRRR forecasts is cut R4, agreed by JRL
- * on 2026-11-20. Everything Clyfar sends is kept until he chooses a window for it (#168).
+ * on 2026-11-20; for the airport files, NBM, REFS and GEFS precipitation, his word of
+ * 2026-12-23. Everything Clyfar sends is kept until he chooses a window for it (#168).
  */
 export const RULES = Object.freeze([
     { dataType: 'observations', match: /^map_obs_/, days: 30, why: 'pages read the newest file; the forecast-against-measured chart reads 24 h' },
     { dataType: 'observations', match: /^ozone_week_/, days: 2, why: 'each file holds the whole week (P40); /live_aq reads the newest' },
-    { dataType: 'observations', match: /^airport_wx_/, days: null, why: KEPT_WHY },
+    { dataType: 'observations', match: /^airport_wx_/, days: 30, why: NEWEST_WHY },
     { dataType: 'metadata', match: /^map_obs_meta_/, days: 30, why: 'pages read the newest file' },
     { dataType: 'road-forecast', match: /^road_forecast_/, days: 30, why: 'pages read latest.json' },
     { dataType: 'forecasts', match: /^forecast_(hrrr|rrfs)_/, days: 30, why: 'pages read the newest run of each, or the three in the index' },
-    { dataType: 'forecasts', match: /^forecast_(nbm_airports|refs_airports|gefs_precip)_/, days: null, why: KEPT_WHY },
+    { dataType: 'forecasts', match: /^forecast_(nbm_airports|refs_airports|gefs_precip)_/, days: 30, why: NEWEST_WHY },
     { dataType: 'forecasts', match: /./, days: null, why: CLYFAR_WHY },
     { dataType: 'images', match: /./, days: 30, why: 'no page reads a PNG: the meteograms stopped on 5 Dec 2026 (P20), the heatmaps on John\'s word of 14 Dec (P39)' },
     { dataType: 'outlooks', match: /./, days: null, why: 'written by a person; the outlooks page lists them all' },

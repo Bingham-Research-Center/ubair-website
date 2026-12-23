@@ -127,9 +127,10 @@ they will tell you what else to update.
 - **Fresh is not the same as right.** Freshness says a file of that kind arrived on time, not
   that its contents are good. Until 1.7.9 it also judged a whole folder at once, so a dead
   six-hourly job hid behind an hourly one; each product is now judged on its own schedule.
-- **Three words that are not "late":** `unscheduled` (nobody promised a time, such as a
-  written outlook), `dormant` (a winter-only product out of season) and `no_data` (this
-  server has never been sent one).
+- **Four words that are not "late":** `unscheduled` (nobody promised a time, such as a
+  written outlook), `dormant` (a winter-only product out of season), `no_data` (this
+  server has never been sent one) and `elsewhere` (the manifest's `hosts` says the product is
+  sent to the other box only, so none is expected here).
 - The server does not check most files against the manifest. Two kinds are checked, and refused
   with the reasons: `llm_forecasts`, and an ozone outlook (a `.md` sent to `outlooks`).
 

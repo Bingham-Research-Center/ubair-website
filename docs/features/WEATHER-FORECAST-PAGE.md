@@ -154,8 +154,23 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
   gusts (the gust at that time, not the strongest of the hour before); rain in the hour and a
   total; snow since the run began and snow on the ground; cloud cover and humidity. The note under the buttons says how each is worked out. All of it is worked out in
   your browser from the one file already downloaded.
-- **The Forecasters view adds a "Model run" picker** for the two runs before the newest. On
-  Industry the map always shows the newest.
+- **The Forecasters view adds a "Model run" picker.** It offers the runs HRRR's index lists:
+  since 5 Dec 2026 (P11) that is the newest alone, where it was three. On Industry the map
+  always shows the newest.
+- **RRFS beside HRRR, in that picker, on `.dev` (John's calls, 22 Dec 2026: the picker, and the
+  00/06/12/18Z runs to hour 84 as well; manifest 2.18.0, ask P43).**
+  - **What it is.** RRFS v1 is NOAA's successor to HRRR, operational since 3 Nov 2026.
+  - **Where it shows.** Once an RRFS file is on the box, the Forecasters picker lists RRFS's
+    runs in a group of their own ("RRFS Thu 8 PM (03Z)"), after HRRR's; a long run says so
+    ("RRFS Tue 5 AM (12Z), to 84 h"). Choosing one draws it with the same layers, bands and
+    readout, and the slider runs to its last hour. The title on the map says "(RRFS)", and the
+    line under it names the model and its cadence: a run every 3 hours, each about 2½ hours
+    after it starts, and the 00, 06, 12 and 18Z runs again to 84 hours about 4 hours after.
+  - **Never blended.** The map shows one model at a time, and leaving Forecasters goes back to
+    HRRR's newest.
+  - **When it is asked for.** Nothing asks for RRFS in Public or Industry, and in Forecasters
+    the page asks only for the newest file's name (one small request) until a reader chooses
+    an RRFS run. With no RRFS file on the box, the picker is as before.
 - **Drag the slider or press Play** to step through the hours. The arrows are wind. A layer
   that covers the whole run (coldest, warmest, rain total) does not move with the slider, so
   the slider is switched off while one is showing.
@@ -164,8 +179,9 @@ or a mix (orange), on a pale fill of the same colour from the lowest such point 
 - "Across the map at this hour" notes what stands out, as a count or a peak over the map. The
   page no longer shows a "Basin average": an average over a grid that runs from the valley
   floor to the crest of the Uintas describes nowhere.
-- The line under the map says which run it is and how old. There is no "next update" time:
-  runs arrive in blocks through the day, so a promised time would usually be wrong.
+- The line under the map says which run it is and how old. There is no "next update" time: a
+  run can come late or not at all (HRRR's 23Z run never does: NOAA posts it late), so a
+  promised time would mislead. HRRR sends a run every hour, about 1¾ hours after it starts.
 
 ### The next two weeks, and the GEFS ensemble
 
@@ -240,6 +256,7 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 | Snow level | `public/js/snowLine.js` | `snowLevelView`, `chooseHeightLabels`, `hillsideView`, `snowLineSentence` (pure, tested), the chart (through `chartStack.js`) and the table behind it. The range itself is the server's: `snowLineAt` in `server/statusLights.js` |
 | The map's layers | `public/js/mapLayers.js` | The scales, the layer list, `fitGrid` (where the model grid sits on the map) and `rasterise` (the banded picture). Pure, tested |
 | The map | `public/js/forecast_weather.js` | The Leaflet map and its overlay, the layer buttons, the slider and Play |
+| The map's models | `public/js/mapRuns.js` | `MAP_MODELS` (HRRR, RRFS: each one's index and file prefix), `indexRuns`, `latestRun`, `pickerRuns`, `runModel`, `modelName` (pure, tested) |
 | GEFS charts | `public/js/gefsCharts.js` | `gefsView`, `gefsNotice`, `memberLines`, `finiteRuns`, `dayTicks`, `stepSentence` (pure, tested) and the charts, through `chartStack.js` |
 | Loading when reached | `public/js/whenNear.js` | Runs something once, when an element comes near the viewport. A hidden element is never near |
 | Colours from tokens | `public/js/themeColours.js` (one token alone: `themeTokens.js`) | Reads `--scale-*` from the theme for drawings a stylesheet cannot colour |
@@ -259,12 +276,28 @@ the 31 GEFS runs have at least an amount of rain or snow on the Basin floor. It 
 
 - **The server does no more than before for the map.** Every layer, the banded picture and the
   value under the pointer are worked out in the browser from the run it already fetched. That
-  run is 2.8 MB on disk and about 245 kB on the wire since it gained four fields on 5 Dec 2026
-  (it was 1.5 MB and 145 kB); gzipping it takes about 115 ms of CPU on a first load, and a
-  repeat visit revalidates and is sent nothing.
-- **Disk:** a run now arrives every hour, so the map files add about 66 MB a day to each box
-  (24 runs of 2.8 MB), where they added about 18 MB (12 runs of 1.5 MB). Nothing prunes them:
-  the keep-window is issue #168.
+  run is 1.1 MB on disk and about 190 kB on the wire since it became compact JSON on 22 Dec
+  2026 (it was 2.8 MB and 245 kB from 5 Dec, when it gained four fields, and 1.5 MB and 145 kB
+  before); gzipping the 2.8 MB file took about 115 ms of CPU on a first load, and a repeat
+  visit revalidates and is sent nothing.
+- **Disk:** a run arrives every hour, so the map files add about 26 MB a day to each box
+  (24 runs of 1.1 MB) since 22 Dec 2026; from 5 Dec until then, about 66 MB (24 runs of
+  2.8 MB). Nothing prunes them: the keep-window is issue #168.
+- **RRFS on `.dev`** (P43), scheduled since 21:11Z on 22 Dec 2026 (manifest 2.18.1). The first
+  file, the 18Z run to hour 84, is 4,779,301 bytes as compact JSON; indented it would be
+  12.1 MB, which the 10 MB upload limit refuses. So since that day brc-tools writes every
+  surface-layers file compact (its #112), and HRRR's run fell from 2.76 to 1.1 MB on both boxes
+  (190 kB on the wire, where it was 235 kB): about 26 MB a day for each box, where it was 66 MB.
+  - Disk: the 4 short runs and 4 long runs add about 24 MB a day to `.dev` alone (a
+    long run replaces its own 18-hour file). `prune-static.js` already keeps
+    `forecast_rrfs_*` for 30 days, as HRRR.
+  - Browser: a short run downloads as an HRRR run does; a long run is 0.78 MB gzipped
+    (measured on the first file), fetched only when chosen, and parses in about 40 ms (Node,
+    on the dev box).
+  - Server: gzipping a long run on its way out costs about 0.3 s of CPU (zlib, off the main
+    thread) per reader who chooses it; the upload's JSON check about 40 ms.
+  - Server: no new work. The Forecasters view's one extra request is `/api/latest`, a name
+    looked up in memory.
 - **In the browser** (measured on the dev box, 20 Nov 2026): parsing the run 16 ms; every
   derived layer for all 19 hours 26 ms; one picture of the field about 30 ms. That is lighter
   than the 1,368 markers the map drew before 1.7.7.
@@ -323,7 +356,7 @@ under the picker. Wind chill is the National Weather Service's and returns nothi
 range; a total is a plain sum of amounts that are truly hourly. Nothing is derived from the
 snow field, which is a running total with gaps.
 
-**Nothing loads before it is wanted.** The map's model run is 2.8 MB (about 245 kB gzipped): it is fetched when the reader scrolls near the map (`whenNear`, an
+**Nothing loads before it is wanted.** The map's model run is 1.1 MB (about 190 kB gzipped): it is fetched when the reader scrolls near the map (`whenNear`, an
 `IntersectionObserver`), which can only happen on the Industry and Forecasters views. The
 GEFS charts ask for their data the same way.
 

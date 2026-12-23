@@ -14,6 +14,10 @@ import {
 
 // Cache for 5 minutes to avoid excessive processing
 const cache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
+
+// How old a camera's verdict may be and still be shown, or smoothed into the next one (John,
+// 23 Dec 2026, #480). A full turn round 149 cameras, one every 30 s, is about 75 minutes.
+export const VERDICT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const { PNG } = pngjs;
 const { parseGIF, decompressFrames } = gifuct;
 const MAX_GIF_FRAMES = 8;
@@ -164,11 +168,14 @@ class SnowDetectionService {
         let surfaceStatusConfidence = null;
 
         // Prefer surfaceTemp (road surface) over airTemperature when available
-        if (weatherData && weatherData.surfaceTemp != null && !isNaN(parseFloat(weatherData.surfaceTemp))) {
-            temperature = parseFloat(weatherData.surfaceTemp);
+        const reading = (value) => (value != null && !isNaN(parseFloat(value)) ? parseFloat(value) : null);
+        const surfaceTemp = reading(weatherData?.surfaceTemp);
+        const airTemp = reading(weatherData?.airTemperature);
+        if (surfaceTemp !== null) {
+            temperature = surfaceTemp;
             reason += 'Using road surface temp. ';
-        } else if (weatherData && weatherData.airTemperature != null && !isNaN(parseFloat(weatherData.airTemperature))) {
-            temperature = parseFloat(weatherData.airTemperature);
+        } else if (airTemp !== null) {
+            temperature = airTemp;
         }
 
         // With no reading and no forecast the temperature is not known, and it stays unknown.
@@ -218,6 +225,18 @@ class SnowDetectionService {
             } else if (precip.includes('none') || precip.includes('dry') || precip === '') {
                 confidence = Math.max(0, confidence - 0.03);
             }
+        }
+
+        // A picture is passed over as too warm only when the air and the pavement are both above
+        // the line (John, 23 Dec 2026, #480). Warm pavement under colder air is judged on the
+        // air: at Myton on 4 Dec the pavement read 37 °F and the air 35 °F, in the storm.
+        const tooWarm = this.temperatureThresholds.noSnowTemp;
+        if (surfaceTemp !== null && airTemp !== null && surfaceTemp > tooWarm && airTemp <= tooWarm) {
+            temperature = airTemp;
+            reason = reason.replace(
+                'Using road surface temp. ',
+                `Pavement ${Math.round(surfaceTemp)}°F, air ${Math.round(airTemp)}°F: using air temp. `
+            );
         }
 
         // Fall back to temperature-only decisions if surfaceStatus didn't set them
@@ -703,7 +722,9 @@ class SnowDetectionService {
 
         // Source 2: Temperature-based confidence
         // A check that knew no temperature carries `confidence: null` and adds nothing here.
-        if (temperatureInfo && temperatureInfo.confidence != null) {
+        // The term says how possible snow is, so it backs a snow verdict only: averaged into a
+        // "none" it made a dark frame surer of no snow the colder the night (John, 23 Dec 2026, #480).
+        if (snowLevel !== 'none' && temperatureInfo && temperatureInfo.confidence != null) {
             sources.push({
                 confidence: temperatureInfo.confidence,
                 weight: 1.5, // Temperature is highly reliable
@@ -804,13 +825,19 @@ class SnowDetectionService {
      * @returns {Object} Smoothed result
      */
     applyTemporalSmoothing(cameraId, currentResult) {
-        const history = this.detectionHistory.get(cameraId);
-        if (!history || history.length < 2) {
+        const history = this.detectionHistory.get(cameraId) || [];
+
+        // Up to two earlier frames, none older than the age limit. The current frame is already
+        // in the history, and is counted once (#480).
+        const earlier = history
+            .filter((result) => result !== currentResult
+                && !(currentResult.timestamp - result.timestamp > VERDICT_MAX_AGE_MS))
+            .slice(-2);
+        if (earlier.length === 0) {
             return currentResult;
         }
-        
-        // Get recent results (last 3 including current)
-        const recentResults = history.slice(-2).concat([currentResult]);
+
+        const recentResults = earlier.concat([currentResult]);
         
         // Calculate average white pixel percentage
         const avgWhitePixels = recentResults.reduce((sum, r) => sum + r.whitePixelPercentage, 0) / recentResults.length;
