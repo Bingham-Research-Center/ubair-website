@@ -284,8 +284,9 @@ ask a **second time**.
 - `npm run dev`: nodemon server. `npm run test-api`: loopback POST against the upload route.
 
 ## Housekeeping
-- **Nothing prunes the uploads on its own** (#168): `node scripts/prune-static.js` is a dry run,
-  free on either box; `--apply` is JRL's OK, per box (`docs/DEPLOYMENT.md` §5).
+- **Uploads are pruned by `scripts/prune-static.js`** (#168; the windows are its `RULES`,
+  changed by PR): daily on `.dev` by `deploy`'s cron; on prod nothing runs yet, and `--apply`
+  there is JRL's OK. With no flag it is a dry run, free on either box (`docs/DEPLOYMENT.md` §5).
 - **Secrets** are in `.env` (gitignored); required: `DATA_UPLOAD_API_KEY`, `UDOT_API_KEY`.
   The app does not read `SYNOPTIC_API_TOKEN`. Never commit them, never echo a value to logs
   or chat; share by password manager.

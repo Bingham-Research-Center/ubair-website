@@ -267,13 +267,18 @@ node scripts/prune-static.js --apply         # remove what the dry run lists
 - **The windows are `RULES` in the script**, so the policy changes by pull request: 30 days for
   observations, station metadata, road forecasts and the HRRR forecasts (cut R4, JRL
   2026-11-20), and for `images` (JRL 2026-12-14: no page reads a PNG); 2 days for the 7-day
-  ozone files, which each hold the whole week. Clyfar's JSON, outlooks and `llm_outlooks` are
-  kept for ever until a window is chosen: the air-quality forecast page offers every Clyfar run
-  on disk. The airport files, GEFS precipitation, Ffion's text and the aircraft files are kept
-  too, until John sets close, warm and active storage (2026-12-18).
+  ozone files, which each hold the whole week; 30 days too for the airport files
+  (`airport_wx`, NBM, REFS) and GEFS precipitation (JRL 2026-12-23), whose pages read the
+  newest file. Clyfar's JSON, outlooks and `llm_outlooks` are kept for ever until a window is
+  chosen: the air-quality forecast page offers every Clyfar run on disk. Ffion's text and the
+  aircraft files are kept too, until John sets close, warm and active storage (2026-12-18).
 - **Never removed:** the newest file of each product, a file with no time stamp in its name,
   indexes and `latest*.json`, and any file git tracks. Age is the stamp in the name, not mtime.
-- **No cron is installed, and `--apply` has not been run on either box.** Measured dry on
+- **`.dev` prunes itself daily; prod does not yet.** On 23 Dec 2026, on John's word, `--apply`
+  ran on `.dev` for the first time (2,399 of 36,661 files, 223.1 MB) and `deploy`'s crontab
+  took `17 9 * * * cd /srv/ubair-website && /usr/bin/node scripts/prune-static.js --apply >>
+  /home/deploy/logs/prune-static.log 2>&1`. On prod `--apply` has not been run and no cron is
+  installed: each is John's to do there, as root. Measured dry on
   2026-11-21: `.dev` would lose 107,518 of 128,249 files and get back 3.9 GB of 5.6 GB; `.com`
   would lose about 186,500 files by name (its sizes cannot be seen from outside). **Measured
   dry on `.com` itself on 2026-12-18** (305,990 files and 19 GB under `public/api/static`, the
@@ -852,8 +857,9 @@ peak minute, with the analytics summary at its size by the busy hour (half the d
    gzip costs **7.2 ms** and `/api/health` 2.5 ms, so about 6.7 ms of a held answer is gzip and
    about 4.7 ms is writing the 327 kB as JSON. Holding the gzipped bytes would save about 11 of
    the 14 ms; holding the JSON text alone, about 5. All 648 answers were 200, no other request
-   for the route arrived during the run, and the app otherwise used 2.4 ms of CPU a second. The
-   choice is still John's.
+   for the route arrived during the run, and the app otherwise used 2.4 ms of CPU a second.
+   **Not built** (John, 23 Dec 2026): an open tab asks this route once in five minutes, and
+   11 ms of each is not worth a second copy to keep in step with the first.
 4. **Serve `/public` and `/vendor` from nginx,** or give them versioned URLs and a long
    `max-age`: a first view to about 30 ms.
 5. **Open-Meteo, done:** plain numbers only, and only the roads page's own places (stricter
