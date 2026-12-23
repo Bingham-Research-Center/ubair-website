@@ -1,7 +1,7 @@
 {
-  "version": "2.18.1",
+  "version": "2.19.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-22",
+  "lastUpdated": "2026-12-23",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -393,6 +393,7 @@
       "products": {
         "clyfar_background_experiment": {
           "description": "Single archived comparison for the dev ozone page. Each side has 31 member possibilities and percentile scenarios, threshold shares and clusters. Same GEFS initialization and members, changed background ppb projection only. Excluded from operational latest prefixes and Ffion.",
+          "hosts": ["basinwx.dev"],
           "schedule": { "frequency": "ad-hoc", "timezone": "UTC", "automation": "manual" },
           "filename": {
             "pattern": "experiment_clyfar_background_YYYYMMDD_HHMMZ.json",
@@ -851,6 +852,7 @@
         },
         "rrfs_surface_layers": {
           "description": "Reduced RRFS surface-layer Basin subset for the weather map's Forecasters view, on basinwx.dev only. RRFS v1 is NOAA's Rapid Refresh Forecast System, operational since 2026-11-03. The fields, names, units and grid are the HRRR file's.",
+          "hosts": ["basinwx.dev"],
           "schedule": {
             "frequency": "30 2,5,8,11,14,17,20,23 * * *",
             "timezone": "UTC",
@@ -2527,6 +2529,7 @@
     }
   },
   "monitoring": {
+    "hosts": ["basinwx.com", "basinwx.dev"],
     "expectedDataFlow": {
       "observations": "Every 5 minutes (automatic)",
       "metadata": "When the station list changes, at least every 6 hours (automatic)",
@@ -2542,6 +2545,7 @@
       "rule": "GET /api/monitoring/freshness calls a product stale when its newest file is older than twice the interval of its schedule.frequency. A frequency that is not a cron expression ('ad-hoc') is never judged: the product reads 'unscheduled'.",
       "perProduct": "A dataType that lists products is judged product by product, by filename pattern, and is as stale as its stalest product. Files that match no listed product are reported as 'undeclared'.",
       "seasonal": "schedule.seasonal: true marks a product that is switched off out of season (Clyfar and what it sends). Once it has sent nothing for 7 days it reads 'dormant', not stale.",
+      "hosts": "From 2.19.0. monitoring.hosts names the boxes this manifest describes. A product with no `hosts` of its own is sent to all of them. A product with `hosts` is sent to those boxes alone, and on another of the boxes it reads 'elsewhere', which is not late, whether or not a file of it is there (a stray file's age is reported and never judged). The box is known by the name the request came by, without `www.`; a request by any other name (loopback, a preview) is judged as if no product had `hosts`. Sending a product to a second box means adding that box here first: JRL's decision each time.",
       "timezone": "The crontab on notchpeak1 sets no CRON_TZ, so every line fires in Mountain time. Only the interval between fires is used here, so the offset does not matter to freshness."
     },
     "alertThresholds": {

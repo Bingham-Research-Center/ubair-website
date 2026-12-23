@@ -225,4 +225,21 @@ describe('uploads and the upload index', () => {
         expect(res.body.freshness.forecasts.products.hrrr_waypoints).toMatchObject({ status: 'fresh', totalFiles: 1 });
         expect(res.body.freshness.forecasts.products.hrrr_surface_layers.status).toBe('no_data');
     });
+
+    test('GET /api/monitoring/freshness knows its box by the name it was asked by (manifest 2.19.0)', async () => {
+        await post('forecasts', 'forecast_hrrr_waypoints_us40_dense_20261121_0500Z.json', '{}').expect(200);
+        const rrfs = async (host) => {
+            const req = request(app).get('/api/monitoring/freshness');
+            const res = await (host ? req.set('Host', host) : req).expect(200);
+            return res.body.freshness.forecasts.products.rrfs_surface_layers;
+        };
+        // RRFS is sent to basinwx.dev alone: there, no file is a fault; on basinwx.com it is not.
+        expect(await rrfs('www.basinwx.com')).toEqual({ status: 'elsewhere', message: 'Sent to basinwx.dev only' });
+        expect((await rrfs('www.basinwx.dev')).status).toBe('no_data');
+        expect((await rrfs()).status).toBe('no_data');
+        // A product sent to both boxes is unchanged on either.
+        const com = await request(app).get('/api/monitoring/freshness').set('Host', 'www.basinwx.com').expect(200);
+        expect(com.body.freshness.forecasts.products.hrrr_surface_layers.status).toBe('no_data');
+        expect(com.body.freshness.forecasts.products.hrrr_waypoints.status).toBe('fresh');
+    });
 });

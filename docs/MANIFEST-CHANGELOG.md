@@ -1,5 +1,32 @@
 # Data Manifest Change Log
 
+## Version 2.19.0 (2026-12-23)
+
+### Type: Minor - a product can name the boxes it is sent to (`hosts`)
+
+No file changes, and nothing for a producer to do. One new optional field on a product, and
+one list beside it.
+- **`monitoring.hosts` is `["basinwx.com", "basinwx.dev"]`:** the boxes this manifest describes.
+- **`hosts` on a product names the boxes it is sent to.** A product without it is sent to
+  both. Two have it, each `["basinwx.dev"]`: `clyfar_background_experiment` and
+  `rrfs_surface_layers`.
+- **On a box a product is not sent to, `/api/monitoring/freshness` says `elsewhere`**
+  ("Sent to basinwx.dev only"), where it said `no_data`. `elsewhere` is not late:
+  `scripts/probe.py` prints it as ok. A stray file of the product on that box has its age
+  reported and is never judged.
+- **The box is known by the name the request came by,** without `www.`. A request by any
+  other name (loopback, a preview), and the status email, are judged as before.
+- **On the box a product is sent to, nothing changes:** no file is still `no_data`, and a
+  late one is still `stale`.
+- **CHPC's `cron/freshness_alert.py` mails on `stale`, `no_data`, `missing` and `error`,** so
+  it is quiet for `elsewhere`. When basinwx.com takes the release that carries this, it reads
+  `clyfar_background_experiment` there as recovered, once.
+- **Sending one of these to basinwx.com is still JRL's decision,** and now starts here: add
+  the box to the product's `hosts`, then send.
+
+Why: basinwx.com said `no_data` for the Clyfar experiment on every probe, and would have for
+RRFS from its next release. A warning that is always on is not read.
+
 ## Version 2.18.1 (2026-12-22)
 
 ### Type: Patch - RRFS's surface layers take CHPC's installed schedule (P43)
