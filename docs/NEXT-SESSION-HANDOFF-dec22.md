@@ -1,8 +1,9 @@
 # Next Session Handoff — Dec 22
 
 Where things stood at 18:00Z on 22 Dec 2026, with RRFS, the day notes and §3 to §5 brought up to
-23:40Z. basinwx.com runs v2.5.7; `.dev` runs 2.5.8-dev with RRFS in the weather map (#647), fed
-by CHPC's two scheduled lines since 21:49Z. This is for John and the next
+23:40Z, and §1 to §4 to 04:10Z on 23 Dec (#650, #651, `.dev`'s deploy). basinwx.com runs v2.5.7;
+`.dev` runs 2.5.8-dev, manifest 2.18.1, with RRFS in the weather map (#647), fed by CHPC's two
+scheduled lines since 21:49Z. This is for John and the next
 agent on either website box (the ops box reads it with
 `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec22.md`); CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0. Check each line against `scripts/probe.py` and
@@ -16,12 +17,15 @@ file; 21 Dec (the v2.5.7 release, both deploys, the 23Z diagnosis) is in
 |---|---|---|
 | `ops`, `main` | 2.5.7, tag `v2.5.7` | `30c51b4`, `3ada594` |
 | www.basinwx.com | 2.5.7, manifest 2.17.0, `release matches newest tag v2.5.7` | `30c51b4`, started 22:28:51Z on 21 Dec |
-| `dev` | 2.5.8-dev, manifest 2.18.0: #646, #648, #647 (RRFS), this handoff | `8097e3d` before this handoff |
-| www.basinwx.dev | 2.5.8-dev, manifest 2.18.0 | `8097e3d`, started 17:54:14Z on 22 Dec (John's OK) |
+| `dev` | 2.5.8-dev, manifest 2.18.1: #646, #648, #647 (RRFS), #649, #650, #651 | `d877482` before this note |
+| www.basinwx.dev | 2.5.8-dev, manifest 2.18.1 | `d877482`, started 04:00:37Z on 23 Dec (John's OK) |
 
 **22 Dec, each on John's OK:** #646 (squash `26954a7`), #648 (squash `38458e5`) and #647
 (merge `8097e3d`) merged, with audit comments; the merged branches `docs/hrrr-23z-explained` and
 `docs/close-out-dec22` deleted; `.dev` deployed.
+
+**23 Dec, each on John's OK:** #650 (squash `7170f29`) and #651 (squash `d877482`) merged, with
+audit comments; `.dev` deployed. Their branches are kept (§4).
 
 **`.dev`'s deploy, 17:54Z:** `merge --ff-only` `ab5f932` → `8097e3d`, `npm install`, the clean
 restart; each exited 0. pm2 alone on 3001, no Claude variable by name. `probe.py` (keyed): ok,
@@ -42,6 +46,15 @@ since (196 on `.com`, 200 on `.dev` by 23:32Z); the two boxes got the same files
 One obs slot was missed on both, 01:50Z on 22 Dec (`map_obs` and `airport_wx`); nothing went
 stale. `.dev`'s RRFS WARN is gone: the product reads `unscheduled` until #651 is deployed there.
 
+**`.dev`'s deploy, 04:00Z on 23 Dec:** `merge --ff-only` `8097e3d` → `d877482` (the manifest, docs
+and one test; no page file), `npm install`, the clean restart just after the 04:00Z obs upload;
+each exited 0. pm2 alone on 3001, no Claude variable by name. `probe.py` (keyed): ok, `d877482`,
+manifest 2.18.1, `rrfs_surface_layers fresh`, expected every 180; `map_obs` accepted at 04:05:29Z,
+after the restart; no refused upload on record. The first NWS alerts fetch after the restart
+timed out (one 503 from `/api/weather-alerts`, which the page shows as unavailable); the next, at
+04:02:10Z, answered. `/forecast_weather` in Forecasters at 390 and 1366 px after it: three RRFS
+runs offered and drawn, no sideways scroll, and no failed request but that one.
+
 ## 2. What shipped to `.dev` today: RRFS (#647, P43)
 
 - **John's calls:** RRFS in the Forecasters map's run picker, one model at a time, named; its
@@ -59,6 +72,12 @@ stale. `.dev`'s RRFS WARN is gone: the product reads `unscheduled` until #651 is
   and each draws every layer to its last hour; no failed request, console error or sideways
   scroll; Industry and Public ask for no RRFS file. HRRR's hourly file is compact too, from its
   20Z run: 1.1 MB, was 2.76. P43's row has the rest.
+- **Three runs, and the first long run over a short one (23 Dec).** The 02:30Z slot sent the 00Z
+  run to hour 18 (02:33Z) and the index listed three runs. The 03:45Z slot sent it again to hour 84
+  under the same name (03:51:56Z; 4,770,943 bytes, 774,552 on the wire). In headless Chromium at
+  390 and 1366 px, before and after: three RRFS runs in the picker; the 00Z option gains ", to
+  84 h" and its slider runs to hour 84; every layer group draws; no failed request, console error
+  or sideways scroll. The two long runs so far landed 4 min 24 s and 6 min 56 s after their slots.
 
 **Ffion's day notes (P42):** CHPC's test file `llm_forecast_ffion_20261221_2300Z.json` was drawn
 over the live `.dev` Clyfar page in headless Chromium (that run's answer built from the files on
@@ -74,8 +93,8 @@ scroll; at 390 px the tabs on 5 and 6 Jan are 2.9 px apart on different rows and
 ## 3. What needs John
 
 - **brc-data-ops #34:** done (merged 17:46Z on 22 Dec; notes on both hosts since 22:56Z).
-- **#651** (manifest 2.18.1: RRFS's `frequency` is CHPC's first line): merge, then a `.dev`
-  deploy, each on its own OK.
+- **#651** (manifest 2.18.1: RRFS's `frequency` is CHPC's first line): done (merged, and on
+  `.dev` since 04:00Z on 23 Dec).
 - **The one-box flag:** `.dev` no longer warns for `rrfs_surface_layers` (files since 21:49Z).
   Prod warns for `clyfar_background_experiment` and, once its release carries manifest 2.18.x,
   for `rrfs_surface_layers` too. A manifest field naming a product's boxes would stop the second kind.
@@ -95,13 +114,14 @@ scroll; at 390 px the tabs on 5 and 6 Jan are 2.9 px apart on different rows and
 ## 4. Microtasks, by where they run
 
 **Dev box** (`/srv/ubair-website` as `deploy`; worktrees in `~/worktrees`)
-1. RRFS's first short and long runs: checked in a browser (§2), and #651 sets the manifest's
-   `frequency`. Left: once #651 is merged and `.dev` deployed, `probe.py` reads the product
-   `fresh`, expected every 180 minutes.
+1. Done on 23 Dec: RRFS's short and long runs checked in a browser (§2); #651 merged and `.dev`
+   deployed at 04:00Z; `probe.py` reads the product `fresh`, expected every 180 minutes (§1).
 2. If John says yes to the one-box flag: a manifest field, `probe.py` reads it, a changelog entry.
 3. Done at 22:57Z on 22 Dec: the 22:55Z file's notes on `/forecast_air_quality`, on both boxes, in
    a browser at 390 and 1366 px (§2; P42's row has the measurements).
-4. On John's word: delete the merged branches `feat/rrfs-map-dev` and `docs/handoff-dec22-pm`.
+4. On John's word: delete the merged branches `feat/rrfs-map-dev`, `docs/handoff-dec22-pm`,
+   `docs/p42-notes-both-hosts` and `docs/rrfs-schedule-manifest` (the last two have worktrees in
+   `~/worktrees`: `p42-notes`, `rrfs-schedule`).
 
 **Ops box** (`/var/www/ubair-website` as root, John)
 1. Nothing to deploy. #168's `--apply` on his OK (`.dev`'s run on 20 Dec: 127,462 files,
