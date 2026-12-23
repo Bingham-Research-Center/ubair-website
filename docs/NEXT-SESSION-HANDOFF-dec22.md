@@ -1,7 +1,8 @@
 # Next Session Handoff — Dec 22
 
-Where things stood at 18:00Z on 22 Dec 2026. basinwx.com runs v2.5.7; `.dev` runs 2.5.8-dev
-with RRFS in the weather map (#647), waiting for CHPC's first file. This is for John and the next
+Where things stood at 18:00Z on 22 Dec 2026, with RRFS, the day notes and §3 to §5 brought up to
+23:40Z. basinwx.com runs v2.5.7; `.dev` runs 2.5.8-dev with RRFS in the weather map (#647), fed
+by CHPC's two scheduled lines since 21:49Z. This is for John and the next
 agent on either website box (the ops box reads it with
 `git show origin/dev:docs/NEXT-SESSION-HANDOFF-dec22.md`); CHPC sessions start from
 `NWP-PRODUCER-HANDOFF-nov20.md` §0. Check each line against `scripts/probe.py` and
@@ -35,6 +36,12 @@ starts".
 as before: `clyfar_background_experiment no_data`. LLM outlooks land again under brc-data-ops
 #32's longer limit.
 
+**Health, 23:39Z:** `probe.py` ok on both boxes, every scheduled product fresh. Each box's last
+2,000 upload attempts at 20:05Z were all accepted (from 22:50Z on 20 Dec), and so was every one
+since (196 on `.com`, 200 on `.dev` by 23:32Z); the two boxes got the same files, RRFS apart.
+One obs slot was missed on both, 01:50Z on 22 Dec (`map_obs` and `airport_wx`); nothing went
+stale. `.dev`'s RRFS WARN is gone: the product reads `unscheduled` until #651 is deployed there.
+
 ## 2. What shipped to `.dev` today: RRFS (#647, P43)
 
 - **John's calls:** RRFS in the Forecasters map's run picker, one model at a time, named; its
@@ -44,19 +51,34 @@ as before: `clyfar_background_experiment no_data`. LLM outlooks land again under
   today, which the 10 MB upload limit refuses; 4.8 MB compact; 0.86 MB gzipped. Hence P43's
   asks (§4, CHPC).
 - Checked before the merge with made-up runs at 390 and 1366 px; Jest 2,311 pass in the worktree.
+- **Live since 21:49Z.** John merged brc-tools #112 and brc-data-ops #35, and CHPC installed both
+  lines at 21:11Z (UTC: `30 2,5,8,11,14,17,20,23` to hour 18; `45 3,9,15,21` to hour 84). The 18Z
+  run to hour 84 reached `.dev` at 21:49Z (4,779,301 bytes; 0.78 MB gzipped) and the 21Z run to
+  hour 18 at 23:31Z (1,093,987 bytes): nine fields each, no nulls. The index listed one run, then
+  two. In headless Chromium at 390 and 1366 px the picker offers both, the long one as "to 84 h",
+  and each draws every layer to its last hour; no failed request, console error or sideways
+  scroll; Industry and Public ask for no RRFS file. HRRR's hourly file is compact too, from its
+  20Z run: 1.1 MB, was 2.76. P43's row has the rest.
 
 **Ffion's day notes (P42):** CHPC's test file `llm_forecast_ffion_20261221_2300Z.json` was drawn
 over the live `.dev` Clyfar page in headless Chromium (that run's answer built from the files on
 disk, the clock at 00:30Z on 22 Dec): three cells framed and numbered, the notes listed, no
-errors. Screenshots went to John. brc-data-ops #34 (open) is the merge that sends notes to both
-hosts.
+errors. Screenshots went to John. brc-data-ops #34 is the merge that sends notes to both
+hosts. **Since 22:56Z on 22 Dec they are on both:** John merged #34 at 17:46Z, and the 22:55Z slot
+sent `llm_forecast_ffion_20261222_2255Z.json` (the 12Z run, three notes), accepted by both boxes.
+P42 is in Done (producer handoff §0), with what the ops box read without a browser. **Seen in a
+browser at 22:57Z** (dev box, `/forecast_air_quality` on `.dev` and `.com`, 390 and 1366 px): three
+cells framed with numbered tabs, the notes listed, no failed request, console error or sideways
+scroll; at 390 px the tabs on 5 and 6 Jan are 2.9 px apart on different rows and cover nothing.
 
 ## 3. What needs John
 
-- **brc-data-ops #34:** merge (notes on both hosts), or say what the notes need first.
-- **The one-box flag:** `.dev` now warns `rrfs_surface_layers no_data` until CHPC sends, and
-  prod warns for both `clyfar_background_experiment` and, once its release carries manifest 2.18.0,
-  `rrfs_surface_layers`. A manifest field naming a product's boxes would stop the second kind.
+- **brc-data-ops #34:** done (merged 17:46Z on 22 Dec; notes on both hosts since 22:56Z).
+- **#651** (manifest 2.18.1: RRFS's `frequency` is CHPC's first line): merge, then a `.dev`
+  deploy, each on its own OK.
+- **The one-box flag:** `.dev` no longer warns for `rrfs_surface_layers` (files since 21:49Z).
+  Prod warns for `clyfar_background_experiment` and, once its release carries manifest 2.18.x,
+  for `rrfs_surface_layers` too. A manifest field naming a product's boxes would stop the second kind.
   Worth it?
 - **#168:** prod's prune `--apply` (root, ops box), then whether a daily cron runs it per box.
 - **The three missing LLM outlooks** (19 Dec 12Z, 18Z; 20 Dec 00Z), and O36's two clyfar
@@ -73,10 +95,12 @@ hosts.
 ## 4. Microtasks, by where they run
 
 **Dev box** (`/srv/ubair-website` as `deploy`; worktrees in `~/worktrees`)
-1. After CHPC's first RRFS files: a short and a long run on `.dev` in a browser at 390 and
-   1366 px; then a PR setting the manifest's `frequency` from CHPC's installed lines.
+1. RRFS's first short and long runs: checked in a browser (§2), and #651 sets the manifest's
+   `frequency`. Left: once #651 is merged and `.dev` deployed, `probe.py` reads the product
+   `fresh`, expected every 180 minutes.
 2. If John says yes to the one-box flag: a manifest field, `probe.py` reads it, a changelog entry.
-3. After #34 is live: the first scheduled file with notes, on both boxes, in a browser.
+3. Done at 22:57Z on 22 Dec: the 22:55Z file's notes on `/forecast_air_quality`, on both boxes, in
+   a browser at 390 and 1366 px (§2; P42's row has the measurements).
 4. On John's word: delete the merged branches `feat/rrfs-map-dev` and `docs/handoff-dec22-pm`.
 
 **Ops box** (`/var/www/ubair-website` as root, John)
@@ -84,15 +108,10 @@ hosts.
    5.3 GB, no restart).
 
 **CHPC** (notchpeak1)
-1. **brc-data-ops** (`~/gits/brc-data-ops`): after John merges #34,
-   `git -C ~/gits/brc-data-ops pull --ff-only` (never at :45 to :59); at the next slot,
-   `ffion=4d2d7ad…`, `day_notes=N` and both `Verified` lines in the log.
-2. **P43, now that #647 is on `.dev`** (its row in producer handoff §0):
-   (a) **brc-tools** (a worktree of `~/gits/brc-tools`, a PR): compact JSON in `_write_json`
-   (`brc_tools/nwp/basinwx.py`): an 85-hour run 12.2 → 4.8 MB, HRRR's 2.76 → 1.10 MB;
-   (b) **brc-data-ops:** a second line about HH+3:45 UTC for the 00/06/12/18Z runs with
-   `--max-fxx 84`, checking `is_published`; (c) measure the memory (about 9 GB if it grows with
-   the hours): a Slurm job. Then install both lines, `.dev` only, and report them.
+1. **brc-data-ops #34:** done. Pulled (`67c726a`), and the 22:55Z slot on 22 Dec sent three notes
+   to both hosts.
+2. **P43:** done (brc-tools #112, brc-data-ops #35; both lines installed at 21:11Z on 22 Dec).
+   Left: after a week, read `~/logs/rrfs_surface.log` for a long run that missed its slot (O9).
 3. On John's word only: the three missing outlooks
    (`LLM_TIMEOUT=1500 scripts/run_llm_stage.sh <init>`); O36's clyfar changes; clyfar #29.
 
@@ -103,8 +122,8 @@ hosts.
 **CHPC:** on notchpeak1, start Claude Code in `~/gits/brc-data-ops`, then paste:
 
 > From the website, 22 Dec. Context: `git -C ~/gits/ubair-website fetch -q && git -C ~/gits/ubair-website show origin/dev:docs/NEXT-SESSION-HANDOFF-dec22.md` (§4, CHPC) and `git -C ~/gits/ubair-website show origin/dev:docs/NWP-PRODUCER-HANDOFF-nov20.md` (§0: P42, P43).
-> 1. **RRFS (P43):** website #647 is on `.dev` since 17:54Z on 22 Dec. Go ahead: compact JSON in brc-tools' `_write_json` (a brc-tools PR from a worktree), a second line with `--max-fxx 84` for the 00/06/12/18Z runs, and a memory check (Slurm if needed). Install both lines pinned to `.dev` and report them.
-> 2. **#34:** pull only once I merge it, then check the next slot's log.
+> 1. **RRFS (P43):** both lines are live. The website saw the 18Z run to hour 84 (21:49Z) and the 21Z run to hour 18 (23:31Z) on `.dev` and drew both. Nothing to do now; after a week read `~/logs/rrfs_surface.log` for a long run that missed its slot (O9).
+> 2. **#34:** done; day notes are on both hosts since 22:56Z on 22 Dec.
 > 3. **HRRR's 23Z run:** nothing to do; NOAA posts it late.
 > 4. Outlooks, clyfar changes, clyfar #29: only on my word.
 
