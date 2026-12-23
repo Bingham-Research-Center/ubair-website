@@ -62,67 +62,6 @@ export function getConfidenceLevel(confidence) {
 }
 
 /**
- * Get confidence badge HTML for UI display
- * @param {number} confidence - Confidence value between 0 and 1
- * @param {Object} options - Display options
- * @returns {string} HTML string for badge
- */
-export function getConfidenceBadge(confidence, options = {}) {
-    const level = getConfidenceLevel(confidence);
-    const showIcon = options.showIcon !== false;
-    const showPercentage = options.showPercentage === true;
-    const showTooltip = options.showTooltip !== false;
-
-    let badgeText = level.displayText;
-    if (showIcon) {
-        badgeText = `${level.icon} ${badgeText}`;
-    }
-    if (showPercentage) {
-        badgeText += ` (${Math.round(confidence * 100)}%)`;
-    }
-
-    const tooltip = showTooltip ? `title="${level.description}"` : '';
-
-    return `<span class="confidence-badge confidence-${level.badge}"
-                  style="background-color: ${level.color}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.85em;"
-                  ${tooltip}>
-                ${badgeText}
-            </span>`;
-}
-
-/**
- * Get confidence tooltip text
- * @param {number} confidence - Confidence value between 0 and 1
- * @param {Object} context - Additional context about the measurement
- * @returns {string} Tooltip text
- */
-export function getConfidenceTooltip(confidence, context = {}) {
-    const level = getConfidenceLevel(confidence);
-    let tooltip = level.description;
-
-    // Add context-specific information
-    if (context.dataSource) {
-        tooltip += `\n\nData source: ${context.dataSource}`;
-    }
-
-    if (context.factors && context.factors.length > 0) {
-        tooltip += '\n\nFactors contributing to confidence:';
-        context.factors.forEach(factor => {
-            tooltip += `\n• ${factor}`;
-        });
-    }
-
-    if (context.limitations) {
-        tooltip += '\n\nLimitations:';
-        context.limitations.forEach(limitation => {
-            tooltip += `\n• ${limitation}`;
-        });
-    }
-
-    return tooltip;
-}
-
-/**
  * Calculate composite confidence from multiple sources
  * @param {Array<Object>} sources - Array of {confidence, weight} objects
  * @returns {number} Weighted average confidence
@@ -185,61 +124,6 @@ export function adjustConfidenceForQuality(baseConfidence, qualityIndicators = {
 }
 
 /**
- * Generate confidence explanation for user display
- * @param {number} confidence - Confidence value
- * @param {Object} factors - Factors affecting confidence
- * @returns {string} Human-readable explanation
- */
-export function explainConfidence(confidence, factors = {}) {
-    const level = getConfidenceLevel(confidence);
-    let explanation = `${level.displayText}: `;
-
-    const parts = [];
-
-    if (factors.directMeasurement) {
-        parts.push('direct sensor measurement');
-    }
-
-    if (factors.temperature !== undefined) {
-        if (factors.temperature > 40) {
-            parts.push('temperature too warm for snow');
-        } else if (factors.temperature <= 30) {
-            parts.push('temperature ideal for snow');
-        } else {
-            parts.push('temperature in marginal snow range');
-        }
-    }
-
-    if (factors.cameraAnalysis) {
-        parts.push(`camera shows ${factors.whitePixelPercent}% white pixels`);
-    }
-
-    if (factors.temporalConsistency) {
-        parts.push('consistent with recent observations');
-    } else if (factors.temporalConsistency === false) {
-        parts.push('conflicts with recent observations');
-    }
-
-    if (factors.dataAge) {
-        if (factors.dataAge < 15) {
-            parts.push('very recent data');
-        } else if (factors.dataAge < 60) {
-            parts.push(`data from ${factors.dataAge} minutes ago`);
-        } else {
-            parts.push('data may be outdated');
-        }
-    }
-
-    if (parts.length > 0) {
-        explanation += parts.join(', ');
-    } else {
-        explanation += level.description.toLowerCase();
-    }
-
-    return explanation;
-}
-
-/**
  * Validate confidence calculation meets quality standards
  * @param {number} confidence - Calculated confidence value
  * @param {Object} metadata - Calculation metadata
@@ -295,10 +179,7 @@ export function validateConfidence(confidence, metadata = {}) {
 export default {
     ConfidenceLevels,
     getConfidenceLevel,
-    getConfidenceBadge,
-    getConfidenceTooltip,
     calculateCompositeConfidence,
     adjustConfidenceForQuality,
-    explainConfidence,
     validateConfidence
 };

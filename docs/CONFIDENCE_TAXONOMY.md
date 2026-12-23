@@ -166,7 +166,9 @@ console.log(`Snow detection: ${confidenceLevel.displayText} (${Math.round(detect
 
 ### 2. Road Conditions Display
 `public/js/roads.js` and `/api/confidence-utilities` are gone, and no page imports this
-module. `getConfidenceBadge` has no caller outside its tests, so no page draws the badge.
+module. No page draws a badge: `getConfidenceBadge`, `getConfidenceTooltip` and
+`explainConfidence` never had a caller outside their tests and were removed on 23 Dec 2026
+(John, #489).
 
 What exists: `server/snowDetectionService.js` puts `confidence` (0 to 1) and `confidenceLevel`
 on each camera detection. `GET /api/road-weather` sends the detections as `cameraDetections`
@@ -211,12 +213,7 @@ const confidence = 0.67;
 display = `Confidence: ${Math.round(confidence * 100)}%`;
 ```
 
-**After**:
-```javascript
-import { getConfidenceBadge } from './confidenceThresholds.js';
-const confidence = 0.67;
-const badge = getConfidenceBadge(confidence, { showPercentage: true });
-```
+**After**: never built. The badge helper this proposed was removed on 23 Dec 2026 (#489).
 
 ### Backward Compatibility
 - Raw confidence values (0-1) remain unchanged

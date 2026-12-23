@@ -285,7 +285,6 @@ A reusable module that **any part of the website** can use to communicate uncert
 **Features:**
 - Calculate confidence from multiple sources
 - Adjust for data quality (age, reliability)
-- Generate colored badges for the UI
 - Validate calculations to catch bugs
 
 **Tests:** `server/__tests__/confidenceThresholds.test.js`. They check the code, not accuracy.

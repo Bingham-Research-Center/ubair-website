@@ -10,11 +10,8 @@
 import {
     ConfidenceLevels,
     getConfidenceLevel,
-    getConfidenceBadge,
-    getConfidenceTooltip,
     calculateCompositeConfidence,
     adjustConfidenceForQuality,
-    explainConfidence,
     validateConfidence
 } from '../confidenceThresholds.js';
 import { describe, it, expect } from '@jest/globals';
@@ -61,39 +58,6 @@ describe('Confidence Thresholds Taxonomy', () => {
             expect(bestGuess.color).toBe('#28a745');
             expect(bestGuess.icon).toBe('✓');
             expect(bestGuess.displayText).toBe('Confirmed');
-        });
-    });
-
-    describe('getConfidenceBadge', () => {
-        it('should generate HTML badge with correct styling', () => {
-            const badge = getConfidenceBadge(0.85, { showIcon: true, showPercentage: false });
-
-            expect(badge).toContain('confidence-badge');
-            expect(badge).toContain('confidence-confirmed');
-            expect(badge).toContain('#28a745');
-            expect(badge).toContain('✓');
-            expect(badge).toContain('Confirmed');
-        });
-
-        it('should optionally show percentage', () => {
-            const badgeWithPercent = getConfidenceBadge(0.67, { showPercentage: true });
-            expect(badgeWithPercent).toContain('67%');
-
-            const badgeWithoutPercent = getConfidenceBadge(0.67, { showPercentage: false });
-            expect(badgeWithoutPercent).not.toContain('67%');
-        });
-
-        it('should optionally hide icon', () => {
-            const badgeWithIcon = getConfidenceBadge(0.5, { showIcon: true });
-            expect(badgeWithIcon).toContain('~');
-
-            const badgeWithoutIcon = getConfidenceBadge(0.5, { showIcon: false });
-            expect(badgeWithoutIcon).not.toContain('~');
-        });
-
-        it('should include tooltip by default', () => {
-            const badge = getConfidenceBadge(0.5);
-            expect(badge).toContain('title=');
         });
     });
 
@@ -201,49 +165,6 @@ describe('Confidence Thresholds Taxonomy', () => {
                 sensorReliability: 0.5
             });
             expect(heavyPenalty).toBeGreaterThanOrEqual(0.0);
-        });
-    });
-
-    describe('explainConfidence', () => {
-        it('should generate human-readable explanation', () => {
-            const explanation = explainConfidence(0.85, {
-                directMeasurement: true,
-                temperature: 28,
-                dataAge: 10
-            });
-
-            expect(explanation).toContain('Confirmed');
-            expect(explanation).toContain('direct sensor measurement');
-            expect(explanation).toContain('ideal for snow');
-            expect(explanation).toContain('very recent data');
-        });
-
-        it('should explain low confidence', () => {
-            const explanation = explainConfidence(0.25, {
-                temperature: 45,
-                dataAge: 90
-            });
-
-            expect(explanation).toContain('Possible');
-            expect(explanation).toContain('too warm for snow');
-            expect(explanation).toContain('may be outdated');
-        });
-
-        it('should mention camera analysis when present', () => {
-            const explanation = explainConfidence(0.7, {
-                cameraAnalysis: true,
-                whitePixelPercent: 32
-            });
-
-            expect(explanation).toContain('camera shows 32% white pixels');
-        });
-
-        it('should note temporal consistency', () => {
-            const consistent = explainConfidence(0.8, { temporalConsistency: true });
-            expect(consistent).toContain('consistent with recent observations');
-
-            const inconsistent = explainConfidence(0.4, { temporalConsistency: false });
-            expect(inconsistent).toContain('conflicts with recent observations');
         });
     });
 
@@ -390,24 +311,8 @@ describe('Confidence Workflow Integration', () => {
         expect(validation.valid).toBe(true);
         expect(validation.warnings.length).toBeLessThan(2);
 
-        // Step 5: Get level and explanation
+        // Step 5: Get level
         const level = getConfidenceLevel(adjusted);
-        const explanation = explainConfidence(adjusted, {
-            directMeasurement: true,
-            temperature: 28,
-            dataAge: 12
-        });
-
         expect(['Probability', 'Best Guess']).toContain(level.name);
-        expect(explanation).toContain(level.displayText);
-
-        // Step 6: Generate UI badge
-        const badge = getConfidenceBadge(adjusted, {
-            showIcon: true,
-            showPercentage: true
-        });
-
-        expect(badge).toContain('confidence-badge');
-        expect(badge).toContain(level.icon);
     });
 });
