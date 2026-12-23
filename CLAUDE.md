@@ -44,7 +44,7 @@ uploads too). Set the key without printing it:
 | Endpoint | What it tells you |
 |---|---|
 | `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted) |
-| `GET /api/monitoring/freshness` | each product's newest file against its manifest schedule. `unscheduled`, `dormant` and `no_data` are not "late"; `undeclared` is a file the manifest does not list. Stale only after two intervals |
+| `GET /api/monitoring/freshness` | each product's newest file against its manifest schedule. `unscheduled`, `dormant`, `no_data` and `elsewhere` (a product whose manifest `hosts` names the other box only) are not "late"; `undeclared` is a file the manifest does not list. Stale only after two intervals |
 | `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts with source host, refusals in `rejected`. Kept across restarts: compare `ts` with `startedAt` |
 | `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending); none is a 200 with `filename: null`, so no console 404. Pages and routes ask this, never `/api/filelist` or a directory listing |
 | `POST /api/upload/<a made-up dataType>` | with the key and `x-client-hostname: <name>`: 400 = that host is allowed, 403 = it is not, 401 = wrong key. Leaves one refused line in the log |

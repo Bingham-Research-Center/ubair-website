@@ -144,6 +144,17 @@ export function productPatternToRegExp(pattern) {
     return new RegExp(`^${source}$`);
 }
 
+/**
+ * Which of the manifest's boxes a request reached: its hostname without a port or a leading
+ * `www.`, when `monitoring.hosts` names it. Null for any other name (a loopback check, a
+ * preview) and for a check no request made: those are judged as if no product had `hosts`.
+ */
+export function boxOf(hostname, boxes) {
+    if (typeof hostname !== 'string' || !Array.isArray(boxes)) return null;
+    const name = hostname.trim().toLowerCase().replace(/:\d+$/, '').replace(/^www\./, '');
+    return boxes.includes(name) ? name : null;
+}
+
 /** fresh, stale, dormant or unscheduled for something `ageMinutes` old on this schedule. */
 export function judgeAge(ageMinutes, schedule) {
     const interval = scheduleIntervalMinutes(schedule?.frequency);
@@ -190,9 +201,15 @@ class DataMonitor {
      * its own schedule, and is as stale as its stalest one. Judged as one directory,
      * `forecasts` could not go stale: the hourly HRRR point files kept it "fresh" whether or
      * not the six-hourly surface layers or the Clyfar run had arrived.
+     *
+     * `host` is the name the request came by. A product whose manifest entry has `hosts` is
+     * sent to those boxes alone: on another of the manifest's boxes it reads "elsewhere",
+     * which is not late. Until 2.19.0 basinwx.com said "no_data" for each product only
+     * basinwx.dev is sent, a warning that was always on.
      */
-    async checkDataFreshness() {
+    async checkDataFreshness({ host } = {}) {
         if (!this.manifest) return { error: 'Manifest not loaded' };
+        const box = boxOf(host, this.manifest.monitoring?.hosts);
 
         const index = getUploadIndex(this.staticDir ?? undefined);
         await index.ready();
@@ -206,7 +223,7 @@ class DataMonitor {
             try {
                 // A manifest may name a directory the upload route does not: read it on demand.
                 if (!index.has(subDir)) await index.scan(subDir);
-                results[dataType] = this.freshnessOf(index.overview(subDir), subDir, spec, now);
+                results[dataType] = this.freshnessOf(index.overview(subDir), subDir, spec, now, box);
             } catch (error) {
                 results[dataType] = { status: 'error', message: error.message };
             }
@@ -226,7 +243,7 @@ class DataMonitor {
     }
 
     /** One dataType's entry in the freshness answer, from the upload index's view of it. */
-    freshnessOf(view, subDir, spec, now) {
+    freshnessOf(view, subDir, spec, now, box = null) {
         if (!view.exists) {
             // Report the public-relative path: these results are served over
             // /api/monitoring/*, so don't leak the server's absolute filesystem layout.
@@ -272,6 +289,17 @@ class DataMonitor {
             const pattern = productPatternToRegExp(product.filename.pattern);
             const group = products.filter((entry) => pattern.test(entry.product));
             group.forEach((entry) => claimed.add(entry.product));
+            if (box !== null && Array.isArray(product.hosts) && !product.hosts.includes(box)) {
+                // Not sent to this box. A file of it here all the same (a trial, a copy made
+                // by hand) has its age reported and is never judged.
+                const { latestFile, ageMinutes, totalFiles, lastUpdate } = group.length > 0 ? describe(group, null) : {};
+                result.products[name] = {
+                    status: 'elsewhere',
+                    message: `Sent to ${product.hosts.join(' and ')} only`,
+                    ...(group.length > 0 ? { latestFile, ageMinutes, totalFiles, lastUpdate } : {})
+                };
+                continue;
+            }
             result.products[name] = group.length > 0
                 ? describe(group, product.schedule ?? spec.schedule)
                 : { status: 'no_data', message: 'No file of this product on this box' };
@@ -381,8 +409,8 @@ class DataMonitor {
     /**
      * Get comprehensive status report
      */
-    async getStatusReport() {
-        const freshness = await this.checkDataFreshness();
+    async getStatusReport({ host } = {}) {
+        const freshness = await this.checkDataFreshness({ host });
         const uploadStats = this.getUploadStats();
 
         return {

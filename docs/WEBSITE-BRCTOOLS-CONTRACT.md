@@ -380,6 +380,9 @@ the manifest, but do not leave them disagreeing. Since website 1.7.9 and manifes
   `unscheduled`. It used to be read as hourly, so `outlooks` warned nearly all the time.
 - **`schedule.seasonal: true`** (everything the Clyfar job sends) reads `dormant`, not stale,
   once nothing has arrived for 7 days. Within those 7 days a missed run is stale as usual.
+- **`hosts` on a product** (manifest 2.19.0) names the boxes it is sent to, out of
+  `monitoring.hosts`. On another box the product reads `elsewhere`, not `no_data`. Before a
+  producer sends such a product to a second box, that box is added to its `hosts`.
 - **Files that match no listed product** are named under `undeclared`. Since manifest 2.5.0
   that is only the hand-run RRFS draft; Clyfar's clustering summary, GEFS weather percentiles
   and members are declared (the members were `sentButUnread` until 2.6.1; the weather page reads

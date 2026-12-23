@@ -218,12 +218,13 @@ def probe(host, tag, manifest=None):
 
     status, body = fetch(f"{base}/api/monitoring/freshness")
     if status == 200:
-        # Not late: on time, on no schedule (ad-hoc), or switched off for the season (1.7.9).
-        quiet = ("fresh", "unscheduled", "dormant")
+        # Not late: on time, on no schedule (ad-hoc), switched off for the season (1.7.9), or
+        # a product the manifest sends to the other box only (`hosts`, manifest 2.19.0).
+        quiet = ("fresh", "unscheduled", "dormant", "elsewhere")
 
         def detail_of(f):
             age = f.get("ageMinutes")
-            if age is None:
+            if age is None or f.get("status") == "elsewhere":
                 return f.get("message", "")
             every = f.get("expectedFreqMinutes")
             return f"{age} min old, " + (f"expected every {every}" if every is not None else "no schedule")
