@@ -11,6 +11,37 @@ agent on either website box (the ops box reads it with
 file; 21 Dec (the v2.5.7 release, both deploys, the 23Z diagnosis) is in
 `git show 26954a7:docs/NEXT-SESSION-HANDOFF-dec21.md`.
 
+## 0. Addendum, 23 Dec (dev box, to 18:20Z)
+
+This section is newer than the rest: where they differ, it holds.
+
+- **v2.5.8 is released:** tag `v2.5.8` on `ops` at `d689f6d` (#657). It ships RRFS in the
+  Forecasters map (#647, #651), `hosts` for a product sent to one box (#653, manifest 2.19.0:
+  status `elsewhere`), John's limits on the camera snow check (#655) and #656 (30-day windows
+  for `airport_wx`, NBM, REFS and GEFS precipitation; three unused confidence helpers gone).
+  For prod's state, run `scripts/probe.py`: this file does not record its deploy.
+- **`.dev`** ran `2475530` (2.5.8-dev) from 17:45Z on 23 Dec, rehearsed with `/roads` and the
+  homepage at both widths. It wants a deploy after this reopen, on its own OK.
+- **#168:** `.dev` was pruned for the first time at 17:30Z (2,399 files, 223.1 MB) and
+  `deploy`'s crontab runs `prune-static.js --apply` daily at 09:17 UTC, logging to
+  `~/logs/prune-static.log`. Prod has neither: the dry run, `--apply` and the cron are John's
+  there, as root, once v2.5.8 is deployed (so the new windows apply). Still without a window:
+  Clyfar's JSON, `llm_outlooks`, Ffion's text and the aircraft files.
+- **After prod's deploy, check:** `clyfar_background_experiment` should read `elsewhere` on
+  `.com`. If it still reads `no_data`, prod's nginx is not passing the public hostname to the
+  app (nothing breaks; the warning stays). CHPC's freshness alert then sends one "recovered"
+  mail. From the dev box, load `.com`'s `/forecast_weather?view=forecasters` (the picker
+  should list HRRR runs only: no RRFS file is sent there) and `/roads`.
+- **John's decisions of 23 Dec:** the #480 thresholds (two-hour verdicts; too warm means air
+  and pavement both above 36 °F; posted on the issue, which is Michael's to close); the
+  gzipped road answer is not held (`docs/DEPLOYMENT.md` §12); the confidence badge was never
+  built and its helpers are removed (the rest of #489 is open).
+- **Still John's to call:** close #538 (the ozone chart is live on both boxes)? #552 part 3
+  (homepage tiles on Metric); dark mode (#355); whether a file we hold can replace Open-Meteo
+  on the roads cards; RRFS to `.com`.
+- **CHPC is owed nothing.** A new product for one box declares `hosts` in the manifest.
+  brc-tools #113 (a failed upload puts the earlier index back) merged on 23 Dec.
+
 ## 1. Where things stand
 
 | | Version | Commit |
