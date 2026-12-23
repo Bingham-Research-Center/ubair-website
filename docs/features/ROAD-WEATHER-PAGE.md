@@ -417,8 +417,20 @@ the tests are `server/__tests__/roadReadingsPlaces.test.js`.
 - **A skipped picture says so (#480).** A camera whose nearest station reads too warm or dry
   is called "Clear" without its picture being read. Its popup now adds "Picture not read:"
   and the check's own reason ("Using road surface temp. Too warm for snow (37°F)"). The
-  reason was made at the check and dropped on the way to the page. The rule itself is
-  unchanged; its thresholds are open in #480.
+  reason was made at the check and dropped on the way to the page.
+- **The camera snow check's limits are John's (23 Dec 2026, #480).** Four changes, all in
+  `server/snowDetectionService.js`:
+  - **A verdict lives two hours** (`VERDICT_MAX_AGE_MS`). A full turn round the 149 cameras, one
+    every 30 s, is about 75 minutes. An older verdict is not shown, so the camera reads as not
+    known, and is not smoothed into the next one. A copy on disk was restored up to six hours
+    old, and each restore started the cache's clock again.
+  - **Too warm means air and pavement both above 36 °F.** The check took the pavement reading
+    and skipped the picture above the line; warm pavement under colder air (Myton on 4 Dec:
+    37 °F and 35 °F, in the storm) is now judged on the air reading and its picture is read.
+    A station with one reading is judged on it, as before, and "Dry" still skips.
+  - **The frame in hand is counted once.** Smoothing averaged it twice with one earlier frame.
+  - **Cold does not make "no snow" surer.** The temperature term says how possible snow is and
+    now backs a snow verdict only.
 - **Closures and advisories are asked for every five minutes (#419).** They were kept for two
   hours: the five-minute job read its own stored copy, so UDOT was asked 12 times a day (the
   app's log, 30 Nov) and a closure could take two hours to reach this page and the homepage's

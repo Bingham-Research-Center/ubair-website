@@ -21,10 +21,9 @@ import NodeCache from 'node-cache';
 import fs from 'fs/promises';
 import fsSync from 'fs';
 import path from 'path';
-import SnowDetectionService from './snowDetectionService.js';
+import SnowDetectionService, { VERDICT_MAX_AGE_MS } from './snowDetectionService.js';
 
 const DEFAULT_CACHE_TTL_SECONDS = 600;
-const PERSISTED_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const CACHE_DIR = path.join(process.cwd(), '.cache');
 const PERSISTED_CACHE_FILE = path.join(CACHE_DIR, 'camera_detections.json');
 
@@ -266,6 +265,18 @@ class CameraAnalysisScheduler {
      * Read cached detections without mutating cache hit/miss statistics.
      */
     getCachedResultsSnapshot() {
+        return this.collectCachedResults().filter((result) => this.isCurrentVerdict(result));
+    }
+
+    /**
+     * A verdict older than VERDICT_MAX_AGE_MS is not shown: the camera reads as not known
+     * (#480). The cache's own expiry starts again at a restore from disk, so it cannot say.
+     */
+    isCurrentVerdict(result, now = Date.now()) {
+        return !(now - Number(result.timestamp) > VERDICT_MAX_AGE_MS);
+    }
+
+    collectCachedResults() {
         const batchResults = this.filterDetectionsForActiveCameras(this.cache.get('all_camera_detections'));
         const individualResults = this.getIndividualCachedResults();
 
@@ -388,7 +399,7 @@ class CameraAnalysisScheduler {
             }
 
             const savedAt = Number(payload.savedAt);
-            if (savedAt && (Date.now() - savedAt) > PERSISTED_CACHE_MAX_AGE_MS) {
+            if (savedAt && (Date.now() - savedAt) > VERDICT_MAX_AGE_MS) {
                 this.warmRestore.skippedStaleSnapshot = true;
                 this.warmRestore.restoredSnapshotSavedAt = new Date(savedAt).toISOString();
                 this.warmRestore.restoredSnapshotAgeMinutes = Math.round((Date.now() - savedAt) / (1000 * 60));
@@ -396,9 +407,11 @@ class CameraAnalysisScheduler {
                 return;
             }
 
+            // The file's age is not each verdict's: one made early in the last turn is older.
             const restoredDetections = payload.detections
                 .map((detection) => this.normalizeDetection(detection))
-                .filter(Boolean);
+                .filter(Boolean)
+                .filter((detection) => this.isCurrentVerdict(detection));
 
             if (restoredDetections.length === 0) {
                 return;
