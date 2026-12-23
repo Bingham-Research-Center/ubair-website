@@ -1,5 +1,31 @@
 # Data Manifest Change Log
 
+## Version 2.18.1 (2026-12-22)
+
+### Type: Patch - RRFS's surface layers take CHPC's installed schedule (P43)
+
+No file or field changes. CHPC installed its two RRFS lines at 21:11Z on 22 Dec 2026
+(brc-data-ops #35, with brc-tools #112), so `rrfs_surface_layers` is no longer `ad-hoc`.
+- **`frequency` is `30 2,5,8,11,14,17,20,23 * * *` (UTC):** each 00/03/.../21Z run to hour 18,
+  2 h 30 min after it starts. Freshness judges a 3-hour interval, so the product reads stale
+  after 6 hours with no file.
+- **The second line is in the schedule's description, not its frequency:**
+  `45 3,9,15,21 * * *` sends the 00/06/12/18Z runs again to hour 84, under the same name. One
+  cron expression cannot hold both lines, and the long runs fall between the first line's slots.
+- **The job is `cron/run_rrfs_surface_submit.sh`,** which submits a Slurm job. 2.18.0 named
+  `run_rrfs_surface_push.sh`, which was never scheduled and is gone.
+- **The index lists three runs,** one of them always a long run, where HRRR's lists one.
+- **Every surface-layers file is compact JSON now, HRRR's too.** From HRRR's 20Z run of 22 Dec
+  (sent at 21:46Z) a run is 1.1 MB where it was 2.8 MB, with the same content. An RRFS run to
+  hour 84 is 4.8 MB, and 0.78 MB gzipped on its way to a reader.
+- **basinwx.dev only.** basinwx.com reports `no_data` for the product once its release carries
+  this manifest, which is not "late". Sending there is JRL's decision.
+
+The first files reached basinwx.dev on 22 Dec: the 18Z run to hour 84 at 21:49Z (4,779,301
+bytes) and the 21Z run to hour 18 at 23:31Z (1,093,987 bytes), each with nine fields and no
+nulls. The index then listed those two runs. In a browser at 390 and 1366 px the Forecasters
+picker offered both, the long one as "to 84 h", and drew every layer of each to its last hour.
+
 ## Version 2.18.0 (2026-12-22)
 
 ### Type: Minor - RRFS's surface layers, for the weather map's Forecasters view on basinwx.dev (P43)

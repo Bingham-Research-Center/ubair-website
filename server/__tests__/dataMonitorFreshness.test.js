@@ -316,7 +316,7 @@ describe('the real manifest', () => {
     });
 
     test('files as they arrive are claimed by the product that declares them, and by no other', async () => {
-        const { productPatternToRegExp } = await import('../monitoring/dataMonitor.js');
+        const { productPatternToRegExp, scheduleIntervalMinutes, judgeAge } = await import('../monitoring/dataMonitor.js');
         const { productOf } = await import('../uploadIndex.js');
         const claims = (filename) => Object.entries(real.dataTypes.forecasts.products)
             .filter(([, product]) => productPatternToRegExp(product.filename.pattern).test(productOf(filename).product))
@@ -339,8 +339,14 @@ describe('the real manifest', () => {
         expect(claims('forecast_gefs_precip_20261204_1800Z.json')).toEqual(['gefs_precip']);
         expect(real.dataTypes.forecasts.products.gefs_precip.schedule.frequency).toBe('5 1,7,13,19 * * *');
         // RRFS's surface layers, declared in 2.18.0 (P43): its own product, never HRRR's.
+        // Scheduled in 2.18.1: the first of CHPC's two lines, a run every 3 hours. The long
+        // runs' line sends between its slots, so one cron expression carries the interval.
         expect(claims('forecast_rrfs_surface_layers_20261121_0000Z.json')).toEqual(['rrfs_surface_layers']);
-        expect(real.dataTypes.forecasts.products.rrfs_surface_layers.schedule.frequency).toBe('ad-hoc');
+        const rrfs = real.dataTypes.forecasts.products.rrfs_surface_layers.schedule;
+        expect(rrfs.frequency).toBe('30 2,5,8,11,14,17,20,23 * * *');
+        expect(scheduleIntervalMinutes(rrfs.frequency)).toBe(180);
+        expect(judgeAge(6 * 60, rrfs).status).toBe('fresh');
+        expect(judgeAge(6 * 60 + 1, rrfs).status).toBe('stale');
     });
 
     test('a whole Clyfar run is claimed, and an RRFS file beside it: nothing is undeclared', async () => {
