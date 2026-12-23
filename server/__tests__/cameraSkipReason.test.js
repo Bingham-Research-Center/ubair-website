@@ -21,6 +21,12 @@ const ROOSEVELT = {
 };
 const station = (changes = {}) => ({ ...MYTON, lastUpdated: new Date().toISOString(), ...changes });
 
+const greyPicture = () => {
+    const grey = new PNG({ width: 8, height: 8 });
+    grey.data.fill(120);
+    return { ok: true, status: 200, buffer: async () => PNG.sync.write(grey), headers: { get: () => 'image/png' } };
+};
+
 let service;
 
 beforeEach(async () => {
@@ -34,8 +40,15 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('a picture that is skipped', () => {
-    it('on 4 Dec at Roosevelt: the camera and its view say it was too warm, by the pavement reading', async () => {
+    it('is not 4 Dec at Roosevelt any more: warm pavement under colder air has its picture read (John, 23 Dec)', async () => {
+        fetch.mockResolvedValue(greyPicture());
         const [detection] = await service.analyzeCamerasBatch([ROOSEVELT], [station()]);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(detection).toMatchObject({ temperatureOverride: false, reason: null });
+    });
+
+    it('says it was too warm, by the pavement reading, when the air is above 36 °F too', async () => {
+        const [detection] = await service.analyzeCamerasBatch([ROOSEVELT], [station({ airTemperature: '36.4' })]);
         const reason = 'Using road surface temp. Too warm for snow (37°F)';
         expect(fetch).not.toHaveBeenCalled();
         expect(detection).toMatchObject({

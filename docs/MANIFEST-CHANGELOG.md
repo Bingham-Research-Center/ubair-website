@@ -1,5 +1,86 @@
 # Data Manifest Change Log
 
+## Version 2.19.0 (2026-12-23)
+
+### Type: Minor - a product can name the boxes it is sent to (`hosts`)
+
+No file changes, and nothing for a producer to do. One new optional field on a product, and
+one list beside it.
+- **`monitoring.hosts` is `["basinwx.com", "basinwx.dev"]`:** the boxes this manifest describes.
+- **`hosts` on a product names the boxes it is sent to.** A product without it is sent to
+  both. Two have it, each `["basinwx.dev"]`: `clyfar_background_experiment` and
+  `rrfs_surface_layers`.
+- **On a box a product is not sent to, `/api/monitoring/freshness` says `elsewhere`**
+  ("Sent to basinwx.dev only"), where it said `no_data`. `elsewhere` is not late:
+  `scripts/probe.py` prints it as ok. A stray file of the product on that box has its age
+  reported and is never judged.
+- **The box is known by the name the request came by,** without `www.`. A request by any
+  other name (loopback, a preview), and the status email, are judged as before.
+- **On the box a product is sent to, nothing changes:** no file is still `no_data`, and a
+  late one is still `stale`.
+- **CHPC's `cron/freshness_alert.py` mails on `stale`, `no_data`, `missing` and `error`,** so
+  it is quiet for `elsewhere`. When basinwx.com takes the release that carries this, it reads
+  `clyfar_background_experiment` there as recovered, once.
+- **Sending one of these to basinwx.com is still JRL's decision,** and now starts here: add
+  the box to the product's `hosts`, then send.
+
+Why: basinwx.com said `no_data` for the Clyfar experiment on every probe, and would have for
+RRFS from its next release. A warning that is always on is not read.
+
+## Version 2.18.1 (2026-12-22)
+
+### Type: Patch - RRFS's surface layers take CHPC's installed schedule (P43)
+
+No file or field changes. CHPC installed its two RRFS lines at 21:11Z on 22 Dec 2026
+(brc-data-ops #35, with brc-tools #112), so `rrfs_surface_layers` is no longer `ad-hoc`.
+- **`frequency` is `30 2,5,8,11,14,17,20,23 * * *` (UTC):** each 00/03/.../21Z run to hour 18,
+  2 h 30 min after it starts. Freshness judges a 3-hour interval, so the product reads stale
+  after 6 hours with no file.
+- **The second line is in the schedule's description, not its frequency:**
+  `45 3,9,15,21 * * *` sends the 00/06/12/18Z runs again to hour 84, under the same name. One
+  cron expression cannot hold both lines, and the long runs fall between the first line's slots.
+- **The job is `cron/run_rrfs_surface_submit.sh`,** which submits a Slurm job. 2.18.0 named
+  `run_rrfs_surface_push.sh`, which was never scheduled and is gone.
+- **The index lists three runs,** one of them always a long run, where HRRR's lists one.
+- **Every surface-layers file is compact JSON now, HRRR's too.** From HRRR's 20Z run of 22 Dec
+  (sent at 21:46Z) a run is 1.1 MB where it was 2.8 MB, with the same content. An RRFS run to
+  hour 84 is 4.8 MB, and 0.78 MB gzipped on its way to a reader.
+- **basinwx.dev only.** basinwx.com reports `no_data` for the product once its release carries
+  this manifest, which is not "late". Sending there is JRL's decision.
+
+The first files reached basinwx.dev on 22 Dec: the 18Z run to hour 84 at 21:49Z (4,779,301
+bytes) and the 21Z run to hour 18 at 23:31Z (1,093,987 bytes), each with nine fields and no
+nulls. The index then listed those two runs. In a browser at 390 and 1366 px the Forecasters
+picker offered both, the long one as "to 84 h", and drew every layer of each to its last hour.
+
+## Version 2.18.0 (2026-12-22)
+
+### Type: Minor - RRFS's surface layers, for the weather map's Forecasters view on basinwx.dev (P43)
+
+One new product, `rrfs_surface_layers` (`forecast_rrfs_surface_layers_YYYYMMDD_HHMMZ.json`, with
+its index `forecast_rrfs_surface_layers_index.json`).
+- **The file is the HRRR surface layers' file from RRFS v1:** the same fields, names, units and
+  grid. RRFS's CONUS 3 km grid is HRRR's. brc-tools' exporter writes it with `--model rrfs`.
+- **The accumulations mean what HRRR's do.** `snowfall_1h_mm` is a running total since the run
+  began, written as 0 at hour 0, where RRFS sends no ASNOW. `rainfall_1h_mm` is hourly. This was
+  checked against the GRIB index of the 2026-12-20 21Z run.
+- **One run every 3 hours:** RRFS publishes hourly files only for its 00/03/.../21Z runs. The
+  00/06/12/18Z runs come again to hour 84, under the same name (JRL, 2026-12-22), so
+  `forecast_hours` goes to 84 here, against HRRR's 18. A long run is 4.8 MB as compact JSON;
+  indented, as the exporter writes today, it is 12.2 MB, over the upload's 10 MB limit (P43).
+- **Only the Forecasters view uses it,** through the map's run picker, labelled RRFS. It shows
+  one model at a time and is never blended with HRRR. The picker asks for RRFS only in that
+  view, and shows none until a file is on the box.
+- **The schedule is `ad-hoc` until CHPC installs its job,** `run_rrfs_surface_push.sh`, which is
+  pinned to basinwx.dev. The frequency then becomes the installed line. basinwx.com is JRL's
+  decision.
+- **Both boxes report `no_data` for the product until a file arrives.** basinwx.com keeps
+  reporting it while nothing is sent there, as `clyfar_background_experiment` does. That is
+  not "late".
+
+The hand-run draft of 2026-11-21, which nothing read and which was deleted on 2026-12-18, had
+the same name and shape.
+
 ## Version 2.17.0 (2026-12-20)
 
 ### Type: Minor - optional fields from Clyfar 1.2.0 for the run tree and three-hour sunshine (#634)

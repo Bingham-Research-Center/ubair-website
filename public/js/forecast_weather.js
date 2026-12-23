@@ -1,6 +1,7 @@
-// Weather forecast page: the HRRR forecast map. The hazards pane and the town forecasts above
-// it are weatherHazards.js and townForecast.js, the GEFS charts are gefsCharts.js, and which
-// sections a view shows is weatherViews.js.
+// Weather forecast page: the forecast map. It draws HRRR; in the Forecasters view its run picker
+// also offers RRFS's runs, once a file of RRFS is on the box (mapRuns.js). The hazards pane and
+// the town forecasts above it are weatherHazards.js and townForecast.js, the GEFS charts are
+// gefsCharts.js, and which sections a view shows is weatherViews.js.
 //
 // Nothing here loads until it is wanted. The map's model run is 1.5 MB (about 145 KB on the
 // wire), so it is fetched when the reader scrolls to the map, which is only on the Industry
@@ -30,12 +31,11 @@ import {
 import { liquidLabel, snowLabel, temperatureLabel, toMph, windSpeedLabel } from './met.js';
 import { bandRgb, cssRgb, tokenRgb } from './themeColours.js';
 import { firstHourFromNow, modelRunLabel, mountainTime } from './mountainTime.js';
+import { MAP_MODELS, indexRuns, latestRun, lengthNote, modelName, pickerRuns, runModel } from './mapRuns.js';
 import { onUnitsChange, pageUnits } from './weatherUnits.js';
 import { whenNear } from './whenNear.js';
 
 const API_FORECASTS = '/api/static/forecasts';
-const HRRR_INDEX_FILE = 'forecast_hrrr_surface_layers_index.json';
-const HRRR_RUN_PREFIX = 'forecast_hrrr_surface_layers_';
 
 // Unit conversion helpers for the notes under the map. The run stays in SI.
 const mmToIn = mm => mm / 25.4;
@@ -58,7 +58,9 @@ let windLayerGroup;
 
 const surfaceState = {
     cache: new Map(),
-    runs: [],
+    runs: [],           // the picker's runs: HRRR's, then any of RRFS's (mapRuns.js)
+    hrrrRuns: [],
+    rrfsAsked: false,   // RRFS is asked for once, in the Forecasters view
     selectedRunIndex: 0,
     payload: null,
     fit: null,          // where this run's grid sits on the map (mapLayers.fitGrid)
@@ -101,7 +103,12 @@ document.addEventListener('weatherview', (event) => {
         if (runSelect) runSelect.value = '0';
         selectSurfaceRun(0);
     }
+    if (event.detail?.view === 'forecasters') addRrfsRuns();
 });
+
+const viewNow = () => document.getElementById('weather-view-panel')?.dataset.view;
+const selectedRun = () => surfaceState.runs[surfaceState.selectedRunIndex];
+const selectedModel = () => runModel(surfaceState.payload, selectedRun());
 
 // The reader's units changed (weatherUnits.js): the bands, the key, the readout and the notes
 // are drawn again from the run already in hand.
@@ -222,6 +229,7 @@ async function initializeSurfaceForecasts() {
 
     try {
         surfaceState.runs = await fetchSurfaceRunIndex();
+        surfaceState.hrrrRuns = surfaceState.runs;
         if (!surfaceState.runs.length) {
             setForecastStatus('No HRRR surface layer files are available yet.');
             renderNoSurfaceData('No HRRR surface layers available yet');
@@ -230,6 +238,7 @@ async function initializeSurfaceForecasts() {
 
         populateRunSelector(surfaceState.runs);
         await selectSurfaceRun(0);
+        if (viewNow() === 'forecasters') addRrfsRuns();
         if (kioskRequested()) {
             surfaceState.playMs = KIOSK_PLAY_MS;
             startPlaying();
@@ -245,7 +254,14 @@ function setupSurfaceControls() {
     const runSelect = document.getElementById('forecast-run');
     if (runSelect) {
         runSelect.addEventListener('change', async (event) => {
-            await selectSurfaceRun(parseInt(event.target.value, 10));
+            const index = parseInt(event.target.value, 10);
+            try {
+                await selectSurfaceRun(index);
+            } catch (error) {
+                console.error('Error loading a model run:', error);
+                surfaceState.payload = null;
+                renderNoSurfaceData(`This ${modelName(surfaceState.runs[index]?.model)} run could not be loaded`);
+            }
         });
     }
 
@@ -274,32 +290,63 @@ function setupSurfaceControls() {
 }
 
 async function fetchSurfaceRunIndex() {
-    const indexResponse = await fetch(`${API_FORECASTS}/${HRRR_INDEX_FILE}`);
+    const { index, prefix } = MAP_MODELS.hrrr;
+    const indexResponse = await fetch(`${API_FORECASTS}/${index}`);
     if (indexResponse.ok) {
-        const indexPayload = await indexResponse.json();
-        return Array.isArray(indexPayload.runs) ? indexPayload.runs : [];
+        return indexRuns(await indexResponse.json(), 'hrrr');
     }
 
     // No index file: ask for the newest run by name, not for the whole directory's listing.
-    const latestResponse = await fetch(`/api/latest/forecasts?prefix=${HRRR_RUN_PREFIX}`);
+    const latestResponse = await fetch(`/api/latest/forecasts?prefix=${prefix}`);
     if (!latestResponse.ok) return [];
-    const newest = (await latestResponse.json())?.filename;
-    return typeof newest === 'string' ? [{ filename: newest }] : [];
+    return latestRun((await latestResponse.json())?.filename, 'hrrr');
 }
 
-function populateRunSelector(runs) {
+// RRFS beside HRRR, in the Forecasters view only. It is asked for once, when that view is open
+// and the map has its HRRR runs. The newest file by name comes first: that answers 200 with no
+// file, where asking for an index that is not there would put a 404 in the reader's console on
+// every box without RRFS. A failure leaves the picker as it was: HRRR's runs alone.
+async function addRrfsRuns() {
+    if (surfaceState.rrfsAsked || !surfaceState.hrrrRuns.length) return;
+    surfaceState.rrfsAsked = true;
+    try {
+        const { index, prefix } = MAP_MODELS.rrfs;
+        const latestResponse = await fetch(`/api/latest/forecasts?prefix=${prefix}`);
+        if (!latestResponse.ok) return;
+        const newest = latestRun((await latestResponse.json())?.filename, 'rrfs');
+        if (!newest.length) return;
+        const indexResponse = await fetch(`${API_FORECASTS}/${index}`);
+        const listed = indexResponse.ok ? indexRuns(await indexResponse.json(), 'rrfs') : [];
+        surfaceState.runs = pickerRuns(surfaceState.hrrrRuns, listed.length ? listed : newest);
+        populateRunSelector(surfaceState.runs, surfaceState.selectedRunIndex);
+    } catch (error) {
+        console.warn('RRFS runs are not offered:', error);
+    }
+}
+
+function populateRunSelector(runs, selected = 0) {
     const runSelect = document.getElementById('forecast-run');
     if (!runSelect) return;
 
-    runSelect.replaceChildren(...runs.map((run, index) => {
-        const option = document.createElement('option');
-        option.value = String(index);
-        option.textContent = run.init_time
-            ? `HRRR ${formatRun(run.init_time)}`
-            : nameToRunLabel(run.filename);
-        return option;
-    }));
-    runSelect.value = '0';
+    const option = (run, index) => {
+        const el = document.createElement('option');
+        el.value = String(index);
+        el.textContent = `${modelName(run.model)} ${run.init_time ? formatRun(run.init_time) : nameToRunLabel(run.filename)}${lengthNote(run)}`;
+        return el;
+    };
+    const models = [...new Set(runs.map((run) => run.model))];
+    if (models.length < 2) {
+        runSelect.replaceChildren(...runs.map(option));
+    } else {
+        // Two models: a group each, so a run is never read as the other model's.
+        runSelect.replaceChildren(...models.map((model) => {
+            const group = document.createElement('optgroup');
+            group.label = modelName(model);
+            runs.forEach((run, index) => { if (run.model === model) group.append(option(run, index)); });
+            return group;
+        }));
+    }
+    runSelect.value = String(selected);
 }
 
 async function selectSurfaceRun(index) {
@@ -428,7 +475,7 @@ function renderSurfaceForecast() {
     const payload = surfaceState.payload;
     const layer = layerByKey(surfaceState.layerKey);
     if (!payload || !weatherMap || !layer) {
-        renderNoSurfaceData('HRRR surface layer data unavailable');
+        renderNoSurfaceData(`${modelName(selectedModel())} surface layer data unavailable`);
         return;
     }
     if (!surfaceState.fit) {
@@ -584,7 +631,9 @@ function fitMapToPayload(payload) {
 function updateCurrentDisplay(payload, layer) {
     const title = document.getElementById('current-variable');
     const time = document.getElementById('current-time');
-    if (title) title.textContent = layer.label;
+    // A model other than HRRR is named on the map itself, not only in the line under it.
+    const model = selectedModel();
+    if (title) title.textContent = model === 'hrrr' ? layer.label : `${layer.label} (${modelName(model)})`;
     if (time) time.textContent = layer.wholeRun ? runWindowLabel(payload) : hourLabel(payload);
 }
 
@@ -690,14 +739,16 @@ function updateSpecialConditions(payload, units) {
     conditions.replaceChildren(...items);
 }
 
-// Where the map's data came from and how old it is. No "next update": runs reach this page in
-// blocks through the day, and a guessed time would be wrong most of the time.
+// Where the map's data came from and how old it is. No "next update": a run can come late or
+// not at all (HRRR's 23Z run never does), and a promised time would mislead.
 function updateMapSource(payload) {
     const source = document.getElementById('map-source');
     if (!source) return;
     const init = Date.parse(payload.init_time);
+    const model = selectedModel();
+    const name = modelName(model);
     if (!Number.isFinite(init)) {
-        source.textContent = 'HRRR model forecast.';
+        source.textContent = `${name} model forecast.`;
         return;
     }
     const now = Date.now();
@@ -708,8 +759,11 @@ function updateMapSource(payload) {
     const grid = stride > 1
         ? `Shown on a ${stride * 3} km grid (every ${stride === 2 ? '2nd' : `${stride}th`} point of the 3 km model).`
         : 'Shown on the model\'s 3 km grid.';
-    source.textContent = `HRRR model run from ${modelRunLabel(init)}, ${age} hour${age === 1 ? '' : 's'} old${received}. `
-        + `${grid} Runs reach this page in blocks through the day, so the newest is usually 3 to 6 hours old.`;
+    const cadence = model === 'rrfs'
+        ? 'RRFS sends a run every 3 hours, each about 2½ hours after it starts; the 00, 06, 12 and 18Z runs come again to 84 hours about 4 hours after they start.'
+        : 'HRRR sends a run every hour, each about 1¾ hours after it starts.';
+    source.textContent = `${name} model run from ${modelRunLabel(init)}, ${age} hour${age === 1 ? '' : 's'} old${received}. `
+        + `${grid} ${cadence}`;
 }
 
 function renderNoSurfaceData(message) {
@@ -722,7 +776,7 @@ function renderNoSurfaceData(message) {
     if (legend) {
         const title = document.createElement('div');
         title.className = 'map-legend-title';
-        title.textContent = 'HRRR forecast map';
+        title.textContent = `${modelName(selectedModel())} forecast map`;
         const none = document.createElement('p');
         none.className = 'map-legend-none';
         none.textContent = message;
@@ -731,7 +785,7 @@ function renderNoSurfaceData(message) {
 
     const title = document.getElementById('current-variable');
     const time = document.getElementById('current-time');
-    if (title) title.textContent = 'HRRR forecast map';
+    if (title) title.textContent = `${modelName(selectedModel())} forecast map`;
     if (time) time.textContent = message;
 }
 

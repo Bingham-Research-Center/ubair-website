@@ -37,26 +37,22 @@ A laptop or VM copy is for reading and drafting, never the source of truth.
   `--manual` trap, `.dev` SNI filtering, pm2 systemd unit).
 
 ## Checking a box
-**`scripts/probe.py [host]`** first (python3 only; both boxes by default): DNS, cert, version
-against the newest tag, commit, start time, `npm install`, freshness per product, the feed's
-variables against the manifest and, with the key, the last uploads. Set the key without printing it:
+**`scripts/probe.py [host]`** first (python3 only; both boxes by default; with the key, the last
+uploads too). Set the key without printing it:
 `DATA_UPLOAD_API_KEY="$(grep -m1 '^DATA_UPLOAD_API_KEY=' .env | cut -d= -f2-)" scripts/probe.py`.
 
 | Endpoint | What it tells you |
 |---|---|
 | `GET /api/health` | version, commit, start time, `vendorAssets`, `ingest.ready`. Always 200. An uptime monitor wants `/api/health/ingest` (503 after 30 min with no upload accepted) |
-| `GET /api/monitoring/freshness` | each product's newest file against its manifest schedule. `unscheduled`, `dormant` and `no_data` are not "late"; `undeclared` is a file the manifest does not list. Stale only after two intervals |
+| `GET /api/monitoring/freshness` | each product's newest file against its manifest schedule. `unscheduled`, `dormant`, `no_data` and `elsewhere` (a product whose manifest `hosts` names the other box only) are not "late"; `undeclared` is a file the manifest does not list. Stale only after two intervals |
 | `GET /api/monitoring/uploads` | with `x-api-key`: the last 2,000 attempts with source host, refusals in `rejected`. Kept across restarts: compare `ts` with `startedAt` |
-| `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending). Pages and routes ask this, never `/api/filelist` or a directory listing |
+| `GET /api/latest/:dataType?prefix=…` | the newest file of one product (`&ext=.pdf` for another ending); none is a 200 with `filename: null`, so no console 404. Pages and routes ask this, never `/api/filelist` or a directory listing |
 | `POST /api/upload/<a made-up dataType>` | with the key and `x-client-hostname: <name>`: 400 = that host is allowed, 403 = it is not, 401 = wrong key. Leaves one refused line in the log |
 
-**Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran, check
-`ss -ltnp 'sport = :3000'` (3001 on dev) and `ingest.ready`: a stray systemd unit once held
-prod's port and every upload 500ed while `/api/health` stayed green (`docs/DEPLOYMENT.md` §8).
-A restart nobody ran is usually needrestart after a libc6 or libstdc++6 upgrade (root's
-`/var/log/unattended-upgrades/unattended-upgrades-dpkg.log` says so; `apt/history.log` lists
-only the packages). A new kernel takes a reboot (JRL's, with sudo): restarting pm2 does not
-load it.
+**Only pm2 may hold the app's port.** After a reboot, or a restart nobody ran (usually
+needrestart after a libc upgrade), check `ss -ltnp 'sport = :3000'` (3001 on dev) and
+`ingest.ready`: a stray systemd unit once held prod's port and every upload 500ed while
+`/api/health` stayed green. How to tell which, and what a new kernel needs: `docs/DEPLOYMENT.md` §8.
 
 ## Deploying
 **A deploy is John's OK of its own.** An OK to merge is not an OK to deploy, on either box, and
@@ -86,9 +82,8 @@ neither covers deleting a branch: ask for each by name.
   included, with its environment). The set: `regs-alpha` + `basinwx-dev` on dev, `ubair-site`
   on prod.
 
-**Branch previews** (dev box; `docs/howto/preview-a-branch.md`): `theme.basinwx.dev` → port
-3003 is the spare slot (502 while idle), no root needed; any other name needs root. Tear it
-down once `.dev` carries the change. `PREVIEW_MODE=true` keeps a preview's background jobs off.
+**Branch previews** (dev box): `docs/howto/preview-a-branch.md`. The spare slot,
+`theme.basinwx.dev` → 3003, needs no root; tear it down once `.dev` carries the change.
 
 ## Data pipeline
 CHPC `brc-tools` POSTs to `/api/upload/:dataType` with `x-api-key`, fanned out to every URL
@@ -109,6 +104,8 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   Checked at upload, refused with every reason: `llm_forecasts` (`public/js/llmForecast.js`)
   and any `.md` to `outlooks` (`public/js/outlookTemplate.js`).
 - **Upload checks run while every other request waits:** keep them linear in the file's size.
+  **A file over 10 MB is refused** (multer, `server/routes/dataUpload.js`): size a new product
+  under it.
 - **`DATA_MANIFEST.json` is the contract, and nothing enforces it.** A new field or file is
   declared there before the producer sends it, with an entry in `docs/MANIFEST-CHANGELOG.md`.
 - **The website moves first.** A file or field an older site would misread is sent only once
@@ -142,6 +139,10 @@ wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
   `points48` (to 48 h; only adds hours after the hourly run's last, and the page marks the
   join) and `road-forecast` (17 points, 12 h; `/roads`, the snow line, the homepage tiles).
   No code assumes how many stations a file has.
+- **HRRR's 23Z run is never sent:** NOAA posts it about two hours late, after the 00Z run
+  (producer handoff §0). Not a bug.
+- **RRFS** (`.dev` only, JRL 22 Dec 2026): a run in the Forecasters map's picker, named on the
+  map, one model at a time, never blended with HRRR; its 00/06/12/18Z runs go to hour 84.
 - A precipitation amount on the homepage tile or the elevation table is new work with JRL's
   thresholds.
 
@@ -197,13 +198,12 @@ map and **his calls, which are his to change**. Read it before changing the page
   (`svgKit.js`, `chartStack.js`): a pointer reads one time in words; no zoom, no Plotly; any
   table behind a closed disclosure. A hidden section never loads its data (`whenNear.js`).
 - **Clyfar: a possibility is never a probability, a chance or a percentage**, and a level has
-  no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing. **One exception, on
-  `.dev` alone** (JRL, 18 Dec 2026; #618): a fourth tab, Experimental, shows one archived
-  comparison from CHPC's `experiment_clyfar_background_*` file, with no LLM text or day notes
-  beside it. Its route 404s on any other host. **A second, on both boxes** (JRL, 20 Dec 2026;
-  #634): in Forecasters, the tree of runs from `scenario_tree`, and on the weather page the
-  three-hour sunshine from `solar_3h`, both Clyfar 1.2.0's optional fields; hidden until a file
-  carries them. A third is a new decision.
+  no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing, with two exceptions of
+  JRL's (a third is a new decision): the Experimental tab, on `.dev` alone (#618; one archived
+  comparison from `experiment_clyfar_background_*`, no LLM text or day notes; its route 404s
+  on any other host), and on both boxes Clyfar 1.2.0's optional fields (#634): the tree of
+  runs (`scenario_tree`) in Forecasters and the three-hour sunshine (`solar_3h`) on the
+  weather page, each hidden while a file lacks it.
 - **Aviation:** no part is in two views. NBM is a chance, REFS a count of members, HRRR a yes
   or no: never blended or called by each other's names. Runways come from the FAA table in
   `airports.js`; a ceiling the feed does not send is not known, never "none".
@@ -239,6 +239,7 @@ ask a **second time**.
 - Each merge is its own command, with `--match-head-commit` (the full SHA read from `gh`,
   never typed) and both of us as `Co-Authored-By`; then a terse PR comment on what was
   verified (CI, `merge-tree`, tests). A post made as JRL ends "*Drafted with Claude.*"
+- `gh pr edit` fails (Projects classic): `gh api -X PATCH repos/<owner>/<repo>/pulls/<N> -F body=@<file>`.
 - A PR that describes what is not yet true (a producer still to send, a box still to deploy)
   stays a draft, and its body lists what must hold before the merge.
 - **Copilot's review:** look about five minutes after the last push and do not wait on it.
@@ -272,9 +273,10 @@ ask a **second time**.
   staleness first: run the same suite on `dev`.
 - **Dev box (2 GB, one CPU): one heavy job at a time**, Jest or Chromium; JRL runs several
   sessions here, so look for theirs first. In a worktree, borrow the live packages:
-  `NODE_OPTIONS=--experimental-vm-modules node /srv/ubair-website/node_modules/jest/bin/jest.js --modulePaths=/srv/ubair-website/node_modules --runInBand`.
-  Only `iconNames.test.js` then fails (it needs a temporary `node_modules` symlink: never
-  `git add -A` with it present). A name pattern matches the whole path, the worktree's folder
+  `NODE_OPTIONS=--experimental-vm-modules flock /tmp/basinwx-jest.lock node /srv/ubair-website/node_modules/jest/bin/jest.js --modulePaths=/srv/ubair-website/node_modules --runInBand`
+  (the lock queues the other sessions' runs). Only `iconNames.test.js` and the outlook-email
+  script tests (no `dotenv`) then fail; `iconNames` needs a temporary `node_modules` symlink:
+  never `git add -A` with it present. A name pattern matches the whole path, the worktree's folder
   included.
 - **A page change is checked in a browser** at 390 px and 1366 px: failed requests, console
   errors, sideways scroll. A feature that waits for a producer's file is checked with a
@@ -282,8 +284,9 @@ ask a **second time**.
 - `npm run dev`: nodemon server. `npm run test-api`: loopback POST against the upload route.
 
 ## Housekeeping
-- **Nothing prunes the uploads on its own** (#168): `node scripts/prune-static.js` is a dry run,
-  free on either box; `--apply` is JRL's OK, per box (`docs/DEPLOYMENT.md` §5).
+- **Uploads are pruned by `scripts/prune-static.js`** (#168; the windows are its `RULES`,
+  changed by PR): daily on `.dev` by `deploy`'s cron; on prod nothing runs yet, and `--apply`
+  there is JRL's OK. With no flag it is a dry run, free on either box (`docs/DEPLOYMENT.md` §5).
 - **Secrets** are in `.env` (gitignored); required: `DATA_UPLOAD_API_KEY`, `UDOT_API_KEY`.
   The app does not read `SYNOPTIC_API_TOKEN`. Never commit them, never echo a value to logs
   or chat; share by password manager.

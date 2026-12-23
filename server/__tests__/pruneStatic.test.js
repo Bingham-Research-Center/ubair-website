@@ -81,12 +81,19 @@ describe('the rules', () => {
         expect(ruleFor('observations', 'map_obs_20261214_1240Z.json').days).toBe(30);
     });
 
-    test('the airport files, GEFS precipitation, Ffion\'s text and the aircraft files have a rule and no window yet (JRL 2026-12-18)', () => {
+    test('the airport files, NBM, REFS and GEFS precipitation keep 30 days (JRL 2026-12-23)', () => {
         for (const [dataType, name] of [
             ['observations', 'airport_wx_20261209_0540Z.json'],
             ['forecasts', 'forecast_nbm_airports_20261209_0500Z.json'],
             ['forecasts', 'forecast_refs_airports_20261209_0600Z.json'],
             ['forecasts', 'forecast_gefs_precip_20261204_1800Z.json'],
+        ]) {
+            expect([name, ruleFor(dataType, name)?.days]).toEqual([name, 30]);
+        }
+    });
+
+    test('Ffion\'s text and the aircraft files have a rule and no window yet (JRL 2026-12-18)', () => {
+        for (const [dataType, name] of [
             ['llm_forecasts', 'llm_forecast_ffion_20261217_1825Z.json'],
             ['aircraft', 'aircraft_tropopause_kvel_20261208_0000Z.json'],
         ]) {

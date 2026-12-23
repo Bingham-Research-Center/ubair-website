@@ -25,7 +25,7 @@ const router = express.Router();
 router.get('/monitoring/status', async (req, res) => {
     try {
         const monitor = getMonitor();
-        const report = await monitor.getStatusReport();
+        const report = await monitor.getStatusReport({ host: req.hostname });
         res.json(report);
     } catch (error) {
         res.status(500).json({
@@ -42,7 +42,7 @@ router.get('/monitoring/status', async (req, res) => {
 router.get('/monitoring/freshness', async (req, res) => {
     try {
         const monitor = getMonitor();
-        const freshness = await monitor.checkDataFreshness();
+        const freshness = await monitor.checkDataFreshness({ host: req.hostname });
         res.json({
             timestamp: new Date().toISOString(),
             freshness
