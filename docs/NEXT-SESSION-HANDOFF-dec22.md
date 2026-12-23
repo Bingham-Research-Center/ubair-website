@@ -11,6 +11,60 @@ agent on either website box (the ops box reads it with
 file; 21 Dec (the v2.5.7 release, both deploys, the 23Z diagnosis) is in
 `git show 26954a7:docs/NEXT-SESSION-HANDOFF-dec21.md`.
 
+## 0. Addendum, 23 Dec (dev box, to 18:20Z)
+
+This section is newer than the rest: where they differ, it holds.
+
+- **v2.5.8 is released:** tag `v2.5.8` on `ops` at `d689f6d` (#657). It ships RRFS in the
+  Forecasters map (#647, #651), `hosts` for a product sent to one box (#653, manifest 2.19.0:
+  status `elsewhere`), John's limits on the camera snow check (#655) and #656 (30-day windows
+  for `airport_wx`, NBM, REFS and GEFS precipitation; three unused confidence helpers gone).
+  Prod's deploy is in the ops box's lines at the end of this section.
+- **`.dev`** ran `2475530` (2.5.8-dev) from 17:45Z on 23 Dec, rehearsed with `/roads` and the
+  homepage at both widths. It wants a deploy after this reopen, on its own OK.
+- **#168:** `.dev` was pruned for the first time at 17:30Z (2,399 files, 223.1 MB) and
+  `deploy`'s crontab runs `prune-static.js --apply` daily at 09:17 UTC, logging to
+  `~/logs/prune-static.log`. Prod has neither: the dry run, `--apply` and the cron are John's
+  there, as root, once v2.5.8 is deployed (so the new windows apply). Still without a window:
+  Clyfar's JSON, `llm_outlooks`, Ffion's text and the aircraft files.
+- **After prod's deploy, check:** `clyfar_background_experiment` should read `elsewhere` on
+  `.com`. If it still reads `no_data`, prod's nginx is not passing the public hostname to the
+  app (nothing breaks; the warning stays). CHPC's freshness alert then sends one "recovered"
+  mail. From the dev box, load `.com`'s `/forecast_weather?view=forecasters` (the picker
+  should list HRRR runs only: no RRFS file is sent there) and `/roads`.
+- **John's decisions of 23 Dec:** the #480 thresholds (two-hour verdicts; too warm means air
+  and pavement both above 36 °F; posted on the issue, which is Michael's to close); the
+  gzipped road answer is not held (`docs/DEPLOYMENT.md` §12); the confidence badge was never
+  built and its helpers are removed (the rest of #489 is open).
+- **Still John's to call:** close #538 (the ozone chart is live on both boxes)? #552 part 3
+  (homepage tiles on Metric); dark mode (#355); whether a file we hold can replace Open-Meteo
+  on the roads cards; RRFS to `.com`.
+- **CHPC is owed nothing.** A new product for one box declares `hosts` in the manifest.
+  brc-tools #113 (a failed upload puts the earlier index back) merged on 23 Dec.
+
+**Ops box, 23 Dec, 18:20Z to 18:40Z** (after the lines above; where they differ, these hold)
+
+- **www.basinwx.com runs v2.5.8** (`d689f6d`, manifest 2.19.0), started 18:31:18Z, on John's OK:
+  `git pull --ff-only origin ops` `30c51b4` → `d689f6d`, `npm install`, the clean restart just
+  after the 18:31Z `airport_wx` upload; each exited 0. pm2 alone on 3000, no Claude variable by
+  name. `probe.py` (keyed): ok, `release matches newest tag v2.5.8`; `map_obs` accepted at
+  18:33:21Z, after the restart; 151 camera verdicts restored from disk; no error in the app's log.
+- **The check asked for above holds:** `clyfar_background_experiment` and `rrfs_surface_layers`
+  read `elsewhere` on `.com` (prod's nginx passes `Host`). With no browser there: seven pages
+  answer 200, the served `forecast_weather.js` and `mapRuns.js` hash to the tag's blobs, and
+  `/api/latest` answers 200 with `filename: null` for RRFS, so the picker asks for no index.
+  **Still owed, from the dev box:** `.com`'s `/forecast_weather?view=forecasters` and `/roads`
+  in a browser at 390 and 1366 px.
+- **Read before the deploy:** all of `30c51b4..d689f6d`; Jest on `d689f6d` in a worktree, 2,325
+  pass (the outlook-email tests and `iconNames` fail there, as in any worktree). One bug, not a
+  blocker: the map drew a run's file whenever it arrived, so a slow run could land over the run
+  picked after it, and an RRFS run could reach the Industry or Public map on `.dev`. **#660**
+  (draft) drops the late answer. It was found by reading and wants the dev box's browser check
+  with the network slowed (its body says how).
+- **The order from here:** #658 (`main` takes `ops`), then this reopen, each on John's OK by
+  number; then `.dev`'s deploy on its own OK; then #660 once it is checked.
+- **Prod's #168 is still John's:** the dry run is free; `--apply` and a cron are his, as root.
+
 ## 1. Where things stand
 
 | | Version | Commit |
