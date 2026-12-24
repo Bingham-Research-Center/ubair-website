@@ -15,6 +15,12 @@
 // never turns one into the other. What it works out itself is said on the page: the mean of
 // the members' possibilities, and how many members are above zero.
 //
+// The page can step back through the last eight runs (recentStamps), and its Forecasters view
+// lines up Clyfar's shares from all eight by calendar date (historyRow). A member's number means
+// nothing from one run to the next: GEFS draws new perturbations every cycle, so "clyfar003" at
+// 06Z is not "clyfar003" at 12Z. Nothing here, and nothing on the page, compares one member
+// across runs; only what all the members say on the same date.
+//
 // Pure: nothing here reads a file. server/routes/clyfarForecast.js does the reading.
 
 export const CLYFAR_MEMBER_COUNT = 31;
@@ -29,6 +35,13 @@ export const EXCEEDANCE_PREFIX = 'forecast_exceedance_probabilities_';
  * three days without one is not a late upload.
  */
 export const CLYFAR_STALE_AFTER_HOURS = 72;
+
+/**
+ * The forecasts the page can step through: the newest and the seven before it (JRL, 24 Dec
+ * 2026), the same eight the LLM outlook compares. A run starts every six hours.
+ */
+export const CLYFAR_RECENT_RUNS = 8;
+export const CLYFAR_CYCLE_HOURS = 6;
 
 const HOUR = 60 * 60 * 1000;
 // A clock a little ahead of ours is not a run from the future.
@@ -46,6 +59,41 @@ export const CLYFAR_MESSAGES = Object.freeze({
 /** The time stamp in an exceedance file's name, "20261205_0600Z", or null. */
 export function runStamp(filename) {
     return STAMP_RE.exec(String(filename ?? ''))?.[1] ?? null;
+}
+
+const STAMP_PARTS_RE = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})Z$/;
+
+/** When the run stamped "20261205_0600Z" started, in milliseconds, or null for anything else. */
+export function stampMs(stamp) {
+    const match = STAMP_PARTS_RE.exec(String(stamp ?? ''));
+    if (!match) return null;
+    const [year, month, day, hour, minute] = match.slice(1).map(Number);
+    const ms = Date.UTC(year, month - 1, day, hour, minute);
+    return stampAt(ms) === stamp ? ms : null;
+}
+
+/** "20261205_0600Z" for a time in milliseconds. */
+export function stampAt(ms) {
+    const iso = new Date(ms).toISOString();
+    return `${iso.slice(0, 10).replace(/-/g, '')}_${iso.slice(11, 16).replace(':', '')}Z`;
+}
+
+/** "2026-12-05T06:00:00Z", as Clyfar writes a run's start, for a stamp; null for anything else. */
+export function stampIso(stamp) {
+    const ms = stampMs(stamp);
+    return ms === null ? null : new Date(ms).toISOString().replace('.000Z', 'Z');
+}
+
+export const exceedanceFile = (stamp) => `${EXCEEDANCE_PREFIX}${stamp}.json`;
+
+/**
+ * The stamps of the newest run and of the cycles before it, newest first: eight in all. A
+ * request names a run only by one of these, so no address reaches any other file.
+ */
+export function recentStamps(newest, count = CLYFAR_RECENT_RUNS) {
+    const ms = stampMs(newest);
+    if (ms === null) return [];
+    return Array.from({ length: count }, (_, back) => stampAt(ms - back * CLYFAR_CYCLE_HOURS * HOUR));
 }
 
 /**
@@ -175,6 +223,27 @@ export function exceedanceOf(doc, dates, init) {
     }
     const kept = thresholds.filter((threshold) => shares[threshold]);
     return kept.length ? { thresholds: kept, shares, members: finite(doc.metadata.num_members) } : null;
+}
+
+/**
+ * One forecast's line of the history, from its exceedance file alone:
+ * `{ run, stamp, source, members, dates, thresholds, shares }`, or null when the file is not
+ * that run's or cannot be read. The shares are Clyfar's own, by the file's own dates: the page
+ * lines the forecasts up by calendar date, never by how many days ahead a date was.
+ */
+export function historyRow(doc, stamp) {
+    const init = doc?.metadata?.init_datetime;
+    if (typeof init !== 'string' || stampMs(stamp) === null || Date.parse(init) !== stampMs(stamp) || !validDates(doc.forecast_dates)) return null;
+    const dates = doc.forecast_dates;
+    const thresholds = (Array.isArray(doc.metadata.thresholds_ppb) ? doc.metadata.thresholds_ppb : []).filter(Number.isFinite);
+    const shares = {};
+    for (const threshold of thresholds) {
+        const sent = doc.exceedance_probabilities?.[`${threshold}ppb`];
+        if (Array.isArray(sent)) shares[threshold] = units(sent, dates.length);
+    }
+    const kept = thresholds.filter((threshold) => shares[threshold]);
+    if (kept.length === 0) return null;
+    return { run: init, stamp, source: text(doc.metadata.data_source), members: finite(doc.metadata.num_members), dates, thresholds: kept, shares };
 }
 
 /**

@@ -72,6 +72,54 @@
     font-weight: 500;
 }
 
+/* An earlier forecast, not the newest: said in body colour behind an ink rule. */
+.clyfar-run-status.is-earlier {
+    padding-left: 0.75rem;
+    border-left: 0.25rem solid var(--color-text);
+    color: var(--color-text);
+    font-weight: 500;
+}
+
+/* ── Which forecast is on show: the newest, or one of the seven before it ────────────── */
+
+/* A bar of its own that stays at the top of the window while the page scrolls, so a reader can
+   step between forecasts and watch one grid change. */
+.clyfar-forecasts {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0 1.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+
+.clyfar-forecasts[hidden],
+.clyfar-trial .clyfar-forecasts {
+    display: none;
+}
+
+.clyfar-forecast-which {
+    flex: 1 1 auto;
+    margin: 0;
+    color: var(--color-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    text-align: center;
+}
+
+#clyfar-forecast-earlier::before {
+    content: "\2039\00a0";
+}
+
+#clyfar-forecast-later::after {
+    content: "\00a0\203a";
+}
+
 /* With no run to show there is nothing to choose between: the tabs and the panes go. */
 .clyfar-trial #ffion-outlook-btn,
 .clyfar-trial #clyfar-llm,
@@ -114,6 +162,11 @@
 
 .clyfar-month {
     font-weight: 600;
+}
+
+/* In the grid of forecasts, the row of the forecast the rest of the page is showing. */
+.clyfar-row-name.is-current {
+    font-weight: 700;
 }
 
 /* The pointer: a frame round the day it is over. */
@@ -316,6 +369,16 @@
     .clyfar-pane {
         padding: 1rem;
         --pane-tab-inset: 1rem;
+    }
+
+    .clyfar-forecasts {
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0.4rem 0.5rem;
+    }
+
+    .clyfar-forecast-which {
+        font-size: 0.9rem;
     }
 
     .clyfar-facts {

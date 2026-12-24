@@ -203,11 +203,16 @@ map and **his calls, which are his to change**. Read it before changing the page
   table behind a closed disclosure. A hidden section never loads its data (`whenNear.js`).
 - **Clyfar: a possibility is never a probability, a chance or a percentage**, and a level has
   no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing, with two exceptions of
-  JRL's (a third is a new decision): the Experimental tab, on `.dev` alone (#618; one archived
-  comparison from `experiment_clyfar_background_*`, no LLM text or day notes; its route 404s
-  on any other host), and on both boxes Clyfar 1.2.0's optional fields (#634): the tree of
+  JRL's (a third is a new decision): the Experimental tab, on `.dev` alone (#618; no LLM text
+  or day notes), and on both boxes Clyfar 1.2.0's optional fields (#634): the tree of
   runs (`scenario_tree`) in Forecasters and the three-hour sunshine (`solar_3h`) on the
   weather page, each hidden while a file lacks it.
+- **Clyfar's last eight forecasts** (JRL, 24 Dec 2026): every view steps back through them,
+  from files already on both boxes. **A run is never compared with the run of the same number
+  in another forecast:** GEFS perturbs every cycle anew, so run 003 of one is not run 003 of
+  the next. Only what all the runs say about the same date is compared, and a step puts "Run
+  by run" back on its first run. Beside an earlier forecast, Industry and Forecasters get the
+  LLM text written about it: the one place old LLM text is shown.
 - **Aviation:** no part is in two views. NBM is a chance, REFS a count of members, HRRR a yes
   or no: never blended or called by each other's names. Runways come from the FAA table in
   `airports.js`; a ceiling the feed does not send is not known, never "none".
