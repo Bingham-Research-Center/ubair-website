@@ -219,6 +219,30 @@ worktree `~/gits/brc-ffion-wt/tabs-4d2d7ad` and refuses any other commit.
    there first. Nothing in the crontab changes for any of this, and the website needs none of
    it to ship.
 
+**Dev box, 24 Dec, 20:50Z to 21:15Z** (after the lines above; where they differ, these hold)
+
+- **#668 and #669 are merged,** each on John's OK by number ("merge 668 669"), with audit
+  comments: #668 as squash `cc80a16` (20:54Z), #669 as squash `a13a411` (21:00Z). #669 changed
+  first, on his call: the full drawing of the tree is in the Experimental tab, so on
+  basinwx.dev alone, and Forecasters keeps the simple tree.
+- **`.dev`'s deploy, 21:01Z** (John's OK): `merge --ff-only` `f7c762f` → `a13a411`,
+  `npm install`, the clean restart 34 s after the 21:00:47Z `map_obs` upload; each exited 0.
+  Started 21:01:22Z, 2.5.10-dev. pm2 alone on 3001, no Claude variable by name. `probe.py`
+  (keyed): ok on both boxes; `map_obs` accepted at 21:05:36Z, after the restart, and no upload
+  refused since. Nothing new in the error log.
+- **Seen in a browser on live `.dev`, 390 and 1366 px:** sixteen loads (the Clyfar page's four
+  views, the weather and aviation pages in two each) and the features in use (a step to an
+  earlier forecast in Public, Industry and Forecasters; the grid of eight forecasts; a split
+  of the tree; the full drawing in Experimental). No failed request, console error or sideways
+  scroll. A step moved the pane being read by 0 px, and put "Run by run" back on run 000.
+- **The exception release is staged, not run:** this strip (2.5.10, the version `dev`
+  carried) and the promotion PR opened beside it. Each merges on John's OK by number; then
+  the tag and the release; prod's deploy is his, as root; then `main`, the reopen at
+  2.5.11-dev and `.dev`'s deploy. He reviews the feature in use on `.dev` meanwhile (his
+  words: no preview, review after the deploy).
+- **Kept, to delete on John's word:** the merged branches `feat/clyfar-eight-forecasts` and
+  `feat/clyfar-simple-tree`, with worktrees of those names in `~/worktrees`.
+
 ## 1. Where things stand
 
 | | Version | Commit |
