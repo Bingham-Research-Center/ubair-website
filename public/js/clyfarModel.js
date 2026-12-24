@@ -203,14 +203,126 @@ export function shareSentence(summary, thresholds, index) {
     return `${dayLabel(date)}: ${parts.join(', ')}.`;
 }
 
-/** "Clyfar v1.0.7 run from Fri 11 PM (06Z), 15 hours old: ..." */
-export function clyfarSource(summary, now) {
+/**
+ * "Clyfar v1.0.7 run from Fri 11 PM (06Z), 15 hours old: ..." With `earlier`, for a forecast the
+ * reader has stepped back to, it says first that this is not the newest.
+ */
+export function clyfarSource(summary, now, { earlier = false } = {}) {
     const init = Date.parse(summary?.run);
     if (!Number.isFinite(init)) return '';
     const age = Math.max(0, Math.round((now - init) / HOUR));
     const older = age >= 48 ? `${Math.round(age / 24)} days old` : `${age} hour${age === 1 ? '' : 's'} old`;
-    return `${summary.source || 'Clyfar'} run from ${modelRunLabel(init)}, ${older}: ${summary.memberCount} runs of an experimental ozone model, `
+    return `${earlier ? 'An earlier forecast, not the newest. ' : ''}${summary.source || 'Clyfar'} run from ${modelRunLabel(init)}, ${older}: ${summary.memberCount} runs of an experimental ozone model, `
         + 'one value a day for the Basin as a whole. Model output, not an official forecast.';
+}
+
+// ── The last eight forecasts (JRL, 24 Dec 2026) ───────────────────────────────────────────
+//
+// The page can step back through the forecasts the server offers (`runs`, newest first, each
+// `{ stamp, run }`), and Forecasters see Clyfar's shares from all of them lined up by calendar
+// day. Only what all the runs of a forecast say together is ever compared between forecasts.
+// A run's number does not carry over: GEFS draws 31 new perturbations every cycle, so run 003
+// of one forecast is not run 003 of the next, and nothing here follows one.
+
+/** Said wherever single runs are shown beside a choice of forecasts. */
+export const RUN_NUMBER_CAUTION = 'A run\'s number does not carry over. Each forecast starts from 31 newly perturbed weather runs, '
+    + 'so run 003 of one forecast is not run 003 of the next: compare what the runs say together, never one run from forecast to forecast.';
+
+/**
+ * Where the forecast stamped `stamp` sits among those on offer: `{ index, count, earlier, later }`,
+ * the last two being the stamps a step either way leads to, or null at an end. A stamp that is
+ * not on offer (or none) is the newest.
+ */
+export function forecastPlace(runs, stamp) {
+    const list = Array.isArray(runs) ? runs.filter((entry) => typeof entry?.stamp === 'string' && Number.isFinite(Date.parse(entry.run))) : [];
+    const index = Math.max(0, list.findIndex((entry) => entry.stamp === stamp));
+    return { index, count: list.length, earlier: list[index + 1]?.stamp ?? null, later: index > 0 ? list[index - 1].stamp : null };
+}
+
+/** "Wed 11 PM (06Z), the newest of 8" or "Tue 5 PM (00Z), 30 hours before the newest"; '' with none. */
+export function forecastPlaceText(runs, stamp) {
+    const { index, count } = forecastPlace(runs, stamp);
+    if (count === 0) return '';
+    const list = runs.filter((entry) => typeof entry?.stamp === 'string' && Number.isFinite(Date.parse(entry.run)));
+    const at = Date.parse(list[index].run);
+    if (index === 0) return `${modelRunLabel(at)}, the newest${count > 1 ? ` of ${count}` : ''}`;
+    const hours = Math.round((Date.parse(list[0].run) - at) / HOUR);
+    return `${modelRunLabel(at)}, ${hours} hours before the newest`;
+}
+
+/**
+ * The run "Run by run" shows: the one the reader chose, while the forecast it was chosen in is
+ * still the one on show; otherwise the forecast's first. A choice is never carried to another
+ * forecast, where the same number names another run.
+ */
+export function runToShow(members, chosen, chosenIn) {
+    const list = Array.isArray(members?.members) ? members.members : [];
+    return chosenIn === members?.run && list.includes(chosen) ? chosen : (list[0] ?? null);
+}
+
+/** What to say in place of an earlier forecast that cannot be drawn. */
+export function earlierNotice(run) {
+    const init = Date.parse(run);
+    return `The forecast from ${Number.isFinite(init) ? modelRunLabel(init) : 'that time'} cannot be shown: its files could not be read. Step to another.`;
+}
+
+/** For each day drawn, its place in a forecast's own dates, or -1 where the forecast has no such day. */
+export function daysOnAxis(dates, axis) {
+    return (Array.isArray(axis) ? axis : []).map((date) => (Array.isArray(dates) ? dates.indexOf(date) : -1));
+}
+
+/** In place of a day's sentence, for a day drawn that an earlier forecast stops short of. */
+export const dayNotReached = (date) => `${dayLabel(date)}: this forecast does not reach this day.`;
+
+/** "24 Dec 06Z": a forecast's start, short enough for a row's name. The date is UTC, as the hour is. */
+export function forecastRowLabel(run) {
+    const init = Date.parse(run);
+    if (!Number.isFinite(init)) return '';
+    const day = new Date(init);
+    return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${String(day.getUTCHours()).padStart(2, '0')}Z`;
+}
+
+/**
+ * The forecasts' shares over one level, lined up on the days drawn: `[{ stamp, run, label,
+ * values }]`, newest first, one value per day of `axis` and null where a forecast has no value
+ * for that calendar day. A forecast is lined up by date, never by how far ahead a day was.
+ * `history` is the answer from /api/clyfar-forecast/history.
+ */
+export function historyRows(history, axis, threshold) {
+    const runs = history?.status === 'ok' && Array.isArray(history.runs) ? history.runs : [];
+    return runs
+        .filter((row) => Array.isArray(row?.dates) && Array.isArray(row.shares?.[threshold]) && Number.isFinite(Date.parse(row.run)))
+        .map((row) => ({
+            stamp: row.stamp,
+            run: row.run,
+            label: forecastRowLabel(row.run),
+            values: (Array.isArray(axis) ? axis : []).map((date) => {
+                const at = row.dates.indexOf(date);
+                const share = at < 0 ? null : row.shares[threshold][at];
+                return Number.isFinite(share) ? share : null;
+            }),
+        }));
+}
+
+/**
+ * One day down the history, in words: "Tue 6 Jan: 19% of the runs are over 50 ppb in the newest
+ * forecast; in the 3 before it, newest first: 26%, 35% and no value."
+ */
+export function historySentence(rows, axis, column, threshold) {
+    const date = axis?.[column];
+    if (!date || !Array.isArray(rows) || rows.length === 0) return '';
+    const say = (share) => (Number.isFinite(share) ? percent(share) : 'no value');
+    const [newest, ...before] = rows.map((row) => row.values[column]);
+    const first = Number.isFinite(newest) ? `${percent(newest)} of the runs are over ${threshold} ppb in the newest forecast` : `the newest forecast has no value over ${threshold} ppb`;
+    if (before.length === 0) return `${dayLabel(date)}: ${first}.`;
+    const rest = before.length === 1 ? `in the one before it, ${say(before[0])}` : `in the ${before.length} before it, newest first: ${listOf(before.map(say))}`;
+    return `${dayLabel(date)}: ${first}; ${rest}.`;
+}
+
+/** The Clyfar versions that made the forecasts, oldest first: ["Clyfar v1.2.1", "Clyfar v1.2.2"]. */
+export function historySources(history) {
+    const runs = history?.status === 'ok' && Array.isArray(history.runs) ? history.runs : [];
+    return [...new Set([...runs].reverse().map((row) => row?.source).filter((source) => typeof source === 'string' && source))];
 }
 
 /** "Scenario 2: 13 of 31 runs", numbered by size, largest first. */

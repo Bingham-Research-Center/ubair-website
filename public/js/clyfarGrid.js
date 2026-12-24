@@ -95,7 +95,8 @@ export function toneInkOnDark(row, opacity) {
  * Draw a grid into `box`.
  *
  *   dates       the days across, "2026-12-05", in order
- *   rows        top to bottom: [{ label, className, values }], one value per date, 0 to 1 or null
+ *   rows        top to bottom: [{ label, className, values }], one value per date, 0 to 1 or null;
+ *               `current: true` marks the row the page is showing elsewhere (its name in bold)
  *   markBefore  a column to draw a dashed line before, with `markLabel` beside it, or -1
  *   onPoint     called with the column under the pointer, or null when it leaves
  *   compact     shorter rows, for one of several small grids
@@ -119,7 +120,7 @@ export function drawGrid({
 
     rows.forEach((row, r) => {
         const y = top + r * rowHeight;
-        chart.append(svgText(row.label, { class: 'chart-tick clyfar-row-name', x: left - 8, y: y + rowHeight / 2 + 4, 'text-anchor': 'end' }));
+        chart.append(svgText(row.label, { class: row.current ? 'chart-tick clyfar-row-name is-current' : 'chart-tick clyfar-row-name', x: left - 8, y: y + rowHeight / 2 + 4, 'text-anchor': 'end' }));
         row.values.forEach((value, column) => {
             const x = left + column * columnWidth;
             if (!Number.isFinite(value)) {

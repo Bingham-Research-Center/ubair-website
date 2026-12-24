@@ -299,7 +299,9 @@ export function validateLlmForecast(doc, { filename = null, now = null } = {}) {
 // The upload route has already refused a file that breaks the contract. These guards are about
 // time: text that was right when it was written must not outlive the weather it describes.
 // A block that fails a guard is not drawn at all. There is no placeholder and no "stale" badge:
-// old forecast text with a warning beside it is still old forecast text.
+// old forecast text with a warning beside it is still old forecast text. The one exception is
+// JRL's (24 Dec 2026): on the Clyfar page a reader who steps back to an earlier forecast is shown
+// the text written about that very forecast, labelled as such (earlierClyfarText, below).
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -362,6 +364,40 @@ export function placementText(placementKey, files, { now, chartGefs = null, char
         if (typeof text !== 'string' || text.trim() === '') continue;
         // A file that somehow got past the upload check with an overlong text is not shown:
         // the page never truncates, and a wall of text is worse than no block.
+        if (hasControlChars(text) || wordCount(text) > wordLimit(spec.words)) continue;
+        tiers.push({
+            tier,
+            text: text.trim(),
+            persona: spec.persona,
+            issued: doc.issued,
+            describes: isPlainObject(doc.describes) ? { ...doc.describes } : {},
+            sources: Array.isArray(doc.sources) ? doc.sources.filter(isLine) : [],
+        });
+    }
+    return tiers.length > 0 ? { tiers } : null;
+}
+
+/**
+ * The text one file holds about an earlier Clyfar run, for a reader who has stepped back to that
+ * run on the Clyfar page (JRL, 24 Dec 2026): `{ tiers }` as placementText gives, or null.
+ *
+ * This is the one place old text is shown, and only beside the forecast it was written about:
+ * the file must describe the very run on the page (`chartClyfar`). So the guards about time
+ * (expired, stale) do not apply, and the page labels the text as written then. Every other
+ * check is placementText's: the schema, the writer, the length, and a file from the future.
+ */
+export function earlierClyfarText(doc, { now, chartClyfar = null } = {}) {
+    const placementKey = 'clyfar.summary';
+    const run = parseUtc(chartClyfar);
+    if (run === null || !isPlainObject(doc) || doc.schema !== LLM_FORECAST_SCHEMA || !Object.hasOwn(PERSONAS, doc.persona)) return null;
+    const issued = parseUtc(doc.issued);
+    if (issued === null || issued > now + FUTURE_SLACK_MS || parseUtc(doc.describes?.clyfar) !== run) return null;
+    const tiers = [];
+    for (const tier of TIERS) {
+        const spec = PLACEMENTS[placementKey].tiers[tier];
+        if (!spec || spec.persona !== doc.persona) continue;
+        const text = doc.placements?.[placementKey]?.[tier];
+        if (typeof text !== 'string' || text.trim() === '') continue;
         if (hasControlChars(text) || wordCount(text) > wordLimit(spec.words)) continue;
         tiers.push({
             tier,

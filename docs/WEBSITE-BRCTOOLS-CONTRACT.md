@@ -332,6 +332,13 @@ the server enforces four rules the schema cannot express:
 there was issued later (so a late backfill cannot roll the site back). Pages read these;
 **do not upload them yourself** (the name fails rule 3).
 
+**The dated files are read too (JRL, 24 Dec 2026).** The Clyfar page can step back through
+the last eight Clyfar runs, and beside an earlier run it shows the `clyfar.summary` text that
+was written about it. The server finds that text by `describes.clyfar` among the dated files
+issued since the oldest of those runs (`GET /api/llm-forecasts/clyfar/<stamp>`); of two files
+about one run, the one issued later is shown. Nothing new is asked of a producer:
+`describes.clyfar` already names the run, to the minute, for the text to show beside its chart.
+
 **What the site does with it.** Text is shown as written: plain text, blank lines as
 paragraph breaks, no Markdown or HTML. A block is hidden, never replaced by a placeholder,
 when its file is missing, past `valid_until`, older than the persona's `staleHours` (Ffion

@@ -1,7 +1,9 @@
 import fs from 'fs';
-import { fileState, placementText } from '../llmForecast.js';
+import { earlierClyfarText, fileState, placementText } from '../llmForecast.js';
 import { jest } from '@jest/globals';
-import { LLM_DISCLAIMER, LLM_LABEL, TIER_LABELS, blockModel, describesLine, loadLlmFiles, modelForTier, mountLlmBlocks } from '../llmText.js';
+import {
+    LLM_DISCLAIMER, LLM_EARLIER_LABEL, LLM_LABEL, TIER_LABELS, blockModel, describesLine, earlierBlockModel, loadLlmFiles, modelForTier, mountLlmBlocks,
+} from '../llmText.js';
 
 // Showing LLM forecast text (issue #405): when a block is drawn, when it is not, and what it
 // says. The fixtures were issued at 12:10Z (Ffion) and 12:00Z (Rhiannon) on 3 Dec 2026.
@@ -349,5 +351,69 @@ describe('a block in a hidden part of the page', () => {
         mountLlmBlocks();
         await settle();
         expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+});
+
+// The one place old text is shown (JRL, 24 Dec 2026): on the Clyfar page, beside the earlier
+// forecast it was written about, for a reader who stepped back to that forecast.
+describe('text about an earlier Clyfar forecast', () => {
+    const RUN = '2026-12-03T06:00Z';
+    const OZONE = {
+        ...FFION,
+        describes: { ...FFION.describes, clyfar: RUN },
+        placements: {
+            ...FFION.placements,
+            'clyfar.summary': { public: 'Background ozone through the week.', industry: 'Most runs stay at background.', expert: 'All clusters are background-dominant.\n\nThe share above 50 ppb is 3%, against 10% six hours earlier.' },
+        },
+    };
+    // Two days after it was issued: long past valid_until, and past the 12 hours a current block is allowed.
+    const LATER = at('2026-12-05T13:00:00Z');
+
+    test('is shown however old it is, when it describes the very forecast on the page', () => {
+        expect(fileState(OZONE, { now: LATER })).toEqual({ show: false, reason: 'expired' });
+        expect(placementText('clyfar.summary', { ffion: OZONE, rhiannon: null }, { now: LATER, chartClyfar: RUN })).toBeNull();
+        const text = earlierClyfarText(OZONE, { now: LATER, chartClyfar: '2026-12-03T06:00:00Z' });
+        expect(text.tiers.map((entry) => entry.tier)).toEqual(['public', 'industry', 'expert']);
+        expect(text.tiers[0]).toMatchObject({ text: 'Background ozone through the week.', persona: 'ffion', issued: OZONE.issued });
+        expect(text.tiers[2].sources).toEqual(OZONE.sources);
+    });
+
+    test('is not shown beside any other forecast, or when the file names none', () => {
+        expect(earlierClyfarText(OZONE, { now: LATER, chartClyfar: '2026-12-03T12:00:00Z' })).toBeNull();
+        expect(earlierClyfarText(OZONE, { now: LATER, chartClyfar: null })).toBeNull();
+        expect(earlierClyfarText(OZONE, { now: LATER })).toBeNull();
+        expect(earlierClyfarText(FFION, { now: LATER, chartClyfar: RUN })).toBeNull();
+    });
+
+    test('keeps every other guard: the contract, the writer, the length, a file from the future', () => {
+        const ask = (doc, now = LATER) => earlierClyfarText(doc, { now, chartClyfar: RUN });
+        for (const odd of [null, undefined, [], 'text', { ...OZONE, schema: 'llm_forecast/2' }, { ...OZONE, persona: 'gwen' }, { ...OZONE, issued: 'then' }]) {
+            expect(ask(odd)).toBeNull();
+        }
+        // Rhiannon writes none of the Clyfar page's text.
+        expect(ask({ ...OZONE, persona: 'rhiannon' })).toBeNull();
+        expect(ask(OZONE, at('2026-12-03T11:00:00Z'))).toBeNull();
+        const long = { ...OZONE, placements: { 'clyfar.summary': { ...OZONE.placements['clyfar.summary'], public: 'word '.repeat(60) } } };
+        expect(ask(long).tiers.map((entry) => entry.tier)).toEqual(['industry', 'expert']);
+        const empty = { ...OZONE, placements: { 'clyfar.summary': { public: ' ' } } };
+        expect(ask(empty)).toBeNull();
+    });
+
+    test('its block says it was written for the earlier forecast, when, and about which run', () => {
+        const model = earlierBlockModel(OZONE, { now: LATER, chartClyfar: RUN });
+        expect(model.label).toBe(LLM_EARLIER_LABEL);
+        expect(LLM_EARLIER_LABEL).not.toBe(LLM_LABEL);
+        expect(model.label).toMatch(/written for this earlier forecast/);
+        expect(model.disclaimer).toBe(LLM_DISCLAIMER);
+        expect(model.tabs.map((tab) => tab.tier)).toEqual(['public', 'industry', 'expert']);
+        // Not today's text: the day it was issued is said.
+        expect(model.tabs[0].meta).toBe('Issued Thu 5:10 AM. Describes the Clyfar 06Z run.');
+        expect(model.tabs[2].paragraphs).toEqual(['All clusters are background-dominant.', 'The share above 50 ppb is 3%, against 10% six hours earlier.']);
+        expect(model.tabs[2].sources).toEqual(OZONE.sources);
+        expect(model.tabs[0].sources).toEqual([]);
+        // The page shows the one tier of its view.
+        expect(modelForTier(model, 'industry').tabs.map((tab) => tab.paragraphs)).toEqual([['Most runs stay at background.']]);
+        expect(earlierBlockModel(OZONE, { now: LATER, chartClyfar: '2026-12-04T06:00Z' })).toBeNull();
+        expect(earlierBlockModel(null, { now: LATER, chartClyfar: RUN })).toBeNull();
     });
 });

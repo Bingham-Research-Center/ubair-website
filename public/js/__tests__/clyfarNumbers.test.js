@@ -132,7 +132,8 @@ describe('the page', () => {
 
     test('every grid is offered its numbers', () => {
         expect(script.match(/numberText: possibilityText/g)).toHaveLength(3);
-        expect(script.match(/numberText: shareText/g)).toHaveLength(1);
+        // The shares, and the shares in each of the last eight forecasts.
+        expect(script.match(/numberText: shareText/g)).toHaveLength(2);
     });
 
     test('reads its colours through the token module that imports nothing, not the map\'s', () => {

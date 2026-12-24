@@ -130,6 +130,119 @@ This section is newer than the rest: where they differ, it holds.
 - **Not seen from here:** CHPC's cron and the LLM login its outlook and Ffion jobs use; `.dev`'s
   logs.
 
+**Ops box, 24 Dec, 17:50Z to 20:15Z** (after the lines above; where they differ, these hold)
+
+- **v2.5.9 is released and on basinwx.com, and it is the version held to the end of December.**
+  It ships #662 (Ffion's outlook PDF linked on basinwx.dev alone; the Clyfar page's top pane as
+  one row) and #660, with the docs of #661 and #663: front-end files only. Each step on John's
+  OK by number: #662 (squash `16920a0`, 17:56Z, after the dev box's three browser checks held
+  at 390 and 1366 px), the strip #664 (squash `dc29bf0`, 19:45Z), the promotion #665 (merge
+  `b2b3632`, 20:01Z), then tag `v2.5.9` and the release.
+- **Prod's deploy, 20:03Z to 20:06Z** (John's OK): `git pull --ff-only origin ops` `d689f6d` →
+  `b2b3632`, `npm install`, the clean restart two seconds after the 20:05:38Z `map_obs` upload;
+  each exited 0. Started 20:05:42Z. pm2 alone on 3000, restart count 0, no Claude variable by
+  name; 151 camera verdicts restored from disk. `probe.py` (keyed): ok, `release matches newest
+  tag v2.5.9`; `map_obs` accepted at 20:10:37Z, after the restart. The four changed page files
+  hash to the tag's blobs; nine pages answer 200; the served Clyfar page has no pane heading and
+  its outlook link is `hidden` in the source. Nothing new in the error log.
+- **Then:** #666 (`main` takes `ops`) and this reopen at `2.5.10-dev`, each on John's OK by
+  number.
+- **Owed from the dev box:** `.dev`'s deploy on its own OK (it runs `f7c762f`, without #662, and
+  `probe.py` warns `2.5.9-dev vs newest tag v2.5.9` until then); and a look at basinwx.com's
+  `/forecast_air_quality` in a browser at 390 and 1366 px now that it is deployed (the pane as
+  one row, no outlook link, no `LLM-OUTLOOK` request).
+- **Not done, on John's word for each:** deleting the merged branches
+  `docs/handoff-dec23-freeze`, `docs/claude-md-hold-dec24`, `feat/clyfar-outlook-link-dev`,
+  `chore/strip-dev-2.5.9` and, once merged, `chore/reopen-dev-2.5.10`. The outlook PDFs still
+  reach both boxes and stay reachable at their addresses on basinwx.com: keeping them off it is
+  a CHPC change (`hosts` in the manifest), not asked for.
+
+**Dev box, 24 Dec, 19:50Z to 20:50Z** (after the lines above; where they differ, these hold)
+
+- **John's asks of 24 Dec, built as #668 (draft):** every view of the Clyfar page steps back
+  through the last eight forecasts (Earlier and Later); on an earlier forecast Industry and
+  Forecasters get the LLM text written about it; Forecasters get "Change from forecast to
+  forecast", Clyfar's shares from all eight by calendar day; and the view tabs on the weather,
+  Clyfar and aviation pages are shaded boxes on an accent rule. Nothing in the Experimental
+  tab, nothing asked of CHPC, no manifest change. It adds two routes, so it needs a restart.
+- **His calls, by a dialog:** an earlier forecast shows that run's text only (no outlook PDF,
+  Public none); a site-drawn grid with Ffion's text for the change between forecasts; "Run by
+  run" goes back to its first run on a step, with a line that a run's number does not carry
+  over; at most four scenarios, the background-only group being one; the Forecasters tree to be
+  drawn much more simply: #669 (draft), large buttons for at most four groups, the full
+  drawing behind a disclosure. #668 and #669 merge cleanly together and were loaded together.
+- **The hold has one exception, John's (24 Dec, about 20:50Z):** this feature ships to
+  basinwx.com, as an urgent help to the forecasters who write the ozone alert outlooks; after
+  it, hotfixes only (`CLAUDE.md`, Start here). His words for the rest: merge #668 and #669,
+  deploy `.dev`, no preview, review it in use after the deploy, and get it ready for ops. The
+  version (2.5.10 or 2.6.0) is his to say at the strip.
+- **His call on the full tree, the same message:** it goes to the Experimental tab, which
+  only basinwx.dev has; Forecasters keeps the simple tree alone (#669).
+- **Checked:** Jest in the worktree, 2,364 pass (32 new; `iconNames` and one outlook-email test
+  fail there as in any worktree). In headless Chromium at 390 and 1366 px, the live `.dev`
+  page with the branch's files routed over it and the branch's routers reading this box's
+  uploads: all eight forecasts step in each view, the pane being read stays within 2 px, no
+  failed request, console error or sideways scroll. basinwx.com holds the eight runs' files
+  and their eight LLM files (read from outside, 20:30Z).
+- **Found while reading Ffion's dRisk/dt text, and written up on his word** (producer handoff
+  §0, P44 to P46): the long outlook lowered Days 6–10 on 22 Dec because "the clyfar012 signal
+  disappeared" (brc-ffion #11); the tabs text compares three earlier runs (brc-ffion #12);
+  Clyfar's clustering has given one large group and a lone member in 110 of 135 runs
+  (clyfar #41). No code was pushed to either repo.
+- **The look at basinwx.com that the ops box asked for is done (20:44Z).** v2.5.9 (`b2b3632`),
+  `/forecast_air_quality` in each of its three views at 390 and 1366 px: the top pane is the
+  run line and "About" on one row, the outlook link is hidden, no request names `LLM-OUTLOOK`,
+  and there is no failed request, console error or sideways scroll in the six loads.
+- **Still owed from the dev box:** `.dev`'s deploy of `dev` (`9f2f817`), on its own OK.
+
+**Ready to paste, CHPC, 24 Dec** (John asked for these; each agent opens PRs and waits for his
+OK before a merge, a pull of a live tree or a pin move)
+
+Two facts first. The long outlook in production is **Clyfar's bundled Ffion 1.1.4**
+(`clyfar`: `LLM-GENERATE.sh`, `templates/llm/prompt_body.md`), not `brc-ffion`. The website
+text (the tabs) is **`brc-ffion`, pinned**: `brc-data-ops` `cron/run_ffion_tabs.sh` runs the
+worktree `~/gits/brc-ffion-wt/tabs-4d2d7ad` and refuses any other commit.
+
+1. **notchpeak1, Claude Code in `~/gits/clyfar`** (P44, the outlook):
+
+   > From the website, 24 Dec. Read `gh issue view 11 -R Bingham-Research-Center/brc-ffion` and `AGENTS.md`. The 18Z outlook of 22 Dec lowered Days 6–10 because "the clyfar012 signal disappeared": a member's number does not carry over between GEFS cycles (John). In a worktree, add a bundled Ffion 1.1.5 whose prompt forbids comparing a named member or singleton scenario with an earlier run and states "what would change the level" in ensemble terms only, and make `scripts/validate_llm_outlook.py` refuse a sentence with `clyfar\d{3}` beside run-to-run wording. 1.1.4 stays selectable and byte-identical. Replay the 12Z and 18Z CASEs of 22 Dec with uploads off and show me both outlooks. Open the PR as a Clyfar patch release; do not merge or switch the live revision without my OK. Then tell me what `brc-ffion` needs to mirror it.
+
+2. **notchpeak1, Claude Code in `~/gits/brc-ffion`** (P44's tabs check and P45):
+
+   > From the website, 24 Dec. Read `gh issue view 12 -R Bingham-Research-Center/brc-ffion`, issue 11 and `AGENTS.md`. The website (ubair-website #668) now steps through the last eight Clyfar runs. In a branch: `build_site_digest` reads seven earlier runs for `clyfar.trend` (it reads three); a new tabs prompt version has the expert `clyfar.summary` say the eight-run range and direction in one sentence, inside its 120-word budget; `ffion/checks.py` refuses a named member beside run-to-run wording; mirror the 1.1.5 guardrail from clyfar once that PR exists. Unit tests, then one tabs run against `https://www.basinwx.dev` with no upload, and show me the three `clyfar.summary` texts. Open the PR; do not merge without my OK.
+
+3. **notchpeak1, Claude Code in `~/gits/brc-data-ops`**, only after 2 has merged:
+
+   > From the website, 24 Dec. brc-ffion's tabs change (issue 12) is merged at `<sha>`. Make the pinned worktree `~/gits/brc-ffion-wt/tabs-<sha7>`, open a PR that moves both pin lines in `cron/run_ffion_tabs.sh` to it, and after my OK merge, pull the live tree and check the next two scheduled issues on both hosts: the bytes, and that the expert text compares eight runs and names no member. Record it in `docs/OPS-BACKLOG.md`.
+
+4. **Clyfar's clustering (P46, clyfar #41) is not ready to paste:** John picks an option
+   there first. Nothing in the crontab changes for any of this, and the website needs none of
+   it to ship.
+
+**Dev box, 24 Dec, 20:50Z to 21:15Z** (after the lines above; where they differ, these hold)
+
+- **#668 and #669 are merged,** each on John's OK by number ("merge 668 669"), with audit
+  comments: #668 as squash `cc80a16` (20:54Z), #669 as squash `a13a411` (21:00Z). #669 changed
+  first, on his call: the full drawing of the tree is in the Experimental tab, so on
+  basinwx.dev alone, and Forecasters keeps the simple tree.
+- **`.dev`'s deploy, 21:01Z** (John's OK): `merge --ff-only` `f7c762f` → `a13a411`,
+  `npm install`, the clean restart 34 s after the 21:00:47Z `map_obs` upload; each exited 0.
+  Started 21:01:22Z, 2.5.10-dev. pm2 alone on 3001, no Claude variable by name. `probe.py`
+  (keyed): ok on both boxes; `map_obs` accepted at 21:05:36Z, after the restart, and no upload
+  refused since. Nothing new in the error log.
+- **Seen in a browser on live `.dev`, 390 and 1366 px:** sixteen loads (the Clyfar page's four
+  views, the weather and aviation pages in two each) and the features in use (a step to an
+  earlier forecast in Public, Industry and Forecasters; the grid of eight forecasts; a split
+  of the tree; the full drawing in Experimental). No failed request, console error or sideways
+  scroll. A step moved the pane being read by 0 px, and put "Run by run" back on run 000.
+- **The exception release is staged, not run:** this strip (2.5.10, the version `dev`
+  carried) and the promotion PR opened beside it. Each merges on John's OK by number; then
+  the tag and the release; prod's deploy is his, as root; then `main`, the reopen at
+  2.5.11-dev and `.dev`'s deploy. He reviews the feature in use on `.dev` meanwhile (his
+  words: no preview, review after the deploy).
+- **Kept, to delete on John's word:** the merged branches `feat/clyfar-eight-forecasts` and
+  `feat/clyfar-simple-tree`, with worktrees of those names in `~/worktrees`.
+
 ## 1. Where things stand
 
 | | Version | Commit |
