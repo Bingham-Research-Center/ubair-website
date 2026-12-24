@@ -11,23 +11,32 @@
 // Clyfar runs in the winter ozone season: with no run fresh enough to show, the page says so
 // and draws nothing.
 //
+// A reader can step back from the newest forecast through the seven before it (JRL, 24 Dec
+// 2026), in every view: both answers take `?run=<stamp>`, and an earlier forecast is drawn on
+// the newest one's days, so a grid changes in place. On an earlier forecast Industry and
+// Forecasters also get the LLM text written about it (GET /api/llm-forecasts/clyfar/<stamp>);
+// Forecasters get Clyfar's shares from all eight by calendar day (/api/clyfar-forecast/history).
+// Nothing is compared between forecasts but what all the runs say: a run's number does not
+// carry over, so stepping puts "Run by run" back on its first run.
+//
 // The wording and the arithmetic are in clyfarModel.js and the grid in clyfarGrid.js, both
 // tested. This file fetches, fills the page and wires the pointer to the words.
 
 import { NARROW_PX, drawStack } from './chartStack.js';
 import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } from './clyfarGrid.js';
 import {
-    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
-    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns, forecastKey,
-    labelEveryDay, ppbAxis, runSentence, scenarioTitle, shareSentence, shownDays,
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
+    clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns, forecastKey,
+    forecastPlace, forecastPlaceText, historyRows, historySentence, historySources, labelEveryDay, ppbAxis, runSentence, runToShow,
+    scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
 import { drawTree } from './clyfarTree.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { placementDayNotes } from './llmForecast.js';
-import { latestLlmFiles } from './llmText.js';
+import { earlierBlockModel, latestLlmFiles, modelForTier, renderLlmBlock } from './llmText.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
-import { currentView, onDevHost } from './weatherViews.js';
+import { VIEW_TIER, currentView, onDevHost } from './weatherViews.js';
 import { whenNear } from './whenNear.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
@@ -37,8 +46,16 @@ const COARSE_LABEL = 'coarser model grid from here';
 
 let summary = null;      // the answer from /api/clyfar-forecast, or null before it arrives
 let members = null;      // the answer from /api/clyfar-forecast/members, or null
-let days = [];           // the days drawn, as indexes into summary.dates
+let axis = [];           // the days drawn, as dates: the newest forecast's, whichever forecast is on show
+let days = [];           // each of those days as an index into summary.dates, or -1 where this forecast has none
 let chosen = null;       // the run shown in "Run by run", "clyfar003"
+let chosenIn = null;     // the forecast that run was chosen in: a run's number does not carry over
+let forecasts = [];      // the forecasts on offer, newest first: [{ stamp, run }]
+let selected = null;     // the stamp of an earlier forecast the reader stepped to, or null for the newest
+let history = null;      // the answer from /api/clyfar-forecast/history, or null
+let historyWanted = false;
+let historyLevel = SHOWN_THRESHOLDS[0];
+const earlierTexts = new Map();   // stamp → the file of LLM text about that earlier forecast, or null
 let llmFiles = null;     // the newest LLM forecast file of each persona, from llmText.js
 let dayNotes = [];       // its notes on the first grid, numbered for the days drawn
 let drawnKey = null;     // the run, revision and days the page last drew
@@ -66,8 +83,14 @@ function table(head, rows) {
         el('tbody', {}, rows.map(([first, ...rest]) => el('tr', {}, el('th', { scope: 'row' }, first), rest.map((text) => el('td', {}, text))))));
 }
 
-const shownDates = () => days.map((index) => summary.dates[index]);
-const pick = (values) => days.map((index) => (Array.isArray(values) ? values[index] : null));
+const shownDates = () => axis;
+const pick = (values) => days.map((index) => (index >= 0 && Array.isArray(values) ? values[index] : null));
+/** The sentence for a day drawn: `say` of its index in this forecast, or that the forecast stops short of it. */
+const sayDay = (column, say) => (days[column] >= 0 ? say(days[column]) : dayNotReached(axis[column]));
+/** The days this forecast has, for a table: a day it stops short of is no row. */
+const ownDays = () => days.filter((index) => index >= 0);
+/** True while the forecast on show is one the reader stepped back to. */
+const onEarlier = () => summary?.status === 'ok' && !comparison && forecasts.length > 0 && summary.stamp !== forecasts[0].stamp;
 const number = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(digits) : '');
 
 /** The grid's rows for one set of possibilities, highest level at the top. */
@@ -84,7 +107,7 @@ function coarseColumn() {
 // ── every view: all the runs at once ──────────────────────────────────────────────────────
 
 function drawEnsemble(width) {
-    if (!days.length) return;
+    if (!axis.length) return;
     // Where a day's column is too narrow for its number, the switch is not offered.
     const { left, right } = gridLayout(width, GRID_ROWS.length);
     byId('clyfar-numbers').classList.toggle('is-cramped', (right - left) / days.length < NUMBER_MIN_COLUMN);
@@ -98,15 +121,16 @@ function drawEnsemble(width) {
         markLabel: COARSE_LABEL,
         ariaLabel: `Clyfar ozone forecast for the Basin, ${summary.memberCount} runs together: the mean possibility of background, moderate, elevated `
             + `and extreme ozone on each of the next ${days.length} days`,
-        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : ensembleSentence(summary, days[column]) + noteSentence(dayNotes, column); },
+        onPoint: (column) => { byId('clyfar-ensemble-readout').textContent = column === null ? IDLE : sayDay(column, (index) => ensembleSentence(summary, index)) + noteSentence(dayNotes, column); },
     });
     drawNotes(byId('clyfar-ensemble-chart'), width, days.length, dayNotes);
 }
 
 /** Number the LLM forecast's day notes for the days drawn, list them, and frame their cells. */
 function showDayNotes() {
-    // The archived comparison carries no LLM text, so none of its notes either.
-    const fresh = summary?.status === 'ok' && !comparison && days.length > 0
+    // The archived comparison carries no LLM text, so none of its notes either. Nor does an
+    // earlier forecast: the notes are the current text's.
+    const fresh = summary?.status === 'ok' && !comparison && !onEarlier() && days.length > 0
         ? gridNotes(placementDayNotes('clyfar.summary', llmFiles, { now: Date.now(), chartClyfar: summary.run }), shownDates())
         : [];
     const changed = JSON.stringify(fresh) !== JSON.stringify(dayNotes);
@@ -147,7 +171,7 @@ function fillEnsembleTable() {
     const { mean, above } = summary.ensemble;
     byId('clyfar-ensemble-table').replaceChildren(table(
         ['Day', ...CATEGORIES.map((category) => `${CATEGORY_LABELS[category]}: mean possibility (runs above zero)`)],
-        days.map((index) => [dayLabel(summary.dates[index]), ...CATEGORIES.map((category) => (
+        ownDays().map((index) => [dayLabel(summary.dates[index]), ...CATEGORIES.map((category) => (
             Number.isFinite(mean[category][index]) ? `${number(mean[category][index])} (${above[category][index]})` : ''))]),
     ));
 }
@@ -209,7 +233,7 @@ function buildScenarios() {
             markLabel: COARSE_LABEL,
             compact: true,
             ariaLabel: `${scenarioTitle(scenario, position, summary.memberCount)}: the possibility of each ozone level by day in run ${scenario.medoid}`,
-            onPoint: (column) => { readout.textContent = column === null ? IDLE : runSentence(summary.dates, scenario.possibility, scenario.scenarios, days[column]); },
+            onPoint: (column) => { readout.textContent = column === null ? IDLE : sayDay(column, (index) => runSentence(summary.dates, scenario.possibility, scenario.scenarios, index)); },
         }));
         return el('div', { class: 'clyfar-scenario' },
             el('h3', { class: 'clyfar-scenario-title' }, scenarioTitle(scenario, position, summary.memberCount)),
@@ -233,7 +257,7 @@ function drawShares(width) {
         markBefore: coarseColumn(),
         markLabel: COARSE_LABEL,
         ariaLabel: `The share of Clyfar's runs whose middle estimate of the day's peak ozone is over ${thresholds.join(', ')} ppb, by day`,
-        onPoint: (column) => { byId('clyfar-shares-readout').textContent = column === null ? IDLE : shareSentence(summary, thresholds, days[column]); },
+        onPoint: (column) => { byId('clyfar-shares-readout').textContent = column === null ? IDLE : sayDay(column, (index) => shareSentence(summary, thresholds, index)); },
     });
 }
 
@@ -245,7 +269,7 @@ function fillShares() {
     const all = summary.exceedance.thresholds;
     byId('clyfar-shares-table').replaceChildren(table(
         ['Day', ...all.map((threshold) => `Over ${threshold} ppb`)],
-        days.map((index) => [dayLabel(summary.dates[index]), ...all.map((threshold) => {
+        ownDays().map((index) => [dayLabel(summary.dates[index]), ...all.map((threshold) => {
             const share = summary.exceedance.shares[threshold][index];
             return Number.isFinite(share) ? `${Math.round(share * 100)}%` : '';
         })]),
@@ -261,7 +285,7 @@ const memberPossibility = (at) => Object.fromEntries(CATEGORIES.map((category) =
 const memberPpb = (at) => Object.fromEntries(['p10', 'p50', 'p90'].map((p) => [p, members.scenarios[p][at]]));
 const memberReadout = (column) => {
     const at = memberIndex();
-    byId('clyfar-member-readout').textContent = column === null || at < 0 ? IDLE : runSentence(members.dates, memberPossibility(at), memberPpb(at), days[column]);
+    byId('clyfar-member-readout').textContent = column === null || at < 0 ? IDLE : sayDay(column, (index) => runSentence(members.dates, memberPossibility(at), memberPpb(at), index));
 };
 
 function drawMemberGrid(width) {
@@ -290,7 +314,7 @@ function drawMemberPpb(width) {
         return;
     }
     const narrow = width < NARROW_PX;
-    const times = days.map((index) => dateMs(summary.dates[index]));
+    const times = axis.map(dateMs);
     const grid = gridLayout(width, GRID_ROWS.length);
     const original = comparison ? pick(comparison.control.scenarios.p50[at]) : [];
     const [low, high, step] = ppbAxis(ppb.p10, [...ppb.p50, ...original], ppb.p90);
@@ -334,7 +358,7 @@ function drawMemberPpb(width) {
                 }
             },
         }],
-        ticks: times.filter((_, i) => i % every === 0).map((t) => ({ t, text: dayLabel(summary.dates[days[times.indexOf(t)]]).split(' ').slice(0, 2).join(' '), anchor: 'middle' })),
+        ticks: times.filter((_, i) => i % every === 0).map((t) => ({ t, text: dayLabel(axis[times.indexOf(t)]).split(' ').slice(0, 2).join(' '), anchor: 'middle' })),
         className: 'gefs-svg',
         ariaLabel: `Run ${chosen}: the day's peak ozone in ppb, as a band from the 10th to the 90th percentile and a line for the 50th`,
         onPoint: memberReadout,
@@ -349,7 +373,7 @@ function fillMemberTable() {
     const original = comparison?.control.scenarios.p50[at];
     byId('clyfar-member-table').replaceChildren(table(
         ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)', ...(comparison ? ['Operational 50th', 'Change (ppb)'] : [])],
-        days.map((index) => [dayLabel(members.dates[index]), ...CATEGORIES.map((category) => number(possibility[category][index])),
+        ownDays().map((index) => [dayLabel(members.dates[index]), ...CATEGORIES.map((category) => number(possibility[category][index])),
             ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0)),
             ...(comparison ? [number(original[index], 0), signed(difference(ppb.p50[index], original[index]))] : [])]),
     ));
@@ -407,7 +431,11 @@ function fillMembers() {
         summary.scenarios.map((scenario, position) => [`Scenario ${position + 1}`, scenario.kind === 'null' ? 'background only' : (scenario.kind ?? ''),
             String(scenario.size), scenario.medoid, scenario.members.join(', ')]),
     ));
-    choose(members.members.includes(chosen) ? chosen : members.members[0]);
+    // The run chosen is kept while this forecast is on show (a refresh, a correction) and never
+    // carried to another forecast: there its number names another run.
+    const run = runToShow(members, chosen, chosenIn);
+    chosenIn = members.run;
+    choose(run);
 }
 
 const signed = (n) => Number.isFinite(n) ? ((n > 0 ? '+' : '') + Number(n.toFixed(1))) : '—';
@@ -479,19 +507,36 @@ async function ask(url) {
 }
 
 function showSummary() {
-    const notice = clyfarNotice(summary);
-    days = notice === null ? shownDays(summary.dates, summary.ensemble.counted, comparison ? Date.parse(summary.run) : Date.now()) : [];
-    const drawable = notice === null && days.length > 0;
+    // An earlier forecast that cannot be read still lists the forecasts, so the reader can step away.
+    const lostEarlier = summary?.status !== 'ok' && Array.isArray(summary?.runs) && summary.runs.length > 1 && summary.stamp !== summary.runs[0].stamp;
+    const notice = lostEarlier ? earlierNotice(summary.run) : clyfarNotice(summary);
+    const now = Date.now();
+    axis = [];
+    days = [];
+    if (notice === null) {
+        const own = shownDays(summary.dates, summary.ensemble.counted, comparison ? Date.parse(summary.run) : now);
+        // An earlier forecast comes with the newest one's days, and is drawn on them: stepping
+        // changes the cells and leaves every day where it was.
+        const newest = !comparison && Array.isArray(summary.newest?.dates) ? summary.newest : null;
+        axis = newest ? shownDays(newest.dates, newest.counted, now).map((index) => newest.dates[index]) : own.map((index) => summary.dates[index]);
+        days = newest ? daysOnAxis(summary.dates, axis) : own;
+    }
+    const drawable = notice === null && days.some((index) => index >= 0);
+    const earlier = drawable && onEarlier();
     showDayNotes();
+    showForecasts();
     const status = byId('clyfar-run-status');
     // A run with no day left to show says so; it never leaves an empty grid.
-    status.textContent = drawable ? clyfarSource(summary, Date.now()) : (notice ?? CLYFAR_UNAVAILABLE);
+    status.textContent = drawable ? clyfarSource(summary, now, { earlier }) : (notice ?? CLYFAR_UNAVAILABLE);
     status.classList.toggle('is-stale', !drawable);
+    status.classList.toggle('is-earlier', earlier);
     document.querySelector('main.content').classList.toggle('clyfar-none', !drawable);
     byId('clyfar-ensemble').hidden = !drawable;
-    // The ozone text follows the Clyfar run drawn below it.
-    if (drawable && !comparison) document.documentElement.dataset.chartClyfar = summary.run;
+    // The ozone text follows the Clyfar run drawn below it. On an earlier forecast the current
+    // text is not shown at all: Industry and Forecasters get the text written then (showEarlierText).
+    if (drawable && !comparison && !earlier) document.documentElement.dataset.chartClyfar = summary.run;
     else document.documentElement.removeAttribute('data-chart-clyfar');
+    showEarlierText();
     if (!drawable) {
         drawnKey = null;
         if (experimental()) status.textContent = 'No complete experimental pair is available.';
@@ -499,7 +544,7 @@ function showSummary() {
     }
     if (comparison) status.textContent = 'Archived research comparison · ' + summary.run.slice(0, 10) + ' · ' + summary.run.slice(11, 13) + ' UTC';
 
-    const key = `${forecastKey(summary)}|${days.join(',')}`;
+    const key = `${forecastKey(summary)}|${axis.join(',')}|${days.join(',')}`;
     if (key === drawnKey) return;
     drawnKey = key;
     byId('clyfar-ensemble-readout').textContent = IDLE;
@@ -508,41 +553,206 @@ function showSummary() {
     fillEnsembleTable();
     fillShares();
     buildScenarios();
+    showHistory();
     for (const entry of redraws) entry.redraw();
+}
+
+// ── which forecast: the newest, or one of the seven before it ─────────────────────────────
+
+/**
+ * Make a change to the page and leave the pane the reader is looking at where it was in the
+ * window. A step between forecasts changes the height of what is above a grid (text comes and
+ * goes, a scenario more or fewer), and the grid being watched must not move.
+ */
+async function keepingPlace(change) {
+    const bar = byId('clyfar-forecasts');
+    const under = bar.hidden ? 0 : Math.max(0, bar.getBoundingClientRect().bottom);
+    const shown = (pane) => pane.getClientRects().length > 0;
+    const mark = window.scrollY > 0
+        ? [...byId('weather-view-panel').children].find((pane) => shown(pane) && pane.getBoundingClientRect().bottom > under + 1)
+        : null;
+    const before = mark?.getBoundingClientRect().top;
+    change();
+    // The current LLM text is redrawn by llmText.js when the run on show changes, a moment after
+    // (a mutation observer): wait for it, still before the window is painted.
+    await null;
+    if (!mark || !shown(mark)) return;
+    const moved = mark.getBoundingClientRect().top - before;
+    if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: 'instant' });
+}
+
+const runQuery = () => (selected ? `?run=${encodeURIComponent(selected)}` : '');
+
+/** The selector: which forecast is on show, and a step either way. Hidden with nothing to step to. */
+function showForecasts() {
+    const bar = byId('clyfar-forecasts');
+    const place = forecastPlace(forecasts, selected);
+    bar.hidden = experimental() || place.count < 2;
+    if (bar.hidden) return;
+    byId('clyfar-forecast-which').textContent = `Forecast from ${forecastPlaceText(forecasts, selected)}`;
+    byId('clyfar-forecast-earlier').disabled = place.earlier === null;
+    byId('clyfar-forecast-later').disabled = place.later === null;
+}
+
+function stepForecast(by) {
+    if (experimental()) return;
+    const place = forecastPlace(forecasts, selected);
+    const next = by < 0 ? place.earlier : place.later;
+    if (next === null) return;
+    // The newest is asked for by no name, so the page moves on with it when a newer run arrives.
+    selected = next === forecasts[0].stamp ? null : next;
+    showForecasts();
+    loadSummary();
+}
+
+let earlierShown = '';
+const earlierAsked = new Set();
+
+/**
+ * On an earlier forecast, the LLM text written about it, in the wording for the view: Industry
+ * and Forecasters only, and asked for only then. With none, or in any other case, nothing.
+ */
+function showEarlierText() {
+    const box = byId('clyfar-llm-earlier');
+    const view = currentView();
+    const stamp = onEarlier() && ['industry', 'forecasters'].includes(view) ? summary.stamp : null;
+    const file = stamp ? earlierTexts.get(stamp) : null;
+    const model = file ? modelForTier(earlierBlockModel(file, { now: Date.now(), chartClyfar: summary.run }), VIEW_TIER[view]) : null;
+    const signature = model ? JSON.stringify(model.tabs.map((tab) => [tab.tier, tab.paragraphs, tab.meta])) : '';
+    if (signature !== earlierShown) {
+        earlierShown = signature;
+        keepingPlace(() => renderLlmBlock(box, model));
+    }
+    if (!stamp || earlierTexts.has(stamp) || earlierAsked.has(stamp)) return;
+    earlierAsked.add(stamp);
+    fetch(`/api/llm-forecasts/clyfar/${encodeURIComponent(stamp)}`, { cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body) => {
+            // "None" is kept, so it is asked once; a failed request is asked again on the next step.
+            if (body?.status === 'ok') earlierTexts.set(stamp, body.file ?? null);
+        })
+        .catch(() => {})
+        .finally(() => {
+            earlierAsked.delete(stamp);
+            if (earlierTexts.has(stamp)) showEarlierText();
+        });
+}
+
+// ── Forecasters: Clyfar's shares in each of the last eight forecasts ──────────────────────
+
+const HISTORY_IDLE = 'Point at the grid, or tap it, for one day in every forecast.';
+
+function drawHistory(width) {
+    const rows = historyRows(history, axis, historyLevel);
+    if (rows.length < 2) return;
+    drawGrid({
+        box: byId('clyfar-history-chart'),
+        width,
+        dates: axis,
+        rows: rows.map((row) => ({ label: row.label, className: 'clyfar-cell-share', tone: '--clyfar-share', values: row.values, current: row.stamp === summary.stamp })),
+        numberText: shareText,
+        compact: true,
+        ariaLabel: `The share of Clyfar's runs over ${historyLevel} ppb on each day, in each of the last ${rows.length} forecasts, newest at the top`,
+        onPoint: (column) => { byId('clyfar-history-readout').textContent = column === null ? HISTORY_IDLE : historySentence(rows, axis, column, historyLevel); },
+    });
+}
+
+/** Everything about the history but its grid, which is drawn at its own width (drawHistory). */
+function showHistory() {
+    const usable = history?.status === 'ok' && summary?.status === 'ok' && axis.length > 0;
+    const levels = usable ? SHOWN_THRESHOLDS.filter((threshold) => historyRows(history, axis, threshold).length > 1) : [];
+    if (levels.length && !levels.includes(historyLevel)) [historyLevel] = levels;
+    const rows = levels.length ? historyRows(history, axis, historyLevel) : [];
+    const notice = byId('clyfar-history-notice');
+    notice.hidden = rows.length > 0;
+    if (!rows.length) {
+        const single = usable && history.runs.length === 1;
+        notice.textContent = history === null ? 'Loading the earlier forecasts…'
+            : single ? 'Only one forecast has reached the site, so there is nothing to compare yet.' : 'The earlier forecasts are not available right now.';
+        byId('clyfar-history-chart').replaceChildren();
+    }
+    for (const id of ['clyfar-history-levels', 'clyfar-history-numbers']) byId(id).hidden = !rows.length;
+    byId('clyfar-history-readout').textContent = rows.length ? HISTORY_IDLE : '';
+    for (const chip of byId('clyfar-history-levels').children) {
+        chip.hidden = !levels.includes(Number(chip.dataset.level));
+        chip.setAttribute('aria-pressed', String(Number(chip.dataset.level) === historyLevel));
+    }
+    const sources = historySources(history);
+    byId('clyfar-history-source').textContent = !rows.length ? ''
+        : `Shares are Clyfar's own, from each forecast's 50th percentile; this site only lines them up by calendar day.`
+            + (sources.length > 1 ? ` These forecasts were made by ${sources.join(' and ')}.` : '')
+            + (rows.length < 8 ? ` ${rows.length} of the last eight forecasts reached the site.` : '');
+    if (!rows.length) return;
+    byId('clyfar-history-table').replaceChildren(table(
+        ['Forecast (UTC)', ...axis.map(dayLabel)],
+        rows.map((row) => [row.label, ...row.values.map((share) => (Number.isFinite(share) ? `${Math.round(share * 100)}%` : ''))]),
+    ));
+}
+
+let historyDue = true;   // set by the timer: a step between forecasts does not ask again
+
+async function loadHistory() {
+    if (!historyWanted || experimental() || summary?.status !== 'ok') return;
+    if (!historyDue && history?.status === 'ok' && history.run === forecasts[0]?.run) return;
+    historyDue = false;
+    const result = await ask('/api/clyfar-forecast/history');
+    if (experimental()) return;
+    history = result;
+    showHistory();
+    redraws.find((entry) => entry.id === 'clyfar-history-chart')?.redraw();
 }
 
 async function loadSummary() {
     const request = ++generation;
     const trial = experimental();
-    const result = await ask(trial ? '/api/clyfar-forecast/experimental' : '/api/clyfar-forecast');
+    // On a step to another forecast, a reader who has the runs open gets them with it, so the
+    // page changes once and nothing is blank in between. A refresh asks for the runs only when
+    // the forecast turns out to have changed (loadMembers).
+    const runsOnShow = () => membersWanted && !byId('clyfar-members').hidden;
+    const stepping = !trial && runsOnShow() && membersOk() && (selected ?? forecasts[0]?.stamp) !== summary?.stamp;
+    const [result, runs] = await Promise.all([
+        ask(trial ? '/api/clyfar-forecast/experimental' : `/api/clyfar-forecast${runQuery()}`),
+        stepping ? ask(`/api/clyfar-forecast/members${runQuery()}`) : null,
+    ]);
     if (request !== generation) return;
-    comparison = trial && result?.status === 'ok' ? result : null;
-    summary = comparison?.summary ?? result;
-    if (trial) {
-        members = comparison?.members ?? null;
-        byId('experiment-results').hidden = !comparison;
-        if (!comparison) byId('experiment-method').textContent = 'Waiting for a matched pair of forecasts.';
+    keepingPlace(() => {
+        comparison = trial && result?.status === 'ok' ? result : null;
+        summary = comparison?.summary ?? result;
+        if (trial) {
+            members = comparison?.members ?? null;
+            byId('experiment-results').hidden = !comparison;
+            if (!comparison) byId('experiment-method').textContent = 'Waiting for a matched pair of forecasts.';
+        } else {
+            forecasts = Array.isArray(result?.runs) ? result.runs : [];
+            // A forecast that has left the eight is answered with the newest: the page follows.
+            if (selected && typeof result?.stamp === 'string' && result.stamp !== selected) selected = null;
+            if (runs && forecastKey(runs) === forecastKey(summary)) members = runs;
+        }
+        const together = members === runs && membersOk();
+        if (members && !membersOk()) {
+            members = null;
+            fillMembers();
+        }
+        showSummary();
+        if (comparison) showComparison();
+        if (comparison || together) fillMembers();
+    });
+    if (!trial && !comparison) {
+        // The runs of a view that is not on show are asked for when the reader comes back to it.
+        if (runsOnShow()) loadMembers();
+        loadHistory();
     }
-    if (members && !membersOk()) {
-        members = null;
-        fillMembers();
-    }
-    showSummary();
-    if (comparison) {
-        showComparison();
-        fillMembers();
-    } else if (!trial && membersWanted) loadMembers();
 }
 
 async function loadMembers() {
     if (experimental() || summary?.status !== 'ok' || membersOk()) return;
     const request = generation;
-    const result = await ask('/api/clyfar-forecast/members');
+    const result = await ask(`/api/clyfar-forecast/members${runQuery()}`);
     if (request !== generation || experimental()) return;
     // Never retain a mismatched answer. It would look reusable on the next poll
     // even though its charts and tables were never drawn.
     members = forecastKey(result) === forecastKey(summary) ? result : { status: 'unavailable' };
-    fillMembers();
+    keepingPlace(fillMembers);
 }
 
 // Ffion's two PDFs, each as a link to its newest file. The server names the one file
@@ -574,11 +784,12 @@ export async function loadFfionLink(which, host = globalThis.location?.hostname)
 if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble')) {
     const chart = (id, draw, forMembers = false) => {
         // Each chart is drawn at the width it is shown, and again when a new run or another member is in hand.
-        redraws.push({ members: forMembers, redraw: drawAtWidth(byId(id), (width) => { if (summary?.status === 'ok') draw(width); }) });
+        redraws.push({ id, members: forMembers, redraw: drawAtWidth(byId(id), (width) => { if (summary?.status === 'ok') draw(width); }) });
     };
     chart('clyfar-ensemble-chart', drawEnsemble);
     chart('clyfar-sets-chart', drawSets);
     chart('clyfar-shares-chart', drawShares);
+    chart('clyfar-history-chart', drawHistory);
     chart('clyfar-member-grid', drawMemberGrid, true);
     chart('clyfar-member-ppb', drawMemberPpb, true);
 
@@ -590,13 +801,31 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         byId('weather-view-panel').classList.toggle('clyfar-numbers-on', on);
     });
 
+    // Which forecast: a step either way, by the buttons or by [ and ].
+    byId('clyfar-forecast-earlier').addEventListener('click', () => stepForecast(-1));
+    byId('clyfar-forecast-later').addEventListener('click', () => stepForecast(1));
+    byId('clyfar-members-caution').textContent = RUN_NUMBER_CAUTION;
+    byId('clyfar-history-levels').replaceChildren(...SHOWN_THRESHOLDS.map((threshold) => {
+        const chip = el('button', { type: 'button', class: 'strip-chip', 'data-level': threshold, 'aria-pressed': String(threshold === historyLevel) }, `Over ${threshold} ppb`);
+        chip.addEventListener('click', () => {
+            historyLevel = threshold;
+            showHistory();
+            redraws.find((entry) => entry.id === 'clyfar-history-chart')?.redraw();
+        });
+        return chip;
+    }));
+
     byId('clyfar-member').addEventListener('change', (event) => choose(event.target.value));
     byId('clyfar-member-previous').addEventListener('click', () => step(-1));
     byId('clyfar-member-next').addEventListener('click', () => step(1));
-    // < and > step through the runs, as they always have on this page, while the runs are on show.
+    // < and > step through the runs, as they always have on this page, while the runs are on show;
+    // [ and ] step through the forecasts, in any view.
     document.addEventListener('keydown', (event) => {
-        if (byId('clyfar-members').hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(event.target?.tagName)) return;
+        if (event.key === '[') stepForecast(-1);
+        if (event.key === ']') stepForecast(1);
+        if (byId('clyfar-members').hidden) return;
         if (event.key === '<' || event.key === ',') step(-1);
         if (event.key === '>' || event.key === '.') step(1);
     });
@@ -617,9 +846,18 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         fillMembers();
         loadSummary();
     });
+    // A change of view can bring in, or take away, the selector and the earlier forecast's text.
+    document.addEventListener('weatherview', () => {
+        showForecasts();
+        showEarlierText();
+        if (membersWanted && !byId('clyfar-members').hidden && !experimental()) loadMembers();
+    });
     loadFfionLink('outlook');
     loadSummary();
-    setInterval(loadSummary, REFRESH_MS);
+    setInterval(() => {
+        historyDue = true;
+        loadSummary();
+    }, REFRESH_MS);
     // llmText.js hands on each answer it gets, so the day notes cost no request of their own.
     // It runs first, so its first answer can come before this listens: take that one too.
     document.addEventListener('llmfiles', (event) => {
@@ -636,5 +874,10 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         membersWanted = true;
         loadMembers();
         loadFfionLink('discussion');
+    });
+    // Nor for the eight forecasts' shares, until the reader reaches their grid.
+    whenNear(byId('clyfar-history'), () => {
+        historyWanted = true;
+        loadHistory();
     });
 }

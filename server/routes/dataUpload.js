@@ -27,6 +27,7 @@ import { parseUtc, validateLlmForecast } from '../../public/js/llmForecast.js';
 import { TEMP_PREFIX, TEMP_SUFFIX, getUploadIndex } from '../uploadIndex.js';
 import { validateOutlook } from '../../public/js/outlookTemplate.js';
 import { invalidateClyfarForecast } from './clyfarForecast.js';
+import { invalidateLlmArchive } from './llmForecasts.js';
 import { generateOutlooksList } from '../generateOutlooksList.js';
 
 const reverseLookup = promisify(dns.reverse);
@@ -385,6 +386,7 @@ router.post('/upload/:dataType', validateApiKey, validateOrigin, validateDataTyp
     // without listing the directory (server/uploadIndex.js).
     getUploadIndex().noteUpload(dataType, filename, { isNew });
     if (dataType === 'forecasts') invalidateClyfarForecast(filename);
+    if (dataType === 'llm_forecasts') invalidateLlmArchive();
 
     // An accepted outlook is listed at once: the pages read outlooks_list.json, which is
     // otherwise rebuilt every five minutes. The outlook is stored either way, so a failure
