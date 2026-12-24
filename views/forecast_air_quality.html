@@ -33,21 +33,19 @@
     <main class="content">
         <h1><span class="clyfar-name">Clyfar</span>: AI Ozone Forecasts</h1>
 
-        <!-- Clyfar: links, and which run the page shows. Filled in by forecast_air_quality.js.
-             With no run fresh enough to show, the line says so and nothing is drawn below. -->
+        <!-- Clyfar: which run the page shows, and its links, on one row. Filled in by
+             forecast_air_quality.js. With no run fresh enough to show, the line says so and
+             nothing is drawn below. Ffion's outlook link is shown on basinwx.dev alone. -->
         <section class="clyfar-status pane" aria-label="Clyfar AI forecasting system">
-            <div class="clyfar-header">
-                <h2><i class="fas fa-dragon" aria-hidden="true"></i> Clyfar AI</h2>
-                <div class="clyfar-links">
-                    <a id="ffion-outlook-btn" href="#" target="_blank" rel="noopener" class="clyfar-link clyfar-glow" title="Experimental LLM-generated outlook using Clyfar and GEFS data" hidden>
-                        <i class="fas fa-robot" aria-hidden="true"></i> Ffion AI Outlook<span id="ffion-outlook-date"></span>
-                    </a>
-                    <a href="/about#clyfar" class="clyfar-link clyfar-glow">
-                        <i class="fas fa-info" aria-hidden="true"></i> About
-                    </a>
-                </div>
-            </div>
             <p id="clyfar-run-status" class="clyfar-run-status" role="status">Loading the ozone forecast…</p>
+            <div class="clyfar-links">
+                <a id="ffion-outlook-btn" href="#" target="_blank" rel="noopener" class="clyfar-link clyfar-glow" title="Experimental LLM-generated outlook using Clyfar and GEFS data" hidden>
+                    <i class="fas fa-robot" aria-hidden="true"></i> Ffion AI Outlook<span id="ffion-outlook-date"></span>
+                </a>
+                <a href="/about#clyfar" class="clyfar-link clyfar-glow">
+                    <i class="fas fa-info" aria-hidden="true"></i> About
+                </a>
+            </div>
         </section>
 
         <!-- The three views, as on the weather page (weatherViews.js): each section below says

@@ -8,7 +8,7 @@ The table covers those views. On basinwx.dev only, the rightmost
 
 | Part of the page | Views | Question | Where the answer comes from |
 |---|---|---|---|
-| **Clyfar AI** (top pane) | all | Which run is this, and how old? | The run's start time, from its files |
+| **The run line** (top pane: one row, with a link to About) | all | Which run is this, and how old? | The run's start time, from its files |
 | **Ffion AI Outlook** (a link in the top pane, on basinwx.dev only, when there is one) | all | Is there a written outlook to download? | The newest `LLM-OUTLOOK-…pdf` in `llm_outlooks`, with the day it is for |
 | **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text for this page (`clyfar.summary`), in the wording written for the view |
 | **Ozone over the next two weeks** | all | How possible is each level of ozone, day by day? | All 31 runs at once: the mean of their possibilities |
@@ -23,7 +23,8 @@ JSON, after v2.1.1.
 
 **Ffion's outlook PDF is linked on basinwx.dev alone (John, 24 Dec 2026).** On any other host
 the page shows no link and asks for no file name (`onDevHost` in `weatherViews.js`). The
-PDFs are still sent to both boxes, and one stays reachable at its own address.
+PDFs are still sent to both boxes, and one stays reachable at its own address. The top pane
+is one row, the run line and "About": the "Clyfar AI" heading it had repeated the page's title.
 
 ## Optional forecast tree in Forecasters
 
