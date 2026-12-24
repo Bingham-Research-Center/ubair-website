@@ -171,8 +171,13 @@ This section is newer than the rest: where they differ, it holds.
   over; at most four scenarios, the background-only group being one; the Forecasters tree to be
   drawn much more simply: #669 (draft), large buttons for at most four groups, the full
   drawing behind a disclosure. #668 and #669 merge cleanly together and were loaded together.
-- **He asked for it "for promotion to ops", which sits against the hold above.** When it ships,
-  and whether as 2.5.10 or 2.6.0, is his to say; it wants a `.dev` rehearsal first.
+- **The hold has one exception, John's (24 Dec, about 20:50Z):** this feature ships to
+  basinwx.com, as an urgent help to the forecasters who write the ozone alert outlooks; after
+  it, hotfixes only (`CLAUDE.md`, Start here). His words for the rest: merge #668 and #669,
+  deploy `.dev`, no preview, review it in use after the deploy, and get it ready for ops. The
+  version (2.5.10 or 2.6.0) is his to say at the strip.
+- **His call on the full tree, the same message:** it goes to the Experimental tab, which
+  only basinwx.dev has; Forecasters keeps the simple tree alone (#669).
 - **Checked:** Jest in the worktree, 2,364 pass (32 new; `iconNames` and one outlook-email test
   fail there as in any worktree). In headless Chromium at 390 and 1366 px, the live `.dev`
   page with the branch's files routed over it and the branch's routers reading this box's
@@ -189,6 +194,30 @@ This section is newer than the rest: where they differ, it holds.
   run line and "About" on one row, the outlook link is hidden, no request names `LLM-OUTLOOK`,
   and there is no failed request, console error or sideways scroll in the six loads.
 - **Still owed from the dev box:** `.dev`'s deploy of `dev` (`9f2f817`), on its own OK.
+
+**Ready to paste, CHPC, 24 Dec** (John asked for these; each agent opens PRs and waits for his
+OK before a merge, a pull of a live tree or a pin move)
+
+Two facts first. The long outlook in production is **Clyfar's bundled Ffion 1.1.4**
+(`clyfar`: `LLM-GENERATE.sh`, `templates/llm/prompt_body.md`), not `brc-ffion`. The website
+text (the tabs) is **`brc-ffion`, pinned**: `brc-data-ops` `cron/run_ffion_tabs.sh` runs the
+worktree `~/gits/brc-ffion-wt/tabs-4d2d7ad` and refuses any other commit.
+
+1. **notchpeak1, Claude Code in `~/gits/clyfar`** (P44, the outlook):
+
+   > From the website, 24 Dec. Read `gh issue view 11 -R Bingham-Research-Center/brc-ffion` and `AGENTS.md`. The 18Z outlook of 22 Dec lowered Days 6–10 because "the clyfar012 signal disappeared": a member's number does not carry over between GEFS cycles (John). In a worktree, add a bundled Ffion 1.1.5 whose prompt forbids comparing a named member or singleton scenario with an earlier run and states "what would change the level" in ensemble terms only, and make `scripts/validate_llm_outlook.py` refuse a sentence with `clyfar\d{3}` beside run-to-run wording. 1.1.4 stays selectable and byte-identical. Replay the 12Z and 18Z CASEs of 22 Dec with uploads off and show me both outlooks. Open the PR as a Clyfar patch release; do not merge or switch the live revision without my OK. Then tell me what `brc-ffion` needs to mirror it.
+
+2. **notchpeak1, Claude Code in `~/gits/brc-ffion`** (P44's tabs check and P45):
+
+   > From the website, 24 Dec. Read `gh issue view 12 -R Bingham-Research-Center/brc-ffion`, issue 11 and `AGENTS.md`. The website (ubair-website #668) now steps through the last eight Clyfar runs. In a branch: `build_site_digest` reads seven earlier runs for `clyfar.trend` (it reads three); a new tabs prompt version has the expert `clyfar.summary` say the eight-run range and direction in one sentence, inside its 120-word budget; `ffion/checks.py` refuses a named member beside run-to-run wording; mirror the 1.1.5 guardrail from clyfar once that PR exists. Unit tests, then one tabs run against `https://www.basinwx.dev` with no upload, and show me the three `clyfar.summary` texts. Open the PR; do not merge without my OK.
+
+3. **notchpeak1, Claude Code in `~/gits/brc-data-ops`**, only after 2 has merged:
+
+   > From the website, 24 Dec. brc-ffion's tabs change (issue 12) is merged at `<sha>`. Make the pinned worktree `~/gits/brc-ffion-wt/tabs-<sha7>`, open a PR that moves both pin lines in `cron/run_ffion_tabs.sh` to it, and after my OK merge, pull the live tree and check the next two scheduled issues on both hosts: the bytes, and that the expert text compares eight runs and names no member. Record it in `docs/OPS-BACKLOG.md`.
+
+4. **Clyfar's clustering (P46, clyfar #41) is not ready to paste:** John picks an option
+   there first. Nothing in the crontab changes for any of this, and the website needs none of
+   it to ship.
 
 ## 1. Where things stand
 
