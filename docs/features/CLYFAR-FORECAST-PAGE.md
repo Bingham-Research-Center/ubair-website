@@ -9,12 +9,15 @@ The table covers those views. On basinwx.dev only, the rightmost
 | Part of the page | Views | Question | Where the answer comes from |
 |---|---|---|---|
 | **The run line** (top pane: one row, with a link to About) | all | Which run is this, and how old? | The run's start time, from its files |
+| **Earlier and Later** (a bar under the top pane that stays at the top of the window) | all | What did the forecast before this one say? | The newest run and the seven before it, each from its own files: [the last eight forecasts](#the-last-eight-forecasts) |
+| **LLM forecast written for this earlier forecast** (on an earlier forecast, when there is one) | Industry, Forecasters | What was written about that forecast at the time? | The producer's `clyfar.summary` file that names that run, in the wording for the view |
 | **Ffion AI Outlook** (a link in the top pane, on basinwx.dev only, when there is one) | all | Is there a written outlook to download? | The newest `LLM-OUTLOOK-…pdf` in `llm_outlooks`, with the day it is for |
 | **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text for this page (`clyfar.summary`), in the wording written for the view |
 | **Ozone over the next two weeks** | all | How possible is each level of ozone, day by day? | All 31 runs at once: the mean of their possibilities |
 | **What the four levels mean** | Industry, Forecasters | What is "moderate" in ppb? | Clyfar version 1's definition of its four levels |
 | **Scenarios** | Industry, Forecasters | What different stories do the runs tell, and how many runs tell each? | Clyfar's own grouping of its runs, each group drawn from one run |
 | **Runs over 50, 60 and 75 ppb** | Industry, Forecasters | What share of the runs go over a level? | Clyfar's exceedance file |
+| **Change from forecast to forecast** | Forecasters | How has the forecast for a day moved over the last eight forecasts? | Clyfar's exceedance file from each of the eight, lined up by calendar day |
 | **Run by run** | Forecasters | What does one run say, in categories and in ppb? | Any of the 31 runs: its possibilities and its 10th, 50th and 90th percentile ozone |
 | **Daily ozone discussion** (a link above "Run by run", when there is one) | Forecasters | Is there a forecaster's discussion for today's 12Z run? | The newest `LLM-DISCUSSION-…_1200Z.pdf` in `llm_outlooks`, asked for only when the reader reaches the runs |
 
@@ -25,6 +28,40 @@ JSON, after v2.1.1.
 the page shows no link and asks for no file name (`onDevHost` in `weatherViews.js`). The
 PDFs are still sent to both boxes, and one stays reachable at its own address. The top pane
 is one row, the run line and "About": the "Clyfar AI" heading it had repeated the page's title.
+
+## The last eight forecasts
+
+**JRL's calls, 24 Dec 2026.** Every view can step back from the newest forecast through the
+seven before it, the same eight that the LLM outlook compares in its "Run-to-run consistency
+(dRisk/dt)" section. Built for both boxes; nothing of it is in the Experimental tab.
+
+- **Earlier and Later**, or the `[` and `]` keys. The bar says which forecast is on show in
+  both clocks and how far behind the newest it is ("Tue 5 PM (00Z), 30 hours before the
+  newest"), and the run line begins "An earlier forecast, not the newest." A cycle that sent no
+  run is not in the list. The choice is not in the address and is not stored: a bare address
+  opens on the newest.
+- **An earlier forecast is drawn on the newest forecast's days**, so a step changes the cells
+  and leaves each day where it was. A day the earlier forecast stops short of is a dash, and
+  days gone by are still not shown. The page also puts the pane being read back where it was
+  in the window after a step.
+- **The LLM text.** On an earlier forecast the current text and its day notes are not shown.
+  Industry and Forecasters get the text that was written about that forecast, under the label
+  "LLM forecast written for this earlier forecast", with when it was issued. Public gets none.
+  This is the one place the site shows old LLM text (`LLM-FORECAST-TEXT.md`). No link to the
+  long outlook PDF is added (his call of the same day keeps that PDF off basinwx.com).
+- **Change from forecast to forecast (Forecasters).** One row for each forecast, newest at the
+  top, one column for each calendar day: Clyfar's own share of runs over 50, 60 or 75 ppb, in
+  the page's five shades, with a table behind "Show the numbers". The site works nothing out:
+  it lines the eight files up by date, never by how many days ahead a date was. Where the
+  eight were made by more than one version of Clyfar, the line under the grid says so.
+- **A run's number does not carry over, and neither does a scenario's.** GEFS draws 31 new
+  perturbations every cycle, so run 003 of one forecast is not run 003 of the next, and a
+  change in "run 003" between forecasts means nothing physical. The page says so in "Run by
+  run", puts that picker back on the forecast's first run after every step (`runToShow`), and
+  compares nothing between forecasts but what all the runs say about the same date. Each
+  forecast is also grouped afresh, with its scenarios numbered by size, and "Scenarios" says so.
+- **The newest run decides whether there is a forecast at all.** When it is more than three
+  days old the page says so and offers none of the eight.
 
 ## Optional forecast tree in Forecasters
 
@@ -150,6 +187,20 @@ Measured on the dev box on 5 Dec 2026, with the 06Z run.
 | A chart library | Plotly from a CDN, 1.1 MB compressed, loaded and never used | none: 43 kB of the site's own scripts |
 | Work on the server | none | reads 64 small files (102 kB) in about 7 ms and keeps both answers until a new run or a correction arrives |
 
+**The last eight forecasts** (measured on the dev box on 24 Dec 2026, with the runs from 12Z on
+22 Dec to 06Z on 24 Dec):
+
+| | Size (compressed) | Work on the server |
+|---|---|---|
+| The newest forecast, every view | 3.7 kB (0.9 kB): 0.3 kB more than before, for the list of forecasts | as before; eight file checks for each new run, to see which cycles sent one |
+| An earlier forecast, when stepped to | 3.9 to 4.0 kB (0.9 kB) | its 64 files read once, 12 to 23 ms, then kept: about 1 ms |
+| Its runs, in Forecasters | 21 to 22 kB (2.9 to 3.5 kB) | none more: built with the answer above |
+| The eight forecasts' shares, when a Forecasters reader reaches the grid | 4.4 kB (0.4 kB) | eight files of under 2 kB, read once for each new run or correction: 6 ms, then 1 ms |
+| The text about an earlier forecast, Industry and Forecasters | 2.1 kB (1.0 kB) | the folder of LLM files listed once for each new file (82 names today) and the files issued since the oldest of the eight read (about ten, 7 kB each): 4 ms, then 1 ms |
+
+Keeping all eight forecasts' answers takes 1.7 MB of memory. A step is one request (two with
+the runs open), never a request per forecast, and a reader who does not step asks for nothing new.
+
 ## Correcting a published run
 
 An accepted upload replacing any of the 64 inputs invalidates both chart
@@ -163,6 +214,9 @@ summary body unchanged. An open page checks the header on its usual
 ten-minute refresh and redraws changed data. It requests members again
 only if the reader has reached that section. A member response from
 another revision stays hidden until the next matching refresh.
+
+A correction to an earlier run rebuilds that run's answers alone, and the
+eight forecasts' shares; the newest run's revision does not move.
 
 After a correction, check the two headers, the source, all 31 members
 and the shares against the producer files on each host. Check the Ffion
@@ -219,17 +273,27 @@ whose darkest shade is the lightest of the four.
 | What | Where |
 |---|---|
 | The two answers: which run, whether it may be shown, the members folded together, the mean and the counts | `server/clyfarForecast.js` (pure), `server/routes/clyfarForecast.js` (`GET /api/clyfar-forecast`, `/api/clyfar-forecast/members`) |
+| The last eight forecasts: which there are (`recentStamps`, `recentClyfarStamps`), one of them by `?run=<stamp>`, and their shares (`historyRow`, `GET /api/clyfar-forecast/history`) | the same two files |
+| The text written about an earlier forecast | `server/routes/llmForecasts.js` (`GET /api/llm-forecasts/clyfar/<stamp>`), `earlierClyfarText` in `public/js/llmForecast.js`, `earlierBlockModel` in `public/js/llmText.js` |
+| The selector's words, an earlier forecast's days, the grid of forecasts and its sentence, which run to show after a step | `forecastPlace`, `forecastPlaceText`, `daysOnAxis`, `historyRows`, `historySentence`, `runToShow` in `public/js/clyfarModel.js` |
 | The wording, the days shown, the coarser-grid day, the levels' definition (`CLYFAR_SETS`), the shades (`SHADE_EDGES`, `SHADE_OPACITY`) | `public/js/clyfarModel.js` |
 | A grid of days by rows, with its pointer | `public/js/clyfarGrid.js` |
 | Fetching, filling the page, the run picker, the ppb chart (on `chartStack.js`) | `public/js/forecast_air_quality.js` |
 | The views and the LLM text | `public/js/weatherViews.js`, `public/js/llmText.js` (placement `clyfar.summary` in `llmForecast.js`) |
 | The two PDF links | `loadFfionLink` in `public/js/forecast_air_quality.js`: one `GET /api/latest/llm_outlooks?prefix=…&ext=.pdf` each, never the folder's list; the outlook's only on the dev host (`ffionDownloads.test.js`) |
 | Styles | `public/css/clyfar-forecast.css`, with the weather page's `weather-views.css`, `weather-panes.css` and `weather-charts.css` |
-| Tests | `server/__tests__/clyfarForecast.test.js`, `public/js/__tests__/clyfarModel.test.js` |
+| Tests | `server/__tests__/clyfarForecast.test.js`, `server/__tests__/llmForecastsRoute.test.js`, `public/js/__tests__/clyfarModel.test.js`, `public/js/__tests__/llmText.test.js` |
 | The files' contract | `DATA_MANIFEST.json`: `possibility_heatmap`, `percentile_scenarios`, `exceedance_probabilities`, `clustering_summary` |
 
 ## Traps
 
+- **A run is asked for only by one of the eight stamps the server offers.** Any other `?run=`
+  gets the newest, and the text route answers "none": no address reaches another file.
+- **The eight forecasts need their files.** `scripts/prune-static.js` keeps Clyfar's JSON and
+  the LLM files for good. A window for either must leave at least three days, or the earlier
+  forecasts and their text go.
+- **An earlier forecast's text is found by `describes.clyfar`**, not by the file's name, which
+  is when it was issued. Two files about one run: the one issued later is shown.
 - **The run's stamp is its GEFS cycle.** The page publishes it as `data-chart-clyfar`, so LLM text
   that describes an older cycle than the grid is hidden (`llmForecast.js`, `fileState`).
 - **`weatherViews.js` finds the tabs by id** (`weather-view-tabs`, `weather-view-panel`): this
