@@ -9,10 +9,9 @@ the test count, what to do next) is in the newest `docs/NEXT-SESSION-HANDOFF-*.m
 and read it from the branch (`git show origin/dev:<path>`): a live checkout lags its branch
 between deploys. Check it against `scripts/probe.py` and `gh pr list` before acting.
 
-**Hold, to the end of December 2026** (John, 24 Dec): basinwx.com stays as released, a stable
-version left to run: v2.5.8, or v2.5.9 if #662 (Ffion's outlook link on `.dev` alone) ships
-first. Work goes to `dev` and `.dev` under the usual OKs; only a hotfix reaches `ops` ("A
-hotfix", under the release train). Drop this paragraph when he lifts the hold.
+**Hold, to the end of December 2026** (John, 24 Dec): basinwx.com stays on v2.5.9, a stable
+release left to run. Work goes to `dev` and `.dev` under the usual OKs; only a hotfix reaches
+`ops` ("A hotfix", under the release train). Drop this paragraph when he lifts the hold.
 
 | Where the session runs | What it can do | Read first |
 |---|---|---|
