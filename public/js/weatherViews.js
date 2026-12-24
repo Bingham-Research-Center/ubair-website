@@ -10,7 +10,9 @@
 //
 // The functions above the "drawing" line are pure and tested.
 
-export const hasExperiment = (host, path) => ['www.basinwx.dev', 'basinwx.dev'].includes(host)
+/** basinwx.dev: the one host that shows research work (the comparison, Ffion's outlook link). */
+export const onDevHost = (host) => ['www.basinwx.dev', 'basinwx.dev'].includes(host);
+export const hasExperiment = (host, path) => onDevHost(host)
     && /^\/forecast_air_quality\/?$/.test(path);
 const pilot = typeof location !== 'undefined' && hasExperiment(location.hostname, location.pathname);
 export const VIEWS = Object.freeze(['public', 'industry', 'forecasters', ...(pilot ? ['experimental'] : [])]);
