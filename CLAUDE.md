@@ -206,8 +206,9 @@ map and **his calls, which are his to change**. Read it before changing the page
 - **Clyfar: a possibility is never a probability, a chance or a percentage**, and a level has
   no hard ppb range. Clyfar is frozen: the page asks CHPC for nothing, with two exceptions of
   JRL's (a third is a new decision): the Experimental tab, on `.dev` alone (#618; no LLM text
-  or day notes), and on both boxes Clyfar 1.2.0's optional fields (#634): the tree of
-  runs (`scenario_tree`) in Forecasters and the three-hour sunshine (`solar_3h`) on the
+  or day notes; the full drawing of the tree of runs is there, #669), and on both boxes Clyfar 1.2.0's optional fields (#634): the tree of
+  runs (`scenario_tree`) in Forecasters, as four groups at most with the background-only runs
+  one of them (JRL, 24 Dec 2026), and the three-hour sunshine (`solar_3h`) on the
   weather page, each hidden while a file lacks it.
 - **Clyfar's last eight forecasts** (JRL, 24 Dec 2026): every view steps back through them,
   from files already on both boxes. **A run is never compared with the run of the same number

@@ -27,10 +27,10 @@ import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } f
 import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns, forecastKey,
-    forecastPlace, forecastPlaceText, historyRows, historySentence, historySources, labelEveryDay, ppbAxis, runSentence, runToShow,
+    forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources, labelEveryDay, ppbAxis, runSentence, runToShow,
     scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
-import { drawTree } from './clyfarTree.js';
+import { drawFullTree, drawTree } from './clyfarTree.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { placementDayNotes } from './llmForecast.js';
@@ -492,6 +492,38 @@ function showComparison() {
     byId('experiment-results').hidden = false;
 }
 
+// ── Experimental (basinwx.dev alone): the full drawing of the tree of runs ─────────────────
+//
+// JRL, 24 Dec 2026: the full drawing lives in the Experimental tab, and Forecasters keeps the
+// simple tree. It draws the newest forecast, never the archived pair the rest of the tab is
+// about, and says so. A run picked in it is marked there and shown nowhere else: the charts
+// in this tab are another forecast's, where the same number names another run.
+
+let fullTreeWanted = false;
+let fullTreeKey = null;
+
+async function loadFullTree() {
+    if (!fullTreeWanted || !experimental()) return;
+    const result = await ask('/api/clyfar-forecast/members');
+    if (!experimental()) return;
+    const box = byId('clyfar-full-tree-box');
+    const drawable = result?.status === 'ok' && Boolean(result.tree);
+    byId('clyfar-full-tree-notice').hidden = drawable;
+    if (!drawable) {
+        byId('clyfar-full-tree-notice').textContent = 'The newest forecast has no tree to draw.';
+        byId('clyfar-full-tree-source').textContent = '';
+        box.replaceChildren();
+        fullTreeKey = null;
+        return;
+    }
+    // The same forecast again: what the reader has folded and picked is left alone.
+    const key = forecastKey(result);
+    if (key === fullTreeKey) return;
+    fullTreeKey = key;
+    byId('clyfar-full-tree-source').textContent = `The newest forecast, ${forecastRowLabel(result.run)} (${result.source || 'Clyfar'}): not the archived pair compared above.`;
+    drawFullTree(box, result, (member) => { box.dataset.selected = member; });
+}
+
 // ── loading ───────────────────────────────────────────────────────────────────────────────
 
 async function ask(url) {
@@ -851,12 +883,14 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         showForecasts();
         showEarlierText();
         if (membersWanted && !byId('clyfar-members').hidden && !experimental()) loadMembers();
+        loadFullTree();
     });
     loadFfionLink('outlook');
     loadSummary();
     setInterval(() => {
         historyDue = true;
         loadSummary();
+        loadFullTree();
     }, REFRESH_MS);
     // llmText.js hands on each answer it gets, so the day notes cost no request of their own.
     // It runs first, so its first answer can come before this listens: take that one too.
@@ -874,6 +908,11 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         membersWanted = true;
         loadMembers();
         loadFfionLink('discussion');
+    });
+    // Nor for the full drawing of the tree, which only the Experimental tab has.
+    whenNear(byId('clyfar-full-tree'), () => {
+        fullTreeWanted = true;
+        loadFullTree();
     });
     // Nor for the eight forecasts' shares, until the reader reaches their grid.
     whenNear(byId('clyfar-history'), () => {

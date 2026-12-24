@@ -69,21 +69,44 @@ seven before it, the same eight that the LLM outlook compares in its "Run-to-run
 Support cells take the page's five shades; peak-ppb cells carry their number alone, with no
 shade, until JRL sets one.
 
+**Four scenarios at most, and a simple tree (JRL, 24 Dec 2026).** The page shows no more than
+four groups of runs at once, the runs that stay at background (group 0) being one of them, so
+three branches beyond those. What a reader sees first is the simple tree:
+
+- **Each group is a large button.** It says how many of the runs it holds, the name its
+  example run earns (its strongest higher level and when: "Moderate support late only") and
+  what tells that run from another group's (the dates, and the most support). The rule down
+  its side is that level's colour. Choosing a group shows its example run in the charts below
+  and lists its runs, each a button of its own.
+- **It opens on Clyfar's own split.** Clyfar recommends a split only when it holds with any
+  one run taken away. Most days it recommends none: the tree then opens as one group beside
+  the background-only runs, and says so. A split of more than three is shown at three, cut
+  where the runs separate most, and the page says that too.
+- **Split in two** opens a group into the two sides of its last join and says how far apart
+  they are in the tree's own measure (support, or ppb in the day's peak). **Join back** undoes
+  it. With four groups on show nothing more splits. A split a reader makes is their own look
+  at the tree, which the page says; it changes no number anywhere else.
+- **By category support** and **By peak ppb** are Clyfar's two trees. **Start again** returns
+  to Clyfar's own split.
+- **The full drawing is in the Experimental tab, so on basinwx.dev alone** (his call of the
+  same day): every run against the joins with its daily values, the counts over a level, and
+  the split picker, which stops at three branches. Forecasters keeps the simple tree alone.
+
 Clyfar 1.2.0 can supply a `scenario_tree` inside the clustering file.
 The existing member endpoint checks the cycle, dates, counts, member set,
 child references and example membership. Older runs and incomplete trees
 retain the ordinary picker. The tree does not change the Public or Industry
 views, the established scenario list or the seasonal comparison.
 
-The grid places group 0 first. Each folded row shows one real member.
+In the full drawing (Experimental) the grid places group 0 first. Each folded row shows one real member.
 Choose **Show every run** to see isolated runs and all dates, **+** to
 open a single branch or a fork to fold its leaves. Choosing an example
 also updates the individual charts below. Counts use every reporting
 member and the selected branch separately. Changing the threshold or
 heatmap layer leaves the membership fixed. The grouping selector switches
 between the producer's category and peak-ppb trees. Both have the same
-dates. Automatic cuts test two through five branches beyond group 0.
-Use the split selector to inspect other distinct cuts. The dashed line
+dates. Clyfar's automatic cuts test two through five branches beyond group 0.
+The split selector offers those of two and three. The dashed line
 marks the comparison height. Singletons count as branches. The captions
 identify the example's strongest higher category, give its dates and peak support
 and count how many members show that category in the same time windows
@@ -103,6 +126,12 @@ possibility levels stay unchanged. Only the background contribution
 to ppb moves. The definition diagram keeps the v1 reference ranges.
 No operational outlook, discussion or Ffion text accompanies the trial,
 nor any of Ffion's day notes.
+
+**The full drawing of the tree of runs is at the foot of this tab (JRL, 24 Dec 2026).** It is
+the one part of the tab that is not about the archived pair: it draws the newest forecast's
+`scenario_tree` (the members answer, asked for when the reader reaches it) and says which
+forecast that is. A run picked in it is marked in the drawing and shown nowhere else, because
+the tab's other charts are another forecast's, where the same number names another run.
 
 - Each bar shows the median of paired changes in the daily peak p50,
   experimental minus archived operational, in ppb. The dashed line on
@@ -278,6 +307,7 @@ whose darkest shade is the lightest of the four.
 | The selector's words, an earlier forecast's days, the grid of forecasts and its sentence, which run to show after a step | `forecastPlace`, `forecastPlaceText`, `daysOnAxis`, `historyRows`, `historySentence`, `runToShow` in `public/js/clyfarModel.js` |
 | The wording, the days shown, the coarser-grid day, the levels' definition (`CLYFAR_SETS`), the shades (`SHADE_EDGES`, `SHADE_OPACITY`) | `public/js/clyfarModel.js` |
 | A grid of days by rows, with its pointer | `public/js/clyfarGrid.js` |
+| The tree of runs: the simple tree (`MAX_BRANCHES`, `startBranches`, `splitBranch`, `joinBranches`, `exampleNote`) and the full drawing behind its disclosure | `public/js/clyfarTree.js`, tested in `public/js/__tests__/clyfarTree.test.js` |
 | Fetching, filling the page, the run picker, the ppb chart (on `chartStack.js`) | `public/js/forecast_air_quality.js` |
 | The views and the LLM text | `public/js/weatherViews.js`, `public/js/llmText.js` (placement `clyfar.summary` in `llmForecast.js`) |
 | The two PDF links | `loadFfionLink` in `public/js/forecast_air_quality.js`: one `GET /api/latest/llm_outlooks?prefix=…&ext=.pdf` each, never the folder's list; the outlook's only on the dev host (`ffionDownloads.test.js`) |
