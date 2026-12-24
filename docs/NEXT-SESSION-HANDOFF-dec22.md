@@ -157,7 +157,7 @@ This section is newer than the rest: where they differ, it holds.
   reach both boxes and stay reachable at their addresses on basinwx.com: keeping them off it is
   a CHPC change (`hosts` in the manifest), not asked for.
 
-**Dev box, 24 Dec, 19:50Z to 20:45Z** (after the lines above; where they differ, these hold)
+**Dev box, 24 Dec, 19:50Z to 20:50Z** (after the lines above; where they differ, these hold)
 
 - **John's asks of 24 Dec, built as #668 (draft):** every view of the Clyfar page steps back
   through the last eight forecasts (Earlier and Later); on an earlier forecast Industry and
@@ -169,7 +169,8 @@ This section is newer than the rest: where they differ, it holds.
   Public none); a site-drawn grid with Ffion's text for the change between forecasts; "Run by
   run" goes back to its first run on a step, with a line that a run's number does not carry
   over; at most four scenarios, the background-only group being one; the Forecasters tree to be
-  drawn much more simply (a second PR, not started when this was written).
+  drawn much more simply: #669 (draft), large buttons for at most four groups, the full
+  drawing behind a disclosure. #668 and #669 merge cleanly together and were loaded together.
 - **He asked for it "for promotion to ops", which sits against the hold above.** When it ships,
   and whether as 2.5.10 or 2.6.0, is his to say; it wants a `.dev` rehearsal first.
 - **Checked:** Jest in the worktree, 2,364 pass (32 new; `iconNames` and one outlook-email test
@@ -183,7 +184,11 @@ This section is newer than the rest: where they differ, it holds.
   disappeared" (brc-ffion #11); the tabs text compares three earlier runs (brc-ffion #12);
   Clyfar's clustering has given one large group and a lone member in 110 of 135 runs
   (clyfar #41). No code was pushed to either repo.
-- **Still owed from the dev box, as the ops box left it:** `.dev`'s deploy, on its own OK.
+- **The look at basinwx.com that the ops box asked for is done (20:44Z).** v2.5.9 (`b2b3632`),
+  `/forecast_air_quality` in each of its three views at 390 and 1366 px: the top pane is the
+  run line and "About" on one row, the outlook link is hidden, no request names `LLM-OUTLOOK`,
+  and there is no failed request, console error or sideways scroll in the six loads.
+- **Still owed from the dev box:** `.dev`'s deploy of `dev` (`9f2f817`), on its own OK.
 
 ## 1. Where things stand
 
