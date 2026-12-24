@@ -246,6 +246,8 @@ describe('the page', () => {
         expect(page).toMatch(/id="clyfar-members"[^>]*data-views="forecasters experimental"/);
         expect(page).not.toContain('data-view="experimental"');
         expect(page).toMatch(/data-views="forecasters" hidden>\s*<a id="ffion-discussion-btn"/);
+        // The outlook link starts hidden: only the script shows it, and only on the dev host.
+        expect(page).toMatch(/<a id="ffion-outlook-btn"[^>]*\shidden>/);
         // The first grid is on every view: it carries no data-views.
         expect(page).not.toMatch(/id="clyfar-ensemble"[^>]*data-views/);
     });
