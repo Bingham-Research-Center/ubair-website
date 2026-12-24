@@ -5,9 +5,10 @@
 // may split a group in two to look inside it, or join two back, and never has more than four on
 // show. Choosing a group shows one run from it in the charts below, and lists its runs.
 //
-// The full drawing, every run with its daily values against the joins, is behind a closed
-// disclosure and is drawn only when that is opened. There a tree and its heatmap share a row
-// coordinate, and branches only filter the counts.
+// The full drawing, every run with its daily values against the joins, is in the Experimental
+// tab, which only basinwx.dev has (JRL, 24 Dec 2026): the Forecasters view keeps the simple
+// tree alone. There a tree and its heatmap share a row coordinate, and branches only filter the
+// counts.
 //
 // The functions above the "drawing" line are pure and tested.
 import { svg, svgText } from './svgKit.js';
@@ -230,8 +231,14 @@ export function timingText(tree, dates, row, strengths) {
     return name + ' support ' + timing + (p.gaps.length ? ' on available dates' : '') + ' · ' + stamps + strength + agreement;
 }
 
-/** The full drawing: every run against the joins, with its daily values. Behind the disclosure. */
-function drawFullTree(box, data, choose, owner) {
+/**
+ * The full drawing: every run against the joins, with its daily values. For the Experimental tab.
+ * `choose` is told the run a reader picks; `owner` is the element whose `data-selected` names the
+ * run on show (the drawing marks that row). Draws nothing, and empties `box`, without a tree.
+ */
+export function drawFullTree(box, data, choose, owner = box) {
+    box.replaceChildren();
+    if (!data?.tree) return;
     const { tree, scenarios, members, dates, possibility } = data;
     const legend = element('p', 'Each folded row shows one real example. Open + to see its runs. Select a row for details below. '
         + 'Forks joining farther left differ more. Select a fork to fold it.', 'chart-lede');
@@ -397,9 +404,9 @@ function drawFullTree(box, data, choose, owner) {
 }
 
 /**
- * Draw the tree of runs into `box`: the simple tree, and the full drawing behind a disclosure.
- * `data` is the members answer (with its `tree`), or null to draw nothing; `choose` shows one
- * run in the charts below. The page marks the run on show on every `[data-run]` element here.
+ * Draw the simple tree of runs into `box`. `data` is the members answer (with its `tree`), or
+ * null to draw nothing; `choose` shows one run in the charts below. The page marks the run on
+ * show on every `[data-run]` element here.
  */
 export function drawTree(box, data, choose) {
     box.replaceChildren();
@@ -425,14 +432,7 @@ export function drawTree(box, data, choose) {
     detail.setAttribute('aria-live', 'polite');
     const runs = element('div', null, 'ozone-runs');
     const start = element('p', '', 'town-source');
-    const full = element('details', null, 'hazard-more chart-table ozone-full');
-    const fullBox = element('div');
-    full.append(element('summary', 'Every run on the tree, day by day'), fullBox);
-    // The full drawing costs a few hundred SVG nodes: made when it is first asked for.
-    full.addEventListener('toggle', () => {
-        if (full.open && !fullBox.childElementCount) drawFullTree(fullBox, data, choose, box);
-    });
-    box.append(title, lede, modes, branches, detail, runs, start, full);
+    box.append(title, lede, modes, branches, detail, runs, start);
 
     let mode = 'support';
     let nodes = treeNodes(tree, mode);

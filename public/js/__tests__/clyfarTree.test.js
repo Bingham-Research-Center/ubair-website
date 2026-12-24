@@ -204,10 +204,11 @@ describe('the simple tree', () => {
         expect(exampleNote({ labels }, axis, 'nobody', strengths)).toBe('');
     });
 
-    test('the drawing offers the full tree only behind a disclosure, and builds no markup from text', () => {
+    test('the simple tree draws no full drawing: that is the Experimental tab\'s, and builds no markup from text', () => {
         const script = fs.readFileSync(new URL('../clyfarTree.js', import.meta.url), 'utf8');
-        expect(script).toMatch(/element\('summary', 'Every run on the tree, day by day'\)/);
-        expect(script).toMatch(/if \(full\.open && !fullBox\.childElementCount\) drawFullTree\(/);
+        const simple = script.slice(script.indexOf('export function drawTree('));
+        expect(simple).not.toMatch(/drawFullTree|<details|'details'/);
+        expect(script).toMatch(/export function drawFullTree\(box, data, choose, owner = box\)/);
         expect(script).not.toMatch(/innerHTML|insertAdjacentHTML|\.style\./);
         // The full drawing's own split picker stops at the cap too.
         expect(script).toMatch(/candidate\.k <= MAX_BRANCHES/);

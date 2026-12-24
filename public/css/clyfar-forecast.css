@@ -503,10 +503,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.ozone-full {
-    margin-top: 0.75rem;
-}
-
 @media screen and (max-width: 480px) {
     .ozone-branch {
         grid-template-columns: minmax(0, 1fr);
