@@ -95,6 +95,41 @@ This section is newer than the rest: where they differ, it holds.
   (§4, and now `fix/map-run-stale-answer` and `chore/reopen-dev-2.5.9`, whose worktree is
   `~/worktrees/reopen-259`); the calls listed under "Still John's to call" above.
 
+**Ops box, 24 Dec, 16:50Z to 17:30Z** (after the lines above; where they differ, these hold)
+
+- **John's call: basinwx.com is held to the end of December** as a stable version left to run:
+  v2.5.8, or v2.5.9 if #662 ships first. Work goes to `dev` and `.dev` under the usual OKs; only
+  a hotfix reaches `ops` (`CLAUDE.md`: Start here, and "A hotfix" under the release train). This
+  replaces "no new work on either site" above.
+- **#661 merged** (squash `7360636`, John's OK by number). `.dev` needs no deploy for it.
+- **#662 (draft): Ffion's outlook PDF is linked on basinwx.dev alone, and the Clyfar page's top
+  pane is one row** (John, 24 Dec: the public page should not offer the long PDF). Jest in a
+  worktree: 2,332 pass. **Owed from the dev box:** the three browser checks in its body, at 390
+  and 1366 px. Reaching basinwx.com is a release of its own (v2.5.9 would carry it and #660).
+- **Both boxes checked at 16:53Z:** `probe.py` (keyed) ok, every scheduled product fresh. On
+  `.com`: no refused upload since 15 Dec but one probe's 401; no 5xx from nginx on 22 to 24 Dec;
+  disk at 65% (17 GB free, about 55 MB a day now that HRRR's file is compact); memory level at
+  about 19% for three days. The certificates have 83 and 85 days; the domains run to June and
+  December 2027.
+- **Prod restarted itself at 06:38:31Z on 24 Dec:** unattended-upgrades (libc6) and needrestart,
+  as on 9 and 13 Dec. pm2 brought `ubair-site` back from `dump.pm2`: alone on 3000, restart
+  count 0, no Claude variable by name, no upload missed. `/var/run/reboot-required` is set
+  (libc6); the box does not reboot itself, and the reboot is John's.
+- **UDOT's camera list answers 500 now and then** since 19:05Z on 23 Dec: 51 of the five-minute
+  refreshes by 16:50Z on 24 Dec (about one in six that day); roads and stations are not
+  affected, and v2.5.8 did not change the request. Both boxes serve all 151 cameras. From the
+  code, a failed refresh lets the list lapse for up to four minutes (held 360 s, asked every
+  300), and in that gap a `/roads` request asks UDOT itself, at most once a minute (#479).
+  Seen, not touched; `.dev`'s log is the dev box's to read.
+- **The Ozone tile turns grey at about 15:18Z on 26 Dec** unless an outlook is issued: the last
+  is from 21 Dec, 8:18 am MT, and an outlook lights the tile for five days. The rule, not a fault.
+- **Prod's #168 dry run:** 238,984 of 313,067 files, 16.2 GB. Not applied: `--apply` is John's,
+  and the disk does not need it this month.
+- **`CLAUDE.md` pass** (this note's PR): the hold; the ops box's work path and Jest line; merges
+  run with `-R` and never `--delete-branch`; a hotfix path, tried locally only.
+- **Not seen from here:** CHPC's cron and the LLM login its outlook and Ffion jobs use; `.dev`'s
+  logs.
+
 ## 1. Where things stand
 
 | | Version | Commit |
