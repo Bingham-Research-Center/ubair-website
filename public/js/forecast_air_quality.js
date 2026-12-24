@@ -27,7 +27,7 @@ import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { placementDayNotes } from './llmForecast.js';
 import { latestLlmFiles } from './llmText.js';
 import { drawAtWidth, linear, svg, svgText } from './svgKit.js';
-import { currentView } from './weatherViews.js';
+import { currentView, onDevHost } from './weatherViews.js';
 import { whenNear } from './whenNear.js';
 
 const REFRESH_MS = 10 * 60 * 1000;
@@ -549,13 +549,16 @@ async function loadMembers() {
 // (GET /api/latest), so the folder's whole list is never sent. A link can be from last
 // season, so it says which day it is for.
 const FFION_LINKS = Object.freeze({
-    outlook: { id: 'ffion-outlook', prefix: 'LLM-OUTLOOK-', name: /^LLM-OUTLOOK-\d{8}_\d{4}Z\.pdf$/ },
+    // The outlook is linked on basinwx.dev alone (John, 24 Dec 2026): any other host asks for
+    // nothing, and its link stays hidden.
+    outlook: { id: 'ffion-outlook', prefix: 'LLM-OUTLOOK-', name: /^LLM-OUTLOOK-\d{8}_\d{4}Z\.pdf$/, devOnly: true },
     // The discussion is written once a day, for the 12Z run; a file for another hour is not linked.
     discussion: { id: 'ffion-discussion', prefix: 'LLM-DISCUSSION-', name: /^LLM-DISCUSSION-\d{8}_1200Z\.pdf$/ },
 });
 
-export async function loadFfionLink(which) {
-    const { id, prefix, name } = FFION_LINKS[which];
+export async function loadFfionLink(which, host = globalThis.location?.hostname) {
+    const { id, prefix, name, devOnly } = FFION_LINKS[which];
+    if (devOnly && !onDevHost(host)) return;
     try {
         const response = await fetch(`/api/latest/llm_outlooks?prefix=${prefix}&ext=.pdf`);
         if (!response.ok) return;

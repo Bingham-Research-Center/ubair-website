@@ -19,14 +19,29 @@ describe("Ffion's two PDF links", () => {
     });
     afterEach(() => Object.assign(global, original));
 
-    test('the outlook link is the newest outlook PDF the server names', async () => {
+    test('on basinwx.dev the outlook link is the newest outlook PDF the server names', async () => {
         answers('LLM-OUTLOOK-20261207_1800Z.pdf');
-        await loadFfionLink('outlook');
+        await loadFfionLink('outlook', 'www.basinwx.dev');
         expect(global.fetch).toHaveBeenCalledTimes(1);
         expect(global.fetch.mock.calls[0][0]).toBe('/api/latest/llm_outlooks?prefix=LLM-OUTLOOK-&ext=.pdf');
         expect(get('ffion-outlook-btn').href).toBe('/api/static/llm_outlooks/LLM-OUTLOOK-20261207_1800Z.pdf');
         expect(get('ffion-outlook-date').textContent).toMatch(/Dec/);
         expect(get('ffion-outlook-btn').hidden).toBe(false);
+    });
+
+    // John, 24 Dec 2026: the outlook PDF is linked on basinwx.dev alone.
+    test.each(['www.basinwx.com', 'basinwx.com', 'theme.basinwx.dev', 'localhost', undefined])(
+        'on %s the outlook is never asked for and its link stays hidden', async (host) => {
+            answers('LLM-OUTLOOK-20261207_1800Z.pdf');
+            await loadFfionLink('outlook', host);
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(elements.has('ffion-outlook-btn')).toBe(false);
+        });
+
+    test('the discussion link is on every host', async () => {
+        answers('LLM-DISCUSSION-20261207_1200Z.pdf');
+        await loadFfionLink('discussion', 'www.basinwx.com');
+        expect(get('ffion-discussion-btn').hidden).toBe(false);
     });
 
     test('the discussion link is asked for on its own and never moves the outlook link', async () => {
@@ -51,9 +66,11 @@ describe("Ffion's two PDF links", () => {
 
     test('a failed answer leaves the link hidden', async () => {
         answers('LLM-OUTLOOK-20261207_1800Z.pdf', false);
-        await loadFfionLink('outlook');
+        await loadFfionLink('outlook', 'www.basinwx.dev');
+        expect(global.fetch).toHaveBeenCalledTimes(1);
         global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-        await loadFfionLink('outlook');
+        await loadFfionLink('outlook', 'www.basinwx.dev');
+        expect(global.fetch).toHaveBeenCalledTimes(1);
         expect(elements.has('ffion-outlook-btn')).toBe(false);
     });
 });
