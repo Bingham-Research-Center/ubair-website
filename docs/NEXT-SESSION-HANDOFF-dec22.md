@@ -65,6 +65,36 @@ This section is newer than the rest: where they differ, it holds.
   number; then `.dev`'s deploy on its own OK; then #660 once it is checked.
 - **Prod's #168 is still John's:** the dry run is free; `--apply` and a cron are his, as root.
 
+**Dev box, 23 Dec, 18:50Z to 19:30Z** (after the lines above; where they differ, these hold)
+
+- **Both sites are where John wants to leave them and watch them: nothing pending.**
+  basinwx.com runs v2.5.8 (`d689f6d`), `.dev` runs 2.5.9-dev (`f7c762f`), and no PR is open but
+  the one that carries this note. His call: no v2.5.9 for #660 (it rides the next release), and
+  no new work on either site until he says.
+- **#660 merged** (squash `f7c762f`, on John's OK). Reproduced first on live `.dev`, in headless
+  Chromium with the network slowed to 120 KB/s: pick RRFS's long run, then before it lands pick
+  HRRR's newest, or switch to Industry, or pick RRFS's short run. Each time the long run drew over
+  what the picker named (390 and 1366 px). With the branch's file routed over the page, never.
+  basinwx.com cannot hit it today: its picker has one HRRR run and no RRFS.
+- **`.dev`'s deploy, 19:23Z** (John's OK): `merge --ff-only` `2475530` → `f7c762f`,
+  `npm install`, the clean restart 4 s after the 19:23Z `map_obs` upload; each exited 0. pm2
+  alone on 3001, no Claude variable by name. `probe.py` (keyed): ok on both boxes; `map_obs`
+  accepted at 19:28:17Z, after the restart; no refused upload on record on either box. The served
+  `forecast_weather.js` hashes to `dev`'s blob, and the three races, run again on the live page
+  at both widths, all come out right. Nothing new in the app's error log.
+- **The browser check owed for `.com` is done.** Fifteen addresses (every page; the weather
+  page's three views; Forecasters on the Clyfar and aviation pages) on both boxes at 390 and
+  1366 px before the deploy, and `.dev`'s again after it: 90 loads, each 200, with no failed
+  request, console error or sideways scroll. `.com`'s Forecasters picker lists one HRRR run.
+- **Read:** the code in `v2.5.7..v2.5.8` (the map's runs, `hosts`, the camera limits, the prune
+  windows). Nothing found beyond #660.
+- **Seen, not touched:** `[Analytics] Failed to rotate log` (ENOENT) in `.dev`'s error log, 41
+  lines since 25 Nov, 15 of them at 15:01:17Z on 23 Dec. When `access.log` passes 10 MB every
+  write in flight tries the same rename and all but the first fail; the log does rotate.
+- **Still open, all John's, none urgent:** prod's #168 prune; the merged branches to delete
+  (§4, and now `fix/map-run-stale-answer` and `chore/reopen-dev-2.5.9`, whose worktree is
+  `~/worktrees/reopen-259`); the calls listed under "Still John's to call" above.
+
 ## 1. Where things stand
 
 | | Version | Commit |
