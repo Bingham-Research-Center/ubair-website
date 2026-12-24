@@ -130,6 +130,33 @@ This section is newer than the rest: where they differ, it holds.
 - **Not seen from here:** CHPC's cron and the LLM login its outlook and Ffion jobs use; `.dev`'s
   logs.
 
+**Ops box, 24 Dec, 17:50Z to 20:15Z** (after the lines above; where they differ, these hold)
+
+- **v2.5.9 is released and on basinwx.com, and it is the version held to the end of December.**
+  It ships #662 (Ffion's outlook PDF linked on basinwx.dev alone; the Clyfar page's top pane as
+  one row) and #660, with the docs of #661 and #663: front-end files only. Each step on John's
+  OK by number: #662 (squash `16920a0`, 17:56Z, after the dev box's three browser checks held
+  at 390 and 1366 px), the strip #664 (squash `dc29bf0`, 19:45Z), the promotion #665 (merge
+  `b2b3632`, 20:01Z), then tag `v2.5.9` and the release.
+- **Prod's deploy, 20:03Z to 20:06Z** (John's OK): `git pull --ff-only origin ops` `d689f6d` →
+  `b2b3632`, `npm install`, the clean restart two seconds after the 20:05:38Z `map_obs` upload;
+  each exited 0. Started 20:05:42Z. pm2 alone on 3000, restart count 0, no Claude variable by
+  name; 151 camera verdicts restored from disk. `probe.py` (keyed): ok, `release matches newest
+  tag v2.5.9`; `map_obs` accepted at 20:10:37Z, after the restart. The four changed page files
+  hash to the tag's blobs; nine pages answer 200; the served Clyfar page has no pane heading and
+  its outlook link is `hidden` in the source. Nothing new in the error log.
+- **Then:** #666 (`main` takes `ops`) and this reopen at `2.5.10-dev`, each on John's OK by
+  number.
+- **Owed from the dev box:** `.dev`'s deploy on its own OK (it runs `f7c762f`, without #662, and
+  `probe.py` warns `2.5.9-dev vs newest tag v2.5.9` until then); and a look at basinwx.com's
+  `/forecast_air_quality` in a browser at 390 and 1366 px now that it is deployed (the pane as
+  one row, no outlook link, no `LLM-OUTLOOK` request).
+- **Not done, on John's word for each:** deleting the merged branches
+  `docs/handoff-dec23-freeze`, `docs/claude-md-hold-dec24`, `feat/clyfar-outlook-link-dev`,
+  `chore/strip-dev-2.5.9` and, once merged, `chore/reopen-dev-2.5.10`. The outlook PDFs still
+  reach both boxes and stay reachable at their addresses on basinwx.com: keeping them off it is
+  a CHPC change (`hosts` in the manifest), not asked for.
+
 ## 1. Where things stand
 
 | | Version | Commit |
