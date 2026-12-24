@@ -243,6 +243,38 @@ worktree `~/gits/brc-ffion-wt/tabs-4d2d7ad` and refuses any other commit.
 - **Kept, to delete on John's word:** the merged branches `feat/clyfar-eight-forecasts` and
   `feat/clyfar-simple-tree`, with worktrees of those names in `~/worktrees`.
 
+**Ops box, 24 Dec, 22:00Z to 22:35Z** (after the lines above; where they differ, these hold)
+
+- **v2.5.10 is on basinwx.com, and it is the version held to the end of December.** The dev
+  box ran the train on John's OKs by number: the strip #670 (squash `ca6796a`), the promotion
+  #671 (merge `f664102`, 21:59Z), tag `v2.5.10` and the release.
+- **Prod's deploy, 22:22Z** (John's OK, "Deploy now" in a dialog): `git pull --ff-only origin
+  ops` `b2b3632` → `f664102`, `npm install`, the clean restart; each exited 0. The pull began
+  one second after the 22:22:19Z `road-forecast` upload and the app started at 22:22:23Z, so
+  the new page files sat over the old routes for about two seconds. pm2 alone on 3000, restart
+  count 0, no Claude variable by name; 151 camera verdicts restored from disk. `probe.py`
+  (keyed): ok, `release matches newest tag v2.5.10`; `nbm_airports` accepted at 22:25:19Z and
+  `map_obs` at 22:25:31Z, after the restart. The error log's one new line is the
+  `fireRestrictionsSummaries.json` notice every start prints.
+- **The two new routes answer, read over public HTTPS:** `/api/clyfar-forecast/history` is a
+  200 with eight runs, `20261224_0600Z` back to `20261222_1200Z`, the same eight `.dev` lists.
+  `/api/clyfar-forecast?run=20261223_1800Z` is a 200 for that run, with `runs` of eight and the
+  newest run's days; so are `/members?run=` and the oldest stamp. A made-up `run` gets the
+  newest (the same 3,701 bytes). `/api/llm-forecasts/clyfar/20261223_1800Z` is a 200,
+  `status: ok`. `/api/clyfar-forecast/experimental` is a 404 there, as it should be.
+- **With no browser here:** seven pages answer 200, and the served `forecast_air_quality.js`,
+  `clyfarTree.js`, `clyfarModel.js`, `clyfar-forecast.css` and `weather-views.css` hash to the
+  tag's blobs.
+- **Then:** #672 (`main` takes `ops`) and this reopen at `2.5.11-dev`, each on John's OK by
+  number. After them, hotfixes only on `ops` to the end of December.
+- **Owed from the dev box:** basinwx.com's `/forecast_air_quality` in its three views at 390
+  and 1366 px, with a step to an earlier forecast (#672's second box); and `.dev`'s deploy
+  after this reopen, on its own OK (`probe.py` warns `2.5.10-dev vs newest tag v2.5.10` there
+  until then).
+- **Not done, on John's word for each:** deleting the merged branches `chore/strip-dev-2.5.10`,
+  `feat/clyfar-eight-forecasts`, `feat/clyfar-simple-tree` and, once merged,
+  `chore/reopen-dev-2.5.11`.
+
 ## 1. Where things stand
 
 | | Version | Commit |

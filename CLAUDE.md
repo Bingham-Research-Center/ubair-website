@@ -9,12 +9,11 @@ the test count, what to do next) is in the newest `docs/NEXT-SESSION-HANDOFF-*.m
 and read it from the branch (`git show origin/dev:<path>`): a live checkout lags its branch
 between deploys. Check it against `scripts/probe.py` and `gh pr list` before acting.
 
-**Hold, to the end of December 2026** (John, 24 Dec): updates to basinwx.com are limited to
-hotfixes ("A hotfix", under the release train). **One exception, his of the same day:** the
-release that carries the Clyfar page's last eight forecasts and its simple tree (#668, #669),
-an urgent feature to help the forecasters who write the ozone alert outlooks. After it,
-hotfixes only. Work goes to `dev` and `.dev` under the usual OKs. Drop this paragraph when he
-lifts the hold.
+**Hold, to the end of December 2026** (John, 24 Dec): basinwx.com stays on v2.5.10, and only a
+hotfix reaches `ops` ("A hotfix", under the release train). v2.5.10 was the one exception, his
+of the same day: the Clyfar page's last eight forecasts and its simple tree (#668, #669), an
+urgent feature to help the forecasters who write the ozone alert outlooks. Work goes to `dev`
+and `.dev` under the usual OKs. Drop this paragraph when he lifts the hold.
 
 | Where the session runs | What it can do | Read first |
 |---|---|---|
