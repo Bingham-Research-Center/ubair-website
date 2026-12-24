@@ -157,6 +157,34 @@ This section is newer than the rest: where they differ, it holds.
   reach both boxes and stay reachable at their addresses on basinwx.com: keeping them off it is
   a CHPC change (`hosts` in the manifest), not asked for.
 
+**Dev box, 24 Dec, 19:50Z to 20:45Z** (after the lines above; where they differ, these hold)
+
+- **John's asks of 24 Dec, built as #668 (draft):** every view of the Clyfar page steps back
+  through the last eight forecasts (Earlier and Later); on an earlier forecast Industry and
+  Forecasters get the LLM text written about it; Forecasters get "Change from forecast to
+  forecast", Clyfar's shares from all eight by calendar day; and the view tabs on the weather,
+  Clyfar and aviation pages are shaded boxes on an accent rule. Nothing in the Experimental
+  tab, nothing asked of CHPC, no manifest change. It adds two routes, so it needs a restart.
+- **His calls, by a dialog:** an earlier forecast shows that run's text only (no outlook PDF,
+  Public none); a site-drawn grid with Ffion's text for the change between forecasts; "Run by
+  run" goes back to its first run on a step, with a line that a run's number does not carry
+  over; at most four scenarios, the background-only group being one; the Forecasters tree to be
+  drawn much more simply (a second PR, not started when this was written).
+- **He asked for it "for promotion to ops", which sits against the hold above.** When it ships,
+  and whether as 2.5.10 or 2.6.0, is his to say; it wants a `.dev` rehearsal first.
+- **Checked:** Jest in the worktree, 2,364 pass (32 new; `iconNames` and one outlook-email test
+  fail there as in any worktree). In headless Chromium at 390 and 1366 px, the live `.dev`
+  page with the branch's files routed over it and the branch's routers reading this box's
+  uploads: all eight forecasts step in each view, the pane being read stays within 2 px, no
+  failed request, console error or sideways scroll. basinwx.com holds the eight runs' files
+  and their eight LLM files (read from outside, 20:30Z).
+- **Found while reading Ffion's dRisk/dt text, and written up on his word** (producer handoff
+  §0, P44 to P46): the long outlook lowered Days 6–10 on 22 Dec because "the clyfar012 signal
+  disappeared" (brc-ffion #11); the tabs text compares three earlier runs (brc-ffion #12);
+  Clyfar's clustering has given one large group and a lone member in 110 of 135 runs
+  (clyfar #41). No code was pushed to either repo.
+- **Still owed from the dev box, as the ops box left it:** `.dev`'s deploy, on its own OK.
+
 ## 1. Where things stand
 
 | | Version | Commit |
