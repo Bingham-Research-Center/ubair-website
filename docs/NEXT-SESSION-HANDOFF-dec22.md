@@ -11,6 +11,125 @@ agent on either website box (the ops box reads it with
 file; 21 Dec (the v2.5.7 release, both deploys, the 23Z diagnosis) is in
 `git show 26954a7:docs/NEXT-SESSION-HANDOFF-dec21.md`.
 
+## 0. Addendum, 23 Dec (dev box, to 18:20Z)
+
+This section is newer than the rest: where they differ, it holds.
+
+- **v2.5.8 is released:** tag `v2.5.8` on `ops` at `d689f6d` (#657). It ships RRFS in the
+  Forecasters map (#647, #651), `hosts` for a product sent to one box (#653, manifest 2.19.0:
+  status `elsewhere`), John's limits on the camera snow check (#655) and #656 (30-day windows
+  for `airport_wx`, NBM, REFS and GEFS precipitation; three unused confidence helpers gone).
+  Prod's deploy is in the ops box's lines at the end of this section.
+- **`.dev`** ran `2475530` (2.5.8-dev) from 17:45Z on 23 Dec, rehearsed with `/roads` and the
+  homepage at both widths. It wants a deploy after this reopen, on its own OK.
+- **#168:** `.dev` was pruned for the first time at 17:30Z (2,399 files, 223.1 MB) and
+  `deploy`'s crontab runs `prune-static.js --apply` daily at 09:17 UTC, logging to
+  `~/logs/prune-static.log`. Prod has neither: the dry run, `--apply` and the cron are John's
+  there, as root, once v2.5.8 is deployed (so the new windows apply). Still without a window:
+  Clyfar's JSON, `llm_outlooks`, Ffion's text and the aircraft files.
+- **After prod's deploy, check:** `clyfar_background_experiment` should read `elsewhere` on
+  `.com`. If it still reads `no_data`, prod's nginx is not passing the public hostname to the
+  app (nothing breaks; the warning stays). CHPC's freshness alert then sends one "recovered"
+  mail. From the dev box, load `.com`'s `/forecast_weather?view=forecasters` (the picker
+  should list HRRR runs only: no RRFS file is sent there) and `/roads`.
+- **John's decisions of 23 Dec:** the #480 thresholds (two-hour verdicts; too warm means air
+  and pavement both above 36 °F; posted on the issue, which is Michael's to close); the
+  gzipped road answer is not held (`docs/DEPLOYMENT.md` §12); the confidence badge was never
+  built and its helpers are removed (the rest of #489 is open).
+- **Still John's to call:** close #538 (the ozone chart is live on both boxes)? #552 part 3
+  (homepage tiles on Metric); dark mode (#355); whether a file we hold can replace Open-Meteo
+  on the roads cards; RRFS to `.com`.
+- **CHPC is owed nothing.** A new product for one box declares `hosts` in the manifest.
+  brc-tools #113 (a failed upload puts the earlier index back) merged on 23 Dec.
+
+**Ops box, 23 Dec, 18:20Z to 18:40Z** (after the lines above; where they differ, these hold)
+
+- **www.basinwx.com runs v2.5.8** (`d689f6d`, manifest 2.19.0), started 18:31:18Z, on John's OK:
+  `git pull --ff-only origin ops` `30c51b4` → `d689f6d`, `npm install`, the clean restart just
+  after the 18:31Z `airport_wx` upload; each exited 0. pm2 alone on 3000, no Claude variable by
+  name. `probe.py` (keyed): ok, `release matches newest tag v2.5.8`; `map_obs` accepted at
+  18:33:21Z, after the restart; 151 camera verdicts restored from disk; no error in the app's log.
+- **The check asked for above holds:** `clyfar_background_experiment` and `rrfs_surface_layers`
+  read `elsewhere` on `.com` (prod's nginx passes `Host`). With no browser there: seven pages
+  answer 200, the served `forecast_weather.js` and `mapRuns.js` hash to the tag's blobs, and
+  `/api/latest` answers 200 with `filename: null` for RRFS, so the picker asks for no index.
+  **Still owed, from the dev box:** `.com`'s `/forecast_weather?view=forecasters` and `/roads`
+  in a browser at 390 and 1366 px.
+- **Read before the deploy:** all of `30c51b4..d689f6d`; Jest on `d689f6d` in a worktree, 2,325
+  pass (the outlook-email tests and `iconNames` fail there, as in any worktree). One bug, not a
+  blocker: the map drew a run's file whenever it arrived, so a slow run could land over the run
+  picked after it, and an RRFS run could reach the Industry or Public map on `.dev`. **#660**
+  (draft) drops the late answer. It was found by reading and wants the dev box's browser check
+  with the network slowed (its body says how).
+- **The order from here:** #658 (`main` takes `ops`), then this reopen, each on John's OK by
+  number; then `.dev`'s deploy on its own OK; then #660 once it is checked.
+- **Prod's #168 is still John's:** the dry run is free; `--apply` and a cron are his, as root.
+
+**Dev box, 23 Dec, 18:50Z to 19:30Z** (after the lines above; where they differ, these hold)
+
+- **Both sites are where John wants to leave them and watch them: nothing pending.**
+  basinwx.com runs v2.5.8 (`d689f6d`), `.dev` runs 2.5.9-dev (`f7c762f`), and no PR is open but
+  the one that carries this note. His call: no v2.5.9 for #660 (it rides the next release), and
+  no new work on either site until he says.
+- **#660 merged** (squash `f7c762f`, on John's OK). Reproduced first on live `.dev`, in headless
+  Chromium with the network slowed to 120 KB/s: pick RRFS's long run, then before it lands pick
+  HRRR's newest, or switch to Industry, or pick RRFS's short run. Each time the long run drew over
+  what the picker named (390 and 1366 px). With the branch's file routed over the page, never.
+  basinwx.com cannot hit it today: its picker has one HRRR run and no RRFS.
+- **`.dev`'s deploy, 19:23Z** (John's OK): `merge --ff-only` `2475530` → `f7c762f`,
+  `npm install`, the clean restart 4 s after the 19:23Z `map_obs` upload; each exited 0. pm2
+  alone on 3001, no Claude variable by name. `probe.py` (keyed): ok on both boxes; `map_obs`
+  accepted at 19:28:17Z, after the restart; no refused upload on record on either box. The served
+  `forecast_weather.js` hashes to `dev`'s blob, and the three races, run again on the live page
+  at both widths, all come out right. Nothing new in the app's error log.
+- **The browser check owed for `.com` is done.** Fifteen addresses (every page; the weather
+  page's three views; Forecasters on the Clyfar and aviation pages) on both boxes at 390 and
+  1366 px before the deploy, and `.dev`'s again after it: 90 loads, each 200, with no failed
+  request, console error or sideways scroll. `.com`'s Forecasters picker lists one HRRR run.
+- **Read:** the code in `v2.5.7..v2.5.8` (the map's runs, `hosts`, the camera limits, the prune
+  windows). Nothing found beyond #660.
+- **Seen, not touched:** `[Analytics] Failed to rotate log` (ENOENT) in `.dev`'s error log, 41
+  lines since 25 Nov, 15 of them at 15:01:17Z on 23 Dec. When `access.log` passes 10 MB every
+  write in flight tries the same rename and all but the first fail; the log does rotate.
+- **Still open, all John's, none urgent:** prod's #168 prune; the merged branches to delete
+  (§4, and now `fix/map-run-stale-answer` and `chore/reopen-dev-2.5.9`, whose worktree is
+  `~/worktrees/reopen-259`); the calls listed under "Still John's to call" above.
+
+**Ops box, 24 Dec, 16:50Z to 17:30Z** (after the lines above; where they differ, these hold)
+
+- **John's call: basinwx.com is held to the end of December** as a stable version left to run:
+  v2.5.8, or v2.5.9 if #662 ships first. Work goes to `dev` and `.dev` under the usual OKs; only
+  a hotfix reaches `ops` (`CLAUDE.md`: Start here, and "A hotfix" under the release train). This
+  replaces "no new work on either site" above.
+- **#661 merged** (squash `7360636`, John's OK by number). `.dev` needs no deploy for it.
+- **#662 (draft): Ffion's outlook PDF is linked on basinwx.dev alone, and the Clyfar page's top
+  pane is one row** (John, 24 Dec: the public page should not offer the long PDF). Jest in a
+  worktree: 2,332 pass. **Owed from the dev box:** the three browser checks in its body, at 390
+  and 1366 px. Reaching basinwx.com is a release of its own (v2.5.9 would carry it and #660).
+- **Both boxes checked at 16:53Z:** `probe.py` (keyed) ok, every scheduled product fresh. On
+  `.com`: no refused upload since 15 Dec but one probe's 401; no 5xx from nginx on 22 to 24 Dec;
+  disk at 65% (17 GB free, about 55 MB a day now that HRRR's file is compact); memory level at
+  about 19% for three days. The certificates have 83 and 85 days; the domains run to June and
+  December 2027.
+- **Prod restarted itself at 06:38:31Z on 24 Dec:** unattended-upgrades (libc6) and needrestart,
+  as on 9 and 13 Dec. pm2 brought `ubair-site` back from `dump.pm2`: alone on 3000, restart
+  count 0, no Claude variable by name, no upload missed. `/var/run/reboot-required` is set
+  (libc6); the box does not reboot itself, and the reboot is John's.
+- **UDOT's camera list answers 500 now and then** since 19:05Z on 23 Dec: 51 of the five-minute
+  refreshes by 16:50Z on 24 Dec (about one in six that day); roads and stations are not
+  affected, and v2.5.8 did not change the request. Both boxes serve all 151 cameras. From the
+  code, a failed refresh lets the list lapse for up to four minutes (held 360 s, asked every
+  300), and in that gap a `/roads` request asks UDOT itself, at most once a minute (#479).
+  Seen, not touched; `.dev`'s log is the dev box's to read.
+- **The Ozone tile turns grey at about 15:18Z on 26 Dec** unless an outlook is issued: the last
+  is from 21 Dec, 8:18 am MT, and an outlook lights the tile for five days. The rule, not a fault.
+- **Prod's #168 dry run:** 238,984 of 313,067 files, 16.2 GB. Not applied: `--apply` is John's,
+  and the disk does not need it this month.
+- **`CLAUDE.md` pass** (this note's PR): the hold; the ops box's work path and Jest line; merges
+  run with `-R` and never `--delete-branch`; a hotfix path, tried locally only.
+- **Not seen from here:** CHPC's cron and the LLM login its outlook and Ffion jobs use; `.dev`'s
+  logs.
+
 ## 1. Where things stand
 
 | | Version | Commit |

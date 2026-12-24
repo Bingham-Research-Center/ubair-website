@@ -9,10 +9,15 @@ the test count, what to do next) is in the newest `docs/NEXT-SESSION-HANDOFF-*.m
 and read it from the branch (`git show origin/dev:<path>`): a live checkout lags its branch
 between deploys. Check it against `scripts/probe.py` and `gh pr list` before acting.
 
+**Hold, to the end of December 2026** (John, 24 Dec): basinwx.com stays as released, a stable
+version left to run: v2.5.8, or v2.5.9 if #662 (Ffion's outlook link on `.dev` alone) ships
+first. Work goes to `dev` and `.dev` under the usual OKs; only a hotfix reaches `ops` ("A
+hotfix", under the release train). Drop this paragraph when he lifts the hold.
+
 | Where the session runs | What it can do | Read first |
 |---|---|---|
 | **Dev box** (as `deploy`) | worktrees, PRs, deploy `.dev`, previews, headless Chromium; no sudo, no route to prod | the newest handoff |
-| **Prod box** (as root, JRL only) | prod deploys; no route to the dev box | "Deploying" below |
+| **Prod box** (as root, JRL only) | prod deploys; work asked for here still goes through `dev`, from a worktree off `origin/dev`; no browser, no route to the dev box | the newest handoff; "Deploying" below |
 | **CHPC** (notchpeak1, `brc-tools`) | build and upload producer files; no shell on either box: verify from outside (`probe.py`), hand over the one-liner | `docs/NWP-PRODUCER-HANDOFF-nov20.md` §0: every ask and its state |
 | **ADS-B hub**: a third Linode, `brc-linode-dev` (`brc-adsb-buffer`) | build and send the `aircraft` files; no shell on either box | `aircraft` in `DATA_MANIFEST.json`; producer handoff §6 |
 
@@ -94,11 +99,10 @@ producer's code before asking what it does:** `brc-tools` and `clyfar` are publi
 wrappers are in `brc-data-ops`, and `gh` reads the private `brc-adsb-buffer`.
 
 **Uploads**
-- **Who may upload is `UPLOAD_ALLOWED_HOSTS` in each box's `.env`:** the sender's
-  `x-client-hostname`, or failing that its reverse DNS. Both boxes have
-  `.chpc.utah.edu,brc-adsb-hub`. Setting it replaces the default
-  (`.chpc.utah.edu`), and the app reads it at start. A filter against mistakes; the key keeps
-  strangers out.
+- **Who may upload is `UPLOAD_ALLOWED_HOSTS` in each box's `.env`** (both:
+  `.chpc.utah.edu,brc-adsb-hub`), matched against the sender's `x-client-hostname`, or failing
+  that its reverse DNS. Setting it replaces the default (`.chpc.utah.edu`), and the app reads
+  it at start. A filter against mistakes; the key keeps strangers out.
 - dataTypes (`server/uploadPolicy.js`; any other is a 400): `observations | metadata |
   outlooks | llm_outlooks | images | forecasts | road-forecast | llm_forecasts | aircraft`.
   Checked at upload, refused with every reason: `llm_forecasts` (`public/js/llmForecast.js`)
@@ -239,6 +243,9 @@ ask a **second time**.
 - Each merge is its own command, with `--match-head-commit` (the full SHA read from `gh`,
   never typed) and both of us as `Co-Authored-By`; then a terse PR comment on what was
   verified (CI, `merge-tree`, tests). A post made as JRL ends "*Drafted with Claude.*"
+- Run the merge with `-R <owner>/<repo>` from outside a live repo, and never with
+  `--delete-branch`: with it `gh` once moved prod's checkout from `ops` to `main`, and
+  basinwx.com rolled back while `/api/health` still gave the new version.
 - `gh pr edit` fails (Projects classic): `gh api -X PATCH repos/<owner>/<repo>/pulls/<N> -F body=@<file>`.
 - A PR that describes what is not yet true (a producer still to send, a box still to deploy)
   stays a draft, and its body lists what must hold before the merge.
@@ -262,6 +269,11 @@ ask a **second time**.
 - **The promotion PR's head is `dev` itself:** whatever merges into `dev` while it is open
   ships with it. Re-read `git log origin/ops..origin/dev` before the merge. Between the strip
   and the reopen `.dev` is not deployed and nothing else merges into `dev`.
+- **A hotfix while `dev` holds work that is not to ship** never uses the promotion PR. Branch
+  from `ops`; PR into `ops` at `X.Y.Z+1` (squash); then steps 3 to 5. Then a PR that merges
+  `ops` into `dev` as a merge commit, with `dev` at the next `-dev` above it: taken as a squash
+  or a cherry-pick, the next promotion conflicts on `package.json`. Tried locally only (24 Dec
+  2026): go through each step with JRL.
 - **Stacking trap.** Branch from `dev`, never from another PR's head: the strip and reopen
   land as squashes, so a stacked branch conflicts. Work that builds on an open PR stays local
   until it merges, then `git checkout -B <branch> origin/dev && git cherry-pick <sha>`.
@@ -271,12 +283,14 @@ ask a **second time**.
 ## Testing
 - `npm test` (Jest). **The suite on `dev` is green; any failure is new breakage.** Rule out
   staleness first: run the same suite on `dev`.
-- **Dev box (2 GB, one CPU): one heavy job at a time**, Jest or Chromium; JRL runs several
-  sessions here, so look for theirs first. In a worktree, borrow the live packages:
+- **Each box has 2 GB and one CPU: one heavy job at a time**, Jest or Chromium; JRL runs
+  several sessions on the dev box, so look for theirs first. In a worktree, borrow the live
+  packages:
   `NODE_OPTIONS=--experimental-vm-modules flock /tmp/basinwx-jest.lock node /srv/ubair-website/node_modules/jest/bin/jest.js --modulePaths=/srv/ubair-website/node_modules --runInBand`
-  (the lock queues the other sessions' runs). Only `iconNames.test.js` and the outlook-email
-  script tests (no `dotenv`) then fail; `iconNames` needs a temporary `node_modules` symlink:
-  never `git add -A` with it present. A name pattern matches the whole path, the worktree's folder
+  (the lock queues the other sessions' runs; on prod, `/var/www/ubair-website` in both paths
+  and `nice -n 19` before `node`). Only `iconNames.test.js` and the outlook-email script tests
+  (no `dotenv`) then fail; `iconNames` needs a temporary `node_modules` symlink: never
+  `git add -A` with it present. A name pattern matches the whole path, the worktree's folder
   included.
 - **A page change is checked in a browser** at 390 px and 1366 px: failed requests, console
   errors, sideways scroll. A feature that waits for a producer's file is checked with a

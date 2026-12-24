@@ -204,6 +204,25 @@ describe('weather forecast page', () => {
         expect(script).not.toMatch(/'HRRR model forecast\.'|`HRRR model run from/);
     });
 
+    test('a run file that arrives after the reader picked another run is not drawn', () => {
+        const select = script.slice(script.indexOf('async function selectSurfaceRun'), script.indexOf('async function fetchSurfacePayload'));
+        // The answer is held in a local until it is known to be wanted: nothing of it reaches
+        // surfaceState, and nothing is drawn, before the check.
+        const wait = select.indexOf('const payload = await fetchSurfacePayload(run.filename);');
+        const check = select.indexOf('if (surfaceState.selectedRunIndex !== index) return;');
+        const keep = select.indexOf('surfaceState.payload = payload;');
+        expect(wait).toBeGreaterThan(-1);
+        expect(check).toBeGreaterThan(wait);
+        expect(keep).toBeGreaterThan(check);
+        expect(select.match(/surfaceState\.payload = /g)).toHaveLength(1);
+        expect(select).not.toMatch(/surfaceState\.payload = await/);
+        expect(select.indexOf('renderSurfaceForecast()')).toBeGreaterThan(keep);
+        // A failed load of a run already left does not blank the run on the map.
+        const failed = script.slice(script.indexOf("console.error('Error loading a model run:'"));
+        expect(failed.indexOf('if (surfaceState.selectedRunIndex !== index) return;')).toBeGreaterThan(-1);
+        expect(failed.indexOf('if (surfaceState.selectedRunIndex !== index) return;')).toBeLessThan(failed.indexOf('surfaceState.payload = null;'));
+    });
+
     test('the map\'s colours come from the theme tokens, not from the script', () => {
         for (const text of [script, layers]) {
             expect(text).not.toMatch(/#[0-9a-fA-F]{6}\b/);

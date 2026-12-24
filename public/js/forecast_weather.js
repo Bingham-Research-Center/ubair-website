@@ -259,6 +259,8 @@ function setupSurfaceControls() {
                 await selectSurfaceRun(index);
             } catch (error) {
                 console.error('Error loading a model run:', error);
+                // A run the reader has already left: the map keeps the run it shows.
+                if (surfaceState.selectedRunIndex !== index) return;
                 surfaceState.payload = null;
                 renderNoSurfaceData(`This ${modelName(surfaceState.runs[index]?.model)} run could not be loaded`);
             }
@@ -354,7 +356,12 @@ async function selectSurfaceRun(index) {
     if (!run) return;
 
     surfaceState.selectedRunIndex = index;
-    surfaceState.payload = await fetchSurfacePayload(run.filename);
+    const payload = await fetchSurfacePayload(run.filename);
+    // A file can take seconds to arrive (an RRFS run to hour 84 is 4.8 MB). If the reader has
+    // picked another run by then, or left the Forecasters view, this one is not drawn: it would
+    // sit on the map under another run's name, and could show RRFS where it is not offered.
+    if (surfaceState.selectedRunIndex !== index) return;
+    surfaceState.payload = payload;
     surfaceState.fit = fitGrid(surfaceState.payload.grid);
     // A run reaches the page hours after it starts: open on the hour under way, not on hour 0.
     surfaceState.hourIndex = firstHourFromNow(surfaceState.payload.valid_times, Date.now());

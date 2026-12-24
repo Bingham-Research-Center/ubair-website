@@ -8,8 +8,8 @@ The table covers those views. On basinwx.dev only, the rightmost
 
 | Part of the page | Views | Question | Where the answer comes from |
 |---|---|---|---|
-| **Clyfar AI** (top pane) | all | Which run is this, and how old? | The run's start time, from its files |
-| **Ffion AI Outlook** (a link in the top pane, when there is one) | all | Is there a written outlook to download? | The newest `LLM-OUTLOOK-…pdf` in `llm_outlooks`, with the day it is for |
+| **The run line** (top pane: one row, with a link to About) | all | Which run is this, and how old? | The run's start time, from its files |
+| **Ffion AI Outlook** (a link in the top pane, on basinwx.dev only, when there is one) | all | Is there a written outlook to download? | The newest `LLM-OUTLOOK-…pdf` in `llm_outlooks`, with the day it is for |
 | **LLM forecast** (when there is one) | all | What does it add up to, in words? | The producer's text for this page (`clyfar.summary`), in the wording written for the view |
 | **Ozone over the next two weeks** | all | How possible is each level of ozone, day by day? | All 31 runs at once: the mean of their possibilities |
 | **What the four levels mean** | Industry, Forecasters | What is "moderate" in ppb? | Clyfar version 1's definition of its four levels |
@@ -20,6 +20,11 @@ The table covers those views. On basinwx.dev only, the rightmost
 
 **Since:** the page showed one of Clyfar's PNG figures at a time until it was redrawn from
 JSON, after v2.1.1.
+
+**Ffion's outlook PDF is linked on basinwx.dev alone (John, 24 Dec 2026).** On any other host
+the page shows no link and asks for no file name (`onDevHost` in `weatherViews.js`). The
+PDFs are still sent to both boxes, and one stays reachable at its own address. The top pane
+is one row, the run line and "About": the "Clyfar AI" heading it had repeated the page's title.
 
 ## Optional forecast tree in Forecasters
 
@@ -218,7 +223,7 @@ whose darkest shade is the lightest of the four.
 | A grid of days by rows, with its pointer | `public/js/clyfarGrid.js` |
 | Fetching, filling the page, the run picker, the ppb chart (on `chartStack.js`) | `public/js/forecast_air_quality.js` |
 | The views and the LLM text | `public/js/weatherViews.js`, `public/js/llmText.js` (placement `clyfar.summary` in `llmForecast.js`) |
-| The two PDF links | `loadFfionLink` in `public/js/forecast_air_quality.js`: one `GET /api/latest/llm_outlooks?prefix=…&ext=.pdf` each, never the folder's list (`ffionDownloads.test.js`) |
+| The two PDF links | `loadFfionLink` in `public/js/forecast_air_quality.js`: one `GET /api/latest/llm_outlooks?prefix=…&ext=.pdf` each, never the folder's list; the outlook's only on the dev host (`ffionDownloads.test.js`) |
 | Styles | `public/css/clyfar-forecast.css`, with the weather page's `weather-views.css`, `weather-panes.css` and `weather-charts.css` |
 | Tests | `server/__tests__/clyfarForecast.test.js`, `public/js/__tests__/clyfarModel.test.js` |
 | The files' contract | `DATA_MANIFEST.json`: `possibility_heatmap`, `percentile_scenarios`, `exceedance_probabilities`, `clustering_summary` |
