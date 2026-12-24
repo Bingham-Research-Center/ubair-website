@@ -78,7 +78,7 @@ Words you do not know are in the [glossary](docs/features/PLAIN-WORDS-GLOSSARY.m
 | **Air-quality maps** | Live readings: each station shows its own, and is grey when it has nothing recent | [LIVE-AQ-PAGE](docs/features/LIVE-AQ-PAGE.md); the station list is `public/js/config.js` |
 | **Weather forecast** | Your town hour by hour, the Basin in profile, where rain turns to snow, a map with a time slider | [WEATHER-FORECAST-PAGE](docs/features/WEATHER-FORECAST-PAGE.md) |
 | **Road weather** | UDOT conditions, cameras and stations with a 12-hour forecast. Advisory only | [ROAD-WEATHER-PAGE](docs/features/ROAD-WEATHER-PAGE.md) |
-| **Clyfar** | Our ozone model: how possible each level of ozone is, day by day, for two weeks | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
+| **Clyfar** | Our ozone model: how possible each level of ozone is, day by day, for two weeks, in the newest forecast or any of the seven before it | [CLYFAR-FORECAST-PAGE](docs/features/CLYFAR-FORECAST-PAGE.md) |
 | **Ozone outlooks** | Wintertime ozone forecasts written by people, checked against a template when sent | [SOP-outlook-upload](docs/SOP-outlook-upload.md) |
 | **Aviation** | Four airports: what each reports now, its crosswind, and the chance of low cloud or poor visibility; for forecasters, three forecasts side by side and the tropopause | [AVIATION-PAGE](docs/features/AVIATION-PAGE.md) |
 | **Weather alerts** | Official NWS alerts for every page. A failed check never reads as "no alerts" | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) |

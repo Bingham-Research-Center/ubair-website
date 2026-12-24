@@ -48,6 +48,16 @@
             </div>
         </section>
 
+        <!-- Which forecast is on show: the newest, or one of the seven before it (JRL, 24 Dec 2026).
+             In every view; it stays at the top of the window while the page scrolls, so a reader
+             can step and watch one grid change. Hidden until there are two forecasts to step
+             between, and in the research comparison. -->
+        <div class="clyfar-forecasts" id="clyfar-forecasts" role="group" aria-label="Which forecast is shown" hidden>
+            <button type="button" class="strip-step" id="clyfar-forecast-earlier" aria-label="Earlier forecast">Earlier</button>
+            <p class="clyfar-forecast-which" id="clyfar-forecast-which" role="status"></p>
+            <button type="button" class="strip-step" id="clyfar-forecast-later" aria-label="Later forecast">Later</button>
+        </div>
+
         <!-- The three views, as on the weather page (weatherViews.js): each section below says
              which views it belongs to (data-views). The page source is the Public view, so a
              section of another view starts hidden, and a hidden section loads nothing. -->
@@ -63,6 +73,12 @@
              page. It shows the text written for the view chosen (weatherViews.js sets
              data-llm-tier), and follows the same Clyfar run as the grid below. -->
         <section class="llm-block pane" id="clyfar-llm" data-llm-placement="clyfar.summary" data-llm-follows-view data-llm-tier="public" aria-label="LLM forecast summary" hidden></section>
+
+        <!-- On an earlier forecast, the text that was written about it, for Industry and
+             Forecasters (JRL, 24 Dec 2026): asked for only then, and labelled as written then. -->
+        <div data-views="industry forecasters" hidden>
+            <section class="llm-block pane" id="clyfar-llm-earlier" aria-label="LLM forecast written for this earlier forecast" hidden></section>
+        </div>
 
         <section class="gefs-charts pane" id="clyfar-experiment" data-views="experimental" hidden>
             <div class="section-header"><h2>How seasonal background changes the forecast</h2></div>
@@ -118,6 +134,7 @@
             </div>
             <p class="chart-lede">Clyfar sorts its runs into groups that tell a similar story. Each group is drawn from the one run nearest its middle, with the day's peak ozone in that run as a middle estimate and a range.</p>
             <div class="clyfar-scenario-list" id="clyfar-scenario-list"></div>
+            <p class="town-source">Each forecast is grouped afresh and its groups are numbered by size, so scenario 2 of one forecast is not scenario 2 of another.</p>
         </section>
 
         <!-- The share of runs over each level: Industry and Forecasters. -->
@@ -133,6 +150,24 @@
                 <div class="town-table-wrap" id="clyfar-shares-table"></div>
             </details>
             <p class="town-source">Shares are Clyfar's own, from each run's 50th percentile.</p>
+        </section>
+
+        <!-- Clyfar's shares in each of the last eight forecasts, by calendar day: Forecasters.
+             Its answer (eight small files' worth) is asked for when the reader gets here. -->
+        <section class="gefs-charts clyfar-pane pane" id="clyfar-history" aria-labelledby="clyfar-history-title" data-views="forecasters" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-history-title">Change from forecast to forecast</h2>
+                <div class="clyfar-picker" id="clyfar-history-levels" role="group" aria-label="Level of ozone" hidden></div>
+            </div>
+            <p class="chart-lede">Each row is one of the last eight forecasts, newest at the top, and each column a calendar day: read down a column to see how the forecast for that day has moved. Shade is the share of that forecast's runs over the level, in the same five steps; a dash is a day that forecast has no value for.</p>
+            <p class="chart-verdict" id="clyfar-history-notice">Loading the earlier forecasts…</p>
+            <div class="gefs-chart clyfar-chart" id="clyfar-history-chart"></div>
+            <p class="chart-readout" id="clyfar-history-readout"></p>
+            <details class="hazard-more chart-table" id="clyfar-history-numbers" hidden>
+                <summary>Show the numbers</summary>
+                <div class="town-table-wrap" id="clyfar-history-table"></div>
+            </details>
+            <p class="town-source" id="clyfar-history-source"></p>
         </section>
 
         <div data-views="forecasters" hidden>
@@ -151,6 +186,7 @@
                 </div>
             </div>
             <p class="chart-lede">Each run is Clyfar driven by one member of the GEFS weather ensemble. The grid is that run's possibilities; the chart under it is its daily peak ozone, as a band from its 10th to its 90th percentile and a line for its 50th.</p>
+            <p class="town-source" id="clyfar-members-caution" data-views="forecasters" hidden></p>
             <div class="ozone-tree" id="clyfar-tree" hidden></div>
             <p class="chart-verdict" id="clyfar-members-notice">Loading the runs…</p>
             <div class="gefs-chart clyfar-chart" id="clyfar-member-grid"></div>
@@ -166,6 +202,19 @@
                 <dl class="clyfar-facts" id="clyfar-clustering-facts"></dl>
                 <div class="town-table-wrap" id="clyfar-clustering-table"></div>
             </details>
+        </section>
+
+        <!-- The full drawing of Clyfar's tree of runs: the Experimental tab, so basinwx.dev alone
+             (JRL, 24 Dec 2026). The Forecasters view keeps the simple tree. It is the newest
+             forecast's tree, not the archived comparison's, and is asked for when reached. -->
+        <section class="gefs-charts pane" id="clyfar-full-tree" aria-labelledby="clyfar-full-tree-title" data-views="experimental" hidden>
+            <div class="section-header">
+                <h2 id="clyfar-full-tree-title">Every run on the tree, day by day</h2>
+            </div>
+            <p class="chart-lede">Clyfar's tree of runs drawn in full: each run against the joins, with its daily values. The Forecasters view shows the same tree as four groups at most.</p>
+            <p class="chart-verdict" id="clyfar-full-tree-notice">Loading the tree…</p>
+            <p class="town-source" id="clyfar-full-tree-source"></p>
+            <div class="ozone-tree" id="clyfar-full-tree-box"></div>
         </section>
 
         </div>

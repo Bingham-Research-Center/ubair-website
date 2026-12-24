@@ -72,6 +72,54 @@
     font-weight: 500;
 }
 
+/* An earlier forecast, not the newest: said in body colour behind an ink rule. */
+.clyfar-run-status.is-earlier {
+    padding-left: 0.75rem;
+    border-left: 0.25rem solid var(--color-text);
+    color: var(--color-text);
+    font-weight: 500;
+}
+
+/* ── Which forecast is on show: the newest, or one of the seven before it ────────────── */
+
+/* A bar of its own that stays at the top of the window while the page scrolls, so a reader can
+   step between forecasts and watch one grid change. */
+.clyfar-forecasts {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 0 1.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+
+.clyfar-forecasts[hidden],
+.clyfar-trial .clyfar-forecasts {
+    display: none;
+}
+
+.clyfar-forecast-which {
+    flex: 1 1 auto;
+    margin: 0;
+    color: var(--color-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    text-align: center;
+}
+
+#clyfar-forecast-earlier::before {
+    content: "\2039\00a0";
+}
+
+#clyfar-forecast-later::after {
+    content: "\00a0\203a";
+}
+
 /* With no run to show there is nothing to choose between: the tabs and the panes go. */
 .clyfar-trial #ffion-outlook-btn,
 .clyfar-trial #clyfar-llm,
@@ -114,6 +162,11 @@
 
 .clyfar-month {
     font-weight: 600;
+}
+
+/* In the grid of forecasts, the row of the forecast the rest of the page is showing. */
+.clyfar-row-name.is-current {
+    font-weight: 700;
 }
 
 /* The pointer: a frame round the day it is over. */
@@ -318,6 +371,16 @@
         --pane-tab-inset: 1rem;
     }
 
+    .clyfar-forecasts {
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0.4rem 0.5rem;
+    }
+
+    .clyfar-forecast-which {
+        font-size: 0.9rem;
+    }
+
     .clyfar-facts {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -376,6 +439,142 @@
     fill: var(--color-text);
 }
 
+
+/* ── The simple tree of runs: four groups at most, each a large button (JRL, 24 Dec 2026) ── */
+
+.ozone-modes {
+    justify-content: flex-start;
+    margin: 0.75rem 0;
+}
+
+.ozone-branches {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A join: its two sides hang from one line, as on a tree laid on its side. */
+.ozone-branches .ozone-branches {
+    margin-top: 0.5rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--color-text-muted);
+}
+
+.ozone-fork-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.ozone-branch-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ozone-branch {
+    display: grid;
+    flex: 1 1 16rem;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 0.1rem 1rem;
+    align-items: baseline;
+    min-height: 3.5rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-left: 0.35rem solid var(--color-text-muted);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--motion-fast), background-color var(--motion-fast);
+}
+
+/* The rule down a group's side is the colour of the level its name gives. */
+.ozone-branch-background { border-left-color: var(--clyfar-level-background); }
+.ozone-branch-moderate { border-left-color: var(--clyfar-level-moderate); }
+.ozone-branch-elevated { border-left-color: var(--clyfar-level-elevated); }
+.ozone-branch-extreme { border-left-color: var(--clyfar-level-extreme); }
+
+.ozone-branch:hover,
+.ozone-branch:focus-visible {
+    border-top-color: var(--color-text);
+    border-right-color: var(--color-text);
+    border-bottom-color: var(--color-text);
+    background: var(--grey-100);
+}
+
+.ozone-branch:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+/* The group whose runs are listed under the tree. */
+.ozone-branch.is-chosen {
+    border-top-color: var(--color-text);
+    border-right-color: var(--color-text);
+    border-bottom-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-surface);
+}
+
+.ozone-branch-count {
+    grid-row: 1 / span 2;
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ozone-branch-name {
+    font-weight: 600;
+}
+
+.ozone-branch-note {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.ozone-branch.is-chosen .ozone-branch-note {
+    color: var(--color-surface);
+}
+
+.ozone-split,
+.ozone-join {
+    flex: none;
+}
+
+.ozone-runs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0.75rem;
+}
+
+.ozone-runs:empty {
+    display: none;
+}
+
+.ozone-runs .strip-chip {
+    min-width: 2.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media screen and (max-width: 480px) {
+    .ozone-branch {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ozone-branch-count {
+        grid-row: auto;
+    }
+}
 
 /* Shared tree and grid coordinates stay aligned on narrow screens. */
 .ozone-tree { min-width: 0; margin-block: 1rem; }

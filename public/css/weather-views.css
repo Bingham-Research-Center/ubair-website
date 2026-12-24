@@ -8,14 +8,16 @@
 
 /* ── The view tabs ───────────────────────────────────────────────────────────────────── */
 
+/* Shaded boxes standing on a rule in the page's accent, the chosen one filled with it (JRL,
+   24 Dec 2026): as plain words over a hairline they did not read as a choice of three pages. */
 .dashboard-tabs.weather-views {
     flex: none;
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 0.25rem;
+    gap: 0.3rem;
     margin: 0 0 1.5rem;
     padding: 0;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 3px solid var(--page-accent);
 }
 
 /* On the weather page the tabs and, beside them, the units switch share one rule. The Clyfar
@@ -39,7 +41,7 @@
     align-items: center;
     gap: 0.45rem;
     padding: 0 0 0 1rem;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 3px solid var(--page-accent);   /* one rule with the tabs beside it */
     color: var(--color-text);
     font-size: 0.9rem;
     font-weight: 600;
@@ -87,9 +89,28 @@
 }
 
 .dashboard-tabs.weather-views .tab-button {
-    padding: 0.7rem 1.1rem;
+    margin-bottom: 0;
+    padding: 0.7rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-bottom: 0;
+    background: var(--grey-200);
+    color: var(--color-text);
     font-size: 1rem;
+    font-weight: 600;
     white-space: nowrap;
+    transition: background-color var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+}
+
+.dashboard-tabs.weather-views .tab-button:hover,
+.dashboard-tabs.weather-views .tab-button:focus-visible {
+    border-color: var(--grey-400);
+    background: var(--grey-300);
+}
+
+.dashboard-tabs.weather-views .tab-button.active {
+    border-color: var(--page-accent);
+    background: var(--page-accent);
+    color: var(--color-on-accent);
 }
 
 .dashboard-tabs.weather-views .tab-button:focus-visible {

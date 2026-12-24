@@ -1,8 +1,9 @@
 import fs from 'fs';
 import {
-    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
-    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, ensembleSentence, finiteRuns, forecastKey,
-    labelEveryDay, membership, ppbAxis, runSentence, scenarioTitle, shadeBand, shareSentence, shownDays,
+    CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
+    cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns,
+    forecastKey, forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources,
+    labelEveryDay, membership, ppbAxis, runSentence, runToShow, scenarioTitle, shadeBand, shareSentence, shownDays,
 } from '../clyfarModel.js';
 import { columnAt, dayTicks, gridLayout } from '../clyfarGrid.js';
 
@@ -228,6 +229,106 @@ describe('chart helpers', () => {
     });
 });
 
+describe('the last eight forecasts', () => {
+    // Newest first, as the server lists them. 06Z on 24 Dec is 11 PM on Wed 23 Dec in the Basin.
+    const RUNS = [
+        { stamp: '20261224_0600Z', run: '2026-12-24T06:00:00Z' },
+        { stamp: '20261224_0000Z', run: '2026-12-24T00:00:00Z' },
+        { stamp: '20261223_1200Z', run: '2026-12-23T12:00:00Z' },
+    ];
+
+    test('the reader\'s place among them, and where a step either way leads', () => {
+        expect(forecastPlace(RUNS, null)).toEqual({ index: 0, count: 3, earlier: '20261224_0000Z', later: null });
+        expect(forecastPlace(RUNS, '20261224_0000Z')).toEqual({ index: 1, count: 3, earlier: '20261223_1200Z', later: '20261224_0600Z' });
+        expect(forecastPlace(RUNS, '20261223_1200Z')).toEqual({ index: 2, count: 3, earlier: null, later: '20261224_0000Z' });
+        // A forecast that is no longer on offer, or nothing at all, is the newest.
+        expect(forecastPlace(RUNS, '20261201_0000Z').index).toBe(0);
+        expect(forecastPlace([], null)).toEqual({ index: 0, count: 0, earlier: null, later: null });
+        expect(forecastPlace(undefined, 'x')).toEqual({ index: 0, count: 0, earlier: null, later: null });
+        expect(forecastPlace([{ stamp: 'a' }, null, ...RUNS], null).count).toBe(3);
+    });
+
+    test('the selector says which forecast, in both clocks, and how far it is behind the newest', () => {
+        expect(forecastPlaceText(RUNS, null)).toBe('Wed 11 PM (06Z), the newest of 3');
+        expect(forecastPlaceText(RUNS, '20261224_0000Z')).toBe('Wed 5 PM (00Z), 6 hours before the newest');
+        expect(forecastPlaceText(RUNS, '20261223_1200Z')).toBe('Wed 5 AM (12Z), 18 hours before the newest');
+        expect(forecastPlaceText(RUNS.slice(0, 1), null)).toBe('Wed 11 PM (06Z), the newest');
+        expect(forecastPlaceText([], null)).toBe('');
+    });
+
+    test('an earlier forecast says so first; one that cannot be read says which, and to step on', () => {
+        expect(clyfarSource(SUMMARY, NOW)).toMatch(/^Clyfar v1\.0\.7 run from Fri 11 PM \(06Z\), 16 hours old: 31 runs/);
+        expect(clyfarSource(SUMMARY, NOW, { earlier: true })).toMatch(/^An earlier forecast, not the newest\. Clyfar v1\.0\.7 run from Fri 11 PM \(06Z\), 16 hours old: 31 runs/);
+        expect(earlierNotice('2026-12-24T00:00:00Z')).toBe('The forecast from Wed 5 PM (00Z) cannot be shown: its files could not be read. Step to another.');
+        expect(earlierNotice(null)).toMatch(/^The forecast from that time cannot be shown/);
+    });
+
+    test('an earlier forecast is drawn on the newest one\'s days: a day it stops short of has no index', () => {
+        const axis = ['2026-12-06', '2026-12-15', '2026-12-16', '2026-12-17'];
+        expect(daysOnAxis(DATES, axis)).toEqual([2, 3, 4, -1]);
+        expect(daysOnAxis(DATES, [])).toEqual([]);
+        expect(daysOnAxis(undefined, axis)).toEqual([-1, -1, -1, -1]);
+        expect(dayNotReached('2026-12-17')).toBe('Thu 17 Dec: this forecast does not reach this day.');
+    });
+
+    test('a run\'s number is not carried from one forecast to the next', () => {
+        const members = { run: '2026-12-24T06:00:00Z', members: ['clyfar000', 'clyfar003', 'clyfar030'] };
+        // Chosen in this forecast: kept through a refresh or a correction.
+        expect(runToShow(members, 'clyfar003', '2026-12-24T06:00:00Z')).toBe('clyfar003');
+        // Chosen in another forecast: there "003" named another run, so this one opens on its first.
+        expect(runToShow(members, 'clyfar003', '2026-12-24T00:00:00Z')).toBe('clyfar000');
+        expect(runToShow(members, null, null)).toBe('clyfar000');
+        expect(runToShow(members, 'clyfar099', '2026-12-24T06:00:00Z')).toBe('clyfar000');
+        expect(runToShow({ run: 'x', members: [] }, 'clyfar003', 'x')).toBeNull();
+        expect(RUN_NUMBER_CAUTION).toMatch(/run 003 of one forecast is not run 003 of the next/);
+        expect(RUN_NUMBER_CAUTION).toMatch(/never one run from forecast to forecast/);
+    });
+
+    const HISTORY = {
+        status: 'ok',
+        run: RUNS[0].run,
+        runs: [
+            { ...RUNS[0], source: 'Clyfar v1.2.2', members: 31, dates: ['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'], thresholds: [30, 50, 60], shares: { 30: [1, 1, 1, 1], 50: [0.1, 0.19, 0.26, 0.26], 60: [0, 0, 0.03, 0] } },
+            { ...RUNS[1], source: 'Clyfar v1.2.2', members: 31, dates: ['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'], thresholds: [30, 50, 60], shares: { 30: [1, 1, 1, 1], 50: [0.13, 0.26, 0.39, null], 60: [0, 0, 0, 0] } },
+            // An older forecast starts and ends a day sooner, and was made by an older Clyfar.
+            { ...RUNS[2], source: 'Clyfar v1.2.1', members: 31, dates: ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'], thresholds: [30, 50], shares: { 30: [1, 1, 1, 1], 50: [0.03, 0.06, 0.16, 0.26] } },
+        ],
+    };
+    const AXIS = ['2027-01-06', '2027-01-07', '2027-01-08'];
+
+    test('the forecasts\' shares are lined up by calendar day, never by how far ahead a day was', () => {
+        expect(forecastRowLabel('2026-12-24T06:00:00Z')).toBe('24 Dec 06Z');
+        expect(forecastRowLabel('nonsense')).toBe('');
+        expect(historyRows(HISTORY, AXIS, 50)).toEqual([
+            { stamp: '20261224_0600Z', run: RUNS[0].run, label: '24 Dec 06Z', values: [0.19, 0.26, 0.26] },
+            { stamp: '20261224_0000Z', run: RUNS[1].run, label: '24 Dec 00Z', values: [0.26, 0.39, null] },
+            // 6 Jan is this forecast's third day, not its second; it has no 8 Jan at all.
+            { stamp: '20261223_1200Z', run: RUNS[2].run, label: '23 Dec 12Z', values: [0.16, 0.26, null] },
+        ]);
+        // A forecast with no shares for a level is no row of that level's grid.
+        expect(historyRows(HISTORY, AXIS, 60).map((row) => row.stamp)).toEqual(['20261224_0600Z', '20261224_0000Z']);
+        expect(historyRows(HISTORY, AXIS, 75)).toEqual([]);
+        for (const none of [null, undefined, { status: 'unavailable', reason: 'none' }, { status: 'ok' }]) expect(historyRows(none, AXIS, 50)).toEqual([]);
+    });
+
+    test('one day down the forecasts, in words, the newest first', () => {
+        const rows = historyRows(HISTORY, AXIS, 50);
+        expect(historySentence(rows, AXIS, 0, 50)).toBe('Wed 6 Jan: 19% of the runs are over 50 ppb in the newest forecast; in the 2 before it, newest first: 26% and 16%.');
+        expect(historySentence(rows, AXIS, 2, 50)).toBe('Fri 8 Jan: 26% of the runs are over 50 ppb in the newest forecast; in the 2 before it, newest first: no value and no value.');
+        expect(historySentence(rows.slice(0, 2), AXIS, 1, 50)).toBe('Thu 7 Jan: 26% of the runs are over 50 ppb in the newest forecast; in the one before it, 39%.');
+        expect(historySentence(rows.slice(0, 1), AXIS, 1, 50)).toBe('Thu 7 Jan: 26% of the runs are over 50 ppb in the newest forecast.');
+        expect(historySentence([{ values: [null] }, { values: [0] }], ['2027-01-06'], 0, 60)).toBe('Wed 6 Jan: the newest forecast has no value over 60 ppb; in the one before it, 0%.');
+        expect(historySentence(rows, AXIS, 9, 50)).toBe('');
+        expect(historySentence([], AXIS, 0, 50)).toBe('');
+    });
+
+    test('the page can say when the forecasts were made by more than one Clyfar', () => {
+        expect(historySources(HISTORY)).toEqual(['Clyfar v1.2.1', 'Clyfar v1.2.2']);
+        expect(historySources({ status: 'ok', runs: [{ source: 'Clyfar v1.2.2' }, { source: null }] })).toEqual(['Clyfar v1.2.2']);
+        expect(historySources(null)).toEqual([]);
+    });
+});
+
 describe('the page', () => {
     const read = (file) => fs.readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
     const page = read('views/forecast_air_quality.html');
@@ -280,5 +381,34 @@ describe('the page', () => {
 
     test('puts text from a file on the page as text, never as markup', () => {
         expect(scripts).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
+    });
+
+    test('offers the last eight forecasts in every view, and nothing of them in the research comparison', () => {
+        // The selector is outside the view panel, so no view hides it; the comparison does.
+        const selector = page.indexOf('id="clyfar-forecasts"');
+        expect(selector).toBeGreaterThan(0);
+        expect(selector).toBeLessThan(page.indexOf('id="weather-view-tabs"'));
+        expect(page).toMatch(/id="clyfar-forecasts"[^>]*\shidden>/);
+        expect(page).not.toMatch(/id="clyfar-forecasts"[^>]*data-views/);
+        expect(css).toMatch(/\.clyfar-forecasts\[hidden\],\n\.clyfar-trial \.clyfar-forecasts \{\n    display: none;/);
+        expect(scripts).toMatch(/bar\.hidden = experimental\(\) \|\| place\.count < 2/);
+        // The text written about an earlier forecast: Industry and Forecasters. Its grid of forecasts: Forecasters.
+        expect(page).toMatch(/<div data-views="industry forecasters" hidden>\s*<section class="llm-block pane" id="clyfar-llm-earlier"[^>]*\shidden>/);
+        expect(page).toMatch(/id="clyfar-history"[^>]*data-views="forecasters" hidden>/);
+        expect(page).toMatch(/id="clyfar-members-caution" data-views="forecasters" hidden>/);
+        for (const id of ['clyfar-history', 'clyfar-llm-earlier', 'clyfar-forecasts']) {
+            expect(page).not.toMatch(new RegExp(`id="${id}"[^>]*experimental`));
+        }
+    });
+
+    test('asks for an earlier forecast, its text and the history only by the routes that bound them', () => {
+        expect(scripts).toContain("selected ? `?run=${encodeURIComponent(selected)}` : ''");
+        expect(scripts).toContain('/api/llm-forecasts/clyfar/');
+        expect(scripts).toContain('/api/clyfar-forecast/history');
+        // Neither is asked for until its part of the page is wanted.
+        expect(scripts).toMatch(/whenNear\(byId\('clyfar-history'\)/);
+        expect(scripts).toMatch(/onEarlier\(\) && \['industry', 'forecasters'\]\.includes\(view\)/);
+        // The choice of forecast is not kept anywhere: a bare address always opens on the newest.
+        expect(scripts).not.toMatch(/replaceState|pushState|localStorage|sessionStorage/);
     });
 });
