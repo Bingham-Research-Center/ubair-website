@@ -88,9 +88,9 @@ three branches beyond those. What a reader sees first is the simple tree:
   at the tree, which the page says; it changes no number anywhere else.
 - **By category support** and **By peak ppb** are Clyfar's two trees. **Start again** returns
   to Clyfar's own split.
-- **The full drawing** is behind "Every run on the tree, day by day", closed, and is built only
-  when that is opened: every run against the joins with its daily values, the counts over a
-  level, and the split picker, which stops at three branches.
+- **The full drawing is in the Experimental tab, so on basinwx.dev alone** (his call of the
+  same day): every run against the joins with its daily values, the counts over a level, and
+  the split picker, which stops at three branches. Forecasters keeps the simple tree alone.
 
 Clyfar 1.2.0 can supply a `scenario_tree` inside the clustering file.
 The existing member endpoint checks the cycle, dates, counts, member set,
@@ -98,7 +98,7 @@ child references and example membership. Older runs and incomplete trees
 retain the ordinary picker. The tree does not change the Public or Industry
 views, the established scenario list or the seasonal comparison.
 
-In the full drawing the grid places group 0 first. Each folded row shows one real member.
+In the full drawing (Experimental) the grid places group 0 first. Each folded row shows one real member.
 Choose **Show every run** to see isolated runs and all dates, **+** to
 open a single branch or a fork to fold its leaves. Choosing an example
 also updates the individual charts below. Counts use every reporting
@@ -126,6 +126,12 @@ possibility levels stay unchanged. Only the background contribution
 to ppb moves. The definition diagram keeps the v1 reference ranges.
 No operational outlook, discussion or Ffion text accompanies the trial,
 nor any of Ffion's day notes.
+
+**The full drawing of the tree of runs is at the foot of this tab (JRL, 24 Dec 2026).** It is
+the one part of the tab that is not about the archived pair: it draws the newest forecast's
+`scenario_tree` (the members answer, asked for when the reader reaches it) and says which
+forecast that is. A run picked in it is marked in the drawing and shown nowhere else, because
+the tab's other charts are another forecast's, where the same number names another run.
 
 - Each bar shows the median of paired changes in the daily peak p50,
   experimental minus archived operational, in ppb. The dashed line on
