@@ -1,5 +1,38 @@
 # Data Manifest Change Log
 
+## Version 2.19.1 (2026-12-29)
+
+### Type: Patch - GEFS precipitation's late 18Z run, and freshness counts from a run's first arrival
+
+No file, field or `frequency` changes, and nothing for a producer to do.
+- **`gefs_precip`'s schedule says when its run is really ready.** It said the last file was on
+  AWS 6 h 31 to 45 min after the run starts. That holds for the 00, 06 and 12Z runs (median
+  6 h 31 min). The 18Z run's median is 7 h 03 min and its latest 8 h 07 min, and it was not
+  complete at its 01:05Z slot on 41 of the 89 days from 1 Oct to 28 Dec 2026 (AWS's own file
+  times, all 31 members' hour 384 with its index).
+- **What that did:** at 11 of the 23 slots from 6 to 28 Dec the job sent the 12Z run again, and
+  the 18Z run never came. The second send replaced the 12Z file's time on both boxes, so the
+  19:05Z slots of 21 to 23 Dec looked empty. They were not: `.dev`'s log has the 12Z run at
+  19:18Z, 19:18Z and 19:17Z.
+- **brc-data-ops #41 (merged at 03:01Z on 29 Dec) makes the job wait** up to 75 min for its own
+  run. Once CHPC's live tree has it, the 18Z file can come as late as about 02:35Z. The
+  description holds before and after.
+- **`/api/monitoring/freshness` counts from when a product's newest run first came,** not from
+  when any file last came. `latestFile`, `ageMinutes` and `lastUpdate` are about that run. If
+  something has come since that is not a newer run, `sentSince` gives its name and time.
+- **Not the age of the run's stamp.** A run is hours old when it arrives, so against twice the
+  interval the hourly HRRR products and Clyfar's would read stale most of the time, and CHPC's
+  `cron/freshness_alert.py` would mail it.
+- **One missed run still does not read stale,** by design (twice the interval). What this adds
+  is a source that has stopped behind a job that has not.
+- **After a restart** the first arrival is not known, and the newest file's time on disk stands
+  in for it: a stuck product can then read stale later than it should, never sooner.
+
+Checked by replaying `.dev`'s upload log from 10 to 29 Dec, minute by minute, through the old
+code and the new (28 products). Two verdicts change: `nbm_airports` is stale for 59 minutes on
+17 Dec, when the 00Z run was sent at three slots running, and `gefs_precip` for 5 minutes in
+all, on 11, 13 and 24 Dec.
+
 ## Version 2.19.0 (2026-12-23)
 
 ### Type: Minor - a product can name the boxes it is sent to (`hosts`)

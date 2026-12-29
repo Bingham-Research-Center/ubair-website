@@ -299,6 +299,57 @@ describe('checkDataFreshness: one product at a time', () => {
     });
 });
 
+describe('checkDataFreshness: a run sent again is not a new run', () => {
+    // 22 Dec 2026: at 01:05Z NOAA's 18Z GEFS run was not complete, so the job sent the 12Z run a
+    // second time and the product read "fresh, 0 minutes old".
+    const MIN = 60 * 1000;
+    const RUN = 'forecast_gefs_precip_20261221_1200Z.json';
+    const setUp = async () => {
+        monitor = await makeMonitor({
+            forecasts: {
+                endpoint: '/api/upload/forecasts',
+                schedule: { frequency: '15 4,10,16,22 * * *' },
+                products: {
+                    gefs_precip: {
+                        filename: { pattern: 'forecast_gefs_precip_YYYYMMDD_HHMMZ.json' },
+                        schedule: { frequency: '5 1,7,13,19 * * *' },
+                    },
+                },
+            },
+        });
+        const { getUploadIndex } = await import('../uploadIndex.js');
+        const index = getUploadIndex(monitor.staticDir);
+        await index.ready();
+        const now = Date.now();
+        return {
+            send: (name, ageMs) => index.noteUpload('forecasts', name, { atMs: now - ageMs }),
+            ask: async () => (await monitor.checkDataFreshness()).forecasts.products.gefs_precip,
+        };
+    };
+
+    test('its age is counted from the first time it came, and the later send is named', async () => {
+        const { send, ask } = await setUp();
+        send(RUN, 7 * HOUR);
+        expect((await ask()).sentSince).toBeUndefined();
+        send(RUN, HOUR);
+        const entry = await ask();
+        expect(entry).toMatchObject({ status: 'fresh', latestFile: RUN, ageMinutes: 420, sentSince: { file: RUN } });
+        expect(Date.parse(entry.sentSince.at) - Date.parse(entry.lastUpdate)).toBe(6 * HOUR);
+    });
+
+    test('one run sent at every slot goes stale after two intervals; the next run clears it', async () => {
+        const { send, ask } = await setUp();
+        send(RUN, 12 * HOUR + MIN);
+        send(RUN, 6 * HOUR);
+        send(RUN, 0);
+        expect((await ask()).status).toBe('stale');
+        send('forecast_gefs_precip_20261222_0000Z.json', 0);
+        const next = await ask();
+        expect(next).toMatchObject({ status: 'fresh', ageMinutes: 0 });
+        expect(next.sentSince).toBeUndefined();
+    });
+});
+
 describe('checkDataFreshness: a product sent to one box only', () => {
     // Until manifest 2.19.0 basinwx.com said "no_data" for every product that only basinwx.dev
     // is sent (the Clyfar experiment, then RRFS), and probe.py warned on each run: a warning

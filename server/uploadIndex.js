@@ -182,7 +182,7 @@ export class UploadIndex {
             const { product, stamp } = productOf(name);
             const entry = state.products.get(product);
             if (!entry) {
-                state.products.set(product, { count: 1, latestName: name, latestStamp: stamp, receivedAtMs: null, receivedName: null });
+                state.products.set(product, { count: 1, latestName: name, latestStamp: stamp, firstReceivedAtMs: null, receivedAtMs: null, receivedName: null });
             } else {
                 entry.count += 1;
                 if (newerThan(stamp, name, entry)) {
@@ -197,6 +197,8 @@ export class UploadIndex {
         await inBatches([...state.products.values()], 16, async (entry) => {
             try {
                 const info = await fsp.stat(path.join(dir, entry.latestName));
+                // The last time this file was sent: `adopt` keeps the first, if it was seen.
+                entry.firstReceivedAtMs = info.mtimeMs;
                 entry.receivedAtMs = info.mtimeMs;
                 entry.receivedName = entry.latestName;
             } catch {
@@ -220,8 +222,12 @@ export class UploadIndex {
         const before = this.state.get(dataType);
         if (before) {
             for (const [product, old] of before.products) {
-                if (old.receivedAtMs == null || old.receivedAtMs <= scanned.scannedAtMs) continue;
                 const now = scanned.products.get(product);
+                // A file sent again has a new time on disk. The first one is known only here.
+                if (now && now.latestName === old.latestName && old.latestStamp !== '' && old.firstReceivedAtMs != null) {
+                    now.firstReceivedAtMs = Math.min(old.firstReceivedAtMs, now.firstReceivedAtMs ?? Infinity);
+                }
+                if (old.receivedAtMs == null || old.receivedAtMs <= scanned.scannedAtMs) continue;
                 if (!now) {
                     scanned.products.set(product, old);
                     continue;
@@ -232,6 +238,7 @@ export class UploadIndex {
                 if (newerThan(old.latestStamp, old.latestName, now)) {
                     now.latestName = old.latestName;
                     now.latestStamp = old.latestStamp;
+                    now.firstReceivedAtMs = old.firstReceivedAtMs;
                 }
             }
             if (before.exists) scanned.exists = true;
@@ -241,6 +248,10 @@ export class UploadIndex {
 
     /**
      * The upload route calls this once a file is in place under its final name.
+     *
+     * `receivedAtMs` is when anything of the product last came. `firstReceivedAtMs` is when its
+     * newest run first came: the same run sent again, or an older one, does not move it. A
+     * restart forgets it, and it is then the newest file's time on disk: its last send.
      * @param isNew false when the upload replaced a file of the same name
      */
     noteUpload(dataType, filename, { isNew = true, atMs = Date.now() } = {}) {
@@ -255,7 +266,7 @@ export class UploadIndex {
         const { product, stamp } = productOf(filename);
         let entry = state.products.get(product);
         if (!entry) {
-            entry = { count: 0, latestName: filename, latestStamp: stamp, receivedAtMs: null, receivedName: null };
+            entry = { count: 0, latestName: filename, latestStamp: stamp, firstReceivedAtMs: null, receivedAtMs: null, receivedName: null };
             state.products.set(product, entry);
         }
         if (isNew) entry.count += 1;
@@ -263,6 +274,8 @@ export class UploadIndex {
         entry.receivedName = filename;
         // A re-sent or back-filled older run is noted as received, but is not the newest.
         if (stamp >= entry.latestStamp) {
+            // A name with no stamp says nothing about its run: each send of it counts as new.
+            if (stamp > entry.latestStamp || stamp === '' || entry.firstReceivedAtMs == null) entry.firstReceivedAtMs = atMs;
             entry.latestName = filename;
             entry.latestStamp = stamp;
         }
