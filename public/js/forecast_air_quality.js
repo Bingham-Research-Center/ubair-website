@@ -432,14 +432,15 @@ function fillMembers() {
     choose(run);
 }
 
-// The dev view has one archived result. Nothing in it follows the current forecast.
+// The last qualifying comparison keeps its own initialization across skipped cycles.
 function showPeakComparison(result) {
     const ok = result?.status === 'ok';
     const status = byId('clyfar-run-status');
     status.classList.toggle('is-stale', !ok);
     status.classList.remove('is-earlier');
     status.textContent = ok
-        ? 'Archived experiment · Clyfar ' + result.operational + ' · ' + result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC'
+        ? (result.candidate ? 'Trial ' + result.candidate + ' · Control ' : 'Archived experiment · Clyfar ')
+            + result.operational + ' · ' + result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC'
         : 'No experimental result available.';
     byId('experiment-results').hidden = !ok;
     const method = byId('experiment-method');

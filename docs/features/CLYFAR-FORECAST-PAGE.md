@@ -114,6 +114,11 @@ and returns an unavailable state for an absent or invalid file. The old
 seasonal API stays independent. Neither it nor the current forecast fills
 an empty comparison. The tab requests no member charts, text or PDFs.
 
+The status line shows the comparison's own initialization and the trial
+and control versions. Older files without `candidate` keep the archived
+label. The four daily submission slots can yield fewer than four files.
+After a skipped cycle the last qualifying comparison keeps its own date.
+
 The three days before initialization supply peaks of hourly station
 medians. The middle peak's departure from 35 ppb is limited to ±5 ppb,
 then halved every two days. Only a complete local day with a 35 ppb daily

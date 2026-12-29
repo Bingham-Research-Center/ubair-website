@@ -1,5 +1,13 @@
 # Data Manifest Change Log
 
+## Version 2.21.0 (2026-12-29)
+
+The dev peak comparison accepts an optional `candidate` version alongside
+the issuing `operational` version. The trigger follows the four UTC Clyfar
+submissions. Delivery is conditional on a successful export and eligible
+data. The monitor reports the file's age without a freshness deadline.
+The original unversioned comparison remains readable.
+
 ## Version 2.20.0 (2026-12-29)
 
 The dev ozone page reads one ad hoc file from the new

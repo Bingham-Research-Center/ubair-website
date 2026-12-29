@@ -1,5 +1,5 @@
 {
-  "version": "2.20.0",
+  "version": "2.21.0",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
   "lastUpdated": "2026-12-29",
   "dataTypes": {
@@ -392,9 +392,15 @@
       },
       "products": {
         "clyfar_peak_experiment": {
-          "description": "Archived, dev-only daily peak sensitivity for the Experimental tab. No forecast, CASE or text consumer.",
+          "description": "Daily peak sensitivity for the dev Experimental tab. No forecast, CASE or text consumer.",
           "hosts": ["basinwx.dev"],
-          "schedule": { "frequency": "ad-hoc", "timezone": "UTC", "automation": "manual" },
+          "schedule": {
+            "frequency": "conditional",
+            "triggerFrequency": "15 4,10,16,22 * * *",
+            "timezone": "UTC",
+            "automation": "cron",
+            "description": "After each scheduled Clyfar export in ozone season. Publish only for complete runs with adequate paired observations and at least one eligible member-day. No fixed file deadline."
+          },
           "filename": {
             "pattern": "experiment_clyfar_peak_YYYYMMDD_HHMMZ.json",
             "example": "experiment_clyfar_peak_20261228_1800Z.json"
@@ -404,6 +410,7 @@
             "required": ["schema", "stamp", "init", "operational", "commit", "snapshotIssued", "snapshotSha256", "inputSha256", "projectionSha256", "peaks", "days"],
             "properties": {
               "schema": { "const": "clyfar.peak.v1" },
+              "candidate": { "type": "string", "pattern": "^1\\.2\\.\\d+-dev\\.peak\\.[1-9]\\d*$", "description": "Experimental Clyfar package version. Absent on the original archived comparison." },
               "peaks": { "type": "array", "minItems": 3, "maxItems": 3, "description": "Three preceding Mountain dates, hours with paired station readings and peak hourly station median in ppb." },
               "days": { "type": "array", "minItems": 3, "maxItems": 3, "description": "Next three Mountain dates. Reporting and eligible member counts, control and trial medians of daily maximum p50, median paired change in ppb." }
             }

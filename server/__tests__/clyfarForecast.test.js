@@ -291,8 +291,12 @@ describe('GET /api/clyfar-forecast', () => {
             await request(app).get(url).set('Host', 'www.basinwx.com').expect(404);
             const read = async () => (await request(app).get(url).set('Host', dev).expect('Cache-Control', 'no-store').expect(200)).body;
             expect(await read()).toMatchObject({ status: 'ok', days: data.days, peaks: data.peaks });
+            expect(await read()).not.toHaveProperty('candidate');
+            write(name, { ...data, candidate: '1.2.3-dev.peak.1' });
+            expect(await read()).toMatchObject({ status: 'ok', candidate: '1.2.3-dev.peak.1', operational: '1.2.2' });
             expect((await request(app).get('/api/clyfar-forecast').expect(200)).body.status).toBe('unavailable');
             for (const patch of [
+                { candidate: '1.2.2' }, { candidate: ['1.2.3-dev.peak.1'] }, { candidate: null },
                 { stamp: '20251229_1800Z' }, { snapshotIssued: '2025-12-28T18:01:00Z' }, { inputSha256: 'x' },
                 { days: [] }, { peaks: data.peaks.slice().reverse() }, { schema: 'clyfar.background.v1' },
                 ...[{ reporting: 32 }, { eligible: 0 }, { change: 3 }, { trial: null }, { trial: 35 }, { control: 36 }, { date: '2025-12-26' }]

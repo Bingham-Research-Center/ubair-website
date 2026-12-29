@@ -448,7 +448,7 @@ describe('the real manifest', () => {
         path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../DATA_MANIFEST.json'), 'utf8'
     ));
 
-    test('2.20.0: the products only basinwx.dev is sent say so, and every `hosts` names a known box', () => {
+    test('2.21.0: the products only basinwx.dev is sent say so, and every `hosts` names a known box', () => {
         expect(real.monitoring.hosts).toEqual(['basinwx.com', 'basinwx.dev']);
         const oneBox = {};
         for (const [dataType, spec] of Object.entries(real.dataTypes)) {
@@ -484,6 +484,10 @@ describe('the real manifest', () => {
             .filter(([, product]) => productPatternToRegExp(product.filename.pattern).test(productOf(filename).product))
             .map(([name]) => name);
 
+        expect(claims('experiment_clyfar_peak_20261229_0000Z.json')).toEqual(['clyfar_peak_experiment']);
+        const trial = real.dataTypes.forecasts.products.clyfar_peak_experiment.schedule;
+        expect(scheduleIntervalMinutes(trial.triggerFrequency)).toBe(360);
+        expect(judgeAge(24 * 60, trial).status).toBe('unscheduled');
         expect(claims('forecast_hrrr_surface_layers_20261121_0500Z.json')).toEqual(['hrrr_surface_layers']);
         expect(claims('forecast_hrrr_waypoints_us40_dense_20261121_0500Z.json')).toEqual(['hrrr_waypoints']);
         expect(claims('forecast_hrrr_kvel_crosswind_20261121_0500Z.json')).toEqual(['hrrr_kvel_crosswind']);

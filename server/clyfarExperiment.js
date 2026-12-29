@@ -56,6 +56,9 @@ export const PEAK_PREFIX = 'experiment_clyfar_peak_';
 export function peakComparison(file, stamp, now) {
     const ms = stampMs(stamp);
     const issued = Date.parse(file?.snapshotIssued);
+    const candidate = file?.candidate;
+    if (candidate !== undefined && (typeof candidate !== 'string'
+        || !/^1\.2\.\d+-dev\.peak\.[1-9]\d*$/.test(candidate))) return null;
     if (!ms || ms > now || file?.schema !== 'clyfar.peak.v1' || file.stamp !== stamp
         || file.init !== stampIso(stamp) || !/^1\.2\.\d+$/.test(file.operational)
         || !/^[0-9a-f]{40}$/.test(file.commit)
@@ -84,5 +87,5 @@ export function peakComparison(file, stamp, now) {
         return Math.abs(expected - d.change) <= 0.005001
             && change >= Math.min(0, shift) - 0.01 && change <= Math.max(0, shift) + 0.01;
     }) || !days.some((d) => d.eligible)) return null;
-    return { status: 'ok', init, operational, snapshotIssued, peaks, days };
+    return { status: 'ok', init, operational, candidate, snapshotIssued, peaks, days };
 }
