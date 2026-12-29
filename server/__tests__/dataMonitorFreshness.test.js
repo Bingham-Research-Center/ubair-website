@@ -486,7 +486,9 @@ describe('the real manifest', () => {
 
         expect(claims('experiment_clyfar_peak_20261229_0000Z.json')).toEqual(['clyfar_peak_experiment']);
         const trial = real.dataTypes.forecasts.products.clyfar_peak_experiment.schedule;
-        expect(scheduleIntervalMinutes(trial.triggerFrequency)).toBe(360);
+        expect(trial.frequency).toBe('15 4,10,16,22 * * *');
+        expect(scheduleIntervalMinutes(trial.frequency)).toBe(360);
+        expect(judgeAge(24 * 60, { ...trial, conditional: false }).status).toBe('stale');
         expect(judgeAge(24 * 60, trial).status).toBe('unscheduled');
         expect(claims('forecast_hrrr_surface_layers_20261121_0500Z.json')).toEqual(['hrrr_surface_layers']);
         expect(claims('forecast_hrrr_waypoints_us40_dense_20261121_0500Z.json')).toEqual(['hrrr_waypoints']);

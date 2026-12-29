@@ -395,8 +395,8 @@
           "description": "Daily peak sensitivity for the dev Experimental tab. No forecast, CASE or text consumer.",
           "hosts": ["basinwx.dev"],
           "schedule": {
-            "frequency": "conditional",
-            "triggerFrequency": "15 4,10,16,22 * * *",
+            "frequency": "15 4,10,16,22 * * *",
+            "conditional": true,
             "timezone": "UTC",
             "automation": "cron",
             "description": "After each scheduled Clyfar export in ozone season. Publish only for complete runs with adequate paired observations and at least one eligible member-day. No fixed file deadline."
