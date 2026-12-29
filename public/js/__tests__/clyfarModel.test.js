@@ -3,7 +3,7 @@ import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns,
     forecastKey, forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources,
-    labelEveryDay, membership, paneToHold, peakNotice, ppbAxis, runSentence, runToShow, scenarioTitle, shadeBand, shareSentence, shownDays,
+    labelEveryDay, membership, paneToHold, peakDay, peakNotice, ppbAxis, runSentence, runToShow, scenarioTitle, shadeBand, shareSentence, shownDays,
     signedPpb,
 } from '../clyfarModel.js';
 import { columnAt, dayTicks, gridLayout } from '../clyfarGrid.js';
@@ -59,11 +59,29 @@ describe('a step between forecasts holds the grid, not the text above it', () =>
 
 describe('the Experimental tab\'s words', () => {
     test('a comparison that could not be read is not called one that was never sent', () => {
-        expect(peakNotice({ status: 'ok' })).toBeNull();
         expect(peakNotice({ status: 'unavailable', reason: 'none' })).toMatch(/has been sent/);
         for (const failed of [{ status: 'unavailable', reason: 'unreadable' }, null, undefined]) {
             expect(peakNotice(failed)).toMatch(/not available right now/);
         }
+    });
+
+    test('a comparison is shown until its last day has gone by in the Basin, then named and not drawn', () => {
+        const body = { status: 'ok', init: '2026-12-29T12:00:00Z', days: ['2026-12-30', '2026-12-31', '2027-01-01'].map((date) => ({ date })) };
+        expect(peakNotice(body, Date.parse('2026-12-29T23:00:00Z'))).toBeNull();
+        // 11:59 PM MST on 1 Jan, then midnight.
+        expect(peakNotice(body, Date.parse('2027-01-02T06:59:00Z'))).toBeNull();
+        expect(peakNotice(body, Date.parse('2027-01-02T07:00:00Z')))
+            .toBe('The newest experimental comparison is from 2026-12-29 at 12 UTC, and its three days have passed.');
+    });
+
+    test('a day when no run qualifies is "not applied", never a change of 0.0', () => {
+        // The 12Z run of 29 Dec 2026, as sent.
+        expect(peakDay({ date: '2026-12-30', reporting: 31, eligible: 0, control: 32.81, trial: 32.81, change: 0 }))
+            .toEqual({ applied: false, change: '—', note: 'Not applied · peak 32.8 ppb · 0/31 eligible' });
+        expect(peakDay({ date: '2026-12-31', reporting: 31, eligible: 30, control: 35, trial: 36, change: 1 }))
+            .toEqual({ applied: true, change: '+1.0', note: 'Peak 35.0 → 36.0 ppb · 30/31 eligible' });
+        // A few runs qualify and the median does not move: that is a change of 0.0.
+        expect(peakDay({ date: '2026-12-31', reporting: 31, eligible: 9, control: 33, trial: 33, change: 0 })).toMatchObject({ applied: true, change: '0.0' });
     });
 
     test('a change in ppb has one decimal and a sign, and a change that rounds to nothing has none', () => {

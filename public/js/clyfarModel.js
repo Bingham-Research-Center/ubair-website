@@ -340,9 +340,19 @@ export function paneToHold(panes, under, windowHeight) {
     return panes.findIndex(({ top, bottom, text }) => !text && bottom > top && bottom > under + 1 && top < windowHeight);
 }
 
-/** What the Experimental tab says in place of the peak comparison, or null when there is one. */
-export function peakNotice(body) {
-    if (body?.status === 'ok') return null;
+/** The start of a run as the Experimental tab gives it: "2026-12-29 at 12 UTC". */
+export const utcStart = (init) => `${init.slice(0, 10)} at ${init.slice(11, 13)} UTC`;
+
+/**
+ * What the Experimental tab says in place of the peak comparison, or null when there is one to
+ * show. A skipped cycle leaves the last comparison in place, so one whose three days have all gone
+ * by (in Mountain time) is named and not drawn.
+ */
+export function peakNotice(body, now) {
+    if (body?.status === 'ok') {
+        return body.days.at(-1).date < mountainDateKey(now)
+            ? `The newest experimental comparison is from ${utcStart(body.init)}, and its three days have passed.` : null;
+    }
     return body?.reason === 'none' ? 'No experimental comparison has been sent to this site.'
         : 'The experimental comparison is not available right now.';
 }
@@ -351,6 +361,15 @@ export function peakNotice(body) {
 export function signedPpb(value) {
     const rounded = Number(value.toFixed(1)) || 0;
     return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}`;
+}
+
+/**
+ * One day of the peak comparison in words: `{ applied, change, note }`. On a day when no run
+ * qualifies the trial changes nothing because it was not applied, which is not a change of 0.0.
+ */
+export function peakDay({ change, control, trial, reporting, eligible }) {
+    if (eligible === 0) return { applied: false, change: '—', note: `Not applied · peak ${control.toFixed(1)} ppb · 0/${reporting} eligible` };
+    return { applied: true, change: signedPpb(change), note: `Peak ${control.toFixed(1)} → ${trial.toFixed(1)} ppb · ${eligible}/${reporting} eligible` };
 }
 
 /** Runs of indexes where every list has a number: `[[first, last], ...]`, for a broken line. */

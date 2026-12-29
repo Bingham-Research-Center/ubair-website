@@ -121,7 +121,11 @@ comparison. The tab requests no member charts, text or PDFs.
 The status line shows the comparison's own initialization and the trial
 and control versions. Older files without `candidate` keep the archived
 label. The four daily submission slots can yield fewer than four files.
-After a skipped cycle the last qualifying comparison keeps its own date.
+After a skipped cycle the last qualifying comparison keeps its own date,
+until its three days have all gone by in Mountain time: the tab then names
+it and draws nothing. A day when no run qualifies reads "Not applied" with a
+dash and no bar. It is not a change of 0.0, which is what the median gives
+when fewer than half of the runs qualify.
 
 The three days before initialization supply peaks of hourly station
 medians. The middle peak's departure from 35 ppb is limited to ±5 ppb,

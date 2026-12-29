@@ -29,8 +29,8 @@ import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } f
 import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns, forecastKey,
-    forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources, labelEveryDay, paneToHold, peakNotice, ppbAxis,
-    runSentence, runToShow, scenarioTitle, shareSentence, shownDays, signedPpb,
+    forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources, labelEveryDay, paneToHold, peakDay, peakNotice, ppbAxis,
+    runSentence, runToShow, scenarioTitle, shareSentence, shownDays, utcStart,
 } from './clyfarModel.js';
 import { drawTree } from './clyfarTree.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
@@ -434,19 +434,18 @@ function fillMembers() {
 
 // The last qualifying comparison keeps its own initialization across skipped cycles.
 function showPeakComparison(result) {
-    const notice = peakNotice(result);
+    const notice = peakNotice(result, Date.now());
     const ok = notice === null;
     const status = byId('clyfar-run-status');
     status.classList.toggle('is-stale', !ok);
     status.classList.remove('is-earlier');
     const fallback = ok
-        ? 'Archived experiment · Clyfar ' + result.operational + ' · ' + result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC'
+        ? 'Archived experiment · Clyfar ' + result.operational + ' · ' + utcStart(result.init)
         : notice;
     byId('experiment-results').hidden = !ok;
     if (ok && result.candidate) {
-        const time = result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC';
         status.replaceChildren('Trial ' + result.candidate + ' · Control ' + result.operational + ' · ',
-            el('time', { datetime: result.init }, time));
+            el('time', { datetime: result.init }, utcStart(result.init)));
     } else {
         status.textContent = fallback;
     }
@@ -457,18 +456,17 @@ function showPeakComparison(result) {
     }
     const center = result.peaks.map((p) => p.ppb).sort((a, b) => a - b)[1];
     method.textContent = 'The last three daily station peaks had a median of ' + center
-        + ' ppb. The trial adds the difference from 35 ppb to the next three daily peaks, halving it every two days. Forecast skill remains unproven.';
+        + ' ppb. Where a run qualifies, the trial adds the difference from 35 ppb to its daily peak over the next three days, halving it every two days. Forecast skill remains unproven.';
     byId('experiment-source').textContent = result.peaks.map((p) =>
         dayLabel(p.date) + ' · ' + p.ppb + ' ppb from ' + p.hours + ' hours').join('  /  ')
         + '. Snapshot from ' + result.snapshotIssued.slice(0, 10) + ' at ' + result.snapshotIssued.slice(11, 16) + ' UTC.';
-    const bars = result.days.map(({ date, change, control, trial, reporting, eligible }) => {
+    const bars = result.days.map((day) => {
+        const { applied, change, note } = peakDay(day);
         const bar = svg('svg', { class: 'experiment-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none' });
-        bar.append(svg('rect', { x: 50 + 10 * Math.min(0, change), y: 0, width: 10 * Math.abs(change), height: 10 }));
-        const note = 'Peak ' + control.toFixed(1) + ' → ' + trial.toFixed(1)
-            + ' ppb · ' + eligible + '/' + reporting + ' eligible';
-        return el('div', { class: 'experiment-row' }, el('span', {}, dayLabel(date)),
+        if (applied) bar.append(svg('rect', { x: 50 + 10 * Math.min(0, day.change), y: 0, width: 10 * Math.abs(day.change), height: 10 }));
+        return el('div', { class: 'experiment-row' }, el('span', {}, dayLabel(day.date)),
             el('span', { class: 'experiment-scale', 'aria-hidden': 'true' }, bar),
-            el('strong', {}, signedPpb(change)),
+            el('strong', {}, change),
             el('span', { class: 'experiment-pair' }, note));
     });
     byId('experiment-differences').replaceChildren(...bars);
