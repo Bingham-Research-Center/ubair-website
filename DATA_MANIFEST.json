@@ -1,7 +1,7 @@
 {
-  "version": "2.19.0",
+  "version": "2.19.1",
   "description": "BasinWx Data Pipeline Manifest - Defines all data types, formats, validation rules, and transfer schedules",
-  "lastUpdated": "2026-12-23",
+  "lastUpdated": "2026-12-29",
   "dataTypes": {
     "observations": {
       "description": "Live weather observations from stations",
@@ -1657,7 +1657,7 @@
           "description": "GEFS precipitation and snowfall for the Basin floor from each of the 31 members, in six-hour windows and as daily totals, with the share of members at or over a few amounts each day (producer ask P32; brc-tools PR #101). One value for the Basin, not a point forecast: the mean over the grid cells whose model terrain is below 1,850 m. Declared in 2.8.0 from the one real file on basinwx.dev, the 18Z run of 2026-12-04, sent by hand. The weather page's Industry view reads it from manifest 2.12.3: for each day, how many of the 31 runs have any rain or snow (0.01 in of water or more), 1 in of snow or more and 4 in of snow or more (John's three, 12 Dec 2026), as counts of runs. An older site ignores the file.",
           "schedule": {
             "frequency": "5 1,7,13,19 * * *",
-            "description": "One file a GEFS run, from a Slurm job at CHPC (producer ask P32): its cron line went in on 2026-12-06 and fires at 01:05, 07:05, 13:05 and 19:05 UTC, 7 h 05 min after the 18, 00, 06 and 12Z runs start (the last member's f384 is on AWS 6 h 31 to 45 min after); the job takes about 15 minutes. Both boxes.",
+            "description": "One file a GEFS run, from a Slurm job at CHPC (producer ask P32): its cron line went in on 2026-12-06 and fires at 01:05, 07:05, 13:05 and 19:05 UTC, 7 h 05 min after the 18, 00, 06 and 12Z runs start; the job takes about 15 minutes. It needs all 31 members to hour 384 on AWS: that is about 6 h 30 min after most runs start, but the 18Z run is later, up to 8 h 07 min, and was not complete at its slot on 41 of the 89 days from 1 Oct to 28 Dec 2026. Until brc-data-ops #41 is live at CHPC, such a slot sends the run before it again, and the 18Z run never comes (11 of the 23 from 6 to 28 Dec). From then on the job waits up to 75 min for its own run, so the 18Z file can come as late as about 02:35Z, and it sends nothing if the wait runs out. Both boxes.",
             "timezone": "UTC"
           },
           "filename": {
@@ -1784,7 +1784,7 @@
             "A share is a count of members, not a calibrated probability, and a page must not call it one. It is counted from the daily totals as the file carries them (rounded to 0.01), so a reader that counts again gets the same number: checked on the file of 2026-12-04 18Z, all five rows over all 16 days.",
             "A day runs 06 to 06 UTC: 11 pm to 11 pm under MST, midnight to midnight under MDT. A six-hourly series cannot do better, so a page that names a day says so in winter.",
             "The first day is what is left of the day the run starts in (1 to 4 windows; the 18Z run has 2, from 11 am to 11 pm MST). A page shows it as the rest of today, not as a whole day. A day the run does not finish is left out, so `six_hourly` can run up to three windows past the last day's end.",
-            "The run here is often one ahead of Clyfar's forecast_gefs_weather_* files: those land about 10.7 h after their run and this file about 6.5 h after, and Clyfar's stop out of ozone season. A reader must not require the two to be the same run: it shows each with its own run time.",
+            "The run here is often one ahead of Clyfar's forecast_gefs_weather_* files: those land about 10.7 h after their run and this file about 7 h 20 min after (the 18Z run's can be later: see the schedule), and Clyfar's stop out of ozone season. A reader must not require the two to be the same run: it shows each with its own run time.",
             "The Basin value is a mean of model grid cells 25 to 50 km across, and its area changes at +240 h. It says nothing of one town against another.",
             "About 36 KB a file."
           ]
@@ -2542,7 +2542,7 @@
       "aircraft": "The tropopause over Vernal every 6 hours, to basinwx.dev only, once the hub's job runs (not yet scheduled)"
     },
     "freshness": {
-      "rule": "GET /api/monitoring/freshness calls a product stale when its newest file is older than twice the interval of its schedule.frequency. A frequency that is not a cron expression ('ad-hoc') is never judged: the product reads 'unscheduled'.",
+      "rule": "GET /api/monitoring/freshness calls a product stale when its newest run first came longer ago than twice the interval of its schedule.frequency. From 2.19.1 the same run sent again, or an older one, does not count as new: `sentSince` then names that file and its time. A frequency that is not a cron expression ('ad-hoc') is never judged: the product reads 'unscheduled'.",
       "perProduct": "A dataType that lists products is judged product by product, by filename pattern, and is as stale as its stalest product. Files that match no listed product are reported as 'undeclared'.",
       "seasonal": "schedule.seasonal: true marks a product that is switched off out of season (Clyfar and what it sends). Once it has sent nothing for 7 days it reads 'dormant', not stale.",
       "hosts": "From 2.19.0. monitoring.hosts names the boxes this manifest describes. A product with no `hosts` of its own is sent to all of them. A product with `hosts` is sent to those boxes alone, and on another of the boxes it reads 'elsewhere', which is not late, whether or not a file of it is there (a stray file's age is reported and never judged). The box is known by the name the request came by, without `www.`; a request by any other name (loopback, a preview) is judged as if no product had `hosts`. Sending a product to a second box means adding that box here first: JRL's decision each time.",

@@ -390,6 +390,9 @@ the manifest, but do not leave them disagreeing. Since website 1.7.9 and manifes
 - **`hosts` on a product** (manifest 2.19.0) names the boxes it is sent to, out of
   `monitoring.hosts`. On another box the product reads `elsewhere`, not `no_data`. Before a
   producer sends such a product to a second box, that box is added to its `hosts`.
+- **The age counts from when the newest run first came** (manifest 2.19.1). The same run sent
+  again, or an older one, does not make a product fresh: `sentSince` names it. A single missed
+  run still does not read stale, so the job that missed it has to say so.
 - **Files that match no listed product** are named under `undeclared`. Since manifest 2.5.0
   that is only the hand-run RRFS draft; Clyfar's clustering summary, GEFS weather percentiles
   and members are declared (the members were `sentButUnread` until 2.6.1; the weather page reads

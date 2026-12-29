@@ -166,6 +166,48 @@ describe('noting an upload', () => {
         });
     });
 
+    test('a run sent again, or an older one, does not move the time the newest run first came', async () => {
+        const P = 'forecast_gefs_precip_';
+        const index = new UploadIndex(root);
+        await index.ready();
+        const entry = () => index.overview('forecasts').products[0];
+        index.noteUpload('forecasts', `${P}20261221_1200Z.json`, { atMs: 1000 });
+        index.noteUpload('forecasts', `${P}20261221_1200Z.json`, { atMs: 2000, isNew: false });
+        expect(entry()).toMatchObject({ firstReceivedAtMs: 1000, receivedAtMs: 2000 });
+        index.noteUpload('forecasts', `${P}20261221_0600Z.json`, { atMs: 3000 });
+        expect(entry()).toMatchObject({ firstReceivedAtMs: 1000, receivedAtMs: 3000, latestName: `${P}20261221_1200Z.json` });
+        index.noteUpload('forecasts', `${P}20261222_0000Z.json`, { atMs: 4000 });
+        expect(entry()).toMatchObject({ firstReceivedAtMs: 4000, receivedAtMs: 4000 });
+
+        // With no stamp there is no run to compare: each send counts.
+        index.noteUpload('metadata', 'stations.json', { atMs: 1000 });
+        index.noteUpload('metadata', 'stations.json', { atMs: 2000, isNew: false });
+        expect(index.overview('metadata').products[0].firstReceivedAtMs).toBe(2000);
+    });
+
+    test('reading the directory again keeps the time a re-sent run first came; a restart does not know it', async () => {
+        const name = 'forecast_gefs_precip_20261221_1200Z.json';
+        const first = Date.now() - 6 * HOUR;
+        const index = new UploadIndex(root);
+        await index.ready();
+        index.noteUpload('forecasts', name, { atMs: first });
+        index.noteUpload('forecasts', name, { atMs: Date.now() - HOUR, isNew: false });
+        put('forecasts', name, HOUR);   // on disk, the file has the time of its last send
+
+        await index.scan('forecasts');
+        expect(index.overview('forecasts').products[0].firstReceivedAtMs).toBe(first);
+
+        // A name with no stamp is taken at its time on disk: it may have been changed by hand.
+        index.noteUpload('metadata', 'stations.json', { atMs: first });
+        put('metadata', 'stations.json', HOUR);
+        await index.scan('metadata');
+        expect(index.overview('metadata').products[0].firstReceivedAtMs).toBeGreaterThan(first);
+
+        const restarted = new UploadIndex(root);
+        await restarted.ready();
+        expect(Date.now() - restarted.overview('forecasts').products[0].firstReceivedAtMs).toBeLessThan(HOUR + 60000);
+    });
+
     test('the first upload to a dataType makes it exist, and an index file is not a product', async () => {
         const index = new UploadIndex(root);
         await index.ready();

@@ -202,6 +202,12 @@ class DataMonitor {
      * `forecasts` could not go stale: the hourly HRRR point files kept it "fresh" whether or
      * not the six-hourly surface layers or the Clyfar run had arrived.
      *
+     * The age is how long ago the newest run first came. Until 2.19.1 it was how long ago any
+     * file came, so a job sending one old run again and again read "fresh" for ever, and a run
+     * that never came was hidden by the one before it, sent twice (GEFS precipitation, 11 of
+     * its first 23 18Z runs). It is not the age of the run's stamp: a run is hours old when it
+     * arrives (Clyfar's about 10), which twice the interval does not allow for.
+     *
      * `host` is the name the request came by. A product whose manifest entry has `hosts` is
      * sent to those boxes alone: on another of the manifest's boxes it reads "elsewhere",
      * which is not late. Until 2.19.0 basinwx.com said "no_data" for each product only
@@ -254,7 +260,7 @@ class DataMonitor {
         }
         if (view.error) return { status: 'error', message: view.error };
 
-        const products = view.products.filter((entry) => entry.receivedAtMs != null
+        const products = view.products.filter((entry) => entry.firstReceivedAtMs != null
             && COUNTED_EXTENSIONS.some((ext) => entry.product.toLowerCase().endsWith(ext)));
         if (products.length === 0) {
             return {
@@ -264,16 +270,21 @@ class DataMonitor {
         }
 
         const describe = (group, schedule) => {
-            const newest = group.reduce((a, b) => (b.receivedAtMs > a.receivedAtMs ? b : a));
-            const ageMinutes = Math.floor((now - newest.receivedAtMs) / 60000);
+            const newest = group.reduce((a, b) => (b.firstReceivedAtMs > a.firstReceivedAtMs ? b : a));
+            const last = group.reduce((a, b) => (b.receivedAtMs > a.receivedAtMs ? b : a));
+            const ageMinutes = Math.floor((now - newest.firstReceivedAtMs) / 60000);
             const { status, expectedFreqMinutes } = judgeAge(ageMinutes, schedule);
             return {
                 status,
-                latestFile: newest.receivedName,
+                latestFile: newest.latestName,
                 ageMinutes,
                 expectedFreqMinutes,
                 totalFiles: group.reduce((sum, entry) => sum + entry.count, 0),
-                lastUpdate: new Date(newest.receivedAtMs).toISOString()
+                lastUpdate: new Date(newest.firstReceivedAtMs).toISOString(),
+                // Something has come since, but no newer run: one sent again, or an older one.
+                ...(last.receivedAtMs > newest.firstReceivedAtMs
+                    ? { sentSince: { file: last.receivedName, at: new Date(last.receivedAtMs).toISOString() } }
+                    : {})
             };
         };
 

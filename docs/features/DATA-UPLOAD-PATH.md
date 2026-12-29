@@ -127,6 +127,9 @@ they will tell you what else to update.
 - **Fresh is not the same as right.** Freshness says a file of that kind arrived on time, not
   that its contents are good. Until 1.7.9 it also judged a whole folder at once, so a dead
   six-hourly job hid behind an hourly one; each product is now judged on its own schedule.
+- **A file sent twice is not new.** The age is counted from when the newest run first arrived
+  (manifest 2.19.1), so a job that keeps sending one old run goes stale. `sentSince` shows the
+  later send. After a restart the server only knows the time of the last send.
 - **Four words that are not "late":** `unscheduled` (nobody promised a time, such as a
   written outlook), `dormant` (a winter-only product out of season), `no_data` (this
   server has never been sent one) and `elsewhere` (the manifest's `hosts` says the product is
