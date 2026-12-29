@@ -14,8 +14,9 @@ No file, field or `frequency` changes, and nothing for a producer to do.
   the 18Z run never came. The second send replaced the 12Z file's time on both boxes, so the
   19:05Z slots of 21 to 23 Dec looked empty. They were not: `.dev`'s log has the 12Z run at
   19:18Z, 19:18Z and 19:17Z.
-- **brc-data-ops #41 (open on 29 Dec) makes the job wait** up to 75 min for its own run. Once it
-  is live the 18Z file can come as late as about 02:35Z. The description holds before and after.
+- **brc-data-ops #41 (merged at 03:01Z on 29 Dec) makes the job wait** up to 75 min for its own
+  run. Once CHPC's live tree has it, the 18Z file can come as late as about 02:35Z. The
+  description holds before and after.
 - **`/api/monitoring/freshness` counts from when a product's newest run first came,** not from
   when any file last came. `latestFile`, `ageMinutes` and `lastUpdate` are about that run. If
   something has come since that is not a newer run, `sentSince` gives its name and time.
