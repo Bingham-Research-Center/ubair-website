@@ -1,6 +1,6 @@
 import express from 'express';
 import { createHash } from 'node:crypto';
-import { EXPERIMENT_PREFIX, experimentalHost, pairedRun } from '../clyfarExperiment.js';
+import { EXPERIMENT_PREFIX, PEAK_PREFIX, experimentalHost, pairedRun, peakComparison } from '../clyfarExperiment.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -201,6 +201,22 @@ router.get('/clyfar-forecast/experimental', async (req, res) => {
         return res.json(pairedRun(file, stamp, Date.now()) ?? unavailable('unreadable'));
     } catch {
         return res.json(unavailable('unreadable'));
+    }
+});
+
+router.get('/clyfar-forecast/experimental/peak', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!experimentalHost(req.hostname, process.env.NODE_ENV)) return res.sendStatus(404);
+    try {
+        const index = getUploadIndex(staticRoot());
+        await index.ready();
+        const name = index.latest('forecasts', PEAK_PREFIX)?.filename;
+        const stamp = /^experiment_clyfar_peak_(\d{8}_(?:00|06|12|18)00Z)\.json$/.exec(name)?.[1];
+        if (!stamp) return res.json(unavailable('none'));
+        const file = await readJson(forecastsDir(), name);
+        res.json(peakComparison(file, stamp, Date.now()) ?? unavailable('unreadable'));
+    } catch {
+        res.json(unavailable('unreadable'));
     }
 });
 

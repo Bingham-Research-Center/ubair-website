@@ -5,14 +5,16 @@
 //                 over 50, 60 and 75 ppb
 //   Forecasters   adds each run on its own, with its daily peak ozone in ppb
 //
+//   Experimental (dev only)   one three-day sensitivity comparison, from its own file
+//
 // The views are the weather page's (weatherViews.js); the LLM text above the grid follows
-// them (llmText.js). The numbers come from GET /api/clyfar-forecast (4 kB, every view) and
+// them (llmText.js). The numbers come from GET /api/clyfar-forecast (4 kB, operational views) and
 // /api/clyfar-forecast/members (12 kB, asked for only when the Forecasters view is reached).
 // Clyfar runs in the winter ozone season: with no run fresh enough to show, the page says so
 // and draws nothing.
 //
 // A reader can step back from the newest forecast through the seven before it (JRL, 24 Dec
-// 2026), in every view: both answers take `?run=<stamp>`, and an earlier forecast is drawn on
+// 2026), in those three views: both answers take `?run=<stamp>`, and an earlier forecast is drawn on
 // the newest one's days, so a grid changes in place. On an earlier forecast Industry and
 // Forecasters also get the LLM text written about it (GET /api/llm-forecasts/clyfar/<stamp>);
 // Forecasters get Clyfar's shares from all eight by calendar day (/api/clyfar-forecast/history).
@@ -30,7 +32,7 @@ import {
     forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources, labelEveryDay, ppbAxis, runSentence, runToShow,
     scenarioTitle, shareSentence, shownDays,
 } from './clyfarModel.js';
-import { drawFullTree, drawTree } from './clyfarTree.js';
+import { drawTree } from './clyfarTree.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
 import { formatInitDate, outlookFilenameToInit } from './clyfarRuns.js';
 import { placementDayNotes } from './llmForecast.js';
@@ -60,7 +62,6 @@ let llmFiles = null;     // the newest LLM forecast file of each persona, from l
 let dayNotes = [];       // its notes on the first grid, numbered for the days drawn
 let drawnKey = null;     // the run, revision and days the page last drew
 let membersWanted = false;
-let comparison = null;
 let generation = 0;
 const experimental = () => currentView() === 'experimental';
 const redraws = [];      // one per chart that is drawn at its own width
@@ -90,7 +91,7 @@ const sayDay = (column, say) => (days[column] >= 0 ? say(days[column]) : dayNotR
 /** The days this forecast has, for a table: a day it stops short of is no row. */
 const ownDays = () => days.filter((index) => index >= 0);
 /** True while the forecast on show is one the reader stepped back to. */
-const onEarlier = () => summary?.status === 'ok' && !comparison && forecasts.length > 0 && summary.stamp !== forecasts[0].stamp;
+const onEarlier = () => summary?.status === 'ok' && forecasts.length > 0 && summary.stamp !== forecasts[0].stamp;
 const number = (value, digits = 2) => (Number.isFinite(value) ? value.toFixed(digits) : '');
 
 /** The grid's rows for one set of possibilities, highest level at the top. */
@@ -130,7 +131,7 @@ function drawEnsemble(width) {
 function showDayNotes() {
     // The archived comparison carries no LLM text, so none of its notes either. Nor does an
     // earlier forecast: the notes are the current text's.
-    const fresh = summary?.status === 'ok' && !comparison && !onEarlier() && days.length > 0
+    const fresh = summary?.status === 'ok' && !onEarlier() && days.length > 0
         ? gridNotes(placementDayNotes('clyfar.summary', llmFiles, { now: Date.now(), chartClyfar: summary.run }), shownDates())
         : [];
     const changed = JSON.stringify(fresh) !== JSON.stringify(dayNotes);
@@ -316,8 +317,7 @@ function drawMemberPpb(width) {
     const narrow = width < NARROW_PX;
     const times = axis.map(dateMs);
     const grid = gridLayout(width, GRID_ROWS.length);
-    const original = comparison ? pick(comparison.control.scenarios.p50[at]) : [];
-    const [low, high, step] = ppbAxis(ppb.p10, [...ppb.p50, ...original], ppb.p90);
+    const [low, high, step] = ppbAxis(ppb.p10, ppb.p50, ppb.p90);
     const ticks = [];
     for (let tick = low; tick <= high; tick += step) ticks.push(tick);
     const every = labelEveryDay(times.length, grid.right - grid.left, 44);
@@ -346,10 +346,6 @@ function drawMemberPpb(width) {
                     }
                     group.append(svg('polygon', { class: 'gefs-band', points: [...upper, ...lower].join(' ') }));
                 }
-                for (const [first, last] of finiteRuns(original)) {
-                    const points = original.slice(first, last + 1).map((value, i) => at2(first + i, value));
-                    group.append(svg('polyline', { class: 'clyfar-original', points: points.join(' ') }));
-                }
                 for (const [first, last] of finiteRuns(ppb.p50)) {
                     if (last === first) continue;
                     const points = [];
@@ -370,12 +366,10 @@ function fillMemberTable() {
     if (at < 0) return;
     const possibility = memberPossibility(at);
     const ppb = memberPpb(at);
-    const original = comparison?.control.scenarios.p50[at];
     byId('clyfar-member-table').replaceChildren(table(
-        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)', ...(comparison ? ['Operational 50th', 'Change (ppb)'] : [])],
+        ['Day', ...CATEGORIES.map((category) => CATEGORY_LABELS[category]), '10th (ppb)', '50th (ppb)', '90th (ppb)'],
         ownDays().map((index) => [dayLabel(members.dates[index]), ...CATEGORIES.map((category) => number(possibility[category][index])),
-            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0)),
-            ...(comparison ? [number(original[index], 0), signed(difference(ppb.p50[index], original[index]))] : [])]),
+            ...['p10', 'p50', 'p90'].map((p) => number(ppb[p][index], 0))]),
     ));
 }
 
@@ -401,7 +395,7 @@ function step(by) {
 
 function fillMembers() {
     const ok = membersOk();
-    drawTree(byId('clyfar-tree'), ok && !comparison ? members : null, choose);
+    drawTree(byId('clyfar-tree'), ok ? members : null, choose);
     const notice = byId('clyfar-members-notice');
     notice.hidden = ok;
     if (!ok) notice.textContent = members === null ? 'Loading the runs…' : 'The runs are not available right now.';
@@ -438,90 +432,38 @@ function fillMembers() {
     choose(run);
 }
 
-const signed = (n) => Number.isFinite(n) ? ((n > 0 ? '+' : '') + Number(n.toFixed(1))) : '—';
-const difference = (a, b) => Number.isFinite(a) && Number.isFinite(b) ? a - b : null;
-const median = (values) => {
-    const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length ? (sorted[mid] + sorted[sorted.length - 1 - mid]) / 2 : null;
-};
-
-function showComparison() {
-    const { control, candidate, centers, windows, trainingCutoff, lookupSha256 } = comparison;
-    byId('experiment-method').textContent = 'Research comparison only. Both forecasts use the same 31 runs from '
-        + summary.run.slice(0, 10) + ' at ' + summary.run.slice(11, 13) + ' UTC. Clyfar ' + candidate
-        + ' moves the background estimate with the season. Operational v' + control.version + ' centers it on 35 ppb.';
-    byId('experiment-source').textContent = 'The comparison uses prior winters through ' + trainingCutoff
-        + ' (lookup ' + lookupSha256.slice(0, 12) + '). A zero-day window uses 35 ppb. The charts below show the experimental run.';
-    const rows = days.map((d) => {
-        const old = control.scenarios.p50.map((series) => series[d]);
-        const next = members.scenarios.p50.map((series) => series[d]);
-        const changes = next.map((value, i) => difference(value, old[i])).filter(Number.isFinite);
-        const shares = SHOWN_THRESHOLDS.map((t) => {
-            const delta = difference(summary.exceedance.shares[t]?.[d], control.exceedance.shares[t]?.[d]);
-            return delta === null ? '—' : signed(delta * 100);
-        });
-        return { day: dayLabel(summary.dates[d]), before: median(old), after: median(next),
-            change: median(changes), count: changes.length, center: centers[d], window: windows[d], shares };
-    });
-    const partial = rows.filter((r) => r.count < members.memberCount);
-    if (partial.length) {
-        byId('experiment-method').textContent += ' Fewer paired values on '
-            + partial.map((r) => r.day + ' (' + r.count + ' of ' + members.memberCount + ')').join(', ') + '.';
-    }
-    const bound = Math.max(1, ...rows.map(({ change }) => Math.abs(change ?? 0)));
-    const bars = rows.map(({ day, change }) => {
-        const bar = svg('svg', { class: 'experiment-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none' });
-        if (Number.isFinite(change)) {
-            bar.append(svg('rect', {
-                x: 50 + 50 * Math.min(0, change) / bound, y: 0,
-                width: 50 * Math.abs(change) / bound, height: 10,
-            }));
-        }
-        return el('div', { class: 'experiment-row' }, el('span', {}, day),
-            el('span', { class: 'experiment-scale', 'aria-hidden': 'true' }, bar),
-            el('strong', {}, signed(change)));
-    });
-    byId('experiment-differences').replaceChildren(...bars);
-    byId('experiment-table').replaceChildren(table(
-        ['Day', 'Paired runs', 'Background (ppb)', 'Window (days)', 'Operational median (ppb)', 'Experimental median (ppb)',
-            'Median change (ppb)', ...SHOWN_THRESHOLDS.map((t) => 'Change over ' + t + ' ppb (percentage points)')],
-        rows.map((r) => [r.day, String(r.count), number(r.center, 1), String(r.window), number(r.before, 1),
-            number(r.after, 1), signed(r.change), ...r.shares]),
-    ));
-    byId('experiment-results').hidden = false;
-}
-
-// ── Experimental (basinwx.dev alone): the full drawing of the tree of runs ─────────────────
-//
-// JRL, 24 Dec 2026: the full drawing lives in the Experimental tab, and Forecasters keeps the
-// simple tree. It draws the newest forecast, never the archived pair the rest of the tab is
-// about, and says so. A run picked in it is marked there and shown nowhere else: the charts
-// in this tab are another forecast's, where the same number names another run.
-
-let fullTreeWanted = false;
-let fullTreeKey = null;
-
-async function loadFullTree() {
-    if (!fullTreeWanted || !experimental()) return;
-    const result = await ask('/api/clyfar-forecast/members');
-    if (!experimental()) return;
-    const box = byId('clyfar-full-tree-box');
-    const drawable = result?.status === 'ok' && Boolean(result.tree);
-    byId('clyfar-full-tree-notice').hidden = drawable;
-    if (!drawable) {
-        byId('clyfar-full-tree-notice').textContent = 'The newest forecast has no tree to draw.';
-        byId('clyfar-full-tree-source').textContent = '';
-        box.replaceChildren();
-        fullTreeKey = null;
+// The dev view has one archived result. Nothing in it follows the current forecast.
+function showPeakComparison(result) {
+    const ok = result?.status === 'ok';
+    const status = byId('clyfar-run-status');
+    status.classList.toggle('is-stale', !ok);
+    status.classList.remove('is-earlier');
+    status.textContent = ok
+        ? 'Archived experiment · Clyfar ' + result.operational + ' · ' + result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC'
+        : 'No experimental result available.';
+    byId('experiment-results').hidden = !ok;
+    const method = byId('experiment-method');
+    if (!ok) {
+        method.textContent = 'A complete comparison needs the matching station snapshot and all 31 runs.';
         return;
     }
-    // The same forecast again: what the reader has folded and picked is left alone.
-    const key = forecastKey(result);
-    if (key === fullTreeKey) return;
-    fullTreeKey = key;
-    byId('clyfar-full-tree-source').textContent = `The newest forecast, ${forecastRowLabel(result.run)} (${result.source || 'Clyfar'}): not the archived pair compared above.`;
-    drawFullTree(box, result, (member) => { box.dataset.selected = member; });
+    const center = result.peaks.map((p) => p.ppb).sort((a, b) => a - b)[1];
+    method.textContent = 'The last three daily station peaks had a median of ' + center
+        + ' ppb. We let the difference from 35 ppb fade over three days. Forecast skill remains unproven.';
+    byId('experiment-source').textContent = result.peaks.map((p) =>
+        dayLabel(p.date) + ' · ' + p.ppb + ' ppb from ' + p.hours + ' hours').join('  /  ')
+        + '. Snapshot from ' + result.snapshotIssued.slice(0, 10) + ' at ' + result.snapshotIssued.slice(11, 16) + ' UTC.';
+    const bars = result.days.map(({ date, change, control, trial, reporting, eligible }) => {
+        const bar = svg('svg', { class: 'experiment-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none' });
+        bar.append(svg('rect', { x: 50 + 10 * Math.min(0, change), y: 0, width: 10 * Math.abs(change), height: 10 }));
+        const note = 'Peak ' + control.toFixed(2) + ' → ' + trial.toFixed(2)
+            + ' ppb · ' + eligible + '/' + reporting + ' eligible';
+        return el('div', { class: 'experiment-row' }, el('span', {}, dayLabel(date)),
+            el('span', { class: 'experiment-scale', 'aria-hidden': 'true' }, bar),
+            el('strong', {}, (change > 0 ? '+' : '') + change.toFixed(2)),
+            el('span', { class: 'experiment-pair' }, note));
+    });
+    byId('experiment-differences').replaceChildren(...bars);
 }
 
 // ── loading ───────────────────────────────────────────────────────────────────────────────
@@ -546,10 +488,10 @@ function showSummary() {
     axis = [];
     days = [];
     if (notice === null) {
-        const own = shownDays(summary.dates, summary.ensemble.counted, comparison ? Date.parse(summary.run) : now);
+        const own = shownDays(summary.dates, summary.ensemble.counted, now);
         // An earlier forecast comes with the newest one's days, and is drawn on them: stepping
         // changes the cells and leaves every day where it was.
-        const newest = !comparison && Array.isArray(summary.newest?.dates) ? summary.newest : null;
+        const newest = Array.isArray(summary.newest?.dates) ? summary.newest : null;
         axis = newest ? shownDays(newest.dates, newest.counted, now).map((index) => newest.dates[index]) : own.map((index) => summary.dates[index]);
         days = newest ? daysOnAxis(summary.dates, axis) : own;
     }
@@ -566,16 +508,13 @@ function showSummary() {
     byId('clyfar-ensemble').hidden = !drawable;
     // The ozone text follows the Clyfar run drawn below it. On an earlier forecast the current
     // text is not shown at all: Industry and Forecasters get the text written then (showEarlierText).
-    if (drawable && !comparison && !earlier) document.documentElement.dataset.chartClyfar = summary.run;
+    if (drawable && !earlier) document.documentElement.dataset.chartClyfar = summary.run;
     else document.documentElement.removeAttribute('data-chart-clyfar');
     showEarlierText();
     if (!drawable) {
         drawnKey = null;
-        if (experimental()) status.textContent = 'No complete experimental pair is available.';
         return;
     }
-    if (comparison) status.textContent = 'Archived research comparison · ' + summary.run.slice(0, 10) + ' · ' + summary.run.slice(11, 13) + ' UTC';
-
     const key = `${forecastKey(summary)}|${axis.join(',')}|${days.join(',')}`;
     if (key === drawnKey) return;
     drawnKey = key;
@@ -736,44 +675,37 @@ async function loadHistory() {
 
 async function loadSummary() {
     const request = ++generation;
-    const trial = experimental();
+    if (experimental()) {
+        const result = await ask('/api/clyfar-forecast/experimental/peak');
+        if (request === generation && experimental()) showPeakComparison(result);
+        return;
+    }
     // On a step to another forecast, a reader who has the runs open gets them with it, so the
     // page changes once and nothing is blank in between. A refresh asks for the runs only when
     // the forecast turns out to have changed (loadMembers).
     const runsOnShow = () => membersWanted && !byId('clyfar-members').hidden;
-    const stepping = !trial && runsOnShow() && membersOk() && (selected ?? forecasts[0]?.stamp) !== summary?.stamp;
+    const stepping = runsOnShow() && membersOk() && (selected ?? forecasts[0]?.stamp) !== summary?.stamp;
     const [result, runs] = await Promise.all([
-        ask(trial ? '/api/clyfar-forecast/experimental' : `/api/clyfar-forecast${runQuery()}`),
+        ask(`/api/clyfar-forecast${runQuery()}`),
         stepping ? ask(`/api/clyfar-forecast/members${runQuery()}`) : null,
     ]);
     if (request !== generation) return;
     keepingPlace(() => {
-        comparison = trial && result?.status === 'ok' ? result : null;
-        summary = comparison?.summary ?? result;
-        if (trial) {
-            members = comparison?.members ?? null;
-            byId('experiment-results').hidden = !comparison;
-            if (!comparison) byId('experiment-method').textContent = 'Waiting for a matched pair of forecasts.';
-        } else {
-            forecasts = Array.isArray(result?.runs) ? result.runs : [];
-            // A forecast that has left the eight is answered with the newest: the page follows.
-            if (selected && typeof result?.stamp === 'string' && result.stamp !== selected) selected = null;
-            if (runs && forecastKey(runs) === forecastKey(summary)) members = runs;
-        }
+        summary = result;
+        forecasts = Array.isArray(result?.runs) ? result.runs : [];
+        // A forecast that has left the eight is answered with the newest.
+        if (selected && typeof result?.stamp === 'string' && result.stamp !== selected) selected = null;
+        if (runs && forecastKey(runs) === forecastKey(summary)) members = runs;
         const together = members === runs && membersOk();
         if (members && !membersOk()) {
             members = null;
             fillMembers();
         }
         showSummary();
-        if (comparison) showComparison();
-        if (comparison || together) fillMembers();
+        if (together) fillMembers();
     });
-    if (!trial && !comparison) {
-        // The runs of a view that is not on show are asked for when the reader comes back to it.
-        if (runsOnShow()) loadMembers();
-        loadHistory();
-    }
+    if (runsOnShow()) loadMembers();
+    loadHistory();
 }
 
 async function loadMembers() {
@@ -867,12 +799,14 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     document.addEventListener('weatherview', () => {
         if (showingTrial === experimental()) return;
         showingTrial = experimental();
-        comparison = summary = members = drawnKey = null;
+        summary = members = drawnKey = null;
         const main = document.querySelector('main.content');
         main.classList.toggle('clyfar-trial', showingTrial);
         main.classList.add('clyfar-none');
+        byId('clyfar-ensemble').hidden = true;
+        if (!showingTrial) loadFfionLink('outlook');
         byId('experiment-results').hidden = true;
-        byId('experiment-method').textContent = 'Loading the paired forecasts…';
+        byId('experiment-method').textContent = 'Loading the archived comparison…';
         byId('clyfar-run-status').textContent = 'Loading…';
         document.documentElement.removeAttribute('data-chart-clyfar');
         fillMembers();
@@ -883,14 +817,12 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
         showForecasts();
         showEarlierText();
         if (membersWanted && !byId('clyfar-members').hidden && !experimental()) loadMembers();
-        loadFullTree();
     });
-    loadFfionLink('outlook');
+    if (!showingTrial) loadFfionLink('outlook');
     loadSummary();
     setInterval(() => {
         historyDue = true;
         loadSummary();
-        loadFullTree();
     }, REFRESH_MS);
     // llmText.js hands on each answer it gets, so the day notes cost no request of their own.
     // It runs first, so its first answer can come before this listens: take that one too.
@@ -907,12 +839,7 @@ if (typeof document !== 'undefined' && document.getElementById('clyfar-ensemble'
     whenNear(byId('clyfar-members'), () => {
         membersWanted = true;
         loadMembers();
-        loadFfionLink('discussion');
-    });
-    // Nor for the full drawing of the tree, which only the Experimental tab has.
-    whenNear(byId('clyfar-full-tree'), () => {
-        fullTreeWanted = true;
-        loadFullTree();
+        if (!experimental()) loadFfionLink('discussion');
     });
     // Nor for the eight forecasts' shares, until the reader reaches their grid.
     whenNear(byId('clyfar-history'), () => {

@@ -1,5 +1,13 @@
 # Data Manifest Change Log
 
+## Version 2.20.0 (2026-12-29)
+
+The dev ozone page reads one ad hoc file from the new
+`forecasts.clyfar_peak_experiment` product. The file pairs three daily peak
+comparisons with three prior station summaries. Its prefix is separate
+from the seasonal pilot and every scheduled forecast. Only the dev host
+receives it. Existing producers need no change.
+
 ## Version 2.19.1 (2026-12-29)
 
 ### Type: Patch - GEFS precipitation's late 18Z run, and freshness counts from a run's first arrival

@@ -88,9 +88,6 @@ three branches beyond those. What a reader sees first is the simple tree:
   at the tree, which the page says; it changes no number anywhere else.
 - **By category support** and **By peak ppb** are Clyfar's two trees. **Start again** returns
   to Clyfar's own split.
-- **The full drawing is in the Experimental tab, so on basinwx.dev alone** (his call of the
-  same day): every run against the joins with its daily values, the counts over a level, and
-  the split picker, which stops at three branches. Forecasters keeps the simple tree alone.
 
 Clyfar 1.2.0 can supply a `scenario_tree` inside the clustering file.
 The existing member endpoint checks the cycle, dates, counts, member set,
@@ -98,19 +95,8 @@ child references and example membership. Older runs and incomplete trees
 retain the ordinary picker. The tree does not change the Public or Industry
 views, the established scenario list or the seasonal comparison.
 
-In the full drawing (Experimental) the grid places group 0 first. Each folded row shows one real member.
-Choose **Show every run** to see isolated runs and all dates, **+** to
-open a single branch or a fork to fold its leaves. Choosing an example
-also updates the individual charts below. Counts use every reporting
-member and the selected branch separately. Changing the threshold or
-heatmap layer leaves the membership fixed. The grouping selector switches
-between the producer's category and peak-ppb trees. Both have the same
-dates. Clyfar's automatic cuts test two through five branches beyond group 0.
-The split selector offers those of two and three. The dashed line
-marks the comparison height. Singletons count as branches. The captions
-identify the example's strongest higher category, give its dates and peak support
-and count how many members show that category in the same time windows
-on dates shared by the tree. See Clyfar's `docs/SCENARIOS.md`.
+The detailed drawing remains available in the tree module. The forecast
+page uses the simple tree in Forecasters. See Clyfar's `docs/SCENARIOS.md`.
 
 On the weather page, a `solar_3h` object in the GEFS percentiles file
 carries its own time axis. Only solar uses it. Overlay lines require
@@ -119,38 +105,24 @@ absent, show the original mixed-window forecast.
 
 ## Experimental on dev
 
-[Open the comparison](https://www.basinwx.dev/forecast_air_quality?view=experimental)
-after the dev deployment. The page reuses the Forecasters charts for
-the experimental run. The timestamp labels it as an archive. The four
-possibility levels stay unchanged. Only the background contribution
-to ppb moves. The definition diagram keeps the v1 reference ranges.
-No operational outlook, discussion or Ffion text accompanies the trial,
-nor any of Ffion's day notes.
+[Open the peak comparison](https://www.basinwx.dev/forecast_air_quality?view=experimental).
+Only this tab asks for `GET /api/clyfar-forecast/experimental/peak`. The
+route requires development mode and a dev hostname. It reads the newest
+`experiment_clyfar_peak_YYYYMMDD_HHMMZ.json` from the forecasts index,
+checks its dates, provenance, ranges, reporting counts and paired changes,
+and returns an unavailable state for an absent or invalid file. The old
+seasonal API stays independent. Neither it nor the current forecast fills
+an empty comparison. The tab requests no member charts, text or PDFs.
 
-**The full drawing of the tree of runs is at the foot of this tab (JRL, 24 Dec 2026).** It is
-the one part of the tab that is not about the archived pair: it draws the newest forecast's
-`scenario_tree` (the members answer, asked for when the reader reaches it) and says which
-forecast that is. A run picked in it is marked in the drawing and shown nowhere else, because
-the tab's other charts are another forecast's, where the same number names another run.
-
-- Each bar shows the median of paired changes in the daily peak p50,
-  experimental minus archived operational, in ppb. The dashed line on
-  each member chart is its original p50. A day with no rule support
-  has no ppb value for that member.
-- The detail table reports paired counts, both medians, the seasonal
-  center, calendar window and changes in threshold shares in percentage
-  points. A difference of medians can differ from a median of differences.
-  A higher value by itself says nothing about accuracy.
-- The [CHPC pilot](https://github.com/Bingham-Research-Center/clyfar/blob/exp/background/dev-pilot/docs/BACKGROUND-PILOT.md)
-  sends one file, `experiment_clyfar_background_YYYYMMDD_HHMMZ.json`,
-  to the dev forecasts bucket. Both sides travel together. No recurring
-  schedule, operational prefix, Ffion input or production upload is involved.
-- `GET /api/clyfar-forecast/experimental` requires the dev hostname and
-  development environment. It reads only that prefix, validates provenance,
-  init, 31 members, dates, support and category parity, and returns the
-  matched comparison or an unavailable state. The route returns 404
-  elsewhere. A new live run never changes the reference. Never substitute
-  the operational response for a missing pair.
+The three days before initialization supply peaks of hourly station
+medians. The middle peak's departure from 35 ppb is limited to ±5 ppb,
+then halved every two days. Only a complete local day with a 35 ppb daily
+maximum p50 and background support alone before and after memory qualifies.
+The bar shows the median of paired changes. The two numbers below are the
+individual ensemble medians, whose difference can be different. Missing
+members stay out of the reporting count. These are sensitivities.
+The observation screen and daily adjustment are specified in the
+[Clyfar experiment](https://github.com/Bingham-Research-Center/clyfar/blob/exp/observed-background/docs/EXPERIMENTS.md#three-day-background-peak-comparison).
 
 ## How to read it
 

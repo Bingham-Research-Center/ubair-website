@@ -1,4 +1,4 @@
-import { buildRun, memberFiles } from './clyfarForecast.js';
+import { buildRun, memberFiles, stampIso, stampMs } from './clyfarForecast.js';
 
 export const EXPERIMENT_PREFIX = 'experiment_clyfar_background_';
 export const experimentalHost = (host, env) => env === 'development' && ['www.basinwx.dev', 'basinwx.dev'].includes(host);
@@ -47,4 +47,42 @@ export function pairedRun(file, stamp, now) {
         control: { version: file.operational, scenarios: a.members.scenarios, exceedance: a.summary.exceedance },
         centers, windows, candidate: file.candidate, trainingCutoff: file.trainingCutoff, lookupSha256: file.lookupSha256,
     };
+}
+
+export const PEAK_PREFIX = 'experiment_clyfar_peak_';
+
+// The three days on either side of the initialization's Mountain date.
+// Never join a trial to the latest forecast or use a seasonal pilot as a fallback.
+export function peakComparison(file, stamp, now) {
+    const ms = stampMs(stamp);
+    const issued = Date.parse(file?.snapshotIssued);
+    if (!ms || ms > now || file?.schema !== 'clyfar.peak.v1' || file.stamp !== stamp
+        || file.init !== stampIso(stamp) || !/^1\.2\.\d+$/.test(file.operational)
+        || !/^[0-9a-f]{40}$/.test(file.commit)
+        || ![file.snapshotSha256, file.inputSha256, file.projectionSha256].every((s) => /^[0-9a-f]{64}$/.test(s))
+        || !/(?:Z|\+00:00)$/.test(file.snapshotIssued) || !(issued <= ms && ms - issued <= 3 * 3600000)
+        || ![file.peaks, file.days].every((a) => Array.isArray(a) && a.length === 3)) return null;
+
+    const denver = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Denver' }).format(ms);
+    const date = (offset) => new Date(Date.parse(denver) + offset * 86400000).toISOString().slice(0, 10);
+    const ppb = (n) => Number.isFinite(n) && n >= 0 && n <= 140;
+    const { peaks, days, operational, init, snapshotIssued } = file;
+    if (!peaks.every((p, i) => p?.date === date(i - 3) && Number.isInteger(p.hours)
+        && p.hours >= 18 && p.hours <= 24 && ppb(p.ppb))) return null;
+    const center = peaks.map((p) => p.ppb).sort((a, b) => a - b)[1];
+    const departure = Math.max(-5, Math.min(5, center - 35));
+    if (!days.every((d, i) => {
+        if (d?.date !== date(i + 1) || !Number.isInteger(d.reporting) || d.reporting < 1 || d.reporting > 31
+            || !Number.isInteger(d.eligible) || d.eligible < 0 || d.eligible > d.reporting
+            || !ppb(d.control) || !ppb(d.trial) || !Number.isFinite(d.change)) return false;
+        // Each eligible member gets the same shift. With an even tie the median is half of it.
+        const shift = departure * 2 ** (-(i + 1) / 2);
+        const expected = shift * (1 + Math.sign(2 * d.eligible - d.reporting)) / 2;
+        const change = d.trial - d.control;
+        // With a strict majority the two medians are fixed by the qualifying runs.
+        if (2 * d.eligible > d.reporting && (d.control !== 35 || Math.abs(change - shift) > 0.005001)) return false;
+        return Math.abs(expected - d.change) <= 0.005001
+            && change >= Math.min(0, shift) - 0.01 && change <= Math.max(0, shift) + 0.01;
+    }) || !days.some((d) => d.eligible)) return null;
+    return { status: 'ok', init, operational, snapshotIssued, peaks, days };
 }
