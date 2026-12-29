@@ -1,7 +1,7 @@
 import fs from 'fs';
 import {
-    MAX_BRANCHES, canSplit, cutInto, dailyCount, exampleNote, inTreeOrder, joinBranches, runCount, separationText, splitBranch, startBranches, startText,
-    timingText, treeLayout, treeNodes,
+    MAX_BRANCHES, canSplit, cutInto, exampleNote, inTreeOrder, joinBranches, runCount, separationText, splitBranch, startBranches, startText,
+    timingText, treeNodes,
 } from '../clyfarTree.js';
 import { readTree } from '../../../server/clyfarForecast.js';
 
@@ -23,15 +23,14 @@ const raw = {
     support: branch, p50: { ...branch, stable_groups: [] },
 };
 
-test('examples, expansion and alternative grouping preserve membership', () => {
+test('a file read by the server keeps its groups, examples and membership', () => {
     const tree = readTree(raw, bundle);
-    const folded = treeLayout(tree, 'support');
-    expect(folded.rows.map((row) => row.example)).toEqual([members[0], members[1], members[3]]);
-    expect(folded.forks).toEqual([6]);
-    expect(treeLayout(tree, 'p50').rows).toHaveLength(2);
-    expect(treeLayout(tree, 'support', new Set()).rows.map((r) => r.example)).toEqual(members);
-    expect(dailyCount([[50], [51], [null]], 0, 50)).toEqual('1/2');
-    expect(dailyCount([[null]], 0, 50)).toEqual('—');
+    const nodes = treeNodes(tree, 'support');
+    expect(tree.background).toEqual([members[0]]);
+    expect(startBranches(tree, 'support', nodes)).toEqual({ ids: [4, 5], suggested: 2, capped: false });
+    expect([4, 5].map((id) => nodes[id].example)).toEqual([members[1], members[3]]);
+    expect(nodes[6].leaves).toEqual(members.slice(1));
+    expect(startBranches(tree, 'p50').ids).toEqual([6]);
 });
 
 test('a stale or malformed tree cannot assign runs or repeat a branch', () => {
@@ -45,21 +44,20 @@ test('a stale or malformed tree cannot assign runs or repeat a branch', () => {
 test('a quiet run needs no joins', () => {
     const empty = { merges: [], stable_groups: [], isolated: [] };
     const tree = readTree({ ...raw, background: members, members: [], compared: [], support: empty, p50: empty }, bundle);
-    expect(treeLayout(tree, 'support').rows).toHaveLength(1);
-    expect(treeLayout(tree, 'support', new Set()).rows).toHaveLength(5);
+    expect(tree.background).toEqual(members);
+    expect(treeNodes(tree, 'support')).toEqual([]);
+    expect(startBranches(tree, 'support')).toEqual({ ids: [], suggested: 0, capped: false });
 });
 
-test('inspect a three-way cut with isolated runs without replacing the recommendation', () => {
+test('a three-way cut with isolated runs is read without replacing the recommendation', () => {
     const cuts = [
         { k: 2, nodes: [4, 5], height: .45, gap_fraction: .714, deletion_agreement: 1, eligible: true },
         { k: 3, nodes: [2, 3, 4], height: .15, gap_fraction: .143, deletion_agreement: .75, eligible: false },
     ];
     const support = { ...branch, cuts, selected_k: 2 };
     const tree = readTree({ ...raw, support }, bundle);
-    expect(treeLayout(tree, 'support').rows).toHaveLength(3);
-    const preview = treeLayout(tree, 'support', undefined, tree.support.cuts[1]);
-    expect(preview.rows).toHaveLength(4);
-    expect(preview.rows.filter((r) => r.isolated).map((r) => r.example)).toEqual(members.slice(3));
+    expect(startBranches(tree, 'support').ids).toEqual([4, 5]);
+    expect(tree.support.cuts[1]).toMatchObject({ k: 3, groups: [4], isolated: members.slice(3) });
     for (const bad of [{ selected_k: 3 }, { cuts: [{ ...cuts[0], nodes: [4, 6] }] },
         { cuts: [{ ...cuts[0], height: .8 }] }]) {
         expect(readTree({ ...raw, support: { ...support, ...bad } }, bundle)).toBeNull();
@@ -213,13 +211,9 @@ describe('the simple tree', () => {
         expect(page).toMatch(/data-views="public industry forecasters">\s*<section[^>]*id="clyfar-llm"/);
     });
 
-    test('the simple tree draws no full drawing and builds no markup from text', () => {
+    test('the full drawing is gone (JRL, 29 Dec 2026), and the tree builds no markup from text', () => {
         const script = fs.readFileSync(new URL('../clyfarTree.js', import.meta.url), 'utf8');
-        const simple = script.slice(script.indexOf('export function drawTree('));
-        expect(simple).not.toMatch(/drawFullTree|<details|'details'/);
-        expect(script).toMatch(/export function drawFullTree\(box, data, choose, owner = box\)/);
+        expect(script).not.toMatch(/drawFullTree|svgKit|<details|'details'/);
         expect(script).not.toMatch(/innerHTML|insertAdjacentHTML|\.style\./);
-        // The full drawing's own split picker stops at the cap too.
-        expect(script).toMatch(/candidate\.k <= MAX_BRANCHES/);
     });
 });

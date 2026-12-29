@@ -95,8 +95,10 @@ child references and example membership. Older runs and incomplete trees
 retain the ordinary picker. The tree does not change the Public or Industry
 views, the established scenario list or the seasonal comparison.
 
-The detailed drawing remains available in the tree module. The forecast
-page uses the simple tree in Forecasters. See Clyfar's `docs/SCENARIOS.md`.
+**The full drawing is gone (JRL, 29 Dec 2026).** Every run against the joins with its daily
+values was in the Experimental tab from 24 Dec (#669) until #675 took it out; JRL does not want
+it back, and its code is removed (the last copy is in `d5fb131`). The simple tree in Forecasters
+is the only tree. See Clyfar's `docs/SCENARIOS.md` for how the runs are grouped.
 
 On the weather page, a `solar_3h` object in the GEFS percentiles file
 carries its own time axis. Only solar uses it. Overlay lines require
@@ -286,7 +288,7 @@ whose darkest shade is the lightest of the four.
 | The selector's words, an earlier forecast's days, the grid of forecasts and its sentence, which run to show after a step | `forecastPlace`, `forecastPlaceText`, `daysOnAxis`, `historyRows`, `historySentence`, `runToShow` in `public/js/clyfarModel.js` |
 | The wording, the days shown, the coarser-grid day, the levels' definition (`CLYFAR_SETS`), the shades (`SHADE_EDGES`, `SHADE_OPACITY`) | `public/js/clyfarModel.js` |
 | A grid of days by rows, with its pointer | `public/js/clyfarGrid.js` |
-| The tree of runs: the simple tree (`MAX_BRANCHES`, `startBranches`, `splitBranch`, `joinBranches`, `exampleNote`) and the full drawing behind its disclosure | `public/js/clyfarTree.js`, tested in `public/js/__tests__/clyfarTree.test.js` |
+| The tree of runs: the simple tree (`MAX_BRANCHES`, `startBranches`, `splitBranch`, `joinBranches`, `exampleNote`) | `public/js/clyfarTree.js`, tested in `public/js/__tests__/clyfarTree.test.js` |
 | Fetching, filling the page, the run picker, the ppb chart (on `chartStack.js`) | `public/js/forecast_air_quality.js` |
 | The views and the LLM text | `public/js/weatherViews.js`, `public/js/llmText.js` (placement `clyfar.summary` in `llmForecast.js`) |
 | The two PDF links | `loadFfionLink` in `public/js/forecast_air_quality.js`: one `GET /api/latest/llm_outlooks?prefix=…&ext=.pdf` each, never the folder's list; the outlook's only on the dev host (`ffionDownloads.test.js`) |
