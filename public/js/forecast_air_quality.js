@@ -438,10 +438,13 @@ function showPeakComparison(result) {
     const status = byId('clyfar-run-status');
     status.classList.toggle('is-stale', !ok);
     status.classList.remove('is-earlier');
-    status.textContent = ok
-        ? (result.candidate ? 'Trial ' + result.candidate + ' · Control ' : 'Archived experiment · Clyfar ')
-            + result.operational + ' · ' + result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC'
-        : 'No experimental result available.';
+    if (ok) {
+        const label = result.candidate ? 'Trial ' + result.candidate + ' · Control ' : 'Archived experiment · Clyfar ';
+        const time = result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC';
+        status.replaceChildren(label + result.operational + ' · ', el('time', { datetime: result.init }, time));
+    } else {
+        status.textContent = 'No experimental result available.';
+    }
     byId('experiment-results').hidden = !ok;
     const method = byId('experiment-method');
     if (!ok) {
