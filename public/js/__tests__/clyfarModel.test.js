@@ -3,7 +3,8 @@ import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     cellOpacity, clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns,
     forecastKey, forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources,
-    labelEveryDay, membership, ppbAxis, runSentence, runToShow, scenarioTitle, shadeBand, shareSentence, shownDays,
+    labelEveryDay, membership, paneToHold, peakNotice, ppbAxis, runSentence, runToShow, scenarioTitle, shadeBand, shareSentence, shownDays,
+    signedPpb,
 } from '../clyfarModel.js';
 import { columnAt, dayTicks, gridLayout } from '../clyfarGrid.js';
 
@@ -36,6 +37,38 @@ test('chart identity follows corrections to the same cycle and producer', () => 
     expect(forecastKey(null)).toBeNull();
     expect(forecastKey({ ...SUMMARY, source: 'Clyfar v1.0.10' })).not.toBe(forecastKey(SUMMARY));
     expect(forecastKey(SUMMARY)).not.toBeNull();
+});
+
+describe('a step between forecasts holds the grid, not the text above it', () => {
+    const text = (top, bottom) => ({ top, bottom, text: true });
+    const pane = (top, bottom) => ({ top, bottom, text: false });
+    const hidden = pane(0, 0);
+
+    test('the text\'s wrapper is never held, with text in it or with no height', () => {
+        // On an earlier forecast Public has no text: its wrapper is still there, 0 px high.
+        expect(paneToHold([text(250, 250), hidden, hidden, pane(273, 700)], 60, 900)).toBe(3);
+        expect(paneToHold([text(250, 450), hidden, hidden, pane(473, 900)], 60, 900)).toBe(3);
+    });
+
+    test('takes the first pane with a part showing below the selector, and none that is off screen', () => {
+        expect(paneToHold([pane(-600, 40), pane(50, 500), pane(520, 900)], 60, 900)).toBe(1);
+        expect(paneToHold([text(100, 1200), pane(1220, 1700)], 60, 900)).toBe(-1);
+        expect(paneToHold([], 60, 900)).toBe(-1);
+    });
+});
+
+describe('the Experimental tab\'s words', () => {
+    test('a comparison that could not be read is not called one that was never sent', () => {
+        expect(peakNotice({ status: 'ok' })).toBeNull();
+        expect(peakNotice({ status: 'unavailable', reason: 'none' })).toMatch(/has been sent/);
+        for (const failed of [{ status: 'unavailable', reason: 'unreadable' }, null, undefined]) {
+            expect(peakNotice(failed)).toMatch(/not available right now/);
+        }
+    });
+
+    test('a change in ppb has one decimal and a sign, and a change that rounds to nothing has none', () => {
+        expect([2.12, 1.5, -0.36, 0, 0.04, -0.04].map(signedPpb)).toEqual(['+2.1', '+1.5', '-0.4', '0.0', '0.0', '0.0']);
+    });
 });
 
 describe('the four levels', () => {

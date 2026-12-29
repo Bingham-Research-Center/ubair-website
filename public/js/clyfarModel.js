@@ -330,6 +330,29 @@ export function scenarioTitle(scenario, position, memberCount) {
     return `Scenario ${position + 1}: ${scenario.size} of ${memberCount} run${memberCount === 1 ? '' : 's'}`;
 }
 
+/**
+ * Which pane of a view to hold still while the page changes around it: the first with any part
+ * on screen below `under`, or -1. Never LLM text: it comes and goes on a step, and the element
+ * around it stays in the page with no height, so holding that would let the grid below it move.
+ * `panes`: `[{ top, bottom, text }]` in page order; a hidden pane has no height.
+ */
+export function paneToHold(panes, under, windowHeight) {
+    return panes.findIndex(({ top, bottom, text }) => !text && bottom > top && bottom > under + 1 && top < windowHeight);
+}
+
+/** What the Experimental tab says in place of the peak comparison, or null when there is one. */
+export function peakNotice(body) {
+    if (body?.status === 'ok') return null;
+    return body?.reason === 'none' ? 'No experimental comparison has been sent to this site.'
+        : 'The experimental comparison is not available right now.';
+}
+
+/** A change in ppb to one decimal, with its sign: "+2.1", "-0.4", "0.0". */
+export function signedPpb(value) {
+    const rounded = Number(value.toFixed(1)) || 0;
+    return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}`;
+}
+
 /** Runs of indexes where every list has a number: `[[first, last], ...]`, for a broken line. */
 export function finiteRuns(...lists) {
     const length = Math.min(...lists.map((list) => list.length));
