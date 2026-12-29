@@ -64,6 +64,10 @@
     line-height: 1.5;
 }
 
+.clyfar-run-status time {
+    display: inline-block;
+}
+
 /* No run to show: said in body colour behind a status marker, not as small print. */
 .clyfar-run-status.is-stale {
     padding-left: 0.75rem;

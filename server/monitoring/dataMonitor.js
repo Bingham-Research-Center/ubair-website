@@ -157,7 +157,8 @@ export function boxOf(hostname, boxes) {
 
 /** fresh, stale, dormant or unscheduled for something `ageMinutes` old on this schedule. */
 export function judgeAge(ageMinutes, schedule) {
-    const interval = scheduleIntervalMinutes(schedule?.frequency);
+    // A conditional trigger (e.g. the peak trial) can legitimately produce no file.
+    const interval = schedule?.conditional === true ? null : scheduleIntervalMinutes(schedule?.frequency);
     if (interval === null) return { status: 'unscheduled', expectedFreqMinutes: null };
     if (ageMinutes <= interval * STALE_AFTER_INTERVALS) return { status: 'fresh', expectedFreqMinutes: interval };
     if (schedule?.seasonal === true && ageMinutes > DORMANT_AFTER_MINUTES) {
