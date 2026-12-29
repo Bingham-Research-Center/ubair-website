@@ -269,6 +269,43 @@ describe('GET /api/clyfar-forecast', () => {
         jest.restoreAllMocks();
     });
 
+    test('the peak experiment is dev-only and never supplies an operational forecast', async () => {
+        const env = process.env.NODE_ENV;
+        const url = '/api/clyfar-forecast/experimental/peak';
+        const dev = 'www.basinwx.dev';
+        const name = 'experiment_clyfar_peak_20251228_1800Z.json';
+        const data = {
+            schema: 'clyfar.peak.v1', stamp: '20251228_1800Z', init: '2025-12-28T18:00:00Z', operational: '1.2.2',
+            snapshotIssued: '2025-12-28T17:42:11Z', commit: '1'.repeat(40), snapshotSha256: 'a'.repeat(64),
+            inputSha256: 'b'.repeat(64), projectionSha256: 'c'.repeat(64),
+            peaks: [25, 26, 27].map((n) => ({ date: '2025-12-' + n, ppb: 38, hours: 20 })),
+            days: [2.12, 1.5, 1.06].map((change, i) => ({
+                date: '2025-12-' + (29 + i), reporting: 31, eligible: 30, control: 35, trial: 35 + change, change,
+            })),
+        };
+        try {
+            write(name, data);
+            process.env.NODE_ENV = 'production';
+            await request(app).get(url).set('Host', dev).expect(404);
+            process.env.NODE_ENV = 'development';
+            await request(app).get(url).set('Host', 'www.basinwx.com').expect(404);
+            const read = async () => (await request(app).get(url).set('Host', dev).expect('Cache-Control', 'no-store').expect(200)).body;
+            expect(await read()).toMatchObject({ status: 'ok', days: data.days, peaks: data.peaks });
+            expect((await request(app).get('/api/clyfar-forecast').expect(200)).body.status).toBe('unavailable');
+            for (const patch of [
+                { stamp: '20251229_1800Z' }, { snapshotIssued: '2025-12-28T18:01:00Z' }, { inputSha256: 'x' },
+                { days: [] }, { peaks: data.peaks.slice().reverse() }, { schema: 'clyfar.background.v1' },
+                ...[{ reporting: 32 }, { eligible: 0 }, { change: 3 }, { trial: null }, { trial: 35 }, { control: 36 }, { date: '2025-12-26' }]
+                    .map((bad) => ({ days: [{ ...data.days[0], ...bad }, ...data.days.slice(1)] })),
+            ]) {
+                write(name, { ...data, ...patch });
+                expect(await read()).toMatchObject({ status: 'unavailable', reason: 'unreadable' });
+            }
+        } finally {
+            process.env.NODE_ENV = env;
+        }
+    });
+
     test('accepted replacements refresh both views for a complete, unchanged run stamp', async () => {
         const init = writeRun(12);
         const stamp = stampOf(Date.parse(init));

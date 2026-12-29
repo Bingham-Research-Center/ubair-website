@@ -204,22 +204,16 @@ describe('the simple tree', () => {
         expect(exampleNote({ labels }, axis, 'nobody', strengths)).toBe('');
     });
 
-    test('the full drawing is in the Experimental tab alone, of the newest forecast, and picks no run in that tab\'s charts', () => {
-        const read = (file) => fs.readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
-        const page = read('views/forecast_air_quality.html');
-        const script = read('public/js/forecast_air_quality.js');
-        expect(page).toMatch(/id="clyfar-full-tree"[^>]*data-views="experimental" hidden>/);
-        // Forecasters keeps the simple tree, in "Run by run".
+    test('Forecasters keeps the tree and Experimental only shows the peak comparison', () => {
+        const page = fs.readFileSync(new URL('../../../views/forecast_air_quality.html', import.meta.url), 'utf8');
         expect(page).toMatch(/<div class="ozone-tree" id="clyfar-tree" hidden><\/div>/);
-        // Asked for only in that tab, when reached; the newest forecast, never the archived pair or an earlier run.
-        expect(script).toMatch(/async function loadFullTree\(\) \{\n    if \(!fullTreeWanted \|\| !experimental\(\)\) return;\n    const result = await ask\('\/api\/clyfar-forecast\/members'\);/);
-        expect(script).toMatch(/whenNear\(byId\('clyfar-full-tree'\)/);
-        expect(script.match(/drawFullTree\(/g)).toHaveLength(1);
-        // A run picked there is marked there only: the tab's charts are another forecast's.
-        expect(script).toContain('drawFullTree(box, result, (member) => { box.dataset.selected = member; });');
+        expect(page).not.toContain('id="clyfar-full-tree"');
+        expect(page.match(/data-views="[^"]*experimental[^"]*"/g)).toEqual(['data-views="experimental"']);
+        expect(page).toMatch(/id="clyfar-experiment" data-views="experimental"/);
+        expect(page).toMatch(/data-views="public industry forecasters">\s*<section[^>]*id="clyfar-llm"/);
     });
 
-    test('the simple tree draws no full drawing: that is the Experimental tab\'s, and builds no markup from text', () => {
+    test('the simple tree draws no full drawing and builds no markup from text', () => {
         const script = fs.readFileSync(new URL('../clyfarTree.js', import.meta.url), 'utf8');
         const simple = script.slice(script.indexOf('export function drawTree('));
         expect(simple).not.toMatch(/drawFullTree|<details|'details'/);

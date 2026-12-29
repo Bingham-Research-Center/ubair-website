@@ -344,7 +344,7 @@ describe('the page', () => {
     test('has the three views, and LLM text that follows them', () => {
         for (const view of ['public', 'industry', 'forecasters']) expect(page).toContain(`data-view="${view}"`);
         expect(page).toMatch(/data-llm-placement="clyfar\.summary"[^>]*data-llm-follows-view/);
-        expect(page).toMatch(/id="clyfar-members"[^>]*data-views="forecasters experimental"/);
+        expect(page).toMatch(/id="clyfar-members"[^>]*data-views="forecasters"/);
         expect(page).not.toContain('data-view="experimental"');
         expect(page).toMatch(/data-views="forecasters" hidden>\s*<a id="ffion-discussion-btn"/);
         // The outlook link starts hidden: only the script shows it, and only on the dev host.

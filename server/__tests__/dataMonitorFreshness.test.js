@@ -448,7 +448,7 @@ describe('the real manifest', () => {
         path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../DATA_MANIFEST.json'), 'utf8'
     ));
 
-    test('2.19.0: the two products only basinwx.dev is sent say so, and every `hosts` names a known box', () => {
+    test('2.20.0: the products only basinwx.dev is sent say so, and every `hosts` names a known box', () => {
         expect(real.monitoring.hosts).toEqual(['basinwx.com', 'basinwx.dev']);
         const oneBox = {};
         for (const [dataType, spec] of Object.entries(real.dataTypes)) {
@@ -460,6 +460,7 @@ describe('the real manifest', () => {
             }
         }
         expect(oneBox).toEqual({
+            'forecasts.clyfar_peak_experiment': ['basinwx.dev'],
             'forecasts.clyfar_background_experiment': ['basinwx.dev'],
             'forecasts.rrfs_surface_layers': ['basinwx.dev'],
         });
