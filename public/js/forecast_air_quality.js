@@ -29,8 +29,8 @@ import { NUMBER_MIN_COLUMN, drawGrid, gridLayout, possibilityText, shareText } f
 import {
     CATEGORIES, CATEGORY_LABELS, CLYFAR_SETS, CLYFAR_UNAVAILABLE, GRID_ROWS, RUN_NUMBER_CAUTION, SHADE_EDGES, SHADE_OPACITY, SHOWN_THRESHOLDS,
     clyfarNotice, clyfarSource, coarseFrom, dateMs, dayLabel, dayNotReached, daysOnAxis, earlierNotice, ensembleSentence, finiteRuns, forecastKey,
-    forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources, labelEveryDay, ppbAxis, runSentence, runToShow,
-    scenarioTitle, shareSentence, shownDays,
+    forecastPlace, forecastPlaceText, forecastRowLabel, historyRows, historySentence, historySources, labelEveryDay, paneToHold, peakNotice, ppbAxis,
+    runSentence, runToShow, scenarioTitle, shareSentence, shownDays, signedPpb,
 } from './clyfarModel.js';
 import { drawTree } from './clyfarTree.js';
 import { drawNotes, gridNotes, noteLine, noteSentence } from './clyfarNotes.js';
@@ -434,33 +434,34 @@ function fillMembers() {
 
 // The dev view has one archived result. Nothing in it follows the current forecast.
 function showPeakComparison(result) {
-    const ok = result?.status === 'ok';
+    const notice = peakNotice(result);
+    const ok = notice === null;
     const status = byId('clyfar-run-status');
     status.classList.toggle('is-stale', !ok);
     status.classList.remove('is-earlier');
     status.textContent = ok
         ? 'Archived experiment · Clyfar ' + result.operational + ' · ' + result.init.slice(0, 10) + ' at ' + result.init.slice(11, 13) + ' UTC'
-        : 'No experimental result available.';
+        : notice;
     byId('experiment-results').hidden = !ok;
     const method = byId('experiment-method');
     if (!ok) {
-        method.textContent = 'A complete comparison needs the matching station snapshot and all 31 runs.';
+        method.textContent = 'There is no comparison to show.';
         return;
     }
     const center = result.peaks.map((p) => p.ppb).sort((a, b) => a - b)[1];
     method.textContent = 'The last three daily station peaks had a median of ' + center
-        + ' ppb. We let the difference from 35 ppb fade over three days. Forecast skill remains unproven.';
+        + ' ppb. The trial adds the difference from 35 ppb to the next three daily peaks, halving it every two days. Forecast skill remains unproven.';
     byId('experiment-source').textContent = result.peaks.map((p) =>
         dayLabel(p.date) + ' · ' + p.ppb + ' ppb from ' + p.hours + ' hours').join('  /  ')
         + '. Snapshot from ' + result.snapshotIssued.slice(0, 10) + ' at ' + result.snapshotIssued.slice(11, 16) + ' UTC.';
     const bars = result.days.map(({ date, change, control, trial, reporting, eligible }) => {
         const bar = svg('svg', { class: 'experiment-bar', viewBox: '0 0 100 10', preserveAspectRatio: 'none' });
         bar.append(svg('rect', { x: 50 + 10 * Math.min(0, change), y: 0, width: 10 * Math.abs(change), height: 10 }));
-        const note = 'Peak ' + control.toFixed(2) + ' → ' + trial.toFixed(2)
+        const note = 'Peak ' + control.toFixed(1) + ' → ' + trial.toFixed(1)
             + ' ppb · ' + eligible + '/' + reporting + ' eligible';
         return el('div', { class: 'experiment-row' }, el('span', {}, dayLabel(date)),
             el('span', { class: 'experiment-scale', 'aria-hidden': 'true' }, bar),
-            el('strong', {}, (change > 0 ? '+' : '') + change.toFixed(2)),
+            el('strong', {}, signedPpb(change)),
             el('span', { class: 'experiment-pair' }, note));
     });
     byId('experiment-differences').replaceChildren(...bars);
@@ -533,15 +534,17 @@ function showSummary() {
 /**
  * Make a change to the page and leave the pane the reader is looking at where it was in the
  * window. A step between forecasts changes the height of what is above a grid (text comes and
- * goes, a scenario more or fewer), and the grid being watched must not move.
+ * goes, a scenario more or fewer), and the grid being watched must not move (paneToHold).
  */
 async function keepingPlace(change) {
     const bar = byId('clyfar-forecasts');
     const under = bar.hidden ? 0 : Math.max(0, bar.getBoundingClientRect().bottom);
     const shown = (pane) => pane.getClientRects().length > 0;
-    const mark = window.scrollY > 0
-        ? [...byId('weather-view-panel').children].find((pane) => shown(pane) && pane.getBoundingClientRect().bottom > under + 1)
-        : null;
+    const panes = window.scrollY > 0 ? [...byId('weather-view-panel').children] : [];
+    const mark = panes[paneToHold(panes.map((pane) => {
+        const { top, bottom } = pane.getBoundingClientRect();
+        return { top, bottom, text: pane.querySelector(':scope > .llm-block') !== null };
+    }), under, window.innerHeight)];
     const before = mark?.getBoundingClientRect().top;
     change();
     // The current LLM text is redrawn by llmText.js when the run on show changes, a moment after

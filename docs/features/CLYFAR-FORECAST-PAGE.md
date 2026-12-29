@@ -110,9 +110,11 @@ Only this tab asks for `GET /api/clyfar-forecast/experimental/peak`. The
 route requires development mode and a dev hostname. It reads the newest
 `experiment_clyfar_peak_YYYYMMDD_HHMMZ.json` from the forecasts index,
 checks its dates, provenance, ranges, reporting counts and paired changes,
-and returns an unavailable state for an absent or invalid file. The old
-seasonal API stays independent. Neither it nor the current forecast fills
-an empty comparison. The tab requests no member charts, text or PDFs.
+and returns an unavailable state for an absent or invalid file. The tab
+says which: nothing sent, or not available right now (a failed request is
+the second, never "none"). Amounts are to one decimal. The old seasonal
+API stays independent. Neither it nor the current forecast fills an empty
+comparison. The tab requests no member charts, text or PDFs.
 
 The three days before initialization supply peaks of hourly station
 medians. The middle peak's departure from 35 ppb is limited to ±5 ppb,
