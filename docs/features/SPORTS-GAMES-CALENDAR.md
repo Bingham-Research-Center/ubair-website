@@ -168,8 +168,8 @@ how the calendar uses it (`use`: `script`, `hand`, or `not used`).
 | Terra Academy, high school rodeo, Diamond Mountain Speedway, Roosevelt City recreation | Looked at: nothing dated for 2027 that could be taken | | not used |
 
 A site that refused a script was left alone: nothing was worked round. Two slips on the day,
-for the record: one request went to the college's plain-text export before its `robots.txt`
-had been read (the pages themselves are what the entries cite), and the first look at
+for the record: the college's plain-text export was fetched twice before its `robots.txt` had
+been read (the schedule pages themselves are what the entries cite), and the first look at
 `uintah.net` met a browser check that later requests did not.
 
 **From a feed, only what a rule names is taken** (`take` in the sources file: a pattern for the
