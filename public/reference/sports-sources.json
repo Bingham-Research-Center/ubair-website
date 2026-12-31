@@ -1,0 +1,1422 @@
+{
+  "about": "Where game schedules for the Uintah Basin are published, what each publisher allows, and how the calendar uses it. docs/features/SPORTS-GAMES-CALENDAR.md explains each field.",
+  "built": "2026-12-30",
+  "uhsaaTeams": {
+    "about": "The six UHSAA schools the calendar follows, as uhsaa.org/teams lists them for 2026-27: class and region, and each team with its season. A school can sit in another class for one sport (classIn). Sports that page does not list school by school (wrestling, track and field, cross country, swimming, drill, cheer) are not here.",
+    "sourceUrl": "https://uhsaa.org/teams/",
+    "checked": "2026-12-30",
+    "schools": {
+      "Altamont": {
+        "school": "Altamont High School",
+        "town": "Altamont",
+        "class": "1A",
+        "region": "Region 22",
+        "classIn": {
+          "football": "8-Player"
+        },
+        "teams": {
+          "baseball": "fall",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "softball": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Duchesne": {
+        "school": "Duchesne High School",
+        "town": "Duchesne",
+        "class": "2A",
+        "region": "Region 15",
+        "classIn": {
+          "football": "1A"
+        },
+        "teams": {
+          "baseball": "spring",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "fall",
+          "boys soccer": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls soccer": "fall",
+          "softball": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Manila": {
+        "school": "Manila High School",
+        "town": "Manila",
+        "class": "1A",
+        "region": "Region 22",
+        "teams": {
+          "baseball": "fall",
+          "boys basketball": "winter",
+          "boys golf": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Tabiona": {
+        "school": "Tabiona High School",
+        "town": "Tabiona",
+        "class": "1A",
+        "region": "Region 22",
+        "teams": {
+          "baseball": "fall",
+          "boys basketball": "winter",
+          "boys golf": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Uintah": {
+        "school": "Uintah High School",
+        "town": "Vernal",
+        "class": "4A",
+        "region": "Region 8",
+        "teams": {
+          "baseball": "spring",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "fall",
+          "boys soccer": "spring",
+          "boys tennis": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls soccer": "fall",
+          "softball": "spring",
+          "girls tennis": "fall",
+          "girls volleyball": "fall"
+        }
+      },
+      "Union": {
+        "school": "Union High School",
+        "town": "Roosevelt",
+        "class": "3A",
+        "region": "Region 13",
+        "teams": {
+          "baseball": "spring",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "fall",
+          "boys soccer": "spring",
+          "boys tennis": "spring",
+          "boys volleyball": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls soccer": "fall",
+          "softball": "spring",
+          "girls tennis": "fall",
+          "girls volleyball": "fall"
+        }
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "uhsaa-scoreboard",
+      "name": "UHSAA scoreboard",
+      "publisher": "Utah High School Activities Association",
+      "url": "https://uhsaa.org/scores/",
+      "covers": "Varsity games of UHSAA schools in basketball, baseball, softball, soccer, volleyball, football and lacrosse: one page for each sport and day, from the schedules schools enter with MaxPreps, UHSAA's schedule partner. No meets (wrestling, swimming, track, golf, tennis, cross country), no sub-varsity, no junior high.",
+      "states": [
+        "date",
+        "time",
+        "the two schools",
+        "class"
+      ],
+      "doesNotState": [
+        "which school is at home",
+        "where the game is played",
+        "a tournament's name"
+      ],
+      "format": "HTML table",
+      "terms": "No terms of use are posted on the pages read. robots.txt does not shut /scores/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js uhsaa: one request at a time, three seconds apart, each page kept in a cache",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uhsaa-calendar",
+      "name": "UHSAA calendar",
+      "publisher": "Utah High School Activities Association",
+      "url": "https://uhsaa.org/calendar/",
+      "covers": "The association's year, class by class and sport by sport: the first day a contest is allowed, the day each season ends, and every state event with its site. The page shows what is still to come and gives no year: July to December is the school year's first, January to June its second.",
+      "states": [
+        "date",
+        "class",
+        "sport",
+        "site of a state event"
+      ],
+      "doesNotState": [
+        "times",
+        "which schools qualify"
+      ],
+      "format": "HTML table",
+      "terms": "No terms of use are posted on the pages read. robots.txt does not shut /calendar/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js uhsaa-calendar",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uintah-high-calendar",
+      "name": "Uintah High School calendar",
+      "publisher": "Uintah School District",
+      "url": "https://www.uintah.net/o/uhs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/25970/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Uintah's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source uintah-high-calendar (who is at home in the games UHSAA lists); ical --source uintah-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Uintah",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^(B|B & G) Bball\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^(G|B & G) Bball\\b"
+          }
+        ],
+        "homeWhen": "\\bw/",
+        "awayWhen": "@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Uintah High's Tournament of Champions at Western Park",
+          "summary": "Wrestling.*\\(Western Park\\)",
+          "kind": "tournament",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Uintah",
+          "venue": "western-park"
+        },
+        {
+          "label": "Uintah High wrestling",
+          "summary": "Wrestling",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Uintah",
+          "homeWhen": "\\bw/|\\(UHS\\)",
+          "awayWhen": "@",
+          "venue": "uintah-high"
+        },
+        {
+          "label": "Uintah High swimming",
+          "summary": "^Swim\\b",
+          "kind": "meet",
+          "sport": "swimming",
+          "level": "high school",
+          "team": "Uintah",
+          "homeWhen": "\\bw/|\\(UHS\\)",
+          "awayWhen": "@",
+          "venue": "uintah-recreation-center"
+        },
+        {
+          "label": "Uintah High drill team",
+          "summary": "^Drill\\b",
+          "kind": "meet",
+          "sport": "drill team",
+          "level": "high school",
+          "team": "Uintah",
+          "homeWhen": "\\bw/|\\(UHS\\)",
+          "awayWhen": "@",
+          "venue": "uintah-high"
+        },
+        {
+          "label": "Uintah High cheer",
+          "summary": "^Cheer\\b",
+          "kind": "meet",
+          "sport": "cheer",
+          "level": "high school",
+          "team": "Uintah",
+          "homeWhen": "\\bw/|\\(UHS\\)",
+          "awayWhen": "@",
+          "venue": "uintah-high"
+        }
+      ],
+      "notation": "'B', 'G' or 'B & G', the sport, then 'w/ Opponent (UHS)' at home or '@ Opponent (Town)' away. Every entry is a whole day: no times. The school's winter schedule image says home swim meets are at the Uintah Rec Center pool.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "union-high-calendar",
+      "name": "Union High School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://uhs.dcsd.org/o/uhs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/15290/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Union's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source union-high-calendar (who is at home in the games UHSAA lists); ical --source union-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Union",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^Boys Basketball\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^Girls Basketball\\b"
+          }
+        ],
+        "homeWhen": "\\bvs\\.?\\s",
+        "awayWhen": "@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Union High wrestling",
+          "summary": "Wrestling",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Union",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@",
+          "venue": "union-high"
+        },
+        {
+          "label": "Union High swimming",
+          "summary": "^Swim\\b",
+          "kind": "meet",
+          "sport": "swimming",
+          "level": "high school",
+          "team": "Union",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@"
+        },
+        {
+          "label": "Union High drill team",
+          "summary": "^Drill\\b",
+          "kind": "meet",
+          "sport": "drill team",
+          "level": "high school",
+          "team": "Union",
+          "homeWhen": "\\bvs\\.?\\s|\\(Union\\)",
+          "awayWhen": "@(?!\\s*Region \\(Union\\))",
+          "venue": "union-high"
+        },
+        {
+          "label": "Union High cheer",
+          "summary": "^Cheer\\b",
+          "kind": "meet",
+          "sport": "cheer",
+          "level": "high school",
+          "team": "Union",
+          "homeWhen": "\\bvs\\.?\\s|\\(Union\\)",
+          "awayWhen": "@(?!\\s*Region \\(Union\\))",
+          "venue": "union-high"
+        }
+      ],
+      "notation": "'Boys Basketball vs. Opponent' at home, '@ Opponent' away. Whole days, no times. Filled only to the end of January 2027 when read; the file also holds some 570 repeating entries that are not events. Where Union swims at home is not on a page read. A region event names its host in brackets: 'Swim @ Region (Price)', 'Cheer @ Region (Emery)', and 'Drill @ Region (Union)', which is the one at home. Its 'Girls Soccer @ Home' entries, every Tuesday from October to December 2027 with no opponent, are not taken.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "duchesne-high-calendar",
+      "name": "Duchesne High School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://dhs.dcsd.org/o/dhs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/15281/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Duchesne's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source duchesne-high-calendar (who is at home in the games UHSAA lists); ical --source duchesne-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Duchesne",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^(Boys BB|BBB)\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^(Girls BB|GBB)\\b"
+          }
+        ],
+        "homeWhen": "\\bw/|@\\s*Home\\b",
+        "awayWhen": "@(?!\\s*Home\\b)",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Duchesne High wrestling",
+          "summary": "Wrestling",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Duchesne",
+          "homeWhen": "\\bw/|@\\s*Home\\b",
+          "awayWhen": "@(?!\\s*Home\\b)",
+          "venue": "duchesne-high"
+        },
+        {
+          "label": "Duchesne High drill team",
+          "summary": "^(Region |State )?Drill\\b",
+          "kind": "meet",
+          "sport": "drill team",
+          "level": "high school",
+          "team": "Duchesne",
+          "homeWhen": "\\bw/|@\\s*Home\\b",
+          "awayWhen": "@(?!\\s*Home\\b)",
+          "venue": "duchesne-high"
+        },
+        {
+          "label": "Duchesne High cheer",
+          "summary": "^(Region |State )?Cheer\\b",
+          "kind": "meet",
+          "sport": "cheer",
+          "level": "high school",
+          "team": "Duchesne",
+          "homeWhen": "\\bw/|@\\s*Home\\b",
+          "awayWhen": "@(?!\\s*Home\\b)",
+          "venue": "duchesne-high"
+        }
+      ],
+      "notation": "'Girls BB w/ Opponent' at home, '@ Opponent' away; a basketball entry has its time and a place.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "altamont-high-calendar",
+      "name": "Altamont High School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://ahs.dcsd.org/o/ahs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/15276/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Altamont's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source altamont-high-calendar (who is at home in the games UHSAA lists); ical --source altamont-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Altamont",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^BBB\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^GBB\\b"
+          }
+        ],
+        "homeWhen": "\\bvs\\b|@\\s*AHS\\b",
+        "awayWhen": "@(?!\\s*AHS\\b)",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Altamont High wrestling",
+          "summary": "^(BWR|GWR)",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Altamont",
+          "homeWhen": "\\bvs\\b|@\\s*AHS\\b",
+          "awayWhen": "@(?!\\s*AHS\\b)",
+          "venue": "altamont-high",
+          "clock": false
+        }
+      ],
+      "notation": "'BBB vs Opponent' at home, 'BBB @ Opponent' away, with the tip times in the title. Every entry is filed at 8:00 am, so its clock time is not kept.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "tabiona-school-calendar",
+      "name": "Tabiona School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://tab.dcsd.org/o/tab/page/tabiona-school-calendar",
+      "feed": "https://calendar.google.com/calendar/ical/dcsd.org_gjq3b1lqjeim7kuohh67g0hvi4%40group.calendar.google.com/public/basic.ics",
+      "covers": "Tabiona's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public Google Calendar the school shows on its own page. This is the address Google gives a public calendar for other applications to read. Google's robots.txt shuts calendar.google.com to crawlers; the script reads this one file as a subscribed calendar does (the feature doc has the choice).",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source tabiona-school-calendar (who is at home in the games UHSAA lists); ical --source tabiona-school-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Tabiona",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^BBB\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^GBB\\b"
+          }
+        ],
+        "homeWhen": "@\\s*Tabiona\\b",
+        "awayWhen": "\\bTabiona\\s*@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Tabiona junior high boys basketball",
+          "summary": "^Jr\\.? High Boys BB (vs\\.?|@) ",
+          "kind": "game",
+          "sport": "basketball",
+          "gender": "boys",
+          "level": "junior high",
+          "team": "Tabiona",
+          "opponent": "(?:vs\\.?|@)\\s+(.+)$",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@",
+          "venue": "tabiona-school"
+        },
+        {
+          "label": "Tabiona junior high girls basketball",
+          "summary": "^Jr\\.? High Girls BB (vs\\.?|@) ",
+          "kind": "game",
+          "sport": "basketball",
+          "gender": "girls",
+          "level": "junior high",
+          "team": "Tabiona",
+          "opponent": "(?:vs\\.?|@)\\s+(.+)$",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@",
+          "venue": "tabiona-school"
+        },
+        {
+          "label": "Tabiona cheer",
+          "summary": "^(State )?Cheer\\b",
+          "kind": "meet",
+          "sport": "cheer",
+          "level": "high school",
+          "team": "Tabiona",
+          "homeWhen": "@\\s*Tabiona\\b",
+          "awayWhen": "\\bTabiona\\s*@",
+          "venue": "tabiona-school"
+        }
+      ],
+      "notation": "'GBB - Opponent @ Tabiona' at home, 'GBB - Tabiona @ Opponent' away; junior high games 'vs.' at home and '@' away, the other school as Tabiona writes it ('UMS', 'VMS', 'Eagleview'). The only junior high games any Basin school publishes.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "manila-boys-basketball-calendar",
+      "name": "Manila High School boys basketball calendar",
+      "publisher": "Daggett School District",
+      "url": "https://www.dsdf.org/athletics",
+      "feed": "https://calendar.google.com/calendar/ical/c_d04tfo3npvrcqbi35cmjglcq54%40group.calendar.google.com/public/basic.ics",
+      "covers": "Manila's boys basketball calendar, one of eight sport calendars linked from the district's athletics page.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public Google Calendar the school shows on its own page. This is the address Google gives a public calendar for other applications to read. Google's robots.txt shuts calendar.google.com to crawlers; the script reads this one file as a subscribed calendar does (the feature doc has the choice).",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source manila-boys-basketball-calendar (who is at home in the games UHSAA lists)",
+      "says": {
+        "team": "Manila",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "."
+          }
+        ],
+        "homeWhen": "\\bin Manila\\b",
+        "awayWhen": "^Manila\\s*@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "notation": "'Opponent in Manila' at home, 'Manila @ Opponent' away. Whole days, no times.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "manila-girls-basketball-calendar",
+      "name": "Manila High School girls basketball calendar",
+      "publisher": "Daggett School District",
+      "url": "https://www.dsdf.org/athletics",
+      "feed": "https://calendar.google.com/calendar/ical/c_0scktpgcckar7s8g7bbd9fkurc%40group.calendar.google.com/public/basic.ics",
+      "covers": "Manila's girls basketball calendar, one of eight sport calendars linked from the district's athletics page.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public Google Calendar the school shows on its own page. This is the address Google gives a public calendar for other applications to read. Google's robots.txt shuts calendar.google.com to crawlers; the script reads this one file as a subscribed calendar does (the feature doc has the choice).",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source manila-girls-basketball-calendar (who is at home in the games UHSAA lists)",
+      "says": {
+        "team": "Manila",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "."
+          }
+        ],
+        "homeWhen": "\\bin Manila\\b",
+        "awayWhen": "^Manila\\s*@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "notation": "'Opponent in Manila' at home, 'Manila @ Opponent' away. Whole days, no times.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "vernal-community-calendar",
+      "name": "Vernal Community Events calendar",
+      "publisher": "Vernal Area Chamber of Commerce (thisisvernal.com), kept on Trumba",
+      "url": "https://www.thisisvernal.com/",
+      "feed": "https://www.trumba.com/calendars/thisisvernal.ics",
+      "covers": "A community calendar of every kind of event in and around Vernal, as its organisers submit them. Its sports entries on 30 Dec 2026: the Vernal Oilers junior hockey home games with each opponent, the Bull Riders Challenge and the Dinosaur Roundup Rodeo.",
+      "states": [
+        "date",
+        "time",
+        "place",
+        "the organiser's own page"
+      ],
+      "format": "iCalendar feed, offered for subscribing (also RSS and XML)",
+      "terms": "A calendar feed offered for subscribing. trumba.com's robots.txt allows all; thisisvernal.com's says 'search=no' for its own pages, which the script does not read.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js ical --source vernal-community-calendar: one request",
+      "take": [
+        {
+          "label": "Vernal Oilers home games",
+          "summary": "^Vernal Oilers (Last )?Home Game$",
+          "kind": "game",
+          "sport": "ice hockey",
+          "level": "junior",
+          "team": "Vernal Oilers",
+          "opponent": "^Against (.+)$",
+          "venue": "western-park"
+        },
+        {
+          "label": "Bull Riders Challenge",
+          "summary": "^Bull Riders Challenge$",
+          "kind": "rodeo",
+          "sport": "bull riding",
+          "level": "professional",
+          "venue": "western-park"
+        },
+        {
+          "label": "Vernal's Dinosaur Roundup Rodeo",
+          "summary": "^Vernal's Dinosaur Roundup Rodeo$",
+          "kind": "rodeo",
+          "sport": "rodeo",
+          "level": "professional",
+          "venue": "western-park"
+        }
+      ],
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uhsaa-teams",
+      "name": "UHSAA teams",
+      "publisher": "Utah High School Activities Association",
+      "url": "https://uhsaa.org/teams/",
+      "covers": "Which school fields a team in each sport the association lists school by school, with its class and region.",
+      "states": [
+        "school",
+        "class",
+        "region",
+        "season"
+      ],
+      "format": "HTML",
+      "terms": "No terms of use are posted on the pages read. robots.txt does not shut /teams/.",
+      "use": "hand",
+      "how": "Read once into uhsaaTeams above (17 pages, 30 Dec 2026). Read again each August. UHSAA's 2027-29 alignment (approved 17 Dec 2026) changes every region from fall 2027: Uintah to 4A Region 10, Union to 3A Region 14, Duchesne to 2A Region 18.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uintah-recreation",
+      "name": "Uintah Recreation District",
+      "publisher": "Uintah Recreation District (Uintah Special Service District 1)",
+      "url": "https://recreation.uintah.gov/",
+      "covers": "Vernal's adult and youth leagues, tournaments and the year's ten races. A league has a season and its nights, never a game-by-game schedule; most dates are on flyers, whose words the site carries as each image's description. Its youth leagues' dates are in its registration store, which robots.txt shuts. Its pool page names three swim clubs (its own Vipers, Basin Blast, the Roosevelt Tiger Muskies) and dates no meet.",
+      "states": [
+        "date or season",
+        "place",
+        "sometimes a time"
+      ],
+      "format": "web pages and flyers",
+      "terms": "robots.txt: 'Allow: /' with 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person and entered with the page's own words: /uintah-rec-races, /dino-half, /adult-sports, /events and the home page.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "western-park",
+      "name": "Uintah County Western Park",
+      "publisher": "Uintah County",
+      "url": "https://www.westernpark.org/",
+      "covers": "The county's arena complex in Vernal (indoor and outdoor arenas, ice rink): its own list of upcoming events, a page each, and the Uintah County Fair's page. Of its 489 event pages on 30 Dec, four were for 2027, all in January; the fair's page was still 2026's (truck and tractor pulls, monster trucks, a barrel race and a roping, 19 to 29 Aug 2026).",
+      "states": [
+        "date",
+        "time",
+        "which arena"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt: 'Allow: /' with 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person; an event already in a calendar feed above is not entered twice.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "cncc-athletics",
+      "name": "Colorado Northwestern Community College athletics",
+      "publisher": "Colorado Northwestern Community College",
+      "url": "https://athletics.cncc.edu/",
+      "covers": "The Spartans' schedules, a page for each sport: home games at Hefley Arena in Rangely. Basketball and wrestling were posted for 2026-27. For spring 2027 the baseball page was headed 2026-27 with no game on it, and the site had no softball, track or rodeo page; men's soccer and volleyball are autumn sports.",
+      "states": [
+        "date",
+        "time",
+        "home or away",
+        "place"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt allows the schedule pages with 30 seconds between requests, and shuts /services/, where the plain-text export of a schedule lives: read the page, not the export.",
+      "use": "hand",
+      "how": "Read by a person from /sports/<sport>/schedule, 30 seconds apart. The pages give month and day under a heading that says 2026-27, and each weekday fits 2027.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "burbot-bash",
+      "name": "Burbot Bash",
+      "publisher": "Daggett County and the Burbot Bash committee",
+      "url": "https://www.burbotbash.com/",
+      "covers": "A fishing tournament on Flaming Gorge Reservoir each January, run from Manila: its dates, rules, check-in places and closing ceremonies. By its own rules it is called off or held up for weather or ice; the 2026 one was cancelled.",
+      "states": [
+        "dates",
+        "times",
+        "check-in places"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts no page read and names no reader. No terms of use are posted on the pages read.",
+      "use": "hand",
+      "how": "Read by a person from the home page and /about/rules/. Look again in the week before: a cancellation is posted on its Facebook page first.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "nfaa-southwest",
+      "name": "National Field Archery Association, Southwest section",
+      "publisher": "National Field Archery Association",
+      "url": "https://nfaausa.com/events/find-an-event/southwest",
+      "covers": "The association's list of section events with each host club. Its 2027 Southwest Indoor Sectional is hosted in Vernal.",
+      "states": [
+        "dates",
+        "host club",
+        "address",
+        "shooting line times"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts only /cms. Its privacy page says nothing of reading the site.",
+      "use": "hand",
+      "how": "Read by a person from the list and the event's own page (/events/event-information/38720). The event page prints a contact's name and telephone: neither is taken.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "ashley-valley-hockey",
+      "name": "Ashley Valley Amateur Hockey Association",
+      "publisher": "Ashley Valley Amateur Hockey Association (the Raptors)",
+      "url": "https://www.avaha.net/",
+      "covers": "Youth hockey at Western Park's rink in Vernal: a page for each of its two tournaments. Its season runs 'early October through early March with games occurring on Saturdays', and its game dates are where no script may read them (below).",
+      "states": [
+        "tournament dates",
+        "age groups",
+        "the rink"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts /schedule and asks for five seconds between requests; the tournament pages are open. Its events calendar is a Google Calendar, which Google's robots.txt shuts.",
+      "use": "hand",
+      "how": "Read by a person from /program/frozen-basin/22177 and /program/frozen-mites/20348. Its tournaments page (/events/tournaments/85880) still words both as 'Tentative Dates', 'subject to change until August 2026'.",
+      "needs": "a person, for the Saturday games: /schedule and the league schedules on gamesheetstats.com are shut to scripts",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "xtreme-bull-madness",
+      "name": "Marvelous Xtreme Bull Madness",
+      "publisher": "the event, on RodeoTicket",
+      "url": "https://www.rodeoticket.com/marvelous-xtreme-bull-madness/rodeo-information",
+      "covers": "A PRCA Xtreme Bulls bull riding at Western Park's indoor arena in Vernal: its own registration and ticket page. The page says its details are 'supplied by the event staff'. Western Park's own list did not have it yet on 30 Dec.",
+      "states": [
+        "dates",
+        "times",
+        "arena"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts nothing. RodeoTicket's terms and conditions (read 30 Dec 2026) bind its registered users and say nothing of reading its public pages.",
+      "use": "hand",
+      "how": "Read by a person. The same site marks other rodeos' dates '(estimated)': those are its guess, never an event. The page names a memorial scholarship; no name is taken.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "mad-man-races",
+      "name": "Mad Man Races",
+      "publisher": "Mad Man Races, Vernal",
+      "url": "https://sites.google.com/madmanraces.com/madmanraces/events",
+      "covers": "Trail races around Vernal, a page each: McCoy Flats Trail Events (April), Desert Dash Madness (June), Tridell Pioneer 5K (July), Massey Meadow Madness (September), Marsh Peak Madness (next in June 2028).",
+      "states": [
+        "date",
+        "start time",
+        "trailhead"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt (Google Sites) shuts only its system paths. Registration is on UltraSignup, whose robots.txt allows the registration pages and whose terms page says nothing of reading them.",
+      "use": "hand",
+      "how": "Read by a person from each race's page; the registration page on ultrasignup.com is read where the race's own page still shows last year. A race marked 'Pending' is not entered.",
+      "alsoAt": [
+        "https://ultrasignup.com/register.aspx"
+      ],
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "bonneville-off-road-racing",
+      "name": "Bonneville Off Road Racing",
+      "publisher": "Bonneville Off Road Racing",
+      "url": "https://bor-racing.org/schedule/",
+      "covers": "A Utah desert racing series whose 2027 schedule has one round at Vernal, the Dinosaur Dash at Buckskin Hills. Its schedule says 'All BOR race dates are tentative until we confirm with BLM'.",
+      "states": [
+        "date",
+        "place"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts only its admin and form uploads. No terms of use are posted on the page read.",
+      "use": "hand",
+      "how": "Read by a person from its schedule page; every date from it is entered as tentative, in its own word. One row of the 2027 list had the wrong year (a Nevada race), so read the Vernal row again before the day.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "outlaw-jamboree",
+      "name": "Outlaw Jamboree",
+      "publisher": "Outlaw ATV Jamboree, Vernal",
+      "url": "https://www.outlawatvjam.com/",
+      "covers": "Vernal's yearly gathering for UTVs and ATVs: guided trail rides over several days, not a contest. The Outlaw Dirt Bike Rally, which its own page put on 7 and 8 August 2026, had no 2027 date.",
+      "states": [
+        "dates"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt: 'Allow: /' with 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person from its home page. Entered as an event, not a race: whether rides with no contest belong in the calendar is John's call (the feature doc).",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "vernal-rock-rally",
+      "name": "Vernal Rock Rally",
+      "publisher": "Vernal Rock Rally",
+      "url": "https://www.vernalrockrally.com/",
+      "covers": "Three days of guided rock-crawling trails for 4x4s around Vernal each June: not a contest.",
+      "states": [
+        "dates"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt: 'Allow: /' with 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person from its home page. Entered as an event, not a race.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "rally-colorado",
+      "name": "Rally Colorado",
+      "publisher": "Rally Colorado; the American Rally Association lists it",
+      "url": "https://www.rallycolorado.net/",
+      "covers": "A stage rally on the county roads around Rangely each July, a round of the American Rally Association's national championship.",
+      "states": [
+        "dates",
+        "town"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt names ClaudeBot among crawlers it keeps from its search, account and system paths; the pages read are open to all. The association's page says 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person from the rally's home page and the association's page for it.",
+      "alsoAt": [
+        "https://www.americanrallyassociation.org/rally-colorado"
+      ],
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "deseret-news",
+      "name": "Deseret News high school sports",
+      "publisher": "Deseret News",
+      "url": "https://sports.deseret.com/high-school/",
+      "covers": "A schedule page for each school and sport, varsity, including wrestling duals. It states the home side and the visitor, and names a tournament.",
+      "states": [
+        "date",
+        "time",
+        "home side",
+        "visitor",
+        "tournament"
+      ],
+      "format": "HTML with the page's data as JSON",
+      "terms": "Terms of use: content 'may not be copied, modified, reproduced, republished, posted, transmitted, sold, offered for sale, or redistributed in any way without our prior written permission'. robots.txt allows reading with ten seconds between requests.",
+      "use": "not used",
+      "how": "Nothing from it is in the calendar. It was read once, on 30 Dec 2026 (eleven pages, ten seconds apart), to compare with UHSAA's scoreboard: the counts are in the feature doc. The schools' own calendars now say who is at home.",
+      "needs": "written permission",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "maxpreps",
+      "name": "MaxPreps",
+      "publisher": "MaxPreps Inc.",
+      "url": "https://www.maxpreps.com/",
+      "covers": "UHSAA's schedule partner: every level a school enters (varsity, junior varsity, freshman), the home side and a location for each game.",
+      "states": [
+        "date",
+        "time",
+        "home side",
+        "location",
+        "level"
+      ],
+      "format": "HTML",
+      "terms": "Terms of use forbid any 'robot, spider, scraper, or other automatic or manual means to access, monitor, or copy the Platform or its Content or data'. robots.txt shuts the team and contest addresses UHSAA links to.",
+      "use": "not used",
+      "how": "No script of ours reads it, and nothing from it is in the calendar. UHSAA's scoreboard is the same schedule, published by the association.",
+      "needs": "a licence from MaxPreps",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "arbiterlive",
+      "name": "ArbiterLive",
+      "publisher": "ArbiterSports",
+      "url": "https://www.arbiterlive.com/",
+      "covers": "Public school calendars from the scheduling system UHSAA has schools enter games in ('Spring Sports Entered in Arbiter Deadline' on UHSAA's calendar). Whether each Basin school's calendar is public there has not been looked up.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts the whole site to scripts ('Disallow: /').",
+      "use": "not used",
+      "how": "No script reads it. A person can look a school up there.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uintah-high-athletics-site",
+      "name": "Uintah High's athletics site",
+      "publisher": "Uintah High School, on PlayOn Sites",
+      "url": "https://uhsutes.com/",
+      "covers": "Every level Uintah plays (varsity, junior varsity, sophomore, freshman), a page for each team with times and places. On 30 Dec its sub-varsity basketball pages listed 24 games at Uintah High and 3 at Union for January and February 2027, and each page seemed to show only its next ten rows. Vernal Middle School's athletics link points here too.",
+      "states": [
+        "date",
+        "time",
+        "place",
+        "level"
+      ],
+      "format": "web pages drawn in the browser",
+      "terms": "robots.txt allows every page. Its terms of use (gofan.co/terms-of-use) still could not be read: the page comes back as an empty shell to a script, though gofan.co's robots.txt admits the reader that asked.",
+      "use": "not used",
+      "how": "Nothing is taken until its terms are read. A helper read eleven of its pages on 30 Dec (nine team schedules) before being held to that; none of it is in the calendar. This is where sub-varsity games, and Uintah's spring home games, would come from.",
+      "needs": "its terms read in a browser by a person, or a word from the athletic director",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "union-high-athletics-site",
+      "name": "Union High's athletics site",
+      "publisher": "Union High School",
+      "url": "http://unioncougarathletics.com/",
+      "covers": "Union's own sports site, linked from the school's athletics page as its new one.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "Answers a script with 403 from its gatekeeper. Left alone.",
+      "use": "not used",
+      "how": "Not read. Union's school calendar above was filled only to the end of January.",
+      "needs": "a person, or a calendar link from the athletic director",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "rangely-schools",
+      "name": "Rangely School District athletics",
+      "publisher": "Rangely School District RE-4",
+      "url": "https://www.rangelyk12.org/athletics",
+      "covers": "Rangely Junior/Senior High plays in Colorado's association (CHSAA), so it is on none of UHSAA's pages.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "Answers a script with 406 and nothing else. Left alone.",
+      "use": "not used",
+      "how": "Not read. No source for Rangely High's games yet: the Colorado association's site lists them and shuts Claude out by name (colorado-activities-association below).",
+      "needs": "a person, or a calendar link from the school",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "terra-academy-calendar",
+      "name": "Terra Academy calendar",
+      "publisher": "Terra Academy, Vernal (charter school)",
+      "url": "https://www.theterraacademy.org/",
+      "covers": "A public Google Calendar with thirteen basketball entries for January 2027 ('Girls & Boys bball Home'), none naming an opponent. Not a UHSAA member this year; UHSAA's 2027-29 alignment lists it in 1A Region 22 from fall 2027.",
+      "states": [
+        "date",
+        "home or away"
+      ],
+      "doesNotState": [
+        "the opponent"
+      ],
+      "format": "Google Calendar",
+      "terms": "A public Google Calendar the school shows on its own page..",
+      "use": "not used",
+      "how": "Not taken yet: a game with no opponent is half a game. Worth a rule once it joins UHSAA.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "utah-high-school-rodeo",
+      "name": "Utah High School Rodeo Association",
+      "publisher": "Utah High School Rodeo Association",
+      "url": "https://www.uhsra.org/schedule-results",
+      "covers": "The season's rodeos. Its Uintah Basin dates for 2026-27 were in August and September 2026, in Duchesne (two high school rodeos, two junior high). Whether a spring 2027 rodeo is in the Basin is on its schedule PDF, which could not be read.",
+      "states": [
+        "date",
+        "town"
+      ],
+      "format": "PDF",
+      "terms": "uhsra.org's robots.txt says 'search=yes, ai-input=yes'; the host its schedule PDF sits on answered 403 for its robots.txt and was left alone.",
+      "use": "not used",
+      "how": "A person can open '2026-2027 UHSRA Rodeo Schedule' on the page. Look again in summer 2027 for 2027-28.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "diamond-mountain-speedway",
+      "name": "Diamond Mountain Speedway",
+      "publisher": "Diamond Mountain Speedway, Vernal",
+      "url": "https://www.myracepass.com/tracks/1435/schedule",
+      "covers": "Dirt-track race weekends, Friday and Saturday nights, about one a month from May to September in 2026. On 30 Dec its list of years still stopped at 2026. The track has no site of its own: this page and its social pages.",
+      "states": [
+        "date",
+        "time"
+      ],
+      "format": "web page",
+      "terms": "Not looked into: nothing taken.",
+      "use": "not used",
+      "how": "Look again from January to March 2027.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "roosevelt-city-recreation",
+      "name": "Roosevelt City recreation",
+      "publisher": "Roosevelt City",
+      "url": "https://www.rooseveltcity.gov/",
+      "covers": "Youth and adult leagues in Roosevelt, and the leagues the city points to (Roosevelt Boys Baseball, youth football, Cougar FC and AYSO soccer). Seasons are named ('April-June', 'Fall') with no dates. The city has calendar feeds (Recreation, Aquatic Center, Community), which its robots.txt shuts.",
+      "states": [
+        "seasons, not dates"
+      ],
+      "format": "web pages",
+      "terms": "The registration portal refuses a script. The city's robots.txt shuts its calendar feeds to every robot (in a spelling that differs from the feeds' own by one capital) and its calendar page to the AI crawlers it names, ClaudeBot among them: three feeds and two calendar pages were read on 30 Dec before that was seen, and nothing was taken. Roosevelt Boys Baseball's site shuts Claude out by name.",
+      "use": "not used",
+      "how": "No dated 2027 event found. Needs a person who knows the leagues.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "dinaland-golf-course",
+      "name": "Dinaland Golf Course events",
+      "publisher": "Dinaland Golf Course (Uintah Recreation District)",
+      "url": "https://www.dinalandgolf.com/events/events-calendar",
+      "covers": "The course's calendar, a year to a page (/eventsbyyear/2027/-). Its 2027 page held four holidays and no tournament. In 2026 it listed ten open tournaments from March to October (Ice Breaker, Dinaland Senior AM, Couples Tournament, a Utah State AM qualifier, Vernal Classic, Dinaland 2-man, Dinaland Ladies 3-1, Vernal Open, a club championship, Dinaland Monster Scramble).",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts only its system folders. No terms of use are posted on the pages read.",
+      "use": "not used",
+      "how": "Look again from February: the course fills its year in spring. A year to a page, so one request shows it.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "roosevelt-golf-course",
+      "name": "Roosevelt Golf Course events",
+      "publisher": "Roosevelt City",
+      "url": "https://golfrooseveltcity.com/events/",
+      "covers": "The course's calendar, which offers an iCalendar link. Its upcoming list held two holidays. Its 2026 list had a Fall Festival Tournament, a disc golf classic on the front nine, school region golf and a region cross country meet.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt asks for ten seconds between requests and shuts only its admin. No terms of use are posted on the pages read.",
+      "use": "not used",
+      "how": "Look again in March, when the course posts its season. Worth a feed rule then: it is where Union's home golf and cross country show up.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "starvation-state-park",
+      "name": "Fred Hayes State Park at Starvation",
+      "publisher": "Utah State Parks",
+      "url": "https://stateparks.utah.gov/parks/starvation",
+      "covers": "The park's page lists the year's fishing tournaments by hand; on 30 Dec it said 'There are no upcoming events.' In 2026: the Starvation Ice Bowl (13 Feb), a charity tournament (25 to 27 Jun), a bass club's tournament (14 Aug). The pages for Steinaker and Red Fleet listed nothing either.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt asks for ten seconds between requests and shuts only its admin. No terms of use are posted on the pages read.",
+      "use": "not used",
+      "how": "Look again in mid January for the Ice Bowl (it needs ice), and in April for the summer tournaments.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "utah-wildlife-resources",
+      "name": "Utah Division of Wildlife Resources",
+      "publisher": "Utah Division of Wildlife Resources",
+      "url": "https://wildlife.utah.gov/news",
+      "covers": "News items for the Basin: two .22 target shoots at Buckskin Hills in early June (5 and 6 Jun in 2026, announced 21 May), and each winter a round-up of ice-fishing tournaments, which was not out for 2027.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts only its system folders. Its list of permitted fishing tournaments is on another host (dwrapps.utah.gov) whose robots.txt answered with a redirect: taken as shut, and left alone.",
+      "use": "not used",
+      "how": "Look again in January (ice fishing) and in late May (the shoots).",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "basin-disc-golf",
+      "name": "Uintah Basin Disc Golf Club",
+      "publisher": "Uintah Basin Disc Golf Club; the Professional Disc Golf Association lists its tournaments",
+      "url": "https://www.pdga.com/tour/search",
+      "covers": "The club's sanctioned tournaments at Roosevelt Golf Course (Basin Meltdown, 28 Feb 2026) and its league nights at Naples, Lapoint and Roosevelt. The association's list of 2027 events in Utah (22 of them) had none in the Basin.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "pdga.com's robots.txt asks for ten seconds between requests; discgolfscene.com's, where the club's tournament page is, asks for twenty.",
+      "use": "not used",
+      "how": "Look again in January: the 2026 Meltdown was listed about six weeks ahead.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "daggett-county",
+      "name": "Daggett County",
+      "publisher": "Daggett County, Utah",
+      "url": "https://www.daggettcounty.gov/",
+      "covers": "The county's events calendar, its page for the Tower Rock Run (still 2024's: 'Saturday, August 10th') and its rodeo arena at Manila, which two summer rodeos use by search results.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt lets any script read the calendar page, ten seconds apart, and since October 2026 shuts it to the AI crawlers it names, ClaudeBot among them; its calendar feeds are shut to every robot. Ten calendar addresses were read on 30 Dec before that was seen: nothing from them is in the calendar.",
+      "use": "not used",
+      "how": "Read by a person. Whether a plain script of ours may read the calendar page is John's call (the feature doc).",
+      "needs": "a person, or John's word on the calendar page",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "flaming-gorge-chamber",
+      "name": "Flaming Gorge Chamber of Commerce",
+      "publisher": "Flaming Gorge Chamber of Commerce (Flaming Gorge Country)",
+      "url": "https://www.flaminggorgecountry.com/Calendar-of-Events",
+      "covers": "The chamber's calendar of events for Manila and Dutch John: by search results, where the fish derby, the rodeos and the Tower Rock Run are announced.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt answered 403: taken as shut. Left alone.",
+      "use": "not used",
+      "how": "Not read.",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "scca-utah-rallycross",
+      "name": "Sports Car Club of America, Utah Region: rallycross",
+      "publisher": "SCCA Utah Region",
+      "url": "https://www.scca.com/events",
+      "covers": "The region's rallycross events. By search results it has run one on snow at Flaming Gorge Resort in Dutch John each late January since 2023.",
+      "states": [
+        "not used"
+      ],
+      "format": "web pages",
+      "terms": "scca.com's robots.txt welcomes readers, but its terms of use give no right to 'use data mining, scraping, spiders, robots, or similar automated tools to collect content or data from the Site'. The region's registration pages are on MotorsportReg, whose terms forbid 'using a spider, scraper, or other automated technology to access the Website'. Two MotorsportReg pages were read on 30 Dec before its terms: nothing from them is in the calendar.",
+      "use": "not used",
+      "how": "No script reads either site. A person can read the 2027 snow event there and enter it by hand: the one known contest in Dutch John.",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "hockey-game-schedules",
+      "name": "Youth and high school club hockey schedules",
+      "publisher": "Utah Amateur Hockey League and Utah High School Hockey, on GameSheet",
+      "url": "https://gamesheetstats.com/",
+      "covers": "Game by game: the Raptors' youth travel teams and the Uintah Utes high school club teams (varsity and junior varsity), with home games at Western Park's rink.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "gamesheetstats.com's robots.txt shuts its schedules to scripts, and shuts Claude out by name. utah-hockey.com shuts Claude out by name too; one page of each was asked for on 30 Dec before that was seen, and nothing was taken.",
+      "use": "not used",
+      "how": "Not read. The largest set of dated home games no script may read: a person can open the two schedules in a browser.",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "youth-wrestling-tournaments",
+      "name": "Youth wrestling tournaments",
+      "publisher": "local clubs, on TrackWrestling and FloWrestling",
+      "url": "https://www.trackwrestling.com/",
+      "covers": "The Basin's youth 'rec league' tournaments (at Union High, in Vernal and in Duchesne, in March and early April of past years, by search results) are published only on these two sites.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "Not read, and their terms not looked into: nothing taken.",
+      "use": "not used",
+      "how": "Not read. No club site was found; the clubs post on Facebook (socialPages below).",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "colorado-activities-association",
+      "name": "Colorado High School Activities Association (CHSAA Now)",
+      "publisher": "Colorado High School Activities Association",
+      "url": "https://chsaanow.com/",
+      "covers": "Rangely High's games, a page each with the year in its address: by search results, home basketball games in January and February 2027.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts Claude out by name ('ClaudeBot', 'anthropic-ai', 'Claude-Web': 'Disallow: /'). One game page was asked for on 30 Dec before that was seen: nothing was taken.",
+      "use": "not used",
+      "how": "Not read. With rangely-schools above, it is why Rangely High still has no source: a person can read its home games here.",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "rangely-chamber",
+      "name": "Rangely Area Chamber of Commerce",
+      "publisher": "Rangely Area Chamber of Commerce",
+      "url": "https://www.rangelychamber.com/",
+      "covers": "Rangely's events: the OHV Adventure Rally ('held during SeptemberFest', with no date on the page), rock crawling, and a community calendar drawn in the browser.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt: 'search=yes, ai-input=yes, ai-train=yes'.",
+      "use": "not used",
+      "how": "No 2027 date on a page read. Look again in February. The town's own site (townofrangely.colorado.gov) answered 403 for its robots.txt and was left alone, as was the Town of Dinosaur's.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "western-rio-blanco-recreation",
+      "name": "Western Rio Blanco Metropolitan Recreation and Park District",
+      "publisher": "Western Rio Blanco Metropolitan Recreation and Park District, Rangely",
+      "url": "https://www.wrbmrecreation.org/",
+      "covers": "Rangely's recreation district: Septemberfest, an adult open gym, youth programmes, and Cedar Ridges Golf Course. Every dated programme on its pages was from early 2025; its calendar showed a board meeting.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt: 'Allow: /'.",
+      "use": "not used",
+      "how": "No 2027 date on a page read. Look again in late January (open gym) and in summer (Septemberfest).",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "duchesne-county-fair",
+      "name": "Duchesne County Fair",
+      "publisher": "Duchesne County",
+      "url": "https://duchesne.utah.gov/events/",
+      "covers": "The fair in Duchesne each August: by search results, a rodeo, a demolition derby and lawn mower races at the county's Centennial Event Center.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "The county's site refused a script on 30 Dec (403) and was left alone; no other page of the fair's was found.",
+      "use": "not used",
+      "how": "Not read. The fair announces on its Facebook page (socialPages below).",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "ute-indian-tribe",
+      "name": "Ute Indian Tribe",
+      "publisher": "Ute Indian Tribe of the Uintah and Ouray Reservation",
+      "url": "https://utetribe.com/",
+      "covers": "The tribe's recreation department at Fort Duchesne, its Fourth of July powwow, and its newspaper, the Ute Bulletin, where tournaments are advertised. The radio news of 29 Dec named no tournament or run.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts no page read. No terms of use are posted on the pages read.",
+      "use": "not used",
+      "how": "No dated 2027 event on a page read; the Bulletin of 23 Dec was too large a file for the reader used. Look again when the next Bulletin is out (20 Jan 2027, by the radio news).",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "dinoland-bowl",
+      "name": "Dinoland Bowl",
+      "publisher": "Dinoland Bowl, Vernal",
+      "url": "https://www.dinolandbowl.com/leagues",
+      "covers": "Bowling leagues by weekday, a Special Olympics league among them, with no season or year and no tournament. Sign-up is through its Facebook page.",
+      "states": [
+        "nothing dated for 2027 yet"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts no page read. No terms of use are posted on the page read.",
+      "use": "not used",
+      "how": "Nothing dated to take.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "vernal-youth-baseball",
+      "name": "Vernal Youth Baseball",
+      "publisher": "Vernal Youth Baseball",
+      "url": "https://vernalyouthbaseball.sportsengine-prelive.com/",
+      "covers": "Vernal's youth baseball league. By search results it has held a 'Basin Bash' tournament in early June.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts Claude out by name. Its home page was read on 30 Dec before that was seen: nothing was taken.",
+      "use": "not used",
+      "how": "Not read again. A person can look in spring; the league posts on Facebook (socialPages below).",
+      "needs": "a person",
+      "checked": "2026-12-30"
+    }
+  ],
+  "socialPagesAbout": "Pages on social networks where a club, a committee or a school team posts its dates, often nowhere else. No script of ours opens them: the networks' terms forbid automated reading. Each address came from a search engine's results on 30 Dec 2026, or from a link on the organisation's own site, and was NOT opened, so check that it is the right page. A person with an account reads the page and enters what it says by hand, with the page's own words; the organisation then gets an entry in `sources` with `use: hand`.",
+  "socialPages": [
+    {"organisation": "Uintah County Western Park", "town": "Vernal", "lookFor": "arena and rink events; the rink says schedule changes are posted here", "network": "Facebook", "url": "https://www.facebook.com/1WesternPark/", "checked": "2026-12-30"},
+    {"organisation": "Uintah County Western Park", "town": "Vernal", "lookFor": "arena and rink events", "network": "Instagram", "url": "https://www.instagram.com/_westernpark/", "checked": "2026-12-30"},
+    {"organisation": "Uintah County Fair", "town": "Vernal", "lookFor": "the fair's 2027 dates: truck and tractor pulls, monster trucks, a barrel race, a roping", "network": "Instagram", "url": "https://www.instagram.com/uintahcountyfair/", "checked": "2026-12-30"},
+    {"organisation": "Marvelous Xtreme Bull Madness", "town": "Vernal", "lookFor": "a change to the March bull riding", "network": "Facebook", "url": "https://www.facebook.com/marvelousxtremebullmadness/", "checked": "2026-12-30"},
+    {"organisation": "Vernal's Dinosaur Roundup Rodeo", "town": "Vernal", "lookFor": "the June rodeo and the events around it", "network": "Facebook", "url": "https://www.facebook.com/vernalrodeo/", "checked": "2026-12-30"},
+    {"organisation": "Diamond Mountain Speedway", "town": "Vernal", "lookFor": "the 2027 race nights: the track has no site of its own", "network": "Facebook", "url": "https://www.facebook.com/diamond.speedway/", "checked": "2026-12-30"},
+    {"organisation": "Diamond Mountain Speedway", "town": "Vernal", "lookFor": "the 2027 race nights", "network": "Instagram", "url": "https://www.instagram.com/diamondmountainspeedway/", "checked": "2026-12-30"},
+    {"organisation": "Diamond Mountain Dragway", "town": "Vernal", "lookFor": "drag races at Buckskin Hills: a group, and the only channel found", "network": "Facebook", "url": "https://www.facebook.com/groups/226215609543554/", "checked": "2026-12-30"},
+    {"organisation": "Buckskin Hills Motocross Club", "town": "Vernal", "lookFor": "motocross race days", "network": "Facebook", "url": "https://www.facebook.com/Buckskinmotocross/", "checked": "2026-12-30"},
+    {"organisation": "Buckskin Hills", "town": "Vernal", "lookFor": "events at the complex", "network": "Facebook", "url": "https://www.facebook.com/Buckskinhills/", "checked": "2026-12-30"},
+    {"organisation": "Bonneville Off Road Racing", "town": "Vernal", "lookFor": "whether the Dinosaur Dash date is confirmed", "network": "Instagram", "url": "https://www.instagram.com/bor_racing/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Rock Rally", "town": "Vernal", "lookFor": "a change to the June rally", "network": "Facebook", "url": "https://www.facebook.com/VernalRockRally/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Rock Rally", "town": "Vernal", "lookFor": "a change to the June rally", "network": "Instagram", "url": "https://www.instagram.com/vernal.rock.rally/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Barrel Racing", "town": "Vernal", "lookFor": "barrel racing jackpots at Western Park", "network": "Facebook", "url": "https://www.facebook.com/people/Vernal-Barrel-Racing/100066580543622/", "checked": "2026-12-30"},
+    {"organisation": "Mad Man Races", "town": "Vernal", "lookFor": "trail race dates and changes", "network": "Facebook", "url": "https://www.facebook.com/p/Mad-Man-Races-61550763749887/", "checked": "2026-12-30"},
+    {"organisation": "Dinaland Golf Course", "town": "Vernal", "lookFor": "tournaments, posted as events", "network": "Facebook", "url": "https://www.facebook.com/Dinalandgolf/", "checked": "2026-12-30"},
+    {"organisation": "Ashley Valley Amateur Hockey Association", "town": "Vernal", "lookFor": "youth hockey game days and tournaments at the rink", "network": "Facebook", "url": "https://www.facebook.com/ashleyvalleyraptors.hockey/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Oilers", "town": "Vernal", "lookFor": "playoff games and changes to home games", "network": "Facebook", "url": "https://www.facebook.com/vernaloilers/", "checked": "2026-12-30"},
+    {"organisation": "Uintah Recreation District", "town": "Vernal", "lookFor": "league seasons, tournaments and races as they are announced", "network": "Facebook", "url": "https://www.facebook.com/UintahRecreation/", "checked": "2026-12-30"},
+    {"organisation": "Uintah Recreation Aquatics", "town": "Vernal", "lookFor": "swim meets at the Vernal pool", "network": "Facebook", "url": "https://www.facebook.com/people/Uintah-Recreation-Aquatics/100087399973958/", "checked": "2026-12-30"},
+    {"organisation": "Extreme Wrestling Club", "town": "Vernal", "lookFor": "youth wrestling tournaments", "network": "Facebook", "url": "https://www.facebook.com/p/Extreme-Wrestling-Club-100064583203744/", "checked": "2026-12-30"},
+    {"organisation": "Uintah wrestling", "town": "Vernal", "lookFor": "youth and school wrestling tournaments", "network": "Facebook", "url": "https://www.facebook.com/UintahWrestling/", "checked": "2026-12-30"},
+    {"organisation": "Uintah junior high wrestling", "town": "Vernal", "lookFor": "middle school wrestling meets, which no school calendar lists", "network": "Facebook", "url": "https://www.facebook.com/Uintahjrhighwrestling/", "checked": "2026-12-30"},
+    {"organisation": "Uintah High boys wrestling", "town": "Vernal", "lookFor": "meets and changes", "network": "Facebook", "url": "https://www.facebook.com/uhsboyswrestling/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Youth Baseball", "town": "Vernal", "lookFor": "the season, and a 'Basin Bash' tournament in early June", "network": "Facebook", "url": "https://www.facebook.com/VYBaseball/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Girls Softball", "town": "Vernal", "lookFor": "the season and tournaments", "network": "Facebook", "url": "https://www.facebook.com/vernalgirlssoftball", "checked": "2026-12-30"},
+    {"organisation": "Dinoland Bowl", "town": "Vernal", "lookFor": "bowling leagues and tournaments", "network": "Facebook", "url": "https://www.facebook.com/DinolandBowl/", "checked": "2026-12-30"},
+    {"organisation": "Dinosaurland Cornhole Classic", "town": "Vernal", "lookFor": "a change to the January tournament", "network": "Facebook", "url": "https://www.facebook.com/p/Dinosaurland-Cornhole-Classic-100064601895533/", "checked": "2026-12-30"},
+    {"organisation": "Vernal Middle School", "town": "Vernal", "lookFor": "middle school games, which its calendar does not list", "network": "Facebook", "url": "https://www.facebook.com/p/Vernal-Middle-School-100057438159395/", "checked": "2026-12-30"},
+    {"organisation": "Uintah Middle School", "town": "Vernal", "lookFor": "middle school games, which its calendar does not list", "network": "Facebook", "url": "https://www.facebook.com/UintahMiddle", "checked": "2026-12-30"},
+    {"organisation": "Uintah Middle School", "town": "Vernal", "lookFor": "middle school games", "network": "X", "url": "https://x.com/vernaljunior", "checked": "2026-12-30"},
+    {"organisation": "Terra Academy", "town": "Vernal", "lookFor": "who its basketball games are against", "network": "Facebook", "url": "https://www.facebook.com/theterraacademy.official", "checked": "2026-12-30"},
+    {"organisation": "Uintah River High School", "town": "Fort Duchesne", "lookFor": "its games: it publishes no schedule", "network": "Facebook", "url": "https://www.facebook.com/uintahriverhs/", "checked": "2026-12-30"},
+    {"organisation": "Ute Tribe Recreation", "town": "Fort Duchesne", "lookFor": "tournaments, runs and youth leagues", "network": "Facebook", "url": "https://www.facebook.com/people/Ute-Tribe-Recreation/100057063926257/", "checked": "2026-12-30"},
+    {"organisation": "Ute Bulletin", "town": "Fort Duchesne", "lookFor": "the tribe's newspaper: tournaments and the July powwow", "network": "Facebook", "url": "https://www.facebook.com/p/Ute-Bulletin-61561892787328/", "checked": "2026-12-30"},
+    {"organisation": "UBIC (Uintah Basin in Celebration)", "town": "Roosevelt", "lookFor": "the August celebration's dates: its runs, triathlon and tournaments", "network": "Facebook", "url": "https://www.facebook.com/UintahBasinInCelebration/", "checked": "2026-12-30"},
+    {"organisation": "Duchesne County Fair", "town": "Duchesne", "lookFor": "the August fair: rodeo, demolition derby, lawn mower races", "network": "Facebook", "url": "https://www.facebook.com/DuchesneCountyFair", "checked": "2026-12-30"},
+    {"organisation": "Duchesne County Centennial Event Center", "town": "Duchesne", "lookFor": "arena events at the fairgrounds", "network": "Facebook", "url": "https://www.facebook.com/DuchesneCountyCentennialEventCenter/", "checked": "2026-12-30"},
+    {"organisation": "Altamont Longhorn Days rodeo royalty", "town": "Altamont", "lookFor": "the summer rodeo's date: the only trace of it found", "network": "Facebook", "url": "https://www.facebook.com/AltamontLonghornDaysRodeoRoyalty/", "checked": "2026-12-30"},
+    {"organisation": "Neola Fourth of July Celebration", "town": "Neola", "lookFor": "the July rodeo", "network": "Facebook", "url": "https://www.facebook.com/neolafourth/", "checked": "2026-12-30"},
+    {"organisation": "Tabiona Rodeo", "town": "Tabiona", "lookFor": "the Fourth of July rodeo: entries and draws", "network": "Facebook", "url": "https://www.facebook.com/Tabionarodeo/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt Golf Course", "town": "Roosevelt", "lookFor": "tournaments", "network": "Facebook", "url": "https://www.facebook.com/rooseveltgolfcourse/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt Golf Course", "town": "Roosevelt", "lookFor": "tournaments", "network": "Instagram", "url": "https://www.instagram.com/rooseveltgolfcourse/", "checked": "2026-12-30"},
+    {"organisation": "Fred Hayes State Park at Starvation", "town": "Duchesne", "lookFor": "the Ice Bowl and the summer fishing tournaments", "network": "Facebook", "url": "https://www.facebook.com/StarvationStatePark/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt Tiger Muskies Aquatic Club", "town": "Roosevelt", "lookFor": "its meet schedule", "network": "Facebook", "url": "https://www.facebook.com/RooseveltTigerMuskies/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt Youth Football", "town": "Roosevelt", "lookFor": "the autumn season", "network": "Facebook", "url": "https://www.facebook.com/RooseveltYouthFootball/", "checked": "2026-12-30"},
+    {"organisation": "AYSO Region 1380", "town": "Roosevelt", "lookFor": "soccer seasons: its own site no longer answers", "network": "Facebook", "url": "https://www.facebook.com/rooseveltayso/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt City Recreation", "town": "Roosevelt", "lookFor": "league seasons", "network": "Instagram", "url": "https://www.instagram.com/rooseveltcityrecreation/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt Arts, Parks and Recreation", "town": "Roosevelt", "lookFor": "city events", "network": "Facebook", "url": "https://www.facebook.com/ArtsParksRec/", "checked": "2026-12-30"},
+    {"organisation": "Duchesne City Rec", "town": "Duchesne", "lookFor": "Jr. Jazz, soccer, baseball and football seasons", "network": "Facebook", "url": "https://www.facebook.com/p/Duchesne-City-Rec-100057595662273/", "checked": "2026-12-30"},
+    {"organisation": "Roosevelt Junior High School", "town": "Roosevelt", "lookFor": "junior high games, which its calendar does not list", "network": "Facebook", "url": "https://www.facebook.com/dcsd.rjhs/", "checked": "2026-12-30"},
+    {"organisation": "Union High School athletics", "town": "Roosevelt", "lookFor": "home games after January, and the lower levels", "network": "Facebook", "url": "https://www.facebook.com/UnionCougarAthletics/", "checked": "2026-12-30"},
+    {"organisation": "Union High School athletics", "town": "Roosevelt", "lookFor": "home games after January", "network": "X", "url": "https://x.com/CougarsUnion", "checked": "2026-12-30"},
+    {"organisation": "Altamont High School", "town": "Altamont", "lookFor": "changes to games", "network": "Instagram", "url": "https://www.instagram.com/ahs_longhorns/", "checked": "2026-12-30"},
+    {"organisation": "Altamont High School sports", "town": "Altamont", "lookFor": "changes to games", "network": "X", "url": "https://x.com/sportsaltamont", "checked": "2026-12-30"},
+    {"organisation": "Duchesne High School", "town": "Duchesne", "lookFor": "changes to games", "network": "Instagram", "url": "https://www.instagram.com/dhs_eagles/", "checked": "2026-12-30"},
+    {"organisation": "Burbot Bash", "town": "Manila", "lookFor": "a cancellation for weather or ice, announced here first", "network": "Facebook", "url": "https://www.facebook.com/BurbotBash/", "checked": "2026-12-30"},
+    {"organisation": "Daggett Heritage PRCA Rodeo", "town": "Manila", "lookFor": "the rodeo at Manila around Labor Day", "network": "Facebook", "url": "https://www.facebook.com/FlamingGorgeRodeo", "checked": "2026-12-30"},
+    {"organisation": "Daggett County", "town": "Manila", "lookFor": "county events, the Tower Rock Run among them", "network": "Facebook", "url": "https://www.facebook.com/DaggettCounty/", "checked": "2026-12-30"},
+    {"organisation": "Visit Flaming Gorge", "town": "Manila", "lookFor": "the fish derby, the rodeos and other events round the reservoir", "network": "Facebook", "url": "https://www.facebook.com/visitflaminggorge/", "checked": "2026-12-30"},
+    {"organisation": "Flaming Gorge Chamber of Commerce", "town": "Manila", "lookFor": "events round the reservoir", "network": "X", "url": "https://twitter.com/FGchamber", "checked": "2026-12-30"},
+    {"organisation": "Flaming Gorge Resort", "town": "Dutch John", "lookFor": "winter events at the resort, the snow rallycross among them", "network": "Facebook", "url": "https://www.facebook.com/FlamingGorgeResort/", "checked": "2026-12-30"},
+    {"organisation": "Rally Colorado", "town": "Rangely", "lookFor": "the July rally", "network": "Facebook", "url": "https://www.facebook.com/RallyCOgroup/", "checked": "2026-12-30"},
+    {"organisation": "Rangely OHV Adventure Rally", "town": "Rangely", "lookFor": "the rally's 2027 date", "network": "Facebook", "url": "https://www.facebook.com/rangelyohv/", "checked": "2026-12-30"},
+    {"organisation": "Rangely Area Chamber of Commerce", "town": "Rangely", "lookFor": "Rangely's events", "network": "Facebook", "url": "https://www.facebook.com/rangelychamber/", "checked": "2026-12-30"},
+    {"organisation": "Town of Rangely", "town": "Rangely", "lookFor": "the town's events, Septemberfest among them", "network": "Instagram", "url": "https://www.instagram.com/townofrangely/", "checked": "2026-12-30"},
+    {"organisation": "Western Rio Blanco recreation district", "town": "Rangely", "lookFor": "leagues, tournaments and Septemberfest", "network": "Facebook", "url": "https://www.facebook.com/RangelyRec/", "checked": "2026-12-30"},
+    {"organisation": "Rangely School District RE-4", "town": "Rangely", "lookFor": "Rangely High's games", "network": "Facebook", "url": "https://www.facebook.com/RangelySchoolDistrictRE4/", "checked": "2026-12-30"},
+    {"organisation": "Colorado Northwestern Community College athletics", "town": "Rangely", "lookFor": "home games and changes", "network": "Instagram", "url": "https://www.instagram.com/cncc.spartans/", "checked": "2026-12-30"},
+    {"organisation": "Colorado Northwestern Community College athletics", "town": "Rangely", "lookFor": "home games and changes", "network": "X", "url": "https://x.com/CNCC_Spartans", "checked": "2026-12-30"},
+    {"organisation": "Colorado Northwestern baseball", "town": "Rangely", "lookFor": "spring home series, which the schedule page did not have yet", "network": "Instagram", "url": "https://www.instagram.com/cnccbsbl/", "checked": "2026-12-30"},
+    {"organisation": "Colorado Northwestern rodeo", "town": "Rangely", "lookFor": "whether the team has a home rodeo", "network": "Instagram", "url": "https://www.instagram.com/cncc_rodeo/", "checked": "2026-12-30"},
+    {"organisation": "Utah High School Rodeo Association", "town": "Duchesne", "lookFor": "the Uintah Basin club rodeos", "network": "Facebook", "url": "https://www.facebook.com/uhsra/", "checked": "2026-12-30"}
+  ]
+}

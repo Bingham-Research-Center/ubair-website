@@ -84,6 +84,7 @@ Words you do not know are in the [glossary](docs/features/PLAIN-WORDS-GLOSSARY.m
 | **Weather alerts** | Official NWS alerts for every page. A failed check never reads as "no alerts" | [NWS-WEATHER-ALERTS](docs/features/NWS-WEATHER-ALERTS.md) |
 | **LLM forecast text** | Forecast text written by a language model, in three versions, labelled as such | [LLM-FORECAST-TEXT](docs/features/LLM-FORECAST-TEXT.md) |
 | **Data upload** | Who may send data to the site, what they may send, and what is refused | [DATA-UPLOAD-PATH](docs/features/DATA-UPLOAD-PATH.md) |
+| **Sports calendar** | The games and smaller sports events in the Basin in 2027, each with its source: three files and a script. No page shows it yet | [SPORTS-GAMES-CALENDAR](docs/features/SPORTS-GAMES-CALENDAR.md) |
 
 Three pages (weather, Clyfar, aviation) come in three views: Public, Industry and
 Forecasters. Every units switch says "U.S." and "Metric" ("U.S. Aviation" on the aviation page).
@@ -129,6 +130,8 @@ only for statewide-news traffic (50,000+ views a day), and only after those. Pro
 - **Aviation Weather Center**: the airports' METARs and Vernal's TAF, as written
 - **UDOT**: road conditions and cameras, under fair-use limits (advisory only)
 - **ADS-B aircraft reports**: the tropopause over Vernal, on the aviation page
+- **Game schedules**: UHSAA's scoreboard and calendar, the schools' own calendars, Vernal's community calendar, Uintah Recreation, Colorado Northwestern Community College and the organisers of a dozen smaller events (each event names its source; no social network is read by a script)
+- **OpenStreetMap** (© OpenStreetMap contributors, ODbL): where each sports venue is
 
 ## Team
 [Team page](https://jrl.ac/team). Primary developers:
