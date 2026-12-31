@@ -3,6 +3,7 @@ import {
     BASIN_TEAMS,
     KEEP_FIELDS,
     SCOREBOARD_SPORTS,
+    SOCIAL_HOSTS,
     STATED_FIELDS,
     TIME_ZONE,
     basinClasses,
@@ -16,6 +17,7 @@ import {
     isIsoDate,
     mergeEvents,
     namesOpponent,
+    onSocialNetwork,
     pairing,
     parseArgs,
     parseCalendarDates,
@@ -549,6 +551,8 @@ describe('reading a calendar feed', () => {
             ['Boys BB w/ Tabiona', '2027-01-09', '18:00', '2027-01-09'],
             ['Girls BB @ Draper APA', '2027-01-09', null, '2027-01-09'],
             ['Boys Wrestling @ Home', '2027-01-26', null, '2027-01-26'],
+            ['Cheer @ Farmington', '2027-01-08', null, '2027-01-08'],
+            ['State Drill @ UVU', '2027-01-28', null, '2027-01-29'],
         ]);
         expect(items[0].location).toBe('Duchesne High School');
     });
@@ -629,7 +633,7 @@ describe('taking events from a feed', () => {
     });
 
     test("a school's meets: its own venue when the title reads as home, none when it reads as away", () => {
-        const { events } = taken(DUCHESNE, source('duchesne-high-calendar'));
+        const events = taken(DUCHESNE, source('duchesne-high-calendar')).events.filter((event) => event.sport === 'wrestling');
         expect(events.map((event) => [event.date, event.endDate ?? null, event.title, event.stated ?? null])).toEqual([
             ['2027-01-06', null, 'Girls Wrestling w/ Union', { venue: 'duchesne-high' }],
             ['2027-01-08', '2027-01-09', 'Boys Wrestling @ Western Park', { place: 'Western Park Arena, Vernal Utah' }],
@@ -639,6 +643,17 @@ describe('taking events from a feed', () => {
         // Away is not "outside the Basin": the meet at Western Park is in Vernal, and nothing here says so.
         expect(settled(events[1])).toMatchObject({ venue: null, inBasin: null, place: 'Western Park Arena, Vernal Utah' });
         expect(settled(events[0])).toMatchObject({ venue: 'duchesne-high', venueBasis: 'stated', inBasin: true });
+    });
+
+    test("drill and cheer are a school's own entries too: its words, its days, and no place the title does not give", () => {
+        const events = taken(DUCHESNE, source('duchesne-high-calendar')).events.filter((event) => event.sport !== 'wrestling');
+        expect(events.map((event) => [event.date, event.endDate ?? null, event.sport, event.title, event.stated ?? null])).toEqual([
+            ['2027-01-08', null, 'cheer', 'Cheer @ Farmington', null],
+            ['2027-01-28', '2027-01-29', 'drill team', 'State Drill @ UVU', { place: 'Utah Vly Univ, Orem, UT 84058, USA' }],
+        ]);
+        for (const event of events) expect(event).toMatchObject({ kind: 'meet', level: 'high school', teams: ['Duchesne'], gender: null, time: null });
+        // The school's "@" says away, and away is "not known", never "outside the Basin".
+        for (const event of events) expect(settled(event)).toMatchObject({ venue: null, inBasin: null });
     });
 
     test('a calendar that files every entry at one hour keeps the day and not the time', () => {
@@ -841,8 +856,33 @@ describe('the checks', () => {
         ['a venue outside the region', (files) => { files.venues = { venues: [{ ...VENUES.venues[0], lat: 40.76, lon: -111.89 }] }; }, 'not in or beside the Basin'],
         ['a venue with nothing behind its coordinates', (files) => { files.venues = { venues: [{ ...VENUES.venues[0], coordinateSource: '' }] }; }, 'where its coordinates came from'],
         ['a source with no word on its terms', (files) => { files.sources = { ...SOURCES, sources: SOURCES.sources.map((source) => ({ ...source, terms: '' })) }; }, 'what its terms allow'],
+        ['a feed on a social network', (files) => { files.sources = { ...SOURCES, sources: SOURCES.sources.map((item) => (item.id === 'vernal-community-calendar' ? { ...item, feed: 'https://www.facebook.com/events/ical/upcoming/' } : item)) }; }, 'a script may not read a social network'],
+        ['an event a script read from a social network', (files) => { files.calendar.events[0].sourceUrl = 'https://m.facebook.com/events/1'; }, 'read by a script from a social network'],
+        ['a social page that is somewhere else', (files) => { files.sources = { ...SOURCES, socialPages: [{ organisation: 'A club', network: 'Facebook', url: 'https://example.org/club', checked: '2026-12-30' }] }; }, 'not an https address on a social network'],
+        ['a social page with no word on whose it is', (files) => { files.sources = { ...SOURCES, socialPages: [{ network: 'Facebook', url: 'https://www.facebook.com/aclub', checked: '2026-12-30' }] }; }, 'no organisation or network'],
+        ['a social page listed twice', (files) => { const page = { organisation: 'A club', network: 'Facebook', url: 'https://www.facebook.com/aclub', checked: '2026-12-30' }; files.sources = { ...SOURCES, socialPages: [page, page] }; }, 'listed twice'],
+        ['a date a script calls tentative', (files) => { files.calendar.events[0].tentative = true; }, 'tentative is true on an event a person entered'],
+        ['tentative set to anything but true', (files) => { Object.assign(files.calendar.events[0], { entered: 'hand', quote: 'x', tentative: 'maybe' }); }, 'tentative is true on an event a person entered'],
     ])('%s is a fault', (name, change, message) => {
         expect(faultsWith(change).join('\n')).toContain(message);
+    });
+
+    test('an address is on a social network by its host, never by a word in its path', () => {
+        expect(SOCIAL_HOSTS).toEqual(expect.arrayContaining(['facebook.com', 'instagram.com', 'x.com']));
+        expect(onSocialNetwork('https://www.facebook.com/groups/aclub')).toBe(true);
+        expect(onSocialNetwork('https://m.facebook.com/aclub')).toBe(true);
+        expect(onSocialNetwork('https://x.com/aclub')).toBe(true);
+        expect(onSocialNetwork('https://example.org/facebook.com')).toBe(false);
+        expect(onSocialNetwork('https://notfacebook.com/aclub')).toBe(false);
+        expect(onSocialNetwork('https://box.com/x.com')).toBe(false);
+        expect(onSocialNetwork(undefined)).toBe(false);
+        expect(onSocialNetwork('not an address')).toBe(false);
+    });
+
+    test('a date its organiser calls tentative may be marked so, by a person', () => {
+        const files = base();
+        Object.assign(files.calendar.events[0], { entered: 'hand', quote: 'Tentative Dates: Jan. 5th 2027', tentative: true });
+        expect(checkCalendar(files)).toEqual([]);
     });
 
     test('what a person may fix on a game is its home side, its venue and a note: never its day or time', () => {
@@ -863,11 +903,46 @@ describe('the files as they ship', () => {
 
     test('nothing in the calendar comes from a source its publisher has not opened to us', () => {
         const closed = SOURCES.sources.filter((source) => source.use === 'not used').map((source) => source.id);
-        expect(closed).toEqual(expect.arrayContaining(['maxpreps', 'deseret-news', 'arbiterlive']));
+        expect(closed).toEqual(expect.arrayContaining(['maxpreps', 'deseret-news', 'arbiterlive', 'uintah-high-athletics-site', 'scca-utah-rallycross', 'colorado-activities-association', 'hockey-game-schedules', 'daggett-county']));
         expect(CALENDAR.events.filter((event) => closed.includes(event.source))).toEqual([]);
         const said = CALENDAR.events.flatMap((event) => event.homeSaid ?? []).map((statement) => statement.by);
         expect(said.filter((by) => closed.includes(by))).toEqual([]);
         for (const item of SOURCES.sources.filter((entry) => entry.use === 'not used')) expect(item.how).toBeTruthy();
+    });
+
+    test('no script reads a social network: the pages where clubs post are listed for a person', () => {
+        expect(SOURCES.socialPages.length).toBeGreaterThan(50);
+        expect(SOURCES.socialPagesAbout).toMatch(/NOT opened/);
+        for (const page of SOURCES.socialPages) {
+            expect({ url: page.url, social: onSocialNetwork(page.url) }).toEqual({ url: page.url, social: true });
+            expect(Object.keys(page).sort()).toEqual(['checked', 'lookFor', 'network', 'organisation', 'town', 'url']);
+        }
+        // Nothing of theirs is in the calendar, and no source a script reads lives on one.
+        expect(CALENDAR.events.filter((event) => onSocialNetwork(event.sourceUrl))).toEqual([]);
+        expect(SOURCES.sources.filter((item) => onSocialNetwork(item.url) || onSocialNetwork(item.feed))).toEqual([]);
+        expect(SOCIAL_HOSTS.filter((host) => SCRIPT.includes(`//${host}`) || SCRIPT.includes(`//www.${host}`))).toEqual([]);
+    });
+
+    test("an event a person entered is from a source a person reads, and a tentative date says so in the organiser's word", () => {
+        const byHand = CALENDAR.events.filter((event) => event.entered === 'hand');
+        expect(byHand.length).toBeGreaterThan(40);
+        for (const event of byHand) expect({ id: event.id, use: source(event.source).use }).toEqual({ id: event.id, use: event.source === 'uintah-high-calendar' ? 'script' : 'hand' });
+        const tentative = CALENDAR.events.filter((event) => event.tentative);
+        expect(tentative.map((event) => event.id)).toEqual(['bonneville-off-road-racing-2027-dinosaur-dash']);
+        for (const event of tentative) expect(event.quote).toMatch(/tentative/i);
+    });
+
+    test("drill and cheer are taken from the schools' own calendars, at home only where the school's words say so", () => {
+        const events = CALENDAR.events.filter((event) => ['drill team', 'cheer'].includes(event.sport));
+        expect(events.length).toBe(20);
+        for (const event of events) expect(event).toMatchObject({ kind: 'meet', level: 'high school', entered: 'script' });
+        const atHome = events.filter((event) => event.venue !== null);
+        expect(atHome.map((event) => [event.title, event.venue])).toEqual([['Drill @ Region (Union)', 'union-high']]);
+        // Union writes a region event's host in brackets: only its own name there is home.
+        const union = source('union-high-calendar').take.find((rule) => rule.sport === 'drill team');
+        expect(titleSide('Drill @ Region (Union)', union)).toBe('home');
+        expect(titleSide('Drill @ Alta', union)).toBe('away');
+        expect(titleSide('Cheer @ Region (Emery)', union)).toBe('away');
     });
 
     test('a feed is read only from a source marked for a script, which says what to take from it or how it names the home side', () => {
@@ -930,14 +1005,14 @@ describe('the files as they ship', () => {
         expect(VENUES.venues.length).toBeGreaterThan(15);
         for (const venue of VENUES.venues) {
             expect(venue.inBasin).toBe(true);
-            // The Basin as the calendar draws it: John added Manila and Rangely on 30 Dec 2026.
+            // The Basin as the calendar draws it: John added Manila, Dutch John, Rangely and Dinosaur on 30 Dec 2026.
             expect(['Uintah County', 'Duchesne County', 'Daggett County', 'Colorado end']).toContain(venue.area);
             expect(venue.coordinateSource).toMatch(/OpenStreetMap (node|way|relation) \d+|Utah State Board of Education|NCES Common Core of Data/);
         }
     });
 
     test('no event holds the name of a player or a coach: a game is two schools, a day and a time', () => {
-        const allowed = new Set(['id', 'date', 'endDate', 'time', 'kind', 'sport', 'gender', 'level', 'title', 'teams', 'classes', 'home', 'venue', 'venueBasis', 'place', 'inBasin', 'note', 'stated', 'homeSaid', 'source', 'sourceUrl', 'retrieved', 'entered', 'quote', 'keep']);
+        const allowed = new Set(['id', 'date', 'endDate', 'time', 'kind', 'sport', 'gender', 'level', 'title', 'teams', 'classes', 'home', 'venue', 'venueBasis', 'place', 'inBasin', 'note', 'stated', 'homeSaid', 'source', 'sourceUrl', 'retrieved', 'entered', 'quote', 'keep', 'tentative']);
         for (const event of CALENDAR.events) {
             expect(Object.keys(event).filter((field) => !allowed.has(field))).toEqual([]);
         }

@@ -38,7 +38,8 @@
  *     person does (`keep`);
  *   - read a feed the sources file does not mark for a script, or take from one an event no
  *     rule there names. MaxPreps, the Deseret News and ArbiterLive are not read at all: their
- *     terms forbid it, and the sources file says so of each.
+ *     terms forbid it, and the sources file says so of each. Nor is any social network: the
+ *     pages where clubs post their dates are listed there (`socialPages`) for a person to read.
  *
  * Nothing but Node: no package, so it runs in a worktree with no node_modules.
  */
@@ -52,8 +53,8 @@ export const TIME_ZONE = 'America/Denver';
 /**
  * The UHSAA schools the calendar follows, as UHSAA's pages name them (uhsaa.org/teams, read
  * 30 Dec 2026): the five of Duchesne and Uintah counties, and Manila in Daggett County, which
- * John drew inside the Basin's edge on 30 Dec 2026 with Rangely. Rangely's high school plays
- * in Colorado's association and is on none of UHSAA's pages.
+ * John drew inside the Basin's edge on 30 Dec 2026 with Dutch John, Rangely and Dinosaur.
+ * Rangely's high school plays in Colorado's association and is on none of UHSAA's pages.
  */
 export const BASIN_TEAMS = Object.freeze(['Altamont', 'Duchesne', 'Manila', 'Tabiona', 'Uintah', 'Union']);
 
@@ -817,6 +818,24 @@ const BASIS = ['home team', 'stated', null];
 const COVERAGE_STATES = ['listed', 'partly listed', 'not yet published', 'no source'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/**
+ * Social networks. Their terms forbid reading by a script, so no feed and no event a script
+ * read may come from one. The pages where a club posts its dates are listed in the sources
+ * file's `socialPages`, for a person with an account to read and enter by hand.
+ */
+export const SOCIAL_HOSTS = Object.freeze(['facebook.com', 'instagram.com', 'threads.net', 'x.com', 'twitter.com', 'tiktok.com', 'youtube.com']);
+
+/** Whether an address is on a social network. Anything that is not an address is not. */
+export function onSocialNetwork(url) {
+    let host;
+    try {
+        host = new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+        return false;
+    }
+    return SOCIAL_HOSTS.some((known) => host === known || host.endsWith(`.${known}`));
+}
+
 /** Every fault in the calendar, as sentences. An empty list is a calendar that may ship. */
 export function checkCalendar({ calendar, venues, sources, year }) {
     const faults = [];
@@ -842,6 +861,7 @@ export function checkCalendar({ calendar, venues, sources, year }) {
         if (!source.terms) say(`${where}: nothing says what its terms allow`);
         if (!['script', 'hand', 'not used'].includes(source.use)) say(`${where}: use is not script, hand or not used`);
         if (!isIsoDate(source.checked)) say(`${where}: no date it was checked`);
+        if (onSocialNetwork(source.feed) || (source.use === 'script' && onSocialNetwork(source.url))) say(`${where}: a script may not read a social network`);
         if (source.feed !== undefined) {
             if (!/^https:\/\//.test(source.feed)) say(`${where}: its feed is not an https address`);
             if (source.use !== 'script') say(`${where}: a feed, but not marked for a script`);
@@ -856,6 +876,15 @@ export function checkCalendar({ calendar, venues, sources, year }) {
             if (!rule.summary || !rule.label || !rule.sport || !KINDS.includes(rule.kind) || !LEVELS.includes(rule.level)) say(`${where}: a take rule without its title, label, sport, kind or level`);
             if (rule.venue !== undefined && !venueIds.has(rule.venue)) say(`${where}: a take rule names venue "${rule.venue}", which is not in the venues file`);
         }
+    }
+    const pages = new Set();
+    for (const page of sources.socialPages ?? []) {
+        const where = `social page ${page.url}`;
+        if (!page.organisation || !page.network) say(`${where}: no organisation or network`);
+        if (!/^https:\/\//.test(page.url ?? '') || !onSocialNetwork(page.url)) say(`${where}: not an https address on a social network`);
+        if (pages.has(page.url)) say(`${where}: listed twice`);
+        pages.add(page.url);
+        if (!isIsoDate(page.checked)) say(`${where}: no day it was found`);
     }
     if (calendar.timeZone !== TIME_ZONE) say(`calendar: timeZone is not ${TIME_ZONE}`);
     if (calendar.year !== year) say(`calendar: year is ${calendar.year}, not ${year}`);
@@ -889,6 +918,9 @@ export function checkCalendar({ calendar, venues, sources, year }) {
         if (!isIsoDate(event.retrieved)) say(`${where}: no day it was read`);
         if (!['script', 'hand'].includes(event.entered)) say(`${where}: entered is not script or hand`);
         if (event.entered === 'hand' && !event.quote) say(`${where}: entered by hand without the source's own words`);
+        if (event.entered === 'script' && onSocialNetwork(event.sourceUrl)) say(`${where}: read by a script from a social network`);
+        // The organiser's own word for a date that may move. A person enters it; a page says so.
+        if (event.tentative !== undefined && (event.tentative !== true || event.entered !== 'hand')) say(`${where}: tentative is true on an event a person entered, or left out`);
         if (event.keep) {
             const strange = Object.keys(event.keep).filter((field) => !KEEP_FIELDS.includes(field));
             if (strange.length) say(`${where}: keep may not hold ${strange.join(', ')}`);
