@@ -1,0 +1,154 @@
+BEGIN:VCALENDAR
+PRODID:-//Trumba Corporation//Trumba Calendar Services 0.11.26430//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+X-WR-CALNAME:Vernal Community Events
+X-WR-TIMEZONE:America/Denver
+METHOD:PUBLISH
+BEGIN:VTIMEZONE
+TZID:America/Denver
+BEGIN:STANDARD
+TZOFFSETFROM:-0600
+TZOFFSETTO:-0700
+TZNAME:MST
+DTSTART:20071104T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0600
+TZNAME:MDT
+DTSTART:20070311T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+SUMMARY:Family Bingo
+LOCATION:Uintah Conference Center
+DTSTART;TZID=America/Denver:20270107T180000
+DTEND;TZID=America/Denver:20270107T193000
+X-MICROSOFT-CDO-ALLDAYEVENT:FALSE
+X-TRUMBA-CUSTOMFIELD;NAME="Event Type";ID=21;TYPE=number:Vernal Communit
+ y Event
+X-TRUMBA-CUSTOMFIELD;NAME="Cost";ID=48172;TYPE=SingleLine:Free
+X-TRUMBA-CUSTOMFIELD;NAME="Event image";ID=40;TYPE=Image:<a href="https:
+ //www.trumba.com/i/DgDV27-fFwL86AYfc06XLFjj.jpg" target="_blank" rel="no
+ opener" title="https://www.trumba.com/i/DgDV27-fFwL86AYfc06XLFjj.jpg">ww
+ w.trumba.com&#8230\;</a>
+DTSTAMP:20261228T083943Z
+DESCRIPTION:Cost: Free<br><br>Free family Bingo to celebrate Parents Emp
+ owered month and encourage families to spend time together.
+CATEGORIES:Vernal Community Events
+IMAGE;VALUE=URI:https://www.trumba.com/i/DgDV27-fFwL86AYfc06XLFjj.jpg
+UID:http://uid.trumba.com/event/216222869
+X-TRUMBA-LINK:https://www.thisisvernal.com/?trumbaEmbed=view%3Devent%26e
+ ventid%3D216222869
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Vernal Oilers Home Game
+LOCATION:Western Park Ice Arena
+DTSTART;TZID=America/Denver:20270108T200000
+DTEND;TZID=America/Denver:20270108T223000
+X-MICROSOFT-CDO-ALLDAYEVENT:FALSE
+URL:https://www.vernaloilers.com/
+X-TRUMBA-CUSTOMFIELD;NAME="Event Type";ID=21;TYPE=number:Vernal Communit
+ y Event
+X-TRUMBA-CUSTOMFIELD;NAME="Event image";ID=40;TYPE=Image:<a href="https:
+ //www.trumba.com/i/DgDo93%2A-RZ1y8-oR8xKSA-PC.jpg" target="_blank" rel="
+ noopener" title="https://www.trumba.com/i/DgDo93%2A-RZ1y8-oR8xKSA-PC.jpg
+ ">www.trumba.com&#8230\;</a>
+DTSTAMP:20261123T110837Z
+DESCRIPTION:Link: https://www.vernaloilers.com/<br><br>Against Park City
+  Outliers
+CATEGORIES:Vernal Community Events
+IMAGE;VALUE=URI:https://www.trumba.com/i/DgDo93%2A-RZ1y8-oR8xKSA-PC.jpg
+UID:http://uid.trumba.com/event/214355055
+X-TRUMBA-LINK:https://www.thisisvernal.com/?trumbaEmbed=view%3Devent%26e
+ ventid%3D214355055
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Bull Riders Challenge
+LOCATION:302 East 200 South<br>Vernal\, UT 84078
+DTSTART;TZID=America/Denver:20270115T190000
+DTEND;TZID=America/Denver:20270115T213000
+X-MICROSOFT-CDO-ALLDAYEVENT:FALSE
+URL:https://bullriderschallenge.com/
+X-TRUMBA-CUSTOMFIELD;NAME="Event Type";ID=21;TYPE=number:Vernal Communit
+ y Event
+X-TRUMBA-CUSTOMFIELD;NAME="Cost";ID=48172;TYPE=SingleLine:$20 - $45
+X-TRUMBA-CUSTOMFIELD;NAME="Event image";ID=40;TYPE=Image:<a href="https:
+ //www.trumba.com/i/DgCDG1SlVxxvVYgzaYw%2An0I%2A.jpg" target="_blank" rel
+ ="noopener" title="https://www.trumba.com/i/DgCDG1SlVxxvVYgzaYw%2An0I%2A
+ .jpg">www.trumba.com&#8230\;</a>
+DTSTAMP:20261130T093803Z
+DESCRIPTION:Cost: $20 - $45<br>Link: https://bullriderschallenge.com/<br
+ ><br>Get ready for the ride of your life! Utah&#39\;s Premier Bull Ridin
+ g Event - <em><strong><strong>The Bull Riders Challenge</strong></strong
+ ></em> - returns for its 27th Anniversary this January 15th &amp\; 16th 
+ at the Western Park Indoor Arena in Vernal! Watch 50 Pro Bull Riders go 
+ head-to-head against 70 powerful bulls in a battle for over $30\,000 in 
+ cash and prizes. From bone-rattling action to heart-pounding drama\, the
+  BRC delivers two nights of pure\, edge-of-your-seat excitement the whol
+ e family will love. Whether you&#39\;re a longtime fan or a first-time s
+ pectator\, don&#39\;t miss this iconic event - because when the chute ga
+ te swings open\, anything can happen!
+CATEGORIES:Vernal Community Events
+IMAGE;VALUE=URI:https://www.trumba.com/i/DgCDG1SlVxxvVYgzaYw%2An0I%2A.jp
+ g
+UID:http://uid.trumba.com/event/214768924
+X-TRUMBA-LINK:https://www.thisisvernal.com/?trumbaEmbed=view%3Devent%26e
+ ventid%3D214768924
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Vernal Oilers Last Home Game
+LOCATION:Western Park Ice Arena
+DTSTART;TZID=America/Denver:20270312T200000
+DTEND;TZID=America/Denver:20270312T223000
+X-MICROSOFT-CDO-ALLDAYEVENT:FALSE
+URL:https://www.vernaloilers.com/
+X-TRUMBA-CUSTOMFIELD;NAME="Event Type";ID=21;TYPE=number:Vernal Communit
+ y Event
+X-TRUMBA-CUSTOMFIELD;NAME="Event image";ID=40;TYPE=Image:<a href="https:
+ //www.trumba.com/i/DgAXxBwFpKYkqSGzIVw4w9Qp.jpg" target="_blank" rel="no
+ opener" title="https://www.trumba.com/i/DgAXxBwFpKYkqSGzIVw4w9Qp.jpg">ww
+ w.trumba.com&#8230\;</a>
+DTSTAMP:20261123T110837Z
+DESCRIPTION:Link: https://www.vernaloilers.com/<br><br>Against Casper Wa
+ rbirds
+CATEGORIES:Vernal Community Events
+IMAGE;VALUE=URI:https://www.trumba.com/i/DgAXxBwFpKYkqSGzIVw4w9Qp.jpg
+UID:http://uid.trumba.com/event/214356181
+X-TRUMBA-LINK:https://www.thisisvernal.com/?trumbaEmbed=view%3Devent%26e
+ ventid%3D214356181
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Vernal&#39\;s Dinosaur Roundup Rodeo
+LOCATION:Uintah County Western Park - Outdoor Arena
+DTSTART;TZID=America/Denver:20270617T193000
+DTEND;TZID=America/Denver:20270617T220000
+X-MICROSOFT-CDO-ALLDAYEVENT:FALSE
+URL:https://vernalrodeo.com/
+X-TRUMBA-CUSTOMFIELD;NAME="Event Type";ID=21;TYPE=number:Vernal Communit
+ y Event
+X-TRUMBA-CUSTOMFIELD;NAME="Event image";ID=40;TYPE=Image:<a href="https:
+ //www.trumba.com/i/DgBz8TLbXpvD2tWLYjQUdPo-.jpg" target="_blank" rel="no
+ opener" title="https://www.trumba.com/i/DgBz8TLbXpvD2tWLYjQUdPo-.jpg">ww
+ w.trumba.com&#8230\;</a>
+DTSTAMP:20260915T162752Z
+DESCRIPTION:Link: https://vernalrodeo.com/<br><br>Take a ride on the wil
+ d side at Vernal&#39\;s Dinosaur Roundup Rodeo\, June 17-19! The Greates
+ t Show on Dirt returns to Uintah County Western Park on Father&#39\;s Da
+ y Weekend as a part of the PRCA Playoff Series with all your favorite ro
+ deo events\, plus Mutton Busting\, local Wild West events\, Cowboy Kenny
+ &#39\;s Steel Rodeo Freestyle Motocross\, and Fireworks!<br><br>Gates op
+ en at 5 PM with amazing concessions\, food trucks\, vendors\, and other 
+ activities!<br><br>For the most up-to-date information\, follow us on so
+ cial media and our website:<br><br>Facebook: Vernal&#39\;s Dinosaur Roun
+ dup Rodeo<br>Instagram: @vernalrodeo<br>Website: vernalrodeo.com
+CATEGORIES:Vernal Community Events
+IMAGE;VALUE=URI:https://www.trumba.com/i/DgBz8TLbXpvD2tWLYjQUdPo-.jpg
+UID:http://uid.trumba.com/event/205389682
+X-TRUMBA-LINK:https://www.thisisvernal.com/?trumbaEmbed=view%3Devent%26e
+ ventid%3D205389682
+END:VEVENT
+END:VCALENDAR

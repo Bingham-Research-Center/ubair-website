@@ -219,6 +219,11 @@ map and **his calls, which are his to change**. Read it before changing the page
 - **Aviation:** no part is in two views. NBM is a chance, REFS a count of members, HRRR a yes
   or no: never blended or called by each other's names. Runways come from the FAA table in
   `airports.js`; a ceiling the feed does not send is not known, never "none".
+- **Sports calendar** (`docs/features/SPORTS-GAMES-CALENDAR.md`; no page reads it yet): for it
+  the Basin's edge takes in Manila and Rangely (JRL, 30 Dec 2026). No script reads MaxPreps,
+  the Deseret News or ArbiterLive (their terms), and nothing of theirs goes in the files. A
+  game's home side comes from a school's own calendar or a person, never from UHSAA's order;
+  `inBasin: null` is "not known"; a day is "none listed" only inside the file's `coverage`.
 - **Nothing unfinished on `dev`:** no "Coming Soon", badges, disabled links or placeholder
   text; an unready page lives on a branch, and a part that waits for data stays hidden until
   it arrives. Agriculture and water are parked at tag `parked/pre-cleanup-2026-11-11`.

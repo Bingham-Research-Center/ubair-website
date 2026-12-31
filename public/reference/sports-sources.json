@@ -1,0 +1,848 @@
+{
+  "about": "Where game schedules for the Uintah Basin are published, what each publisher allows, and how the calendar uses it. docs/features/SPORTS-GAMES-CALENDAR.md explains each field.",
+  "built": "2026-12-30",
+  "uhsaaTeams": {
+    "about": "The six UHSAA schools the calendar follows, as uhsaa.org/teams lists them for 2026-27: class and region, and each team with its season. A school can sit in another class for one sport (classIn). Sports that page does not list school by school (wrestling, track and field, cross country, swimming, drill, cheer) are not here.",
+    "sourceUrl": "https://uhsaa.org/teams/",
+    "checked": "2026-12-30",
+    "schools": {
+      "Altamont": {
+        "school": "Altamont High School",
+        "town": "Altamont",
+        "class": "1A",
+        "region": "Region 22",
+        "classIn": {
+          "football": "8-Player"
+        },
+        "teams": {
+          "baseball": "fall",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "softball": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Duchesne": {
+        "school": "Duchesne High School",
+        "town": "Duchesne",
+        "class": "2A",
+        "region": "Region 15",
+        "classIn": {
+          "football": "1A"
+        },
+        "teams": {
+          "baseball": "spring",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "fall",
+          "boys soccer": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls soccer": "fall",
+          "softball": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Manila": {
+        "school": "Manila High School",
+        "town": "Manila",
+        "class": "1A",
+        "region": "Region 22",
+        "teams": {
+          "baseball": "fall",
+          "boys basketball": "winter",
+          "boys golf": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Tabiona": {
+        "school": "Tabiona High School",
+        "town": "Tabiona",
+        "class": "1A",
+        "region": "Region 22",
+        "teams": {
+          "baseball": "fall",
+          "boys basketball": "winter",
+          "boys golf": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls volleyball": "fall"
+        }
+      },
+      "Uintah": {
+        "school": "Uintah High School",
+        "town": "Vernal",
+        "class": "4A",
+        "region": "Region 8",
+        "teams": {
+          "baseball": "spring",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "fall",
+          "boys soccer": "spring",
+          "boys tennis": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls soccer": "fall",
+          "softball": "spring",
+          "girls tennis": "fall",
+          "girls volleyball": "fall"
+        }
+      },
+      "Union": {
+        "school": "Union High School",
+        "town": "Roosevelt",
+        "class": "3A",
+        "region": "Region 13",
+        "teams": {
+          "baseball": "spring",
+          "boys basketball": "winter",
+          "football": "fall",
+          "boys golf": "fall",
+          "boys soccer": "spring",
+          "boys tennis": "spring",
+          "boys volleyball": "spring",
+          "girls basketball": "winter",
+          "girls golf": "spring",
+          "girls soccer": "fall",
+          "softball": "spring",
+          "girls tennis": "fall",
+          "girls volleyball": "fall"
+        }
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "uhsaa-scoreboard",
+      "name": "UHSAA scoreboard",
+      "publisher": "Utah High School Activities Association",
+      "url": "https://uhsaa.org/scores/",
+      "covers": "Varsity games of UHSAA schools in basketball, baseball, softball, soccer, volleyball, football and lacrosse: one page for each sport and day, from the schedules schools enter with MaxPreps, UHSAA's schedule partner. No meets (wrestling, swimming, track, golf, tennis, cross country), no sub-varsity, no junior high.",
+      "states": [
+        "date",
+        "time",
+        "the two schools",
+        "class"
+      ],
+      "doesNotState": [
+        "which school is at home",
+        "where the game is played",
+        "a tournament's name"
+      ],
+      "format": "HTML table",
+      "terms": "No terms of use are posted on the pages read. robots.txt does not shut /scores/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js uhsaa: one request at a time, three seconds apart, each page kept in a cache",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uhsaa-calendar",
+      "name": "UHSAA calendar",
+      "publisher": "Utah High School Activities Association",
+      "url": "https://uhsaa.org/calendar/",
+      "covers": "The association's year, class by class and sport by sport: the first day a contest is allowed, the day each season ends, and every state event with its site. The page shows what is still to come and gives no year: July to December is the school year's first, January to June its second.",
+      "states": [
+        "date",
+        "class",
+        "sport",
+        "site of a state event"
+      ],
+      "doesNotState": [
+        "times",
+        "which schools qualify"
+      ],
+      "format": "HTML table",
+      "terms": "No terms of use are posted on the pages read. robots.txt does not shut /calendar/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js uhsaa-calendar",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uhsaa-teams",
+      "name": "UHSAA teams",
+      "publisher": "Utah High School Activities Association",
+      "url": "https://uhsaa.org/teams/",
+      "covers": "Which school fields a team in each sport the association lists school by school, with its class and region.",
+      "states": [
+        "school",
+        "class",
+        "region",
+        "season"
+      ],
+      "format": "HTML",
+      "terms": "No terms of use are posted on the pages read. robots.txt does not shut /teams/.",
+      "use": "hand",
+      "how": "Read once into uhsaaTeams above (17 pages, 30 Dec 2026). Read again each August. UHSAA's 2027-29 alignment (approved 17 Dec 2026) changes every region from fall 2027: Uintah to 4A Region 10, Union to 3A Region 14, Duchesne to 2A Region 18.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uintah-high-calendar",
+      "name": "Uintah High School calendar",
+      "publisher": "Uintah School District",
+      "url": "https://www.uintah.net/o/uhs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/25970/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Uintah's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source uintah-high-calendar (who is at home in the games UHSAA lists); ical --source uintah-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Uintah",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^(B|B & G) Bball\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^(G|B & G) Bball\\b"
+          }
+        ],
+        "homeWhen": "\\bw/",
+        "awayWhen": "@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Uintah High's Tournament of Champions at Western Park",
+          "summary": "Wrestling.*\\(Western Park\\)",
+          "kind": "tournament",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Uintah",
+          "venue": "western-park"
+        },
+        {
+          "label": "Uintah High wrestling",
+          "summary": "Wrestling",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Uintah",
+          "homeWhen": "\\bw/|\\(UHS\\)",
+          "awayWhen": "@",
+          "venue": "uintah-high"
+        },
+        {
+          "label": "Uintah High swimming",
+          "summary": "^Swim\\b",
+          "kind": "meet",
+          "sport": "swimming",
+          "level": "high school",
+          "team": "Uintah",
+          "homeWhen": "\\bw/|\\(UHS\\)",
+          "awayWhen": "@",
+          "venue": "uintah-recreation-center"
+        }
+      ],
+      "notation": "'B', 'G' or 'B & G', the sport, then 'w/ Opponent (UHS)' at home or '@ Opponent (Town)' away. Every entry is a whole day: no times. The school's winter schedule image says home swim meets are at the Uintah Rec Center pool.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "union-high-calendar",
+      "name": "Union High School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://uhs.dcsd.org/o/uhs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/15290/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Union's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source union-high-calendar (who is at home in the games UHSAA lists); ical --source union-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Union",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^Boys Basketball\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^Girls Basketball\\b"
+          }
+        ],
+        "homeWhen": "\\bvs\\.?\\s",
+        "awayWhen": "@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Union High wrestling",
+          "summary": "Wrestling",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Union",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@",
+          "venue": "union-high"
+        },
+        {
+          "label": "Union High swimming",
+          "summary": "^Swim\\b",
+          "kind": "meet",
+          "sport": "swimming",
+          "level": "high school",
+          "team": "Union",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@"
+        }
+      ],
+      "notation": "'Boys Basketball vs. Opponent' at home, '@ Opponent' away. Whole days, no times. Filled only to the end of January 2027 when read; the file also holds some 570 repeating entries that are not events. Where Union swims at home is not on a page read.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "duchesne-high-calendar",
+      "name": "Duchesne High School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://dhs.dcsd.org/o/dhs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/15281/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Duchesne's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source duchesne-high-calendar (who is at home in the games UHSAA lists); ical --source duchesne-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Duchesne",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^(Boys BB|BBB)\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^(Girls BB|GBB)\\b"
+          }
+        ],
+        "homeWhen": "\\bw/|@\\s*Home\\b",
+        "awayWhen": "@(?!\\s*Home\\b)",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Duchesne High wrestling",
+          "summary": "Wrestling",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Duchesne",
+          "homeWhen": "\\bw/|@\\s*Home\\b",
+          "awayWhen": "@(?!\\s*Home\\b)",
+          "venue": "duchesne-high"
+        }
+      ],
+      "notation": "'Girls BB w/ Opponent' at home, '@ Opponent' away; a basketball entry has its time and a place.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "altamont-high-calendar",
+      "name": "Altamont High School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://ahs.dcsd.org/o/ahs/events",
+      "feed": "https://thrillshare-cmsv2.services.thrillshare.com/api/v4/o/15276/cms/events/generate_ical?filter_ids&section_ids",
+      "covers": "Altamont's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public school's own calendar. Its events page gives the file to anyone: a 'Click to Download Calendar' link to this address, on Apptegy's server. The school site's robots.txt allows the page and shuts only its own /api/.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source altamont-high-calendar (who is at home in the games UHSAA lists); ical --source altamont-high-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Altamont",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^BBB\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^GBB\\b"
+          }
+        ],
+        "homeWhen": "\\bvs\\b|@\\s*AHS\\b",
+        "awayWhen": "@(?!\\s*AHS\\b)",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Altamont High wrestling",
+          "summary": "^(BWR|GWR)",
+          "kind": "meet",
+          "sport": "wrestling",
+          "level": "high school",
+          "team": "Altamont",
+          "homeWhen": "\\bvs\\b|@\\s*AHS\\b",
+          "awayWhen": "@(?!\\s*AHS\\b)",
+          "venue": "altamont-high",
+          "clock": false
+        }
+      ],
+      "notation": "'BBB vs Opponent' at home, 'BBB @ Opponent' away, with the tip times in the title. Every entry is filed at 8:00 am, so its clock time is not kept.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "tabiona-school-calendar",
+      "name": "Tabiona School calendar",
+      "publisher": "Duchesne County School District",
+      "url": "https://tab.dcsd.org/o/tab/page/tabiona-school-calendar",
+      "feed": "https://calendar.google.com/calendar/ical/dcsd.org_gjq3b1lqjeim7kuohh67g0hvi4%40group.calendar.google.com/public/basic.ics",
+      "covers": "Tabiona's own school calendar: every activity the school enters, sports among them, in the school's shorthand.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public Google Calendar the school shows on its own page. This is the address Google gives a public calendar for other applications to read. Google's robots.txt shuts calendar.google.com to crawlers; the script reads this one file as a subscribed calendar does (the feature doc has the choice).",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source tabiona-school-calendar (who is at home in the games UHSAA lists); ical --source tabiona-school-calendar (its meets and games UHSAA does not list)",
+      "says": {
+        "team": "Tabiona",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "^BBB\\b"
+          },
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "^GBB\\b"
+          }
+        ],
+        "homeWhen": "@\\s*Tabiona\\b",
+        "awayWhen": "\\bTabiona\\s*@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "take": [
+        {
+          "label": "Tabiona junior high boys basketball",
+          "summary": "^Jr\\.? High Boys BB (vs\\.?|@) ",
+          "kind": "game",
+          "sport": "basketball",
+          "gender": "boys",
+          "level": "junior high",
+          "team": "Tabiona",
+          "opponent": "(?:vs\\.?|@)\\s+(.+)$",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@",
+          "venue": "tabiona-school"
+        },
+        {
+          "label": "Tabiona junior high girls basketball",
+          "summary": "^Jr\\.? High Girls BB (vs\\.?|@) ",
+          "kind": "game",
+          "sport": "basketball",
+          "gender": "girls",
+          "level": "junior high",
+          "team": "Tabiona",
+          "opponent": "(?:vs\\.?|@)\\s+(.+)$",
+          "homeWhen": "\\bvs\\.?\\s",
+          "awayWhen": "@",
+          "venue": "tabiona-school"
+        }
+      ],
+      "notation": "'GBB - Opponent @ Tabiona' at home, 'GBB - Tabiona @ Opponent' away; junior high games 'vs.' at home and '@' away, the other school as Tabiona writes it ('UMS', 'VMS', 'Eagleview'). The only junior high games any Basin school publishes.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "manila-boys-basketball-calendar",
+      "name": "Manila High School boys basketball calendar",
+      "publisher": "Daggett School District",
+      "url": "https://www.dsdf.org/athletics",
+      "feed": "https://calendar.google.com/calendar/ical/c_d04tfo3npvrcqbi35cmjglcq54%40group.calendar.google.com/public/basic.ics",
+      "covers": "Manila's boys basketball calendar, one of eight sport calendars linked from the district's athletics page.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public Google Calendar the school shows on its own page. This is the address Google gives a public calendar for other applications to read. Google's robots.txt shuts calendar.google.com to crawlers; the script reads this one file as a subscribed calendar does (the feature doc has the choice).",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source manila-boys-basketball-calendar (who is at home in the games UHSAA lists)",
+      "says": {
+        "team": "Manila",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "boys",
+            "title": "."
+          }
+        ],
+        "homeWhen": "\\bin Manila\\b",
+        "awayWhen": "^Manila\\s*@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "notation": "'Opponent in Manila' at home, 'Manila @ Opponent' away. Whole days, no times.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "manila-girls-basketball-calendar",
+      "name": "Manila High School girls basketball calendar",
+      "publisher": "Daggett School District",
+      "url": "https://www.dsdf.org/athletics",
+      "feed": "https://calendar.google.com/calendar/ical/c_0scktpgcckar7s8g7bbd9fkurc%40group.calendar.google.com/public/basic.ics",
+      "covers": "Manila's girls basketball calendar, one of eight sport calendars linked from the district's athletics page.",
+      "states": [
+        "date",
+        "who is at home, in the title",
+        "sometimes a time and a place"
+      ],
+      "format": "iCalendar feed",
+      "terms": "A public Google Calendar the school shows on its own page. This is the address Google gives a public calendar for other applications to read. Google's robots.txt shuts calendar.google.com to crawlers; the script reads this one file as a subscribed calendar does (the feature doc has the choice).",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js homes --source manila-girls-basketball-calendar (who is at home in the games UHSAA lists)",
+      "says": {
+        "team": "Manila",
+        "games": [
+          {
+            "sport": "basketball",
+            "gender": "girls",
+            "title": "."
+          }
+        ],
+        "homeWhen": "\\bin Manila\\b",
+        "awayWhen": "^Manila\\s*@",
+        "otherNames": {
+          "St. Joseph": [
+            "St. Joe",
+            "St Joe"
+          ]
+        }
+      },
+      "notation": "'Opponent in Manila' at home, 'Manila @ Opponent' away. Whole days, no times.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "vernal-community-calendar",
+      "name": "Vernal Community Events calendar",
+      "publisher": "Vernal Area Chamber of Commerce (thisisvernal.com), kept on Trumba",
+      "url": "https://www.thisisvernal.com/",
+      "feed": "https://www.trumba.com/calendars/thisisvernal.ics",
+      "covers": "A community calendar of every kind of event in and around Vernal, as its organisers submit them. Its sports entries on 30 Dec 2026: the Vernal Oilers junior hockey home games with each opponent, the Bull Riders Challenge and the Dinosaur Roundup Rodeo.",
+      "states": [
+        "date",
+        "time",
+        "place",
+        "the organiser's own page"
+      ],
+      "format": "iCalendar feed, offered for subscribing (also RSS and XML)",
+      "terms": "A calendar feed offered for subscribing. trumba.com's robots.txt allows all; thisisvernal.com's says 'search=no' for its own pages, which the script does not read.",
+      "use": "script",
+      "how": "node scripts/sports-calendar.js ical --source vernal-community-calendar: one request",
+      "take": [
+        {
+          "label": "Vernal Oilers home games",
+          "summary": "^Vernal Oilers (Last )?Home Game$",
+          "kind": "game",
+          "sport": "ice hockey",
+          "level": "junior",
+          "team": "Vernal Oilers",
+          "opponent": "^Against (.+)$",
+          "venue": "western-park"
+        },
+        {
+          "label": "Bull Riders Challenge",
+          "summary": "^Bull Riders Challenge$",
+          "kind": "rodeo",
+          "sport": "bull riding",
+          "level": "professional",
+          "venue": "western-park"
+        },
+        {
+          "label": "Vernal's Dinosaur Roundup Rodeo",
+          "summary": "^Vernal's Dinosaur Roundup Rodeo$",
+          "kind": "rodeo",
+          "sport": "rodeo",
+          "level": "professional",
+          "venue": "western-park"
+        }
+      ],
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uintah-recreation",
+      "name": "Uintah Recreation District",
+      "publisher": "Uintah Recreation District (Uintah Special Service District 1)",
+      "url": "https://recreation.uintah.gov/",
+      "covers": "Vernal's adult and youth leagues, tournaments and the year's ten races. A league has a season and its nights, never a game-by-game schedule; most dates are on flyers, whose words the site carries as each image's description.",
+      "states": [
+        "date or season",
+        "place",
+        "sometimes a time"
+      ],
+      "format": "web pages and flyers",
+      "terms": "robots.txt: 'Allow: /' with 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person and entered with the page's own words: /uintah-rec-races, /dino-half, /adult-sports, /events and the home page.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "western-park",
+      "name": "Uintah County Western Park",
+      "publisher": "Uintah County",
+      "url": "https://www.westernpark.org/",
+      "covers": "The county's arena complex in Vernal (indoor and outdoor arenas, ice rink): its own list of upcoming events, a page each.",
+      "states": [
+        "date",
+        "time",
+        "which arena"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt: 'Allow: /' with 'search=yes, ai-input=yes'.",
+      "use": "hand",
+      "how": "Read by a person; an event already in a calendar feed above is not entered twice.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "cncc-athletics",
+      "name": "Colorado Northwestern Community College athletics",
+      "publisher": "Colorado Northwestern Community College",
+      "url": "https://athletics.cncc.edu/",
+      "covers": "The Spartans' schedules, a page for each sport: home games at Hefley Arena in Rangely. Basketball and wrestling were posted for 2026-27; baseball's page had no 2027 home date and softball's still showed 2024-25.",
+      "states": [
+        "date",
+        "time",
+        "home or away",
+        "place"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt allows the schedule pages with 30 seconds between requests, and shuts /services/, where the plain-text export of a schedule lives: read the page, not the export.",
+      "use": "hand",
+      "how": "Read by a person from /sports/<sport>/schedule, 30 seconds apart. The pages give month and day under a heading that says 2026-27, and each weekday fits 2027.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "deseret-news",
+      "name": "Deseret News high school sports",
+      "publisher": "Deseret News",
+      "url": "https://sports.deseret.com/high-school/",
+      "covers": "A schedule page for each school and sport, varsity, including wrestling duals. It states the home side and the visitor, and names a tournament.",
+      "states": [
+        "date",
+        "time",
+        "home side",
+        "visitor",
+        "tournament"
+      ],
+      "format": "HTML with the page's data as JSON",
+      "terms": "Terms of use: content 'may not be copied, modified, reproduced, republished, posted, transmitted, sold, offered for sale, or redistributed in any way without our prior written permission'. robots.txt allows reading with ten seconds between requests.",
+      "use": "not used",
+      "how": "Nothing from it is in the calendar. It was read once, on 30 Dec 2026 (ten pages, ten seconds apart), to compare with UHSAA's scoreboard: the counts are in the feature doc. The schools' own calendars now say who is at home.",
+      "needs": "written permission",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "maxpreps",
+      "name": "MaxPreps",
+      "publisher": "MaxPreps Inc.",
+      "url": "https://www.maxpreps.com/",
+      "covers": "UHSAA's schedule partner: every level a school enters (varsity, junior varsity, freshman), the home side and a location for each game.",
+      "states": [
+        "date",
+        "time",
+        "home side",
+        "location",
+        "level"
+      ],
+      "format": "HTML",
+      "terms": "Terms of use forbid any 'robot, spider, scraper, or other automatic or manual means to access, monitor, or copy the Platform or its Content or data'. robots.txt shuts the team and contest addresses UHSAA links to.",
+      "use": "not used",
+      "how": "No script of ours reads it, and nothing from it is in the calendar. UHSAA's scoreboard is the same schedule, published by the association.",
+      "needs": "a licence from MaxPreps",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "arbiterlive",
+      "name": "ArbiterLive",
+      "publisher": "ArbiterSports",
+      "url": "https://www.arbiterlive.com/",
+      "covers": "Public school calendars from the scheduling system UHSAA has schools enter games in ('Spring Sports Entered in Arbiter Deadline' on UHSAA's calendar). Whether each Basin school's calendar is public there has not been looked up.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "robots.txt shuts the whole site to scripts ('Disallow: /').",
+      "use": "not used",
+      "how": "No script reads it. A person can look a school up there.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "uintah-high-athletics-site",
+      "name": "Uintah High's athletics site",
+      "publisher": "Uintah High School, on PlayOn Sites",
+      "url": "https://uhsutes.com/",
+      "covers": "Every level Uintah plays (varsity, junior varsity, sophomore, freshman) with times and places. Vernal Middle School's athletics link points here too.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages drawn in the browser",
+      "terms": "Its terms of use (gofan.co) could not be read: the page is drawn by a script.",
+      "use": "not used",
+      "how": "Nothing taken until its terms are read. It is where sub-varsity games would come from.",
+      "needs": "its terms read, or a word from the athletic director",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "union-high-athletics-site",
+      "name": "Union High's athletics site",
+      "publisher": "Union High School",
+      "url": "http://unioncougarathletics.com/",
+      "covers": "Union's own sports site, linked from the school's athletics page as its new one.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "Answers a script with 403 from its gatekeeper. Left alone.",
+      "use": "not used",
+      "how": "Not read. Union's school calendar above was filled only to the end of January.",
+      "needs": "a person, or a calendar link from the athletic director",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "rangely-schools",
+      "name": "Rangely School District athletics",
+      "publisher": "Rangely School District RE-4",
+      "url": "https://www.rangelyk12.org/athletics",
+      "covers": "Rangely Junior/Senior High plays in Colorado's association (CHSAA), so it is on none of UHSAA's pages.",
+      "states": [
+        "not read"
+      ],
+      "format": "web pages",
+      "terms": "Answers a script with 406 and nothing else. Left alone.",
+      "use": "not used",
+      "how": "Not read. No source for Rangely High's games yet.",
+      "needs": "a person, or a calendar link from the school",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "terra-academy-calendar",
+      "name": "Terra Academy calendar",
+      "publisher": "Terra Academy, Vernal (charter school)",
+      "url": "https://www.theterraacademy.org/",
+      "covers": "A public Google Calendar with thirteen basketball entries for January 2027 ('Girls & Boys bball Home'), none naming an opponent. Not a UHSAA member this year; UHSAA's 2027-29 alignment lists it in 1A Region 22 from fall 2027.",
+      "states": [
+        "date",
+        "home or away"
+      ],
+      "doesNotState": [
+        "the opponent"
+      ],
+      "format": "Google Calendar",
+      "terms": "A public Google Calendar the school shows on its own page..",
+      "use": "not used",
+      "how": "Not taken yet: a game with no opponent is half a game. Worth a rule once it joins UHSAA.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "utah-high-school-rodeo",
+      "name": "Utah High School Rodeo Association",
+      "publisher": "Utah High School Rodeo Association",
+      "url": "https://www.uhsra.org/schedule-results",
+      "covers": "The season's rodeos on a one-page schedule. Its Uintah Basin dates for 2026-27 were all in August and September 2026, in Duchesne; none in 2027 yet.",
+      "states": [
+        "date",
+        "town"
+      ],
+      "format": "PDF",
+      "terms": "Not looked into: nothing taken.",
+      "use": "not used",
+      "how": "Look again in summer 2027 for the 2027-28 schedule.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "diamond-mountain-speedway",
+      "name": "Diamond Mountain Speedway",
+      "publisher": "Diamond Mountain Speedway, Vernal",
+      "url": "https://www.myracepass.com/tracks/1435/schedule",
+      "covers": "Dirt-track race weekends, about one a month from May to September in 2026. No 2027 dates posted when read.",
+      "states": [
+        "date",
+        "time"
+      ],
+      "format": "web page",
+      "terms": "Not looked into: nothing taken.",
+      "use": "not used",
+      "how": "Look again in spring 2027.",
+      "checked": "2026-12-30"
+    },
+    {
+      "id": "roosevelt-city-recreation",
+      "name": "Roosevelt City recreation",
+      "publisher": "Roosevelt City",
+      "url": "https://www.rooseveltcity.gov/",
+      "covers": "Youth and adult leagues in Roosevelt, and the leagues the city points to (Roosevelt Boys Baseball, youth football, Cougar FC and AYSO soccer). Seasons are named ('April-June', 'Fall') with no dates; the registration portal where they would be answers a script with 403.",
+      "states": [
+        "seasons, not dates"
+      ],
+      "format": "web pages",
+      "terms": "The registration portal refuses a script. Left alone.",
+      "use": "not used",
+      "how": "No dated 2027 event found. Needs a person who knows the leagues.",
+      "checked": "2026-12-30"
+    }
+  ]
+}
